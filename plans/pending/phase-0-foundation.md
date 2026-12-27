@@ -4,6 +4,8 @@ Status: approved by the owner on 27 December 2026, with the changes F1 to F4 in
 `docs/decisions-to-confirm.md`. F5 and F6 there settle what an unbuilt page shows
 and how `main` is protected. Still to come from him: the host (Q4) before step 0.8.
 
+Rules proven in this phase: none. They begin with phase 1.
+
 Goal: a repository where every later step can be done test-first and checked by one command,
 and a staging address where the owner signs in and sees the empty shell.
 
@@ -144,6 +146,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
     The whole menu is shown (F3, R-40). A page that is not built yet shows the words in F5.
   - The "Connection lost" banner has no sentence about answers, an unknown web address opens
     Overview, and there is no sign out yet (F21).
+  - The browser test checks the heading of the page too: the exception in
+    `frontend/e2e/skeleton.spec.ts` is gone.
   - Every word on screen comes from `frontend/src/messages/en.ts`. A test fails on an
     exclamation mark, an emoji, a banned word or a button named "Cancel", "OK" or "Submit"
     (R-37, R-38).
@@ -190,6 +194,6 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 | 0.3 API and contract | Done | [8](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/8) | `just contract` exits 0, and 1 after a field is renamed without `just client`. |
 | 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` and `just check` exit 0. The second runs the type check. The previews compared by pixel, day and night: see D6. |
 | 0.5 Sign-in | Not started | | |
-| 0.6 CI | Being built, 27 December | branch `step/0.6-ci` | |
+| 0.6 CI | Done | [9](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/9) | [All eight jobs green](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186471617). [All eight red on purpose](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186563561), each for its own planted fault. |
 | 0.7 Shell, words, data | Not started | | |
 | 0.8 Staging | Not started | | |

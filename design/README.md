@@ -31,6 +31,7 @@ frame `System-Additions` and are not in the component bundle.
 | `source/part1`, `part2` | The frame files (`.dc.html`) and `canvas.json`. The exact words, component names and props. |
 | `source/canvas-helpers.css` | The layout helpers and the classes of the 25 system additions. |
 | `images/`, `images.csv` | The pictures the frames show: faces and the city. A frame's source names one as `/_blob/<id>`, and `images.csv` gives the file for that id. The world map (four `R8-World` frames) is not here yet: fetch it from the canvas in the phase that builds it. |
+| `design-system/assets/browser-icon-32.png` | The browser icon, from the Logo group of the live design system. The app uses a copy. |
 | `THIRD-PARTY.md` | What was made by others, and under which licence. |
 | `design-system/` | Tokens, the component bundle and its types, fonts, and the written guidance (motion, effects, platforms, icons, logo, people, the city). |
 

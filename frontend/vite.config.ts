@@ -10,5 +10,5 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5173, strictPort: true, proxy: { '/api': `http://${api}` } },
   // With `css`, tests see the real styles, so a missing stylesheet fails them.
-  test: { css: true, environment: 'jsdom' },
+  test: { css: true, environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 });

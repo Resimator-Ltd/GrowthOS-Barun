@@ -1,0 +1,44 @@
+name: Set up
+description: Rust, Node, pnpm and the tools, in the versions the repository names
+
+inputs:
+  tools:
+    description: Cargo tools to install, each as name@version
+    default: just@1.60.0
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22.24.0
+        package-manager-cache: false
+
+    - name: pnpm, in the version that frontend/package.json names
+      shell: bash
+      run: |
+        corepack enable
+        cd frontend && pnpm --version
+
+    # Installs the version in rust-toolchain.toml.
+    - name: Rust
+      shell: bash
+      run: rustup show active-toolchain || rustup toolchain install
+
+    - id: tools
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/tools
+        key: tools-${{ runner.os }}-${{ inputs.tools }}
+
+    - name: Tools
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+        FOUND: ${{ steps.tools.outputs.cache-hit }}
+      run: |
+        if [[ $FOUND != true ]]; then
+          read -ra tools <<< "$TOOLS"
+          cargo install --locked --root ~/tools "${tools[@]}"
+        fi
+        echo "$HOME/tools/bin" >> "$GITHUB_PATH"

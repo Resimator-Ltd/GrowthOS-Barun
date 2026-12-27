@@ -71,6 +71,6 @@ async fn an_error_says_what_happened_and_what_to_do() {
 }
 
 #[test]
-fn a_route_cannot_be_added_without_a_guard() {
+fn a_route_without_a_guard_does_not_compile() {
     trybuild::TestCases::new().compile_fail("tests/compile-fail/*.rs");
 }
