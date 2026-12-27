@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Private · Final check of a video · Change the limit of this video</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1256px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v11 }}" foot="{{ v12 }}" current="private" on-go="{{ v13 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Private" note="Friday 25 December. Only you see this page." actions="{{ v7 }}"></x-import><div class="go-section" style="padding-top:10px;padding-bottom:10px"><x-import component-from-global-scope="GrowthOS.Tabs" label="Parts of the private side" items="{{ v8 }}" value="c" on-change="{{ v9 }}"></x-import></div><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Final check</h2></div></div><div style="max-width:720px"><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);overflow:hidden" data-nofit="1"><div style="position:relative;aspect-ratio:16/9"><div style="position:absolute;inset:0;background:var(--air);display:grid;place-items:end start;padding:12px;font-size:14px;color:var(--ink-soft)" data-picture-slot="">The finished video</div><div style="position:absolute;inset:0;display:grid;place-items:center"><div style="width:72px;height:72px;border-radius:50%;background:var(--panel);display:grid;place-items:center;color:var(--ink)"><x-import component-from-global-scope="GrowthOS.Icon" name="video" size="{{ v3 }}"></x-import></div></div></div><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.IconButton" icon="video" label="Play"></x-import><div style="flex:1;height:6px;background:var(--groove);border-radius:var(--radius-xs)"><div style="width:0%;height:100%;background:var(--brand);border-radius:var(--radius-xs)"></div></div><p class="ty-small" style="color:var(--ink-soft);color:var(--ink)">00:00 of 08:52</p><x-import component-from-global-scope="GrowthOS.IconButton" icon="voice-on" label="Sound"></x-import></div></div></div><p class="ty-title-md" style="margin-top:16px">How a map app finds you</p><p class="ty-small" style="color:var(--ink-soft);">Technology channel. 8 minutes 52 seconds. Finished by Sami (Video maker) today at 09:30.</p><div style="margin-top:16px"><div style="display:flex;gap:12px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Button" variant="turn" href="R9-Video-Approved.dc.html">Publish this video</x-import><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R9-Video-Changes.dc.html">Ask for changes</x-import><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R9-Channels-Date.dc.html" icon="calendar">Plan the date</x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Storyboard</h2><p>Six scenes, with one moment where viewers choose.</p></div></div><x-import component-from-global-scope="GrowthOS.Storyboard" frames="{{ v4 }}"></x-import></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>How far it is</h2></div></div><x-import component-from-global-scope="GrowthOS.ChannelCard" name="Technology" next="How a map app finds you" step="{{ v5 }}" on-check="{{ v2 }}" on-pause="{{ v6 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Title and text</h2></div></div><dl class="ty-ui" style="display:grid;grid-template-columns:72px 1fr;gap:10px 16px;margin:0"><dt style="color:var(--ink-soft)">Title</dt><dd>How a map app finds you</dd><dt style="color:var(--ink-soft)">Text</dt><dd>Four satellites, one clock, and a guess. In nine minutes.</dd><dt style="color:var(--ink-soft)">Channel</dt><dd>Technology</dd></dl><div style="margin-top:12px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R9-Video-Changes.dc.html" size="sm">Change the title</x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Cost of this video</h2></div></div><dl class="ty-ui" style="display:grid;grid-template-columns:118px 1fr;gap:10px 16px;margin:0"><dt style="color:var(--ink-soft)">Moving scenes</dt><dd>€3.90, four scenes with Seedance 2.5</dd><dt style="color:var(--ink-soft)">Still pictures</dt><dd>€0.40</dd><dt style="color:var(--ink-soft)">Voice and sound</dt><dd>€1.10</dd><dt style="color:var(--ink-soft)">Script</dt><dd>€0.80</dd><dt style="color:var(--ink-soft)">In all</dt><dd><p class="ty-ui-strong">€6.20 of €12</p></dd></dl><p class="ty-small" style="color:var(--ink-soft);margin-top:10px">Made through Higgsfield. Counted on the private side only.</p><div style="margin-top:12px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R9-Video-Limit.dc.html" size="sm">Change the limit</x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Your direction</h2><p>Given on 21 December, with your idea.</p></div></div><p class="ty-ui">Open on the map itself, no talking head. Calm voice. One moment where the viewer chooses. Under nine minutes.</p><div style="margin-top:12px"><a class="go-link" href="R9-Video-Changes.dc.html">Ask for changes</a></div></div></div></div></section></div><div class="gx-layer" style="position:absolute;inset:0;z-index:20;display:flex;flex-direction:column"><x-import component-from-global-scope="GrowthOS.Dialog" open="{{ true }}" inline="{{ true }}" title="Limit for this video" actions="{{ v10 }}" on-close="{{ v2 }}"><x-import component-from-global-scope="GrowthOS.Field" label="Most for this video" prefix="€" default-value="16" inputmode="numeric" hint="€6.20 is spent so far. It cannot be set lower than that."></x-import><p class="ty-small" style="color:var(--ink-soft);margin-top:10px">For this video only. New videos start from your usual limit of €12, which you set in Private settings.</p><div style="margin-top:8px"><a class="go-link" href="R9-Settings.dc.html">Open Private settings</a></div></x-import></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1256}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R9-Video-Making.dc.html"},"v2":{"$go":"R9-Video.dc.html"},"v3":40,"v4":["A blue dot on a map","Four satellites, one answer",{"text":"Which way would you send the signal?","choice":true},"Why it drifts in tunnels","What the phone guesses","One thing to try today"],"v5":3,"v6":{"$go":"R9-Channels-Paused.dc.html"},"v7":[{"$el":["Button",{"variant":"quiet","href":"R2-Map-City.dc.html","icon":"private"},["Visit the house"]]}],"v8":[{"value":"h","label":"Home"},{"value":"n","label":"News brief"},{"value":"e","label":"Email"},{"value":"s","label":"Content studio"},{"value":"c","label":"Channels"},{"value":"r","label":"Results"},{"value":"t","label":"Your team"},{"value":"x","label":"Private settings"}],"v9":{"$nav":{"h":"R9-Private-Home.dc.html","n":"R9-News.dc.html","e":"R9-Email.dc.html","s":"R9-Studio.dc.html","c":"R9-Channels.dc.html","r":"R9-Results.dc.html","t":"R9-Team.dc.html","x":"R9-Settings.dc.html"}},"v10":[{"$el":["Button",{"variant":"brand","href":"R9-Video-Limit-Saved.dc.html"},["Save the limit"]]},{"$el":["Button",{"variant":"quiet","href":"R9-Video.dc.html"},["Cancel"]]}],"v11":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v12":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v13":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

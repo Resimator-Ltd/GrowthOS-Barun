@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Step in · Ask · Turned into a task</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v7 }}" foot="{{ v8 }}" current="overview" on-go="{{ v9 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Ask" note="Victoria (Chief) answers, or passes it to whoever knows best." actions="{{ v1 }}"></x-import><div class="go-withside"><div style="min-width:0;display:flex;flex-direction:column"><div class="go-section" style="flex:1"><x-import component-from-global-scope="GrowthOS.Talk" lines="{{ v4 }}"></x-import></div><div class="go-section"><x-import component-from-global-scope="GrowthOS.Question" answered="Task for Clara: stop the social ads and move €190 to search ads. It needs your yes because it moves money." on-undo="{{ v3 }}"></x-import><div style="display:flex;gap:12px;align-items:center;margin-top:14px"><x-import component-from-global-scope="GrowthOS.Button" variant="turn" href="R1-Question.dc.html">Open the question</x-import><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R1-Overview.dc.html">Back to Overview</x-import></div></div><div class="go-section"><x-import component-from-global-scope="GrowthOS.AskBar" placeholder="Ask the Chief" suggestions="{{ v5 }}" on-send="{{ v6 }}"></x-import></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Asked lately</h2></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" title="What needs me today?" note="Today, 08:50" on-click="{{ v3 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="Why is Table notes late?" note="Yesterday" on-click="{{ v3 }}"></x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Or talk</h2></div></div><p class="ty-small" style="color:var(--ink-soft);">Some things are faster said than typed.</p><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R3-Call-Connecting.dc.html" icon="video">Call Victoria</x-import></div></div></div></div></section></div><div style="position:absolute;left:0;right:0;bottom:28px;display:flex;justify-content:center;z-index:30;pointer-events:none"><x-import component-from-global-scope="GrowthOS.Toast" action="Undo" on-action="{{ v3 }}">Task written for Clara. It waits for your yes.</x-import></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"$el":["Select",{"label":"Who answers","options":[{"value":"best","label":"Whoever knows best"},{"value":"v","label":"Victoria (Chief)"},{"value":"m","label":"Maya (Manager), Invoice check"}],"value":"best"},[]]}],"v2":{"$go":"R5-Contacts.dc.html"},"v3":{"$go":"R3-Ask-Answer.dc.html"},"v4":[{"you":true,"text":"Which ads brought paying customers to Invoice check this month?"},{"name":"Clara","role":"Ads manager","face":"/_blob/cfd7bd312a9329fad6c17e520983e45a","text":"Search ads brought 4 paying customers for €447, about €112 each. Social ads brought none for €190. One customer came from Martin's letters and one from a friend of a customer.","time":"10:17","step":null}],"v5":["Show it per week","What would you do?"],"v6":{"$go":"R3-Ask-Looking.dc.html"},"v7":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v8":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v9":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

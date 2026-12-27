@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Agents · Costs and access · Add a model provider</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1522px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v21 }}" foot="{{ v22 }}" current="settings" on-go="{{ v23 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Costs and access" note="Every connection, its limit and when it was last used. Keys and passwords are never shown." actions="{{ v1 }}" back="Settings" on-back="{{ v2 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Connections</h2><p>Signing in happens on the service&#x27;s own page. The R&amp;D lab recommends one new service.</p></div><x-import component-from-global-scope="GrowthOS.Button" variant="plain" href="R7-Request.dc.html" size="sm">See the request</x-import></div><div><div><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Stripe" used="Payments for all businesses. Read only. Last used 10:02." state="connected" on-click="{{ v3 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Google Ads" used="Ads for Invoice check and Quote maker. Limit €900 a month. Last used 09:40." state="connected" on-click="{{ v3 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Price data" used="Prices for paper trading. Last used yesterday 14:10." state="expired" on-click="{{ v4 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Help desk" used="Support for four businesses. Last used 10:14." state="connected" on-click="{{ v3 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="GitHub" used="Code for all businesses. Last used 09:52." state="connected" on-click="{{ v3 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="LinkedIn, company pages" used="Posting for the businesses. Not connected." state="off" on-click="{{ v4 }}"></x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Model providers</h2><p>Where the agents&#x27; models come from. Each agent&#x27;s model is chosen in Models.</p></div><x-import component-from-global-scope="GrowthOS.Button" variant="plain" href="R7-Models.dc.html" size="sm">Open Models</x-import></div><div><div><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Mistral" used="3 models in use. Hosted in the EU. €1,740 of a €2,200 limit. Last used 10:14." state="connected" on-click="{{ v5 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="DeepSeek" used="2 models in use. Hosted outside the EU, so no personal data. €570 of an €800 limit. Last used 10:12." state="connected" on-click="{{ v6 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Google, Gemini models" used="Not connected." state="off" on-click="{{ v7 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="OpenAI" used="Not connected. A ChatGPT plan or a key." state="off" on-click="{{ v8 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Anthropic, Claude models" used="Not connected. By key." state="off" on-click="{{ v9 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="TypeSafe" used="1 decision model in use, Jev 1.13. Runs in the EU for European data and in the US for US-focused businesses. Under €1 of a €20 limit. Last used 10:09." state="connected" on-click="{{ v10 }}"></x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>AI spend this month</h2></div></div><x-import component-from-global-scope="GrowthOS.BudgetRow" team="All agents" spent="{{ v11 }}" budget="{{ v12 }}" on-change="{{ v13 }}"></x-import><div style="margin-top:14px"><x-import component-from-global-scope="GrowthOS.RankList" items="{{ v14 }}"></x-import></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Who may use what</h2></div></div><p class="ty-small" style="color:var(--ink-soft);">Each agent only reaches the tools named in its hiring form. Vera (Security reviewer) checks this every week.</p><div style="margin-top:8px"><a class="go-link" href="R2-Task-Done.dc.html">See the last check</a></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Cost per finished task</h2></div></div><x-import component-from-global-scope="GrowthOS.FigureStrip" columns="{{ v15 }}" items="{{ v16 }}"></x-import></div></div></div></section></div><div class="gx-layer" style="position:absolute;inset:0;z-index:20;display:flex;flex-direction:column"><x-import component-from-global-scope="GrowthOS.Dialog" open="{{ true }}" inline="{{ true }}" title="Add a model provider" actions="{{ v19 }}" on-close="{{ v20 }}"><div style="color:var(--ink)"><x-import component-from-global-scope="GrowthOS.Select" label="Provider" options="{{ v17 }}" value="g"></x-import></div><div style="margin-top:14px;color:var(--ink)"><x-import component-from-global-scope="GrowthOS.Field" label="Key" type="password" autocomplete="off" placeholder="Paste the key from the provider" hint="Typed once and stored encrypted. It is never shown again, to you or to any agent."></x-import></div><div style="margin-top:14px;color:var(--ink)"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;"><x-import component-from-global-scope="GrowthOS.Select" label="Where it runs" options="{{ v18 }}" value="eu" hint="Outside the EU, its models never see personal data."></x-import><x-import component-from-global-scope="GrowthOS.Field" label="Limit a month" prefix="€" default-value="300" inputmode="numeric"></x-import></div></div></x-import></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1522}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"$el":["Button",{"variant":"quiet","href":"R7-Access-Suggest.dc.html","icon":"plus"},["Suggest a service"]]}],"v2":{"$go":"R8-Settings.dc.html"},"v3":{"$go":"R7-Service.dc.html"},"v4":{"$go":"R7-Access-Connect.dc.html"},"v5":{"$go":"R7-Access-Provider-Manage.dc.html"},"v6":{"$go":"R7-Access-Provider-Manage-2.dc.html"},"v7":{"$go":"R7-Access-Provider.dc.html"},"v8":{"$go":"R7-Access-Provider-Plan.dc.html"},"v9":{"$go":"R7-Access-Provider-Claude.dc.html"},"v10":{"$go":"R7-Access-Provider-Manage-3.dc.html"},"v11":2310,"v12":3000,"v13":{"$go":"R6-Budgets-Trim.dc.html"},"v14":[{"name":"Businesses, 30 agents","value":-1510},{"name":"Shared teams, 11 agents","value":-620},{"name":"Headquarters and auditors, 5 agents","value":-180}],"v15":2,"v16":[{"label":"This month","value":"€0.84"},{"label":"Last month","value":"€0.91"}],"v17":[{"value":"g","label":"Google, Gemini models"},{"value":"o","label":"OpenAI"},{"value":"a","label":"Anthropic, Claude models"},{"value":"t","label":"TypeSafe, Jev decision model"},{"value":"x","label":"Another provider, by its address"}],"v18":[{"value":"eu","label":"In the EU"},{"value":"out","label":"Outside the EU"}],"v19":[{"$el":["Button",{"variant":"brand","href":"R7-Access-Provider-Added.dc.html"},["Connect and test"]]},{"$el":["Button",{"variant":"quiet","href":"R7-Access.dc.html"},["Cancel"]]}],"v20":{"$go":"R7-Access.dc.html"},"v21":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v22":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v23":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Agents · Hire an agent · Step 2, role and job</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v7 }}" foot="{{ v8 }}" current="settings" on-go="{{ v9 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Hire an agent" note="Step 2 of 5. Victoria (Chief) fills in what she can. You check it." back="Company chart" on-back="{{ v1 }}"></x-import><div class="go-section" style="padding-top:10px;padding-bottom:10px"><ol style="display:flex;gap:4px;flex-wrap:wrap" aria-label="Steps"><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;background:var(--brand);color:var(--on-brand)"><x-import component-from-global-scope="GrowthOS.Icon" name="check" size="{{ v6 }}"></x-import></div><span style="color:var(--ink-soft)">Describe</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);background:var(--tray)"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;background:var(--brand);color:var(--on-brand)">2</div><span style="font-weight:600">Role and job</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;border:1.5px solid var(--edge);color:var(--ink-soft)">3</div><span style="color:var(--ink-soft)">Models and checks</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;border:1.5px solid var(--edge);color:var(--ink-soft)">4</div><span style="color:var(--ink-soft)">Limits</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;border:1.5px solid var(--edge);color:var(--ink-soft)">5</div><span style="color:var(--ink-soft)">Check and test</span></div></ol></div><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Role and job</h2></div></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;"><x-import component-from-global-scope="GrowthOS.Select" label="Business" options="{{ v2 }}" value="t"></x-import><x-import component-from-global-scope="GrowthOS.Field" label="Role" default-value="Support"></x-import></div><div style="margin-top:14px"><x-import component-from-global-scope="GrowthOS.Field" label="The job, in plain words" multiline="{{ true }}" rows="{{ v3 }}" default-value="Answer customers within one hour, in Finnish and English. Say what you know, and say when you do not. Pass bugs to the developer with the customer&#x27;s own words. Never promise a feature or a price."></x-import></div><div style="margin-top:14px"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;"><x-import component-from-global-scope="GrowthOS.Field" label="First name" default-value="Aino" hint="A face is picked with it. One agent keeps one face and one name."></x-import><x-import component-from-global-scope="GrowthOS.Select" label="Reports to" options="{{ v4 }}" value="p"></x-import></div></div></div><div class="go-section"><div style="display:flex;gap:12px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-1.dc.html">Back</x-import><div style="margin-left:auto"><x-import component-from-global-scope="GrowthOS.Button" variant="brand" href="R7-Hire-3.dc.html">Next</x-import></div></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Filled in by</h2></div></div><div style="display:flex;gap:10px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Face" src="/_blob/67a32c29ec7b0d45a1a71e12cb916cb2" name="Victoria" size="md"></x-import><div><x-import component-from-global-scope="GrowthOS.AgentName" name="Victoria" role="Chief"></x-import><p class="ty-small" style="color:var(--ink-soft);">From one sentence, and from how Sofia works</p></div></div><p class="ty-small" style="color:var(--ink-soft);margin-top:10px">Every field can be changed. Nothing starts before the test.</p></div><div class="go-section"><div class="go-two go-shead"><div><h2>Like this one</h2></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Sofia" role="Support" task="Invoice check. €38 a month." on-select="{{ v5 }}"></x-import></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R7-Chart.dc.html"},"v2":[{"value":"t","label":"Table notes"}],"v3":4,"v4":[{"value":"p","label":"Paolo (Manager)"}],"v5":{"$go":"R2-Agent.dc.html"},"v6":14,"v7":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v8":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v9":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

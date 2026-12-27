@@ -1,0 +1,521 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-26T09:30:00Z"
+ },
+ "title": "GrowthOS-platform, part 2",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [
+  {
+   "id": "start",
+   "name": "Start here"
+  },
+  {
+   "id": "r5",
+   "name": "5 Growth and sales, continued"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 1440,
+   "h": 1574,
+   "title": "Start · Design spec, part 2",
+   "is_interactive": true
+  },
+  "Start-First-canvas.dc.html": {
+   "x": 1540,
+   "y": 300,
+   "w": 1440,
+   "h": 900,
+   "title": "Start · This screen is on the first canvas",
+   "is_interactive": true
+  },
+  "R5-Trials.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 1440,
+   "h": 1455,
+   "title": "Owner · Growth · Trials · The path, a change waits",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Form-Changed.dc.html": {
+   "x": 0,
+   "y": 1895,
+   "w": 1440,
+   "h": 1440,
+   "title": "Owner · Growth · Trials · The form test is running",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trial-One-Offered.dc.html": {
+   "x": 0,
+   "y": 3475,
+   "w": 1440,
+   "h": 1440,
+   "title": "Owner · Growth · Trials · Setup call offered",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Model-Saved.dc.html": {
+   "x": 0,
+   "y": 5055,
+   "w": 1440,
+   "h": 1484,
+   "title": "Owner · Growth · Trials · Model change asked",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-None.dc.html": {
+   "x": 0,
+   "y": 6679,
+   "w": 1440,
+   "h": 1115,
+   "title": "Owner · Growth · Trials · Nobody on trial",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Before.dc.html": {
+   "x": 0,
+   "y": 7934,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner · Growth · Trials · Not launched yet",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Loading.dc.html": {
+   "x": 0,
+   "y": 8974,
+   "w": 1440,
+   "h": 952,
+   "title": "Owner · Growth · Trials · Loading",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Form.dc.html": {
+   "x": 1540,
+   "y": 300,
+   "w": 1440,
+   "h": 1564,
+   "title": "Owner · Growth · Trials · The sign-up form, now and suggested",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trial-One.dc.html": {
+   "x": 3080,
+   "y": 300,
+   "w": 1440,
+   "h": 1455,
+   "title": "Owner · Growth · Trials · One person on trial",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Model.dc.html": {
+   "x": 3080,
+   "y": 1895,
+   "w": 1440,
+   "h": 1455,
+   "title": "Owner · Growth · Trials · How people try it",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Messages.dc.html": {
+   "x": 0,
+   "y": 10486,
+   "w": 1440,
+   "h": 1236,
+   "title": "Owner · Growth · Trials · Messages, one waits",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Messages-Approved.dc.html": {
+   "x": 0,
+   "y": 11862,
+   "w": 1440,
+   "h": 1339,
+   "title": "Owner · Growth · Trials · Message turned on",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Message-Asked.dc.html": {
+   "x": 0,
+   "y": 13341,
+   "w": 1440,
+   "h": 1339,
+   "title": "Owner · Growth · Trials · Being rewritten",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Message.dc.html": {
+   "x": 1540,
+   "y": 10486,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner · Growth · Trials · One message",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Message-Ask.dc.html": {
+   "x": 1540,
+   "y": 11526,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner · Growth · Trials · Ask for changes",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Payments.dc.html": {
+   "x": 0,
+   "y": 15240,
+   "w": 1440,
+   "h": 1588,
+   "title": "Owner · Growth · Trials · Payments, one failed",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Payments-Off.dc.html": {
+   "x": 0,
+   "y": 16968,
+   "w": 1440,
+   "h": 1471,
+   "title": "Owner · Growth · Trials · Reminders are off",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Payments-None.dc.html": {
+   "x": 0,
+   "y": 18579,
+   "w": 1440,
+   "h": 1693,
+   "title": "Owner · Growth · Trials · No payment failed",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Trials-Payments-Connect.dc.html": {
+   "x": 0,
+   "y": 20412,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner · Growth · Trials · Stripe cannot be read",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings.dc.html": {
+   "x": 0,
+   "y": 21872,
+   "w": 1440,
+   "h": 1261,
+   "title": "Owner · Growth · Listings · Five places, one waits",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings-Sent.dc.html": {
+   "x": 0,
+   "y": 23273,
+   "w": 1440,
+   "h": 1261,
+   "title": "Owner · Growth · Listings · Sent for review",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings-Building.dc.html": {
+   "x": 0,
+   "y": 24674,
+   "w": 1440,
+   "h": 1261,
+   "title": "Owner · Growth · Listings · Connection being built",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings-Suggested.dc.html": {
+   "x": 0,
+   "y": 26075,
+   "w": 1440,
+   "h": 1261,
+   "title": "Owner · Growth · Listings · A place suggested",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings-None.dc.html": {
+   "x": 0,
+   "y": 27476,
+   "w": 1440,
+   "h": 1078,
+   "title": "Owner · Growth · Listings · Nothing looked at yet",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings-Loading.dc.html": {
+   "x": 0,
+   "y": 28694,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner · Growth · Listings · Loading",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listing.dc.html": {
+   "x": 1540,
+   "y": 21872,
+   "w": 1440,
+   "h": 1039,
+   "title": "Owner · Growth · Listings · One listing, waits for you",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listing-Ask.dc.html": {
+   "x": 1540,
+   "y": 23051,
+   "w": 1440,
+   "h": 1039,
+   "title": "Owner · Growth · Listings · Ask for changes",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listing-Sent.dc.html": {
+   "x": 3080,
+   "y": 21872,
+   "w": 1440,
+   "h": 1039,
+   "title": "Owner · Growth · Listings · In review",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listing-Fix.dc.html": {
+   "x": 3080,
+   "y": 23051,
+   "w": 1440,
+   "h": 1058,
+   "title": "Owner · Growth · Listings · The place asked for changes",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listing-Rejected.dc.html": {
+   "x": 3080,
+   "y": 24249,
+   "w": 1440,
+   "h": 1039,
+   "title": "Owner · Growth · Listings · Not accepted",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listing-Live.dc.html": {
+   "x": 4620,
+   "y": 21872,
+   "w": 1440,
+   "h": 1041,
+   "title": "Owner · Growth · Listings · Listed, with results",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings-Build.dc.html": {
+   "x": 6160,
+   "y": 21872,
+   "w": 1440,
+   "h": 1261,
+   "title": "Owner · Growth · Listings · Build the connection first",
+   "page": "r5",
+   "is_interactive": true
+  },
+  "R5-Listings-Suggest.dc.html": {
+   "x": 6160,
+   "y": 23273,
+   "w": 1440,
+   "h": 1261,
+   "title": "Owner · Growth · Listings · Suggest a place",
+   "page": "r5",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Start-First-canvas.dc.html",
+  "R5-Trials.dc.html",
+  "R5-Trials-Form-Changed.dc.html",
+  "R5-Trial-One-Offered.dc.html",
+  "R5-Trials-Model-Saved.dc.html",
+  "R5-Trials-None.dc.html",
+  "R5-Trials-Before.dc.html",
+  "R5-Trials-Loading.dc.html",
+  "R5-Trials-Form.dc.html",
+  "R5-Trial-One.dc.html",
+  "R5-Trials-Model.dc.html",
+  "R5-Trials-Messages.dc.html",
+  "R5-Trials-Messages-Approved.dc.html",
+  "R5-Trials-Message-Asked.dc.html",
+  "R5-Trials-Message.dc.html",
+  "R5-Trials-Message-Ask.dc.html",
+  "R5-Trials-Payments.dc.html",
+  "R5-Trials-Payments-Off.dc.html",
+  "R5-Trials-Payments-None.dc.html",
+  "R5-Trials-Payments-Connect.dc.html",
+  "R5-Listings.dc.html",
+  "R5-Listings-Sent.dc.html",
+  "R5-Listings-Building.dc.html",
+  "R5-Listings-Suggested.dc.html",
+  "R5-Listings-None.dc.html",
+  "R5-Listings-Loading.dc.html",
+  "R5-Listing.dc.html",
+  "R5-Listing-Ask.dc.html",
+  "R5-Listing-Sent.dc.html",
+  "R5-Listing-Fix.dc.html",
+  "R5-Listing-Rejected.dc.html",
+  "R5-Listing-Live.dc.html",
+  "R5-Listings-Build.dc.html",
+  "R5-Listings-Suggest.dc.html"
+ ],
+ "notes": {
+  "n1": {
+   "x": 0,
+   "y": 0,
+   "text": "Growth OS · Design spec of the second canvas",
+   "kind": "title1",
+   "maxW": 2980
+  },
+  "n2": {
+   "x": -780,
+   "y": 300,
+   "w": 680,
+   "text": "Flow\nRead the spec, then open Trials or Listings.",
+   "fill": "blue",
+   "size": "s"
+  },
+  "n3": {
+   "x": 0,
+   "y": 0,
+   "text": "Owner · Growth · Trials · From sign-up to paying",
+   "kind": "title1",
+   "maxW": 4520,
+   "page": "r5"
+  },
+  "n4": {
+   "x": -780,
+   "y": 300,
+   "w": 680,
+   "text": "Flow\n/business/:id/growth/trials → the path, with the leak → Read the change → the form now and suggested → Start the test → running, judged on paying\n(one person on trial → offer a setup call → offered) (Change how people try it → Maya brings the numbers) (nobody on trial) (not launched yet) (loading)",
+   "fill": "blue",
+   "size": "s",
+   "page": "r5"
+  },
+  "n5": {
+   "x": -780,
+   "y": 560,
+   "w": 680,
+   "text": "Handoff notes\nRoutes: /business/:id/growth/trials, /trials/form, /trials/person/:id\nData: path → [{step, people, rate, note}] for trials that ended in the period, from the product events (form_opened, signed_up, connected, first_result_seen) and Stripe. valueMoment → {event, withinDays, paidWith:{n, of}, paidWithout:{n, of}}, shown as a hint until a test confirms it.\nOn trial: [{id, role, town, day, of, state, flag: stuck|ending|onTrack}]. Role and town only, never a name.\nA change to the sign-up form is a product change: it runs as a test on half of the visitors, for a set time, and is judged on visitors who end up paying (visitor to trial times trial to paid), not on trials.\nThe trial model (no card, card, free plan, money back) is a setting of the business. Changing it is a price and product change: the Manager brings numbers first, and people already on trial keep their terms.\nA setup call offer is a message to a real person and waits for the owner.\nStates: Default (a change waits), Test running, Call offered, Model change asked, Nobody on trial, Not launched, Loading, The form, One person (Dialog), How people try it (Dialog).",
+   "fill": "gray",
+   "size": "s",
+   "page": "r5"
+  },
+  "n6": {
+   "x": -780,
+   "y": 1108,
+   "w": 680,
+   "text": "UX suggestion\nSuggested: the growth plan names the leak (\"most left at the sign-up form\") and nothing in the brief shows what is done about it. This part gives the leak a page, a test and an owner. Original kept: the plan page still shows the leak in one line.",
+   "fill": "green",
+   "size": "s",
+   "page": "r5"
+  },
+  "n7": {
+   "x": 0,
+   "y": 10186,
+   "text": "Owner · Growth · Trials · What a trial user is sent",
+   "kind": "title1",
+   "maxW": 2980,
+   "page": "r5"
+  },
+  "n8": {
+   "x": -780,
+   "y": 10486,
+   "w": 680,
+   "text": "Flow\n/business/:id/growth/trials/messages → six messages, one waits → the message → Turn it on → on\n(Ask for changes → Sofia rewrites it)",
+   "fill": "blue",
+   "size": "s",
+   "page": "r5"
+  },
+  "n9": {
+   "x": -780,
+   "y": 10698,
+   "w": 680,
+   "text": "Handoff notes\nRoutes: /business/:id/growth/trials/messages, /trials/messages/:id\nData: messages → [{id, title, trigger:{event|day, onlyIf, stopsWhen}, state: on|waiting|rewriting|off, sent, did}]. One message per trigger, at most once per person.\nThese are account messages, not marketing: they are sent to everyone on trial. Tips and news are a separate list with its own opt-out.\nThe owner approves each message once. It is then sent to each person at its moment. Any change to the text sets it back to waiting.\nEvery message passes the claims check against the evidence list before it can be approved.\nRules checked by the Guard: real dates only, no ask to pay before the first value moment, a message stops the moment its condition is no longer true.\nReplies go to Support. She answers within her limits, or asks the owner.\nStates: Default (one waits), Turned on, Being rewritten, One message, Ask for changes (Dialog).",
+   "fill": "gray",
+   "size": "s",
+   "page": "r5"
+  },
+  "n10": {
+   "x": 0,
+   "y": 14940,
+   "text": "Owner · Growth · Trials · Failed payments and leaving",
+   "kind": "title1",
+   "maxW": 1440,
+   "page": "r5"
+  },
+  "n11": {
+   "x": -780,
+   "y": 15240,
+   "w": 680,
+   "text": "Flow\n/business/:id/growth/trials/payments → who pays, what failed, what happens next\n(reminders off → Turn them on) (no payment failed) (Stripe cannot be read → sign in again)",
+   "fill": "blue",
+   "size": "s",
+   "page": "r5"
+  },
+  "n12": {
+   "x": -780,
+   "y": 15476,
+   "w": 680,
+   "text": "Handoff notes\nRoute: /business/:id/growth/trials/payments\nData: from the payment provider, which is the source of truth. failed → [{role, town, reason, failedAt, tries, of, noticeSentAt, readOnlyAt}].\nSequence: day 0 email and an in-product notice with one direct link to update the card; the provider retries on day 3, 5 and 7; day 7 second email; day 14 read-only with export; day 28 paused; data deleted 60 days later, after a notice 7 days before.\nWebhooks: start on a failed invoice payment, stop and restore on a paid invoice. Verify the signature, store each event id, and re-read the subscription state from the provider on every event.\nThe notice in the product can be closed for the session and never blocks the product.\nCancelling is one step in the product. One optional question. A pause is offered once, with cancel visible. No discount ladder.\nGrowth OS reads payments and never sees or stores a card number.\nStates: Default (one failed), Reminders off, No payment failed, Provider cannot be read.",
+   "fill": "gray",
+   "size": "s",
+   "page": "r5"
+  },
+  "n13": {
+   "x": 0,
+   "y": 21572,
+   "text": "Owner · Growth · Listings · The places buyers already look",
+   "kind": "title1",
+   "maxW": 7600,
+   "page": "r5"
+  },
+  "n14": {
+   "x": -780,
+   "y": 21872,
+   "w": 680,
+   "text": "Flow\n/business/:id/growth/listings → five places, one draft waits → Read the listing → Send for review → in review → listed, with results\n(Ask for changes) (the place asks for changes → send again) (not accepted → the fix) (a place needs a connection first → Build it → building) (Suggest a place → Nora checks it) (nothing looked at yet) (loading)",
+   "fill": "blue",
+   "size": "s",
+   "page": "r5"
+  },
+  "n15": {
+   "x": -780,
+   "y": 22132,
+   "w": 680,
+   "text": "Handoff notes\nRoutes: /business/:id/growth/listings, /listings/:placeId\nData: places → [{id, name, kind: programMarketplace|directory|association|other, state: found|draft|inReview|changesAsked|listed|notAccepted|needsConnection|parked, why, next}]. listing → {placeId, name, oneLine, body, facts{}, pictures[], claims[], requirements[]:{text, who, state}, sentAt, answeredAt, results?}.\nThe Platform scout reads each place's own partner pages and stores the rules with the date read. Rules change, so they are re-read before every send.\nA listing is published content: it passes the claims check and waits for the owner before it is sent, and again after any change.\nPartner agreements and terms are accepted by the owner on the place's own page. No agent accepts terms. The page shows a one-page summary and the link.\nA place that needs a connection first becomes a build request with its cost in developer time and what waits meanwhile.\nReviews on directories follow the review rules of the business: invite every customer or none, nothing offered in return.\nResults per listing: seen, visits, trials, paying. Judged after six weeks on paying customers.\nVerified on 26 December 2026: Netvisor has a Marketplace of partner integrations and the partner is responsible for the connection. Procountor's partner program needs API certification, and the integration must be in use with at least two customers. Capterra's basic listing is free, and one listing also appears on GetApp and Software Advice.\nStates: Default (a draft waits), Sent, Connection being built, Place suggested, Nothing looked at, Loading, One listing, Ask for changes (Dialog), In review, Changes asked, Not accepted, Listed, Build first (Dialog), Suggest a place (Dialog).",
+   "fill": "gray",
+   "size": "s",
+   "page": "r5"
+  },
+  "n16": {
+   "x": -780,
+   "y": 22968,
+   "w": 680,
+   "text": "UX suggestion\nSuggested: a listing that is not possible yet is not hidden. It becomes a build request that says what it costs and what waits, because \"9 people asked for Procountor\" is a product decision as much as a growth one. Original kept: the place stays in the list as \"not possible yet\".",
+   "fill": "green",
+   "size": "s",
+   "page": "r5"
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Growth OS design system",
+   "namespace": "growthos",
+   "artifact": "https://claude.ai/artifact/HnRa1KanGsdZUtJdzak5J9",
+   "version": "1798307564-7fa1",
+   "copiedAt": "2026-12-26T18:26:00Z"
+  }
+ ]
+}

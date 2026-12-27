@@ -1,0 +1,93 @@
+# Data model
+
+The shapes below come from the "Data:" lines in the handoff notes (`design/journeys/`). Tables
+for phases 0 to 3 are specific. Later phases are listed with their main entities only, and get
+their tables in the plan of their own phase, from their own handoff notes.
+
+Conventions for every table:
+
+- `id uuid primary key` (UUID version 7, so ids sort by time), `workspace_id uuid not null`,
+  `created_at timestamptz not null default now()`, `updated_at timestamptz not null`.
+- Money: `amount_cents bigint not null` with `currency char(3) not null`. Never `numeric` for
+  money that is added up, never a float.
+- A figure read from a tool has `source text` and `fetched_at timestamptz` beside it (R-17).
+- An enum is a Postgres `text` column with a `check` constraint and a matching Rust enum. The
+  screen shows the word, never the stored value.
+- Soft delete only where a rule gives an undo window. Then `deleted_at` and `undo_until`.
+- One module owns each table and is the only one that writes it.
+
+## Phase 0: identity
+
+| Table | Owner | Columns beyond the conventions |
+| --- | --- | --- |
+| `workspaces` | api | `name` |
+| `members` | api | `email citext unique`, `role` (`owner` only for now), `time_zone`, `look` (`day`, `night`, `auto`), `language` |
+| `sign_in_links` | api | `member_id`, `token_hash`, `expires_at`, `used_at` |
+| `passkeys` | api | `member_id`, `credential_id`, `public_key`, `sign_count`, `last_used_at` |
+| `sessions` | api | `member_id`, `token_hash`, `expires_at`, `last_seen_at`, `user_agent` |
+
+`passkeys` is created in phase 1 (F2 in `docs/decisions-to-confirm.md`). Read again then: the
+library proposed for it, `webauthn-rs`, stores a passkey as one serialised value, so separate
+columns for the key and the counter may not fit.
+
+## Phase 1: the owner gate
+
+| Table | Owner | Columns beyond the conventions |
+| --- | --- | --- |
+| `actions` | gate | `class` (money, publish, message, live_trade, sign_up_or_pay, accept_terms, secret_change, destructive, other), `kind`, `payload jsonb`, `payload_hash`, `agent_id`, `business_id`, `cost_cents`, `currency`, `reversible`, `state` (proposed, waiting, approved, running, done, failed, refused, undone), `undo_until`, `idempotency_key unique` |
+| `questions` | gate | `action_id`, `agent_id`, `business_id`, `question`, `recommendation`, `why`, `yes_label`, `no_label`, `later_label`, `cost_text`, `if_no_answer`, `asked_at`, `expires_at`, `state` (open, answered, expired, undone), `answer`, `answered_at`, `undo_until` |
+| `question_proof` | gate | `question_id`, `label`, `url`, `fetched_at` |
+| `question_talk` | gate | `question_id`, `from` (owner, agent), `text`, `step boolean`, `at` |
+| `approvals` | gate | `action_id`, `member_id`, `payload_hash`, `approved_at`, `standing_rule_id null` |
+| `standing_rules` | gate | `scope` (agent, business, role), `kind`, `condition jsonb`, `made_from_question_id`, `revoked_at` |
+| `stops` | gate | `stopped_at`, `stopped_by`, `scope` (all, team), `team_id null`, `lifted_at` |
+| `audit_log` | gate | `at`, `actor` (owner, agent, system), `actor_id`, `event`, `action_id null`, `detail jsonb`. Append-only: no update, no delete, enforced by a trigger. |
+
+## Phase 2: businesses, agents and tasks
+
+| Table | Owner | Columns beyond the conventions |
+| --- | --- | --- |
+| `industries` | runtime | `name`, `icon` |
+| `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (partly, fully, none), `health` (Good, Watch, Act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until` |
+| `teams` | runtime | `business_id null` (null for shared teams and headquarters), `name`, `budget_cents`, `spent_cents` |
+| `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` |
+| `agent_models` | runtime | `agent_id`, `task_kind`, `model_id`, `backup_model_id`, `personal_data boolean`, `decision jsonb null` (researches, decides, sure_enough, when_less_sure, fallback) |
+| `agent_services` | runtime | `agent_id`, `connection_id`, `right` |
+| `tasks` | runtime | `agent_id`, `business_id`, `title`, `why`, `state` (running, done, failed, sent_back, waiting), `checker_id`, `started_at`, `finished_at`, `ai_cost_cents`, `minutes` |
+| `task_steps` | runtime | `task_id`, `position`, `text`, `who`, `state` (done, doing, next), `action_id null` |
+| `task_proof` | runtime | `task_id`, `kind` (number, link, picture), `value`, `url`, `alt_text` |
+| `model_calls` | runtime | `agent_id`, `task_id`, `model_id`, `input_tokens`, `output_tokens`, `cost_cents`, `ms`, `region`, `at` |
+| `memory` | runtime | `kind` (you, fact, event, method, lesson), `text`, `source_label`, `source_url`, `source_date`, `by`, `scope` (agent, business, role, all), `scope_id`, `deleted_at`, `undo_until` |
+| `memory_history` | runtime | `memory_id`, `text`, `changed_at`, `changed_by` |
+
+A check constraint on `tasks` and a test both refuse `state = 'done'` with no row in
+`task_proof` (R-15).
+
+## Phase 3: access
+
+| Table | Owner | Columns beyond the conventions |
+| --- | --- | --- |
+| `secrets` | connect | `ciphertext bytea`, `data_key_wrapped bytea`, `key_version`, `kind`. No other table stores a secret. |
+| `connections` | connect | `service`, `group`, `state` (connected, expired, off, trial), `secret_id null`, `limit_cents null`, `used_cents`, `last_used_at`, `hosted_in_eu`, `trial_ends_at null`, `may text[]`, `may_not text[]` |
+| `providers` | connect | `name`, `kind` (key, plan), `secret_id`, `hosted_in_eu`, `limit_cents`, `spent_cents`, `state` |
+| `models` | connect | `provider_id`, `name`, `kind` (language, decision), `hosted_in_eu`, `allowed_for_personal_data` |
+| `service_requests` | connect | `service`, `asked_by` (agent, owner), `agent_id null`, `business_id`, `why`, `cost_text`, `checks jsonb`, `advice` (fits, against), `state`, `question_id` |
+| `webhook_events` | connect | `connection_id`, `external_id unique`, `received_at`, `handled_at`, `payload jsonb` |
+
+## Later phases, by their main entities
+
+| Phase | Entities |
+| --- | --- |
+| 4 Growth core | plan (six answers), evidence, channels, contacts, drafts and messages, content items, tests, results, do-not-contact |
+| 5 Idea to business | pains, ideas with scores and counterargument, validation talks and deposits, build runs, store checklist items, lab suggestions and tests |
+| 6 Money | ledger entries, budgets and requests, transfers, trading books, trades with exits, journal |
+| 7 Growth breadth | social posts per network, ad campaigns, sequences, videos, signals, community threads, reviews, articles, search queries, AI answer checks, fit surveys and talks, trial path and messages, listings |
+| 8 Talk and calls | talks, calls, decisions from a call, calendar entries |
+| 9 Private side | in the `private` schema: news briefs, mail summaries and drafts, content ideas and forms, videos, channels, results, private settings |
+
+## Example data
+
+The frames all use the same invented numbers, from the brief: seven named businesses, 46
+agents, €19,050 in and €8,120 out this month, four questions in the inbox, on Friday
+25 December at 10:15. Phase 0 turns that into one seed file so that a screen test and its
+frame show the same thing. Example data never ships to production.

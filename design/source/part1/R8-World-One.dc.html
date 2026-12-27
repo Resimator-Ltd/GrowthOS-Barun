@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · The frame · World map · One business</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v8 }}" foot="{{ v9 }}" current="world" on-go="{{ v10 }}"></x-import></div><div style="flex:1;min-width:0;display:flex;align-items:center;padding:0 24px" data-nofit="1"><div style="position:relative;width:100%"><img style="width:100%;display:block" src="/_blob/c786649cf8cf17244a091acb4222988f" alt="World map"><div style="position:absolute;left:53.9%;top:13.6%;width:13px;height:13px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--brand)"></div><div style="position:absolute;left:56.5%;top:3%"><x-import component-from-global-scope="GrowthOS.RegionTag" name="Nordics" users="{{ v1 }}"></x-import></div><div style="position:absolute;left:49.3%;top:18%;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--brand)"></div><div style="position:absolute;left:29%;top:10%"><x-import component-from-global-scope="GrowthOS.RegionTag" name="UK and Ireland" users="{{ v2 }}"></x-import></div><div style="position:absolute;left:52.4%;top:21.4%;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--brand)"></div><div style="position:absolute;left:56.5%;top:24%"><x-import component-from-global-scope="GrowthOS.RegionTag" name="Rest of Europe" users="{{ v3 }}"></x-import></div><div style="position:absolute;left:25.9%;top:26.1%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--brand)"></div><div style="position:absolute;left:16%;top:20%"><x-import component-from-global-scope="GrowthOS.RegionTag" name="North America" users="{{ v4 }}"></x-import></div><div style="position:absolute;left:34.7%;top:58.9%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--brand)"></div><div style="position:absolute;left:26%;top:62%"><x-import component-from-global-scope="GrowthOS.RegionTag" name="South America" users="{{ v4 }}"></x-import></div><div style="position:absolute;left:85%;top:64.9%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--brand)"></div><div style="position:absolute;left:78%;top:70%"><x-import component-from-global-scope="GrowthOS.RegionTag" name="Asia Pacific" users="{{ v4 }}"></x-import></div></div></div><section class="go-panel" style="width:var(--side);flex:none;align-self:flex-start"><div class="go-section"><div class="go-two go-shead"><div><h2>Where users are</h2></div></div><x-import component-from-global-scope="GrowthOS.Select" label="Business" options="{{ v5 }}" value="lp" on-change="{{ v6 }}"></x-import><div style="margin-top:14px"><p class="ty-figure-lg">48</p><p class="ty-small" style="color:var(--ink-soft);">users of Late payments, in 5 regions</p></div></div><div class="go-section"><x-import component-from-global-scope="GrowthOS.RankList" items="{{ v7 }}"></x-import></div><div class="go-section"><p class="ty-small" style="color:var(--ink-soft);">From product analytics, updated 09:30. Example numbers.</p></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":29,"v2":7,"v3":9,"v4":1,"v5":[{"value":"all","label":"All businesses"},{"value":"lp","label":"Late payments"},{"value":"ic","label":"Invoice check"},{"value":"cr","label":"Clinic reminders"},{"value":"qm","label":"Quote maker"}],"v6":{"$nav":{"lp":"R8-World-One.dc.html","all":"R8-World.dc.html"}},"v7":[{"name":"Nordics","value":29,"text":"29","onOpen":{"$go":"R8-World-Region.dc.html"}},{"name":"Rest of Europe","value":9,"text":"9","onOpen":{"$go":"R8-World-Region.dc.html"}},{"name":"UK and Ireland","value":7,"text":"7","onOpen":{"$go":"R8-World-Region.dc.html"}},{"name":"North America","value":1,"text":"1","onOpen":{"$go":"R8-World-Region.dc.html"}},{"name":"Asia Pacific","value":1,"text":"1","onOpen":{"$go":"R8-World-Region.dc.html"}},{"name":"South America","value":1,"text":"1","onOpen":{"$go":"R8-World-Region.dc.html"}}],"v8":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v9":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v10":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

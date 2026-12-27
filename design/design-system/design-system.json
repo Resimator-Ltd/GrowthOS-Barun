@@ -1,0 +1,744 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-25T01:02:10Z"
+ },
+ "title": "Growth OS design system",
+ "namespace": "GrowthOS",
+ "libraries": [
+  {
+   "name": "react",
+   "version": "18"
+  },
+  {
+   "name": "react-dom",
+   "version": "18"
+  }
+ ],
+ "sections": {},
+ "groups": [
+  "Logo",
+  "Screens",
+  "People",
+  "Icons"
+ ],
+ "assetGroups": {
+  "Logo": {
+   "name": "Logo",
+   "tile": "l",
+   "order": [
+    "symbol-blue.svg",
+    "symbol-pistachio.svg",
+    "name-day.svg",
+    "name-night.svg",
+    "app-icon-blue-1024.png",
+    "app-icon-pistachio-1024.png",
+    "browser-icon-32.png"
+   ],
+   "files": {
+    "symbol-blue.svg": {
+     "name": "symbol-blue.svg",
+     "blob": "70b1d4a50784f3ade58925653558b21d",
+     "size": 8997,
+     "type": "image/svg+xml"
+    },
+    "symbol-pistachio.svg": {
+     "name": "symbol-pistachio.svg",
+     "blob": "9fa39c9e6d53035a1832551f96b2d733",
+     "size": 8997,
+     "type": "image/svg+xml"
+    },
+    "name-day.svg": {
+     "name": "name-day.svg",
+     "blob": "541e657c75aea1eb5c32cce87cae541a",
+     "size": 12753,
+     "type": "image/svg+xml"
+    },
+    "name-night.svg": {
+     "name": "name-night.svg",
+     "blob": "dfda9b0d549f3afdaa43d187fb9f0bcc",
+     "size": 12753,
+     "type": "image/svg+xml"
+    },
+    "app-icon-blue-1024.png": {
+     "name": "app-icon-blue-1024.png",
+     "blob": "100ce0440df600912bfdd9bb523eb918",
+     "size": 56954,
+     "type": "image/png"
+    },
+    "app-icon-pistachio-1024.png": {
+     "name": "app-icon-pistachio-1024.png",
+     "blob": "2ebcfe49fdaa13cf8c5b4e5051d725fe",
+     "size": 57109,
+     "type": "image/png"
+    },
+    "browser-icon-32.png": {
+     "name": "browser-icon-32.png",
+     "blob": "c0647e77c27853e14ca55ae62ed39c54",
+     "size": 6902,
+     "type": "image/png"
+    }
+   }
+  },
+  "Screens": {
+   "name": "Screens",
+   "tile": "l",
+   "order": [
+    "city-day.jpg",
+    "city-night.jpg",
+    "overview-day.jpg",
+    "call.jpg",
+    "private-home.jpg"
+   ],
+   "files": {
+    "city-day.jpg": {
+     "name": "city-day.jpg",
+     "blob": "97b98058bb9c8f70387a0db3a49f97a9",
+     "size": 266601,
+     "type": "image/jpeg"
+    },
+    "city-night.jpg": {
+     "name": "city-night.jpg",
+     "blob": "ebecc06abf1d3a70ab29f48bff2e0364",
+     "size": 264523,
+     "type": "image/jpeg"
+    },
+    "overview-day.jpg": {
+     "name": "overview-day.jpg",
+     "blob": "9e7809a442b064ccbb9a9c73c7920aac",
+     "size": 181391,
+     "type": "image/jpeg"
+    },
+    "call.jpg": {
+     "name": "call.jpg",
+     "blob": "14f84870201d2e5c45d31f949046b3c2",
+     "size": 108326,
+     "type": "image/jpeg"
+    },
+    "private-home.jpg": {
+     "name": "private-home.jpg",
+     "blob": "7874e7c8d7ef49340246a8ecfe11df65",
+     "size": 252320,
+     "type": "image/jpeg"
+    }
+   }
+  },
+  "People": {
+   "name": "People",
+   "tile": "s",
+   "order": [
+    "elias.webp",
+    "emma.webp",
+    "julian.webp",
+    "maya.webp",
+    "nora.webp",
+    "paolo.webp",
+    "rahul.webp",
+    "sami.webp",
+    "victoria.webp",
+    "walter.webp"
+   ],
+   "files": {
+    "elias.webp": {
+     "name": "elias.webp",
+     "blob": "0cbf59d4a21796c14159bbfd2c2d814c",
+     "size": 8918,
+     "type": "image/webp"
+    },
+    "maya.webp": {
+     "name": "maya.webp",
+     "blob": "8f037476c8f59db558e1366aec96e479",
+     "size": 5266,
+     "type": "image/webp"
+    },
+    "nora.webp": {
+     "name": "nora.webp",
+     "blob": "7fb996abee560df18fa7695e35cb9667",
+     "size": 4736,
+     "type": "image/webp"
+    },
+    "paolo.webp": {
+     "name": "paolo.webp",
+     "blob": "14deee7849c1b59d6fc0ea38dd7929a1",
+     "size": 6714,
+     "type": "image/webp"
+    },
+    "rahul.webp": {
+     "name": "rahul.webp",
+     "blob": "754443c2c30a2b74297c6264df30f3c7",
+     "size": 9102,
+     "type": "image/webp"
+    },
+    "victoria.webp": {
+     "name": "victoria.webp",
+     "blob": "50a51363cbebcfd8b8a676f6655dd4a0",
+     "size": 9150,
+     "type": "image/webp"
+    },
+    "julian.webp": {
+     "name": "julian.webp",
+     "blob": "37cbb26693cab1809046fac9fa7db081",
+     "size": 5872,
+     "type": "image/webp"
+    },
+    "emma.webp": {
+     "name": "emma.webp",
+     "blob": "572705de1a492bcf4fa1f658d79e677b",
+     "size": 6206,
+     "type": "image/webp"
+    },
+    "walter.webp": {
+     "name": "walter.webp",
+     "blob": "77c84b5fde2149882084b4a72d89bfee",
+     "size": 6454,
+     "type": "image/webp"
+    },
+    "sami.webp": {
+     "name": "sami.webp",
+     "blob": "30fc4730606817a1faac3b032c8ecc42",
+     "size": 6938,
+     "type": "image/webp"
+    }
+   }
+  },
+  "Icons": {
+   "name": "Icons",
+   "tile": "xs",
+   "order": [
+    "arrow-down.svg",
+    "arrow-left.svg",
+    "arrow-right.svg",
+    "arrow-up.svg",
+    "article.svg",
+    "ask.svg",
+    "bell.svg",
+    "calendar-plus.svg",
+    "calendar.svg",
+    "check.svg",
+    "chevron-down.svg",
+    "chevron-left.svg",
+    "chevron-right.svg",
+    "city.svg",
+    "clock.svg",
+    "close.svg",
+    "copy.svg",
+    "day.svg",
+    "delete.svg",
+    "download.svg",
+    "edit.svg",
+    "end-call.svg",
+    "factory.svg",
+    "filter.svg",
+    "finance.svg",
+    "flag.svg",
+    "focus.svg",
+    "food.svg",
+    "headquarters.svg",
+    "health.svg",
+    "home-services.svg",
+    "ideas.svg",
+    "inbox.svg",
+    "info.svg",
+    "key.svg",
+    "lab.svg",
+    "link.svg",
+    "linkedin.svg",
+    "list.svg",
+    "lock.svg",
+    "long-video.svg",
+    "map.svg",
+    "memory.svg",
+    "minus.svg",
+    "money.svg",
+    "more.svg",
+    "night.svg",
+    "note.svg",
+    "offline.svg",
+    "overview.svg",
+    "people.svg",
+    "person.svg",
+    "plug.svg",
+    "plus.svg",
+    "private.svg",
+    "production.svg",
+    "refresh.svg",
+    "save.svg",
+    "search.svg",
+    "send.svg",
+    "settings.svg",
+    "short-video.svg",
+    "slides.svg",
+    "trading.svg",
+    "undo.svg",
+    "video-off.svg",
+    "video.svg",
+    "voice-off.svg",
+    "voice-on.svg",
+    "warning.svg",
+    "watch.svg",
+    "world.svg",
+    "x-post.svg",
+    "youtube.svg"
+   ],
+   "files": {
+    "arrow-down.svg": {
+     "name": "arrow-down.svg",
+     "blob": "18d2d925cfaeeb584aa919b89507a821",
+     "size": 410,
+     "type": "image/svg+xml"
+    },
+    "arrow-left.svg": {
+     "name": "arrow-left.svg",
+     "blob": "40cc65d1b1319228f3ba2d2de79689eb",
+     "size": 409,
+     "type": "image/svg+xml"
+    },
+    "arrow-right.svg": {
+     "name": "arrow-right.svg",
+     "blob": "fe2d408f7b278dbc59dc443d4a853b1e",
+     "size": 411,
+     "type": "image/svg+xml"
+    },
+    "arrow-up.svg": {
+     "name": "arrow-up.svg",
+     "blob": "39070aecbd8eceab0903705f1cd9854d",
+     "size": 410,
+     "type": "image/svg+xml"
+    },
+    "ask.svg": {
+     "name": "ask.svg",
+     "blob": "caba10215f0293ee615c4f4c83bad274",
+     "size": 516,
+     "type": "image/svg+xml"
+    },
+    "bell.svg": {
+     "name": "bell.svg",
+     "blob": "ccf2602dc8a13316649166d2c73de5f0",
+     "size": 463,
+     "type": "image/svg+xml"
+    },
+    "calendar-plus.svg": {
+     "name": "calendar-plus.svg",
+     "blob": "b283aaa1ec47ba3785e228683db80c73",
+     "size": 550,
+     "type": "image/svg+xml"
+    },
+    "calendar.svg": {
+     "name": "calendar.svg",
+     "blob": "1bc9e54a7e6f15dabf2c303df03f6a6f",
+     "size": 550,
+     "type": "image/svg+xml"
+    },
+    "check.svg": {
+     "name": "check.svg",
+     "blob": "482ec69bd1d21258182a1acc73f7e62a",
+     "size": 349,
+     "type": "image/svg+xml"
+    },
+    "chevron-down.svg": {
+     "name": "chevron-down.svg",
+     "blob": "46e8a91ddaf54378d3db2a9126259066",
+     "size": 353,
+     "type": "image/svg+xml"
+    },
+    "chevron-left.svg": {
+     "name": "chevron-left.svg",
+     "blob": "99d10c2cd07da71b48ff488a947635f6",
+     "size": 354,
+     "type": "image/svg+xml"
+    },
+    "chevron-right.svg": {
+     "name": "chevron-right.svg",
+     "blob": "fbac90db2a90429a1f8b7da5eecb03d1",
+     "size": 354,
+     "type": "image/svg+xml"
+    },
+    "city.svg": {
+     "name": "city.svg",
+     "blob": "d3d872045f2bba5b9ad99d92805d9696",
+     "size": 693,
+     "type": "image/svg+xml"
+    },
+    "clock.svg": {
+     "name": "clock.svg",
+     "blob": "af389c95c173d2d17db9ec67b528c108",
+     "size": 401,
+     "type": "image/svg+xml"
+    },
+    "close.svg": {
+     "name": "close.svg",
+     "blob": "14d7e3071ce95c1486e0559792770da6",
+     "size": 372,
+     "type": "image/svg+xml"
+    },
+    "copy.svg": {
+     "name": "copy.svg",
+     "blob": "8d0f6b4358786e7850690afcc9f2d6e3",
+     "size": 606,
+     "type": "image/svg+xml"
+    },
+    "day.svg": {
+     "name": "day.svg",
+     "blob": "71addad7a2cacad488cf2251e1b274ad",
+     "size": 476,
+     "type": "image/svg+xml"
+    },
+    "delete.svg": {
+     "name": "delete.svg",
+     "blob": "7e1df90b6f18c3afc0f2806a5b5af69d",
+     "size": 532,
+     "type": "image/svg+xml"
+    },
+    "download.svg": {
+     "name": "download.svg",
+     "blob": "8a7a8574e280c4270bd609644b4e3b83",
+     "size": 444,
+     "type": "image/svg+xml"
+    },
+    "edit.svg": {
+     "name": "edit.svg",
+     "blob": "c07002545eef78cfe3b597149e33c45d",
+     "size": 423,
+     "type": "image/svg+xml"
+    },
+    "end-call.svg": {
+     "name": "end-call.svg",
+     "blob": "c4689e04f817e35de90c218d58460f16",
+     "size": 586,
+     "type": "image/svg+xml"
+    },
+    "factory.svg": {
+     "name": "factory.svg",
+     "blob": "c30658b90fde88a8d25da0afa6c82de7",
+     "size": 564,
+     "type": "image/svg+xml"
+    },
+    "filter.svg": {
+     "name": "filter.svg",
+     "blob": "59598b9c802b88b69d0f22fb639aaed3",
+     "size": 436,
+     "type": "image/svg+xml"
+    },
+    "finance.svg": {
+     "name": "finance.svg",
+     "blob": "14dafac917201b326ad5cd40b7dc5d9e",
+     "size": 571,
+     "type": "image/svg+xml"
+    },
+    "flag.svg": {
+     "name": "flag.svg",
+     "blob": "56876264ae04cdd7bf2e22ce5c6c8dab",
+     "size": 428,
+     "type": "image/svg+xml"
+    },
+    "focus.svg": {
+     "name": "focus.svg",
+     "blob": "dd46ca7a74f288860a6bf2f497bea599",
+     "size": 483,
+     "type": "image/svg+xml"
+    },
+    "food.svg": {
+     "name": "food.svg",
+     "blob": "7f4d0d60d2d3eeffc3227c1f7d7d6764",
+     "size": 435,
+     "type": "image/svg+xml"
+    },
+    "headquarters.svg": {
+     "name": "headquarters.svg",
+     "blob": "574396e6af81aa4fcc90d2d95b52eb7b",
+     "size": 559,
+     "type": "image/svg+xml"
+    },
+    "health.svg": {
+     "name": "health.svg",
+     "blob": "adba118e2c690aeabbcf37f2c8c63583",
+     "size": 474,
+     "type": "image/svg+xml"
+    },
+    "home-services.svg": {
+     "name": "home-services.svg",
+     "blob": "3c698f15fff5c763b976711691be8412",
+     "size": 709,
+     "type": "image/svg+xml"
+    },
+    "ideas.svg": {
+     "name": "ideas.svg",
+     "blob": "7893d1f37929a6f858397c3666852e3f",
+     "size": 513,
+     "type": "image/svg+xml"
+    },
+    "inbox.svg": {
+     "name": "inbox.svg",
+     "blob": "2f97631080a810b20ba7fb50617902e1",
+     "size": 454,
+     "type": "image/svg+xml"
+    },
+    "info.svg": {
+     "name": "info.svg",
+     "blob": "6b8ded7f2aa9f991541644a542a1f594",
+     "size": 438,
+     "type": "image/svg+xml"
+    },
+    "key.svg": {
+     "name": "key.svg",
+     "blob": "bfa77b0bfb102012156b8ae2628a94ca",
+     "size": 702,
+     "type": "image/svg+xml"
+    },
+    "lab.svg": {
+     "name": "lab.svg",
+     "blob": "23e9dfa9f509a5597100ca3a41a28b16",
+     "size": 453,
+     "type": "image/svg+xml"
+    },
+    "link.svg": {
+     "name": "link.svg",
+     "blob": "0f821b2da5930e74247e3e1478b54163",
+     "size": 515,
+     "type": "image/svg+xml"
+    },
+    "list.svg": {
+     "name": "list.svg",
+     "blob": "0241e50aee197cb023028c460ce98bbf",
+     "size": 498,
+     "type": "image/svg+xml"
+    },
+    "lock.svg": {
+     "name": "lock.svg",
+     "blob": "8e9b4a7c95913710ade4c53fc36cad7b",
+     "size": 510,
+     "type": "image/svg+xml"
+    },
+    "map.svg": {
+     "name": "map.svg",
+     "blob": "5872257421720366dde2d96397629dca",
+     "size": 590,
+     "type": "image/svg+xml"
+    },
+    "memory.svg": {
+     "name": "memory.svg",
+     "blob": "b99cc91751c7cd269167f8c42047e2b4",
+     "size": 672,
+     "type": "image/svg+xml"
+    },
+    "minus.svg": {
+     "name": "minus.svg",
+     "blob": "4a72d06b7fc63d69b9934b2a34643116",
+     "size": 343,
+     "type": "image/svg+xml"
+    },
+    "money.svg": {
+     "name": "money.svg",
+     "blob": "66699f49672a53065e335cacd9bc1431",
+     "size": 742,
+     "type": "image/svg+xml"
+    },
+    "more.svg": {
+     "name": "more.svg",
+     "blob": "eed6dd9ffa1201375a6f36211ce6b8e9",
+     "size": 478,
+     "type": "image/svg+xml"
+    },
+    "night.svg": {
+     "name": "night.svg",
+     "blob": "c3e9463b90740c5a6d5febed05b65860",
+     "size": 416,
+     "type": "image/svg+xml"
+    },
+    "note.svg": {
+     "name": "note.svg",
+     "blob": "a98a5349fa695ab2585a99c9068fa7c2",
+     "size": 447,
+     "type": "image/svg+xml"
+    },
+    "offline.svg": {
+     "name": "offline.svg",
+     "blob": "eaeed17194aa49526eddc7971ae54e67",
+     "size": 626,
+     "type": "image/svg+xml"
+    },
+    "overview.svg": {
+     "name": "overview.svg",
+     "blob": "adf324e2be6cbfe62aa18283ca8da2bd",
+     "size": 707,
+     "type": "image/svg+xml"
+    },
+    "people.svg": {
+     "name": "people.svg",
+     "blob": "4e5f886ef9596b6ebf43d2dee727276a",
+     "size": 523,
+     "type": "image/svg+xml"
+    },
+    "person.svg": {
+     "name": "person.svg",
+     "blob": "a6d1ab6b1db001570371c263190c7078",
+     "size": 427,
+     "type": "image/svg+xml"
+    },
+    "plug.svg": {
+     "name": "plug.svg",
+     "blob": "69fcda77ae40c7c0bc2f687162ae110a",
+     "size": 513,
+     "type": "image/svg+xml"
+    },
+    "plus.svg": {
+     "name": "plus.svg",
+     "blob": "e8a1f22990a392163f27a73c6c332d7f",
+     "size": 373,
+     "type": "image/svg+xml"
+    },
+    "production.svg": {
+     "name": "production.svg",
+     "blob": "59e6a012da4cf4fe7ab0446d5b0de99f",
+     "size": 451,
+     "type": "image/svg+xml"
+    },
+    "refresh.svg": {
+     "name": "refresh.svg",
+     "blob": "3e16fa5307e84921f37f583986d9c563",
+     "size": 433,
+     "type": "image/svg+xml"
+    },
+    "save.svg": {
+     "name": "save.svg",
+     "blob": "454a2ac0546b0ca6ba766afcede3c950",
+     "size": 390,
+     "type": "image/svg+xml"
+    },
+    "search.svg": {
+     "name": "search.svg",
+     "blob": "65a46aabd1940d8a1062a0d049fef2db",
+     "size": 403,
+     "type": "image/svg+xml"
+    },
+    "send.svg": {
+     "name": "send.svg",
+     "blob": "1e049e18350ec9a8676fa0d096408844",
+     "size": 441,
+     "type": "image/svg+xml"
+    },
+    "settings.svg": {
+     "name": "settings.svg",
+     "blob": "1a3b6b3ac7de686057a3132181247dbd",
+     "size": 913,
+     "type": "image/svg+xml"
+    },
+    "trading.svg": {
+     "name": "trading.svg",
+     "blob": "df5c78c483b2846b7776f112811d6197",
+     "size": 795,
+     "type": "image/svg+xml"
+    },
+    "undo.svg": {
+     "name": "undo.svg",
+     "blob": "5cbc782c2d8a07e2d595dddb4bcdb63d",
+     "size": 403,
+     "type": "image/svg+xml"
+    },
+    "video-off.svg": {
+     "name": "video-off.svg",
+     "blob": "302e8751e9ec2b549f95a98e4a5c969f",
+     "size": 542,
+     "type": "image/svg+xml"
+    },
+    "video.svg": {
+     "name": "video.svg",
+     "blob": "d55a83dae291c2bf2c006186f4fcddac",
+     "size": 515,
+     "type": "image/svg+xml"
+    },
+    "voice-off.svg": {
+     "name": "voice-off.svg",
+     "blob": "ca06ab0d0898e63e789ad47ffe8f4a73",
+     "size": 668,
+     "type": "image/svg+xml"
+    },
+    "voice-on.svg": {
+     "name": "voice-on.svg",
+     "blob": "4d62cf667d393815311a5c403b3ea47d",
+     "size": 522,
+     "type": "image/svg+xml"
+    },
+    "warning.svg": {
+     "name": "warning.svg",
+     "blob": "cdc7eaaf3a78df183e721c43651a65dc",
+     "size": 537,
+     "type": "image/svg+xml"
+    },
+    "watch.svg": {
+     "name": "watch.svg",
+     "blob": "faa8f5d802fbcc362e7b46cdef4eb2fe",
+     "size": 468,
+     "type": "image/svg+xml"
+    },
+    "world.svg": {
+     "name": "world.svg",
+     "blob": "ed8340ec4b05be4c297b48461116e0cd",
+     "size": 524,
+     "type": "image/svg+xml"
+    },
+    "private.svg": {
+     "name": "private.svg",
+     "blob": "6bd420d4dcfaac41c48a62cdd51c1dd2",
+     "size": 481,
+     "type": "image/svg+xml"
+    },
+    "linkedin.svg": {
+     "name": "linkedin.svg",
+     "blob": "ab005df96f3c2b5600a922292f514017",
+     "size": 554,
+     "type": "image/svg+xml"
+    },
+    "x-post.svg": {
+     "name": "x-post.svg",
+     "blob": "94f91d75cb2a71b77c4332a530724d4d",
+     "size": 439,
+     "type": "image/svg+xml"
+    },
+    "youtube.svg": {
+     "name": "youtube.svg",
+     "blob": "dfa5eba31b5e2d9f49bbcd70f719dfd2",
+     "size": 457,
+     "type": "image/svg+xml"
+    },
+    "article.svg": {
+     "name": "article.svg",
+     "blob": "1c5dabaecb5c28c3895ddd90476e2721",
+     "size": 501,
+     "type": "image/svg+xml"
+    },
+    "long-video.svg": {
+     "name": "long-video.svg",
+     "blob": "55a412bbdf39c3a687bcf1688d1a63cb",
+     "size": 452,
+     "type": "image/svg+xml"
+    },
+    "short-video.svg": {
+     "name": "short-video.svg",
+     "blob": "71339e825885a2c33df887971d1861b4",
+     "size": 476,
+     "type": "image/svg+xml"
+    },
+    "slides.svg": {
+     "name": "slides.svg",
+     "blob": "7257eb02bcdf067ef917999422a8332d",
+     "size": 514,
+     "type": "image/svg+xml"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-26T17:52:00Z",
+  "via": "Claude",
+  "note": "New logo, the galaxy, in place of the first point"
+ }
+}

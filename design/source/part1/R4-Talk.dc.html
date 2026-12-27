@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Idea to business · Validation · Read a talk</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v16 }}" foot="{{ v17 }}" current="map" tight="{{ true }}" on-go="{{ v18 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Order watch" note="In production, validating. Building goes on at the same time." actions="{{ v1 }}" back="Production" on-back="{{ v2 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>The check</h2></div></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;"><div><div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><p class="ty-ui-strong">Talks held</p><p class="ty-ui-strong">6 of 15</p></div><x-import component-from-global-scope="GrowthOS.Meter" value="{{ v3 }}" max="{{ v4 }}" label="Talks held: 6 of 15"></x-import></div><div><div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><p class="ty-ui-strong">Strangers who paid</p><p class="ty-ui-strong">1 of 3</p></div><x-import component-from-global-scope="GrowthOS.Meter" value="{{ v5 }}" max="{{ v6 }}" label="Strangers who paid: 1 of 3"></x-import></div><div><div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><p class="ty-ui-strong">Day</p><p class="ty-ui-strong">9 of 28</p></div><x-import component-from-global-scope="GrowthOS.Meter" value="{{ v7 }}" max="{{ v8 }}" label="Day: 9 of 28"></x-import></div></div><div style="display:flex;gap:16px;align-items:center;margin-top:14px"><x-import component-from-global-scope="GrowthOS.Health" state="Good">on plan</x-import><p class="ty-small" style="color:var(--ink-soft);">Validation informs. It never blocks building.</p></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>What buyers said</h2><p>Every talk has notes as proof.</p></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" title="&quot;I would pay today if it read my supplier emails.&quot;" note="Bakery owner, 12 staff. Talk on 23 December, 22 minutes." on-click="{{ v9 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="&quot;We already have a tool, but nobody looks at it.&quot;" note="Wholesaler, 30 staff. Talk on 22 December." on-click="{{ v9 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="&quot;Only if it works on my phone.&quot;" note="Café owner. Talk on 21 December. Paid a €20 deposit." on-click="{{ v9 }}"></x-import></div></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Stage</h2></div></div><x-import component-from-global-scope="GrowthOS.StageBar" stage="{{ v10 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Who</h2></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Rosa" role="Manager" face="/_blob/c7cb10b065c3334d76e72477f7e0f141" task="Booking next week&#x27;s talks" on-select="{{ v11 }}" on-call="{{ v12 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Leo" role="Outreach" task="Writing to 12 bakery owners" on-select="{{ v11 }}"></x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Cost so far</h2></div></div><x-import component-from-global-scope="GrowthOS.FigureStrip" columns="{{ v10 }}" items="{{ v13 }}"></x-import></div></div></div></section></div><div class="gx-layer" style="position:absolute;inset:0;z-index:20;display:flex;flex-direction:column"><x-import component-from-global-scope="GrowthOS.Dialog" open="{{ true }}" inline="{{ true }}" title="Talk with a bakery owner" actions="{{ v14 }}" on-close="{{ v15 }}"><p class="ty-small" style="color:var(--ink-soft);">23 December, 22 minutes. Leo (Outreach) called, Rosa (Manager) listened.</p><div style="margin-top:14px;color:var(--ink)"><dl class="ty-ui" style="display:grid;grid-template-columns:96px 1fr;gap:10px 16px;margin:0"><dt style="color:var(--ink-soft)">Uses today</dt><dd>Email and a paper list by the oven</dd><dt style="color:var(--ink-soft)">Loses</dt><dd>About one delivery a week arrives late or wrong</dd><dt style="color:var(--ink-soft)">Would pay</dt><dd>€60 a month, &quot;today&quot;</dd><dt style="color:var(--ink-soft)">Worry</dt><dd>Does not want another login</dd><dt style="color:var(--ink-soft)">Proof</dt><dd>Recording and notes, with her yes</dd></dl></div></x-import></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"$el":["Button",{"variant":"brand","href":"R4-Build.dc.html"},["Go on"]]},{"$el":["Button",{"variant":"quiet","href":"R3-Ask.dc.html"},["Change the idea"]]},{"$el":["Button",{"variant":"quiet","href":"R1-KeepDrop.dc.html"},["Stop it"]]}],"v2":{"$go":"R2-Map-List.dc.html"},"v3":6,"v4":15,"v5":1,"v6":3,"v7":9,"v8":28,"v9":{"$go":"R4-Talk.dc.html"},"v10":2,"v11":{"$go":"R2-Agent.dc.html"},"v12":{"$go":"R3-Call-Connecting.dc.html"},"v13":[{"label":"Spent","value":"€61"},{"label":"Of a month","value":"€190"}],"v14":[{"$el":["Button",{"variant":"brand","icon":"link"},["Open the notes"]]},{"$el":["Button",{"variant":"quiet","href":"R4-Validation.dc.html"},["Close"]]}],"v15":{"$go":"R4-Validation.dc.html"},"v16":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v17":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v18":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

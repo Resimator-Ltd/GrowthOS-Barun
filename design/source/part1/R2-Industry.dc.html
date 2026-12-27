@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Step in · One industry · Two businesses</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1147px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:absolute;inset:0;overflow:hidden" data-nofit="1"><img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.7);transform-origin:30% 42%" src="/_blob/c6a5ad6db0e1b1f72df204bfbe6f049b" alt=""></div><div style="position:absolute;inset:0;pointer-events:none"><div style="position:absolute;left:44%;top:30%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.BusinessTag" name="Late payments" health="Good" on-open="{{ v1 }}"></x-import></div><div style="position:absolute;left:58%;top:52%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.BusinessTag" name="Invoice check" health="Good" count="{{ v2 }}" on-open="{{ v1 }}"></x-import></div></div><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v14 }}" foot="{{ v15 }}" current="map" tight="{{ true }}" on-go="{{ v16 }}"></x-import></div><section class="go-panel" style="width:420px;flex:none;overflow:auto"><div class="go-section"><x-import component-from-global-scope="GrowthOS.BackLink" on-click="{{ v4 }}">Whole city</x-import><div style="display:flex;gap:10px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Icon" name="finance" size="{{ v5 }}"></x-import><h1 class="ty-title-lg">Finance tech</h1></div><p class="ty-small" style="color:var(--ink-soft);">2 businesses, both fully running</p></div><div class="go-section"><x-import component-from-global-scope="GrowthOS.FigureStrip" columns="{{ v6 }}" items="{{ v7 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Businesses</h2></div></div><div style="display:flex;flex-direction:column;gap:12px;"><x-import component-from-global-scope="GrowthOS.BusinessCard" name="Late payments" health="Good" line="Reminds customers who pay late" figure="€9,120" figure-note="a month, 48 customers" goal="{{ v8 }}" running="Fully running" teams="in 4 teams" agent="{{ v9 }}" on-open="{{ v1 }}"></x-import><x-import component-from-global-scope="GrowthOS.BusinessCard" name="Invoice check" health="Good" line="Finds mistakes in supplier invoices" figure="€4,060" figure-note="a month, 14 customers" goal="{{ v10 }}" running="Fully running" teams="in 4 teams, selling" agent="{{ v11 }}" count="{{ v2 }}" on-open="{{ v1 }}"></x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Together</h2></div></div><x-import component-from-global-scope="GrowthOS.RankList" items="{{ v3 }}"></x-import></div></section><div style="flex:1"></div><section class="go-panel" style="width:var(--side);flex:none;align-self:flex-start"><div class="go-section"><div class="go-two go-shead"><div><h2>In this industry</h2></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" title="Raise the ad budget from €450 to €600?" note="Invoice check" on-click="{{ v12 }}"></x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Happening now</h2></div></div><x-import component-from-global-scope="GrowthOS.Activity" items="{{ v13 }}"></x-import></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1147}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R2-Biz-Now.dc.html"},"v2":1,"v3":[{"name":"Late payments","value":6980,"note":"48 customers. Nobody has left since October."},{"name":"Invoice check","value":2130,"note":"14 customers. Two joined this week."}],"v4":{"$go":"R2-Map-City.dc.html"},"v5":26,"v6":3,"v7":[{"label":"Left over a month","value":"€9,110"},{"label":"Customers","value":"62"},{"label":"Agents","value":"10"}],"v8":{"text":"Paying customers","now":48,"target":60},"v9":{"name":"Oliver","face":"/_blob/adbfe0b448c5b5781f16091393b3a69b","doing":"reading the weekly numbers"},"v10":{"text":"Paying customers","now":14,"target":20},"v11":{"name":"Clara","face":"/_blob/cfd7bd312a9329fad6c17e520983e45a","doing":"testing a new headline"},"v12":{"$go":"R1-Question.dc.html"},"v13":[{"name":"Clara","role":"Ads manager","doing":"Testing a new headline, Invoice check","time":"10:14"},{"name":"Oliver","role":"Manager","doing":"Reading the weekly numbers, Late payments","time":"10:12"}],"v14":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v15":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v16":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

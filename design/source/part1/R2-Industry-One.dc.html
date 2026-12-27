@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Step in · One industry · One business only</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:absolute;inset:0;overflow:hidden" data-nofit="1"><img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.7);transform-origin:56% 30%" src="/_blob/c6a5ad6db0e1b1f72df204bfbe6f049b" alt=""></div><div style="position:absolute;inset:0;pointer-events:none"><div style="position:absolute;left:56%;top:40%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.BusinessTag" name="Clinic reminders" health="Good" on-open="{{ v1 }}"></x-import></div></div><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v10 }}" foot="{{ v11 }}" current="map" tight="{{ true }}" on-go="{{ v12 }}"></x-import></div><section class="go-panel" style="width:420px;flex:none;overflow:auto"><div class="go-section"><x-import component-from-global-scope="GrowthOS.BackLink" on-click="{{ v3 }}">Whole city</x-import><div style="display:flex;gap:10px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Icon" name="health" size="{{ v4 }}"></x-import><h1 class="ty-title-lg">Health tech</h1></div><p class="ty-small" style="color:var(--ink-soft);">1 business, fully running</p></div><div class="go-section"><x-import component-from-global-scope="GrowthOS.FigureStrip" columns="{{ v5 }}" items="{{ v6 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Businesses</h2></div></div><div style="display:flex;flex-direction:column;gap:12px;"><x-import component-from-global-scope="GrowthOS.BusinessCard" name="Clinic reminders" health="Good" line="Text reminders for small clinics" figure="€3,080" figure-note="a month, 22 customers" goal="{{ v7 }}" running="Fully running" teams="in 4 teams" agent="{{ v8 }}" on-open="{{ v1 }}"></x-import></div></div><div class="go-section"><x-import component-from-global-scope="GrowthOS.Banner" title="One business so far" tone="info" action="See them" on-action="{{ v2 }}">Karin (Judge) has two more health ideas scored above 60. You said you would rather avoid health, so they wait.</x-import></div></section><div style="flex:1"></div><section class="go-panel" style="width:var(--side);flex:none;align-self:flex-start"><div class="go-section"><div class="go-two go-shead"><div><h2>In this industry</h2></div></div><p class="ty-small" style="color:var(--ink-soft);">Nothing waits for you here.</p></div><div class="go-section"><div class="go-two go-shead"><div><h2>Happening now</h2></div></div><x-import component-from-global-scope="GrowthOS.Activity" items="{{ v9 }}"></x-import></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R2-Biz-Now.dc.html"},"v2":{"$go":"R4-Ideas.dc.html"},"v3":{"$go":"R2-Map-City.dc.html"},"v4":26,"v5":3,"v6":[{"label":"Left over a month","value":"€1,990"},{"label":"Customers","value":"22"},{"label":"Agents","value":"4"}],"v7":{"text":"Paying customers","now":22,"target":30},"v8":{"name":"Nadia","doing":"checking the reminders"},"v9":[{"name":"Nadia","role":"Manager","doing":"Checking the reminders, Clinic reminders","time":"10:13"}],"v10":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v11":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v12":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

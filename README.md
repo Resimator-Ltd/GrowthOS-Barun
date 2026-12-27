@@ -1,2 +1,59 @@
-# GrowthOS-Barun
-Barun's growth OS built with rust
+# Growth OS
+
+Growth OS is a web app where one owner runs many small software businesses with a team of AI
+agents. The agents do the work. The owner sees what every agent is doing, answers the few
+questions that need a human, and can step in anywhere.
+
+Two promises shape everything in it:
+
+- **Nothing that matters happens without the owner's yes.** An agent can propose to spend,
+  send, publish or trade. It cannot do it alone.
+- **Nothing is called done without proof.** A finished task shows a link, a number or a picture.
+
+![The design of one question: an agent asks to raise an ad budget, with the reason, the cost and what happens with no answer](design/screenshots/part1/R1-Question.jpg)
+
+*A design, not a working screen. The names and numbers are invented.*
+
+## Where it stands
+
+**The design is finished. The app is not built yet.** The first release is phases 0 to 4.
+
+| Phase | What it gives | Status |
+| --- | --- | --- |
+| 0 Foundation | Sign-in, the menu, the database and automatic checks | Plan approved, next to build |
+| 1 The owner's yes | Questions, the inbox, undo and the emergency stop | Planned |
+| 2 Agents and work | Real agents that do tasks and show proof | On the roadmap |
+| 3 Access | Safe storage for keys, limits and costs | On the roadmap |
+| 4 Growth for one business | The first real message to a real person, after a yes | On the roadmap |
+
+Later phases and their order are in the [roadmap](plans/roadmap.md).
+
+## Find your way
+
+| To see | Go to |
+| --- | --- |
+| What is decided and what comes next | [docs/handover.md](docs/handover.md) |
+| The owner's answers to every question so far | [docs/decisions-to-confirm.md](docs/decisions-to-confirm.md) |
+| What the product must always do | [docs/product/rules.md](docs/product/rules.md) |
+| How the system is put together | [docs/architecture/overview.md](docs/architecture/overview.md) |
+| Security, testing and CI | [docs/quality/](docs/quality/) |
+| The plan being built now | [plans/pending/phase-0-foundation.md](plans/pending/phase-0-foundation.md) |
+| Every screen, with its words and states | [design/README.md](design/README.md) |
+| How Claude Code works in this repository | [CLAUDE.md](CLAUDE.md) |
+
+## Built with
+
+A Rust backend (axum, tokio, sqlx), Postgres, and React 18 with TypeScript. Tests are written
+first. The reason for each choice is in [decisions.md](docs/architecture/decisions.md).
+
+There is nothing to run yet. The commands to start the app will be added here with step 0.1.
+
+## This repository is public
+
+Never commit a secret, real customer data or real money figures. The rules are in
+[security.md](docs/quality/security.md) and [ci-cd.md](docs/quality/ci-cd.md).
+
+## Licence
+
+There is no licence file, so all rights stay with the owner. Parts made by others keep their
+own licences, listed in [design/THIRD-PARTY.md](design/THIRD-PARTY.md).

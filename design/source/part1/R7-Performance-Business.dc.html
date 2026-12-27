@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Agents · Performance · By business</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1456px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v16 }}" foot="{{ v17 }}" current="settings" on-go="{{ v18 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Agent performance" note="How well each agent does its job, on one scale from 0 to 100. 46 agents, December so far." back="Company chart" on-back="{{ v1 }}"></x-import><div class="go-section"><x-import component-from-global-scope="GrowthOS.FigureStrip" items="{{ v4 }}" columns="{{ v5 }}"></x-import><div style="margin-top:10px;display:flex;gap:4px;flex-wrap:wrap;align-items:baseline"><p class="ty-small" style="color:var(--ink-soft);">Two agents are too new for an index: </p><a class="go-link" href="R7-Performance-Agent-New.dc.html">Aino (Support)</a><p class="ty-small" style="color:var(--ink-soft);"> and one developer on trial.</p></div></div><div class="go-section"><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;"><x-import component-from-global-scope="GrowthOS.Tabs" label="Order" items="{{ v2 }}" value="biz" on-change="{{ v3 }}"></x-import><div style="width:260px;margin-left:auto"><x-import component-from-global-scope="GrowthOS.Select" label="Business" options="{{ v14 }}" value="a" on-change="{{ v15 }}"></x-import></div></div></div><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Invoice check</h2><p>Finance tech, fully running. 5 agents.</p></div><div style="display:flex;gap:10px;align-items:center;"><p class="ty-title-sm">87</p><x-import component-from-global-scope="GrowthOS.Health" state="Good"></x-import></div></div><x-import component-from-global-scope="GrowthOS.RankList" items="{{ v6 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Table notes</h2><p>Restaurant &amp; hospitality tech, launches Tuesday. 4 agents.</p></div><div style="display:flex;gap:10px;align-items:center;"><p class="ty-title-sm">62</p><x-import component-from-global-scope="GrowthOS.Health" state="Watch"></x-import></div></div><x-import component-from-global-scope="GrowthOS.RankList" items="{{ v7 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Order watch</h2><p>In production, validating. 2 agents.</p></div><div style="display:flex;gap:10px;align-items:center;"><p class="ty-title-sm">62</p><x-import component-from-global-scope="GrowthOS.Health" state="Watch"></x-import></div></div><x-import component-from-global-scope="GrowthOS.RankList" items="{{ v8 }}"></x-import></div><div class="go-section"><p class="ty-small" style="color:var(--ink-soft);">Showing 3 of 11 businesses, lowest average last. Shared teams follow the businesses.</p></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>How the index is made</h2></div></div><x-import component-from-global-scope="GrowthOS.RankList" items="{{ v9 }}"></x-import><p class="ty-small" style="color:var(--ink-soft);margin-top:10px">Under 20 finished tasks an agent has no index yet. Otto (Checker) checks the numbers behind it every week.</p></div><div class="go-section"><div class="go-two go-shead"><div><h2>What would help, by kind</h2><p>Suggested by Victoria (Chief) and the R&amp;D lab. Nothing changes without your yes.</p></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" icon="list" title="A better model" note="3 agents" on-click="{{ v10 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" icon="plug" title="A new service or source" note="3 agents" on-click="{{ v11 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" icon="lab" title="A method or a checker" note="2 agents" on-click="{{ v12 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" icon="edit" title="A clearer job" note="1 agent" on-click="{{ v13 }}"></x-import></div></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1456}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R7-Chart.dc.html"},"v2":[{"value":"low","label":"Lowest first"},{"value":"biz","label":"By business"},{"value":"high","label":"Highest first"}],"v3":{"$nav":{"low":"R7-Performance.dc.html","biz":"R7-Performance-Business.dc.html","high":"R7-Performance-Highest.dc.html"}},"v4":[{"label":"Company index","value":"76","note":"3 higher than in November"},{"label":"Good","value":"31","note":"agents at 75 or more"},{"label":"Watch","value":"9","note":"60 to 74"},{"label":"Act","value":"4","note":"under 60"}],"v5":4,"v6":[{"name":"Sofia (Support)","value":94,"text":"94","note":null,"onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Erik (Developer)","value":88,"text":"88","note":null,"onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Maya (Manager)","value":86,"text":"86","note":null,"onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Martin (Outreach)","value":84,"text":"84","note":"Wants a booking page","onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Clara (Ads manager)","value":81,"text":"81","note":null,"onOpen":{"$go":"R7-Performance-Agent.dc.html"}}],"v7":[{"name":"Mei (Tester)","value":73,"text":"73","note":null,"onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Lena (Developer)","value":66,"text":"66","note":"A fix was opened again twice","onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Paolo (Manager)","value":61,"text":"61","note":"Wrong figures in reports","onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Tomas (Marketing)","value":48,"text":"48","note":"Posts sent back for tone","onOpen":{"$go":"R7-Performance-Agent.dc.html"}}],"v8":[{"name":"Rosa (Manager)","value":71,"text":"71","note":null,"onOpen":{"$go":"R7-Performance-Agent.dc.html"}},{"name":"Leo (Outreach)","value":52,"text":"52","note":"Nobody picks up","onOpen":{"$go":"R7-Performance-Agent.dc.html"}}],"v9":[{"name":"Work accepted the first time","value":40,"text":"up to 40"},{"name":"Done on time","value":25,"text":"up to 25"},{"name":"Goal reached","value":20,"text":"up to 20"},{"name":"Cost against the same job","value":15,"text":"up to 15"}],"v10":{"$go":"R7-Models.dc.html"},"v11":{"$go":"R7-Access-Many.dc.html"},"v12":{"$go":"R4-Lab.dc.html"},"v13":{"$go":"R7-Performance-Agent.dc.html"},"v14":[{"value":"a","label":"All businesses and shared teams"},{"value":"t","label":"Table notes"}],"v15":{"$nav":{"a":"R7-Performance.dc.html","t":"R7-Performance-OneBusiness.dc.html"}},"v16":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v17":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v18":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

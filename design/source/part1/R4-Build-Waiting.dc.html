@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Idea to business · Design and build · Waiting for the owner</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1196px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v12 }}" foot="{{ v13 }}" current="map" tight="{{ true }}" on-go="{{ v14 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Job photos" note="In production, building. Before and after photos for builders." actions="{{ v1 }}" back="Production" on-back="{{ v2 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><x-import component-from-global-scope="GrowthOS.Question" question="Are these 12 screens right to build?" why="Alice (Designer) finished them yesterday. Building the last four waits for your yes. The first eight are already being built." name="Greta" role="Manager" yes="Yes, build them" no="Ask for changes" wide="{{ true }}" on-yes="{{ v3 }}" on-no="{{ v4 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Brief</h2></div></div><x-import component-from-global-scope="GrowthOS.Accordion" items="{{ v5 }}" default-open="{{ v6 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Screens</h2><p>12 screens. Showing 4. Drop the real pictures on the slots.</p></div><x-import component-from-global-scope="GrowthOS.Button" variant="plain" icon="link" size="sm">All 12</x-import></div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:620px"><div><div style="width:100%;aspect-ratio:9/16;background:var(--tray);border-radius:var(--radius-md);display:grid;place-items:center;font-size:14px;color:var(--ink-soft);text-align:center;padding:8px;box-sizing:border-box" data-picture-slot="contain">Take the before photo</div><p class="ty-small" style="color:var(--ink-soft);margin-top:6px">Built</p></div><div><div style="width:100%;aspect-ratio:9/16;background:var(--tray);border-radius:var(--radius-md);display:grid;place-items:center;font-size:14px;color:var(--ink-soft);text-align:center;padding:8px;box-sizing:border-box" data-picture-slot="contain">Take the after photo</div><p class="ty-small" style="color:var(--ink-soft);margin-top:6px">Built</p></div><div><div style="width:100%;aspect-ratio:9/16;background:var(--tray);border-radius:var(--radius-md);display:grid;place-items:center;font-size:14px;color:var(--ink-soft);text-align:center;padding:8px;box-sizing:border-box" data-picture-slot="contain">Side by side</div><p class="ty-small" style="color:var(--ink-soft);margin-top:6px">Being built</p></div><div><div style="width:100%;aspect-ratio:9/16;background:var(--tray);border-radius:var(--radius-md);display:grid;place-items:center;font-size:14px;color:var(--ink-soft);text-align:center;padding:8px;box-sizing:border-box" data-picture-slot="contain">Send to the customer</div><p class="ty-small" style="color:var(--ink-soft);margin-top:6px">Waits for your yes</p></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Developers and QA</h2></div></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;"><x-import component-from-global-scope="GrowthOS.PlanList" items="{{ v7 }}"></x-import><x-import component-from-global-scope="GrowthOS.PlanList" items="{{ v8 }}"></x-import></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Stage</h2></div></div><x-import component-from-global-scope="GrowthOS.StageBar" stage="{{ v9 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Validation, at the same time</h2></div></div><x-import component-from-global-scope="GrowthOS.GoalBar" text="Talks with buyers" now="{{ v10 }}" target="{{ v11 }}"></x-import><div style="margin-top:8px"><a class="go-link" href="R4-Validation.dc.html">Open validation</a></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Try it</h2></div></div><p class="ty-ui">This morning&#x27;s version, on your phone or here.</p><p class="ty-small" style="color:var(--ink-soft);margin-top:6px">Opens in a new tab.</p></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1196}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"$el":["Button",{"variant":"brand","icon":"link"},["Try it"]]},{"$el":["Button",{"variant":"quiet","href":"R4-Build-Changes.dc.html"},["Ask for changes"]]}],"v2":{"$go":"R2-Map-List.dc.html"},"v3":{"$go":"R4-Build.dc.html"},"v4":{"$go":"R4-Build-Changes.dc.html"},"v5":[{"title":"Who it is for","body":"Small building firms, 2 to 15 people, who lose jobs because they cannot show their work."},{"title":"What it must do","body":"Take a before and an after photo, put them side by side, and send the pair to the customer."},{"title":"What it must not do","body":"No editing tools, no social feed."}],"v6":0,"v7":[{"text":"Photo upload on slow connections","who":"Samuel","state":"doing"},{"text":"Side by side screen","who":"Samuel","state":"next"},{"text":"Send by text message","who":"Samuel","state":"next"}],"v8":[{"text":"Test on five old phones","who":"Mei","state":"doing"},{"text":"Test with 200 photos","who":"Mei","state":"done"}],"v9":4,"v10":11,"v11":15,"v12":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v13":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v14":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>
