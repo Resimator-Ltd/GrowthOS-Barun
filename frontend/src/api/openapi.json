@@ -1,0 +1,88 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Growth OS",
+    "version": "1"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "summary": "Says that the api answers.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        }
+      },
+      "HealthStatus": {
+        "type": "string",
+        "enum": [
+          "ok"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret.",
+        "required": [
+          "type",
+          "title",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "What to do about it."
+          },
+          "title": {
+            "type": "string",
+            "description": "What happened."
+          },
+          "type": {
+            "$ref": "#/components/schemas/ProblemType"
+          }
+        }
+      },
+      "ProblemType": {
+        "type": "string",
+        "description": "What went wrong, in a word the app can act on.",
+        "enum": [
+          "not-signed-in",
+          "not-found",
+          "server-error"
+        ]
+      }
+    }
+  }
+}

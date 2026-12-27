@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173, strictPort: true },
+  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8080' } },
   // With `css`, tests see the real styles, so a missing stylesheet fails them.
   test: { css: true, environment: 'jsdom' },
 });

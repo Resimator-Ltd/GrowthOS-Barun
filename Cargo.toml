@@ -9,10 +9,16 @@ rust-version = "1.100"
 publish = false
 
 [workspace.dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+axum = { version = "0.8", default-features = false, features = [
+    "http1",
+    "json",
+    "tokio",
+] }
 growthos-api = { path = "crates/api" }
 growthos-domain = { path = "crates/domain" }
 growthos-store = { path = "crates/store" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sqlx = { version = "0.9", default-features = false, features = [
     "macros",
     "migrate",
@@ -22,8 +28,12 @@ sqlx = { version = "0.9", default-features = false, features = [
 ] }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tower-http = { version = "0.7", default-features = false, features = ["catch-panic"] }
 tracing = "0.1"
 trybuild = "1"
+utoipa = { version = "6", default-features = false, features = ["macros"] }
+utoipa-axum = "0.3"
 uuid = { version = "1", features = ["v7"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
 
