@@ -184,8 +184,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
 | 0.1 Skeleton | Done | [2](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/2) | `just check` exits 0. Five deliberate breaks each made it exit non-zero. |
-| 0.2 Database | Not started | | |
-| 0.3 API and contract | Not started | | |
+| 0.2 Database | Done | [6](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/6) | `just test-one store` exits 0. Fifteen guards removed one at a time, each caught by a test. |
+| 0.3 API and contract | Being built, 27 December | branch `step/0.3-api` | |
 | 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` and `just check` exit 0. The second runs the type check. The previews compared by pixel, day and night: see D6. |
 | 0.5 Sign-in | Not started | | |
 | 0.6 CI | Not started | | |

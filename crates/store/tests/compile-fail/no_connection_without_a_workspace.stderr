@@ -1,0 +1,5 @@
+error[E0616]: field `pool` of struct `Store` is private
+ --> tests/compile-fail/no_connection_without_a_workspace.rs:4:25
+  |
+4 |         .execute(&store.pool)
+  |                         ^^^^ private field

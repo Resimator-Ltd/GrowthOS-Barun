@@ -11,8 +11,20 @@ publish = false
 [workspace.dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 growthos-api = { path = "crates/api" }
+growthos-domain = { path = "crates/domain" }
+growthos-store = { path = "crates/store" }
+sqlx = { version = "0.9", default-features = false, features = [
+    "macros",
+    "migrate",
+    "postgres",
+    "runtime-tokio",
+    "uuid",
+] }
+thiserror = "2"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
+trybuild = "1"
+uuid = { version = "1", features = ["v7"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
 
 [workspace.lints.rust]

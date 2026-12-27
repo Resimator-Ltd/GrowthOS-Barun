@@ -31,13 +31,17 @@ lint:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cd frontend && pnpm lint
 
+# Start Postgres on this machine, if it is not running
+postgres:
+    scripts/postgres.sh
+
 # All tests
-test:
+test: postgres
     cargo test --workspace --locked
     cd frontend && pnpm test
 
 # The tests of one crate or one test file, or those whose name contains the text
-test-one name:
+test-one name: postgres
     scripts/test-one.sh "$1"
 
 # The whole stack on this machine

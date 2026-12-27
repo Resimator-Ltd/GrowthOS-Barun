@@ -93,6 +93,8 @@ one member, the owner.
 today and a great deal to add afterwards.
 **Cost:** A little noise in every query.
 
+**Enforced by:** Postgres, see D13.
+
 ## D8. The private side is a separate schema with its own database role
 
 **Status:** Accepted by the owner on 26 December 2026 (Q14).
@@ -150,3 +152,22 @@ end-to-end test.
 **Why:** Bugs in this kind of product sit between our code and something we do not control.
 Mocks only prove that our code agrees with our own assumptions.
 **Cost:** Tests need Postgres to run. CI and `just test` start it.
+
+## D13. Postgres keeps workspaces apart
+
+**Status:** Proposed on 27 December 2026 by the coordinator, in step 0.2. It follows from D7 and
+stands unless the owner objects.
+**Choice:** Every table in `app` has row-level security. All work starts with `Store::begin`, which
+takes a workspace, switches to a role that owns nothing, and tells Postgres which workspace the
+transaction is for. No other function of the store gives a connection.
+**Why:** D7 says every query takes the workspace. A person or an agent can forget that in one query
+out of hundreds. Then Postgres returns nothing from another workspace, in place of everything.
+**Cost:** Each piece of work is a transaction with a few small extra commands: two at the start, one
+before the commit, and one that clears the connection afterwards. A new table needs its
+guard, and a test that looks at every table fails without it. A foreign key must name the workspace
+too, because Postgres checks keys past the guard.
+**Not covered:** SQL that gets around it, with `reset role` or by ending the transaction by hand. The
+guard is against mistakes. Text from outside must still never become SQL. One thing does show across
+workspaces: an email address is unique in all of them, so adding one that exists elsewhere fails.
+**Needs from the server:** a login that may create roles, or the role `growthos_app` made beforehand
+and granted to it. The first migration refuses that role when it could pass the guard.

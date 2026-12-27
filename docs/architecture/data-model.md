@@ -15,6 +15,9 @@ Conventions for every table:
   screen shows the word, never the stored value.
 - Soft delete only where a rule gives an undo window. Then `deleted_at` and `undo_until`.
 - One module owns each table and is the only one that writes it.
+- Every table lives in the schema `app` and has the workspace guard of D13: row-level security, a
+  policy on `workspace_id`, and foreign keys that include `workspace_id`. The tables made in
+  `migrations/0001_identity.sql` show how.
 
 ## Phase 0: identity
 
