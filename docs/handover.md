@@ -119,6 +119,7 @@ Say these out loud before relying on them.
 ## Blockers
 
 - Nothing blocks step 0.1.
+- F9 needs the owner before step 1.1.
 - GitHub settings, needed before step 0.6. Only the owner can change them: protect `main` (a pull
   request is required, no approving review, see F6), and turn on secret scanning with push
   protection.
@@ -154,7 +155,8 @@ and is listed in `CLAUDE.md`, and every frame in the index has its screenshot an
 What it does not cover: whether the architecture is right. No secret scanner was installed in
 the session that made this package. A pattern search for common key formats found none, and
 a search for personal email addresses found only example ones. Run the real scan before the
-first push, because the repository is public.
+first push, because the repository is public. Done on 27 December 2026: gitleaks over every
+commit found nothing, after it was seen to report a planted fake key.
 
 ## Skills review
 

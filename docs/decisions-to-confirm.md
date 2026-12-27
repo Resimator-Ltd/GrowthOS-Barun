@@ -169,11 +169,27 @@ Recommendation: the page keeps its title and shows the design system's `EmptySta
 **F6. Does `main` need an approving review?** Needed before step 0.6.
 GitHub does not let the author of a pull request approve it. If pull requests are opened under
 the owner's account, one required review would block every merge.
-Recommendation: require a pull request and green checks, and no approving review. A
-separate agent reviews each one before the merge (F1).
-**Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.
+Recommendation: require a pull request and green checks, and no approving review. The owner
+still reads and merges each one.
+**Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026. Later the same day
+the owner handed the reading and merging to a coordinator (F1).
 
 **F7. `R1-Overview-FirstDay` shows two brand buttons.** Needed before step 1.10.
 R-35 allows one per view, and a rule beats a frame.
 Recommendation: "Look for ideas" stays the brand button and "Open the calendar" becomes quiet.
 **Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.
+
+**F8. Does working without the owner change what needs his yes?**
+F1 lets a coordinator merge. `CLAUDE.md` under "Boundaries" and `docs/quality/security.md` under
+"Ask first" list what always needs the owner, and the shorter list under "Work runs without the
+owner" leaves some of it out.
+**Answer: no.** All three lists apply, and the stricter one wins. New words wait for the owner
+before the merge, because he no longer reads each pull request.
+
+**F9. May "Always do this" cover money below a limit?** Needed before step 1.1.
+R-01 says money always waits. R-05 refuses a standing rule only for money "above the limit". The
+frame `R1-Question` offers one for moving up to €150 a month between ad channels. Step 1.1 refuses
+it for all money.
+Recommendation: allow it only for moving money inside a budget the owner has already approved, up
+to the amount shown. Anything that raises a budget or pays someone new always waits.
+**Answer: open.**

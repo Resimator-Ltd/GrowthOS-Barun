@@ -121,7 +121,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 ### Step 0.6: CI (Size: S)
 
 - Acceptance criteria:
-  - The jobs of `docs/quality/ci-cd.md` run on every push. Actions are pinned by commit.
+  - The jobs of `docs/quality/ci-cd.md` run on every push. Actions are pinned by commit. The check
+    for the test-only approval feature joins the `types` job in step 1.2, when the feature exists.
   - Each gate has been seen red once, on purpose, and the run is linked below.
 - Verification command: a green run on a pull request, and the list of red runs.
 - Files likely touched: `.github/workflows/*`, `deny.toml`.

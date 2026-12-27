@@ -26,7 +26,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
   - `decide(policy, action)` returns Run, Ask or Refuse for every action class and permission
     level. Money, publishing, a message to a real person, a live trade, signing up or paying,
     and accepting terms return Ask at every level (R-01, R-03).
-  - "Always do this" is refused for those classes (R-05).
+  - "Always do this" is refused for those classes (R-05). For money below a limit, follow F9.
   - A property test: no input makes those classes return Run.
 - Verification command: `just test-one gate_policy`
 - Files likely touched: `crates/domain/src/gate/*`.
