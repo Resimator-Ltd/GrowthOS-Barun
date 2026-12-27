@@ -9,12 +9,15 @@ the server they live under `/api/v1`.
 ## Rules for every endpoint
 
 - **JSON in and out.** Field names in `camelCase`, as in the handoff notes.
+- **A route has a guard.** The router takes only `Guarded::open` and `Guarded::owner`
+  (`crates/api/src/routing.rs`). After a change to a route or a type, run `just client`.
 - **The document is generated.** Request and response types are Rust structs. The OpenAPI
   document is generated from them, and the TypeScript client from the document. A hand-written
   type on either side of the wire is a review finding.
 - **Errors are one shape**, `application/problem+json`:
-  `{ "type", "title", "detail", "action" }`. `title` says what happened and `action` says
-  what to do, both in plain English ready for the screen (R-37). Never a stack trace, an
+  `{ "type", "title", "detail", "action" }`. `type` is a word the app can act on. `title` says what
+  happened and `action` says what to do, both in plain English ready for the screen (R-37).
+  `detail` comes with the first error that needs one. Never a stack trace, an
   internal id or a secret.
 - **Every figure from a tool carries `updatedAt`** (R-17). A response whose data is older than
   15 minutes says so with `"stale": true` at the top level.
