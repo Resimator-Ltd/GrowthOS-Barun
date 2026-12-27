@@ -6,7 +6,21 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# A fresh database for each test. For tests only.
+testing = ["dep:tokio"]
+
 [dependencies]
+growthos-domain.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, optional = true }
+uuid.workspace = true
+
+[dev-dependencies]
+growthos-store = { workspace = true, features = ["testing"] }
+tokio.workspace = true
+trybuild.workspace = true
 
 [lints]
 workspace = true

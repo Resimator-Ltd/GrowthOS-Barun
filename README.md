@@ -48,8 +48,8 @@ first. The reason for each choice is in [decisions.md](docs/architecture/decisio
 
 ## Run it
 
-You need [Rust](https://rustup.rs), Node 22.22.2 or newer, [pnpm](https://pnpm.io) 10 and
-[just](https://just.systems).
+You need [Rust](https://rustup.rs), Node 22.22.2 or newer, [pnpm](https://pnpm.io) 10,
+[just](https://just.systems) and Docker.
 
 ```bash
 just dev
@@ -64,7 +64,7 @@ just check
 ```
 
 This runs everything a pull request must pass: format, lint and all tests. `just` alone lists the
-other commands. `docker compose up` starts Postgres, which nothing uses until step 0.2.
+other commands. The tests start the Postgres they need with Docker.
 
 ## This repository is public
 

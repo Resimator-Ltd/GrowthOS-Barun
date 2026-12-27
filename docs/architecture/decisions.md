@@ -93,6 +93,8 @@ one member, the owner.
 today and a great deal to add afterwards.
 **Cost:** A little noise in every query.
 
+**Enforced by:** Postgres, see D13.
+
 ## D8. The private side is a separate schema with its own database role
 
 **Status:** Accepted by the owner on 26 December 2026 (Q14).
@@ -148,3 +150,18 @@ end-to-end test.
 **Why:** Bugs in this kind of product sit between our code and something we do not control.
 Mocks only prove that our code agrees with our own assumptions.
 **Cost:** Tests need Postgres to run. CI and `just test` start it.
+
+## D13. Postgres keeps workspaces apart
+
+**Status:** Proposed on 27 December 2026 by the coordinator, in step 0.2. It follows from D7 and
+stands unless the owner objects.
+**Choice:** Every table in `app` has row-level security. All work starts with `Store::begin`, which
+takes a workspace, switches to a role that owns nothing, and tells Postgres which workspace the
+transaction is for. No other function of the store gives a connection.
+**Why:** D7 says every query takes the workspace. A person or an agent can forget that in one query
+out of hundreds. Then Postgres returns nothing from another workspace, in place of everything.
+**Cost:** Each piece of work is a transaction with two small extra commands. A new table needs its
+guard, and a test that looks at every table fails without it. A foreign key must name the workspace
+too, because Postgres checks keys past the guard.
+**Not covered:** SQL written to get around it on purpose, with `reset role`. The guard is against
+mistakes. Text from outside must still never become SQL.
