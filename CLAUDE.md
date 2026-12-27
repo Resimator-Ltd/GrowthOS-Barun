@@ -68,18 +68,35 @@ Do not pick one silently.
 - **Look things up.** Crate and package APIs change. Read the current documentation for the
   version in the lockfile before using an API you have not used in this repository.
 
-## Every change reaches GitHub, and the owner merges
+## Work runs without the owner
 
-Asked for by the owner on 27 December 2026.
+Asked for by the owner on 27 December 2026. The main session is the coordinator. For each step
+it does all of this without asking:
 
-- Commit and push finished work to its branch and open a pull request, without asking first.
-  Nothing is left only on this machine.
-- The owner reviews the pull request. Nothing is merged without the owner's yes.
-- The pull request shows the work. For a screen: the built screen beside its frame, in day and
-  night, with the link to the design. For anything else: what changed, and the output and exit
-  code of the checks.
-- Commits carry the owner's name as author, with GitHub's no-reply address, never a private one.
-  No AI attribution line in a commit or a pull request.
+1. Build the step on its own branch, commit, push and open a pull request. Nothing is left only
+   on this machine.
+2. Give the pull request to a fresh reviewer agent that did not write it. The reviewer gets the
+   step's acceptance criteria and the diff, not the coordinator's opinion.
+3. Fix what the reviewer proves wrong, and answer what it does not.
+4. Merge by squash when the step's verification command and `just check` exit 0, CI is green
+   once it exists, and no important finding is open. Then start the next step.
+5. Report what was merged, with the evidence.
+
+The coordinator still stops for the owner when a step needs something only the owner can give or
+decide:
+
+- money, an account, terms, a real key, or a host
+- a screen, a state or words that the design does not have
+- a dependency, a service or a table outside the approved plan
+- a change to a product rule or to the owner gate's policy
+- the start of a new phase
+
+The pull request shows the work. For a screen: the built screen beside its frame, in day and
+night, with the link to the design. For anything else: what changed, and the output and exit code
+of the checks.
+
+Commits carry the owner's name as author, with GitHub's no-reply address, never a private one. No
+AI attribution line in a commit or a pull request.
 
 ## Keep the context small
 
