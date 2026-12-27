@@ -6,7 +6,7 @@ default:
     @just --list --unsorted
 
 # Everything a pull request needs: format, lint and all tests
-check: install check-format lint test
+check: install check-format check-design-system lint test
 
 # Install the frontend packages exactly as locked
 install:
@@ -16,6 +16,10 @@ install:
 check-format:
     cargo fmt --all --check
     cd frontend && pnpm format:check
+
+# Check that the design system in the app is the one in design/, unchanged
+check-design-system:
+    scripts/check-design-system.sh
 
 # Format both sides
 format:

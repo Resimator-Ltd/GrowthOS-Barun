@@ -81,8 +81,8 @@ Say these out loud before relying on them.
 
 - **Nothing in `docs/architecture/` has been built or run.** It is a proposal the owner
   accepted on paper.
-- **The design system bundle has not been loaded in a real app or a unit test.** Step 0.4
-  proves it or changes the plan. The bundle changed on 26 December (the logo), so the types
+- **The design system bundle had not been loaded in a real app or a unit test** when this was
+  written. It has since (see "Since this was written"). The bundle changed on 26 December (the logo), so the types
   in `components/index.d.ts` changed too: the logo's moves are now `open`, `expand` and
   `launch`.
 - **The integrations.** What each service can do was recorded on 25 and 26 December from
@@ -111,8 +111,7 @@ Say these out loud before relying on them.
   `growth-os` (Q5).
 - The phase 0 plan was checked and approved with changes: F1 to F7 in
   `docs/decisions-to-confirm.md`.
-- A throwaway test loaded the design system bundle with React 18 in a unit test, a production
-  build and a browser, by day only. Step 0.4 still has to prove it in the app.
+- Step 0.4 proved the design system bundle in the app, by day and by night (D6).
 - A coordinator builds, has each pull request reviewed by a separate agent, and merges it
   without the owner. The rules are in `CLAUDE.md`.
 
