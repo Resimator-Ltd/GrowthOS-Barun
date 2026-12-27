@@ -19,6 +19,19 @@ standards.
 3. `docs/product/design-brief.md`: the brief the design was made from.
 4. `docs/architecture/`: how the system is built. `decisions.md` records each choice and why.
 
+### The live designs
+
+`design/` is an export of these. They open only for the owner.
+
+| Design | What it holds | Version |
+| --- | --- | --- |
+| [Growth OS design system](https://claude.ai/artifact/HnRa1KanGsdZUtJdzak5J9) | Components, tokens, fonts, the logo | `1798307564-7fa1` |
+| [GrowthOS-platform](https://claude.ai/artifact/2iiwJmSD7G5CZUvNXFjmGg) | 496 frames, 59 journeys | `1798309838-d13e` |
+| [GrowthOS-platform, part 2](https://claude.ai/artifact/BgwATda1GuyE9BbYb5thMa) | 35 frames, trials and listings | `1798309666-fb0a` |
+
+Before a step that builds a screen, compare these versions with the live ones. If one has
+changed, stop and ask the owner which to follow.
+
 When two sources disagree, stop and write the conflict into `docs/decisions-to-confirm.md`.
 Do not pick one silently.
 
@@ -54,6 +67,17 @@ Do not pick one silently.
   the frames it implements.
 - **Look things up.** Crate and package APIs change. Read the current documentation for the
   version in the lockfile before using an API you have not used in this repository.
+
+## The owner sees it before it is committed
+
+Asked for by the owner on 27 December 2026. Before each commit, show what will be in it and
+wait for a yes. For a screen: the built screen beside its frame, in day and night, with the
+link to the design. For anything else: what changed, and the output and exit code of the checks.
+
+## Keep the context small
+
+Find the frame in `design/frames.csv` with a search, then open only that frame's journey,
+source and screenshot. Never read a whole canvas, `canvas.json` or all of `frames.csv`.
 
 ## Verify before you report
 

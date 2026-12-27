@@ -34,6 +34,4 @@ No licence file is included, so all rights stay with the owner.
 Rust backend (axum, tokio, sqlx), Postgres, React 18 with TypeScript. Test-first. See
 `docs/architecture/decisions.md` for each choice and its reason.
 
-This handover comes as two archives because of the size of the pictures. Both unpack into one
-`growth-os` folder: the second adds `design/`. The folder `.claude/` is hidden on a Mac: press
-Cmd, Shift and the full stop key in Finder to see it.
+Parts made by others keep their own licences: `design/THIRD-PARTY.md`.

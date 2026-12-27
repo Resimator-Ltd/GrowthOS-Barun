@@ -135,4 +135,47 @@ build provides the mechanisms. It cannot tell you what is allowed.
 
 ## Found during the build
 
-Nothing yet.
+Found on 27 December 2026, when the phase 0 plan was checked against the design and the current
+versions of its packages.
+
+**F1. One branch and one pull request per step, pushed by Claude Code?**
+**Answer: yes.** Confirmed by the owner on 27 December 2026. Each commit is shown to the owner
+first (`CLAUDE.md`).
+
+**F2. Can passkeys wait until Settings is built in phase 1?**
+No frame shows how a passkey is added. A passkey also belongs to one web address, and the host
+is not chosen (Q4).
+**Answer: yes.** "Use a passkey" stays hidden on the sign-in screen until then. The addition to
+Settings needs the owner's yes before it is built. Confirmed by the owner on 27 December 2026.
+
+**F3. What does the menu show in phase 0?**
+R-40 says the menu is fixed. The plan said to show only the routes that are built.
+**Answer: the whole menu.** Confirmed by the owner on 27 December 2026. It replaces the plan's
+earlier choice.
+
+**F4. The package changes?**
+TypeScript 5.9 instead of 7, because `openapi-typescript` and `typescript-eslint` do not support
+7 yet. Added: `jsdom`, `@testing-library/dom`, `@vitejs/plugin-react`, `typescript-eslint`,
+`openapi-fetch`, `utoipa-axum`, `@types/react` and `@types/react-dom` (version 18).
+**Answer: yes.** Confirmed by the owner on 27 December 2026.
+
+**F5. What does a menu item show when its screen is not built yet?** Needed before step 0.7.
+This follows from F3. No frame shows it, so these are new words.
+Recommendation: the page keeps its title and shows the design system's `EmptyState` with
+"Not built yet" and "This page comes in a later phase."
+**Answer: as recommended.** Put to the owner on 27 December 2026 as what happens unless he says
+otherwise. He approved the import without changing it.
+
+**F6. Does `main` need an approving review?** Needed before step 0.6.
+GitHub does not let the author of a pull request approve it. If pull requests are opened under
+the owner's account, one required review would block every merge.
+Recommendation: require a pull request and green checks, and no approving review. The owner
+still reads and merges each one.
+**Answer: as recommended.** Put to the owner on 27 December 2026 as what happens unless he says
+otherwise. He approved the import without changing it.
+
+**F7. `R1-Overview-FirstDay` shows two brand buttons.** Needed before step 1.10.
+R-35 allows one per view, and a rule beats a frame.
+Recommendation: "Look for ideas" stays the brand button and "Open the calendar" becomes quiet.
+**Answer: as recommended.** Put to the owner on 27 December 2026 as what happens unless he says
+otherwise. He approved the import without changing it.

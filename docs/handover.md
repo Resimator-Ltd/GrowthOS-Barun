@@ -103,6 +103,14 @@ Say these out loud before relying on them.
 - A few frames have a toast over table text. Listed in `design/README.md`.
 - The frame `R8-SignIn-Wrong` still shows the old error wording. The app follows Q10.
 
+## Since this was written
+
+27 December 2026: the repository exists as `Resimator-Ltd/GrowthOS-Barun`, public. It keeps
+that name instead of `growth-os` (Q5). The phase 0 plan was checked and approved with changes:
+F1 to F4 in `docs/decisions-to-confirm.md`. A throwaway test loaded the design system bundle
+with React 18 in a unit test, a production build and a browser, by day only. The "Blockers" and
+"Next action" below are from the day before.
+
 ## Blockers
 
 - A repository. Unblocked by: the owner creating the public repository `growth-os`, or

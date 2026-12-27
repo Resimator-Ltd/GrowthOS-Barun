@@ -1,8 +1,8 @@
 # Phase 0: Foundation
 
-Status: ready to start. The owner answered every question in
-`docs/decisions-to-confirm.md` on 26 December 2026. Two things are still to come from him:
-the repository (public, Q5) before step 0.6, and the host (Q4) before step 0.8.
+Status: approved by the owner on 27 December 2026, with the changes F1 to F4 in
+`docs/decisions-to-confirm.md`. F5 and F6 there settle what an unbuilt page shows
+and how `main` is protected. Still to come from him: the host (Q4) before step 0.8.
 
 Goal: a repository where every later step can be done test-first and checked by one command,
 and a staging address where the owner signs in and sees the empty shell.
@@ -24,16 +24,20 @@ Names to verify against the registry at the step that adds them. Anything not on
 needs the owner's yes.
 
 - Rust: `axum`, `tokio`, `tower`, `tower-http`, `sqlx` (Postgres), `serde`, `serde_json`,
-  `uuid`, `time`, `thiserror`, `tracing`, `tracing-subscriber`, `utoipa`, `webauthn-rs`,
+  `uuid`, `time`, `thiserror`, `tracing`, `tracing-subscriber`, `utoipa`, `utoipa-axum`,
   `sha2`, `rand`, `trybuild` (tests), one mail client crate chosen in step 0.5.
-- JavaScript: `react` 18, `react-dom` 18, `typescript`, `vite`, `@tanstack/react-router`,
-  `@tanstack/react-query`, `vitest`, `@testing-library/react`, `msw`, `@playwright/test`,
-  `@axe-core/playwright`, `openapi-typescript`, `eslint`.
+- JavaScript: `react` 18, `react-dom` 18, `@types/react` 18, `@types/react-dom` 18,
+  `typescript` 5.9 (not 7, see F4), `vite`, `@vitejs/plugin-react`, `@tanstack/react-router`,
+  `@tanstack/react-query`, `vitest`, `@testing-library/react`,
+  `@testing-library/dom`, `jsdom`, `msw`, `@playwright/test`,
+  `@axe-core/playwright`, `openapi-typescript`, `openapi-fetch`, `eslint`,
+  `typescript-eslint`.
 - Tools: `just`, `docker compose`, `gitleaks`, `cargo-deny`.
 
 ## Steps
 
-The frontier after 0.1 is 0.2 and 0.4. Do 0.4 first: it is the riskiest.
+Order: 0.1, 0.4, 0.2, 0.3, 0.6, 0.5, 0.7, 0.8. Step 0.4 comes early because it is the riskiest.
+CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is checked by it.
 
 ### Step 0.1: Repository skeleton and one check command (Size: M)
 
@@ -53,7 +57,8 @@ The frontier after 0.1 is 0.2 and 0.4. Do 0.4 first: it is the riskiest.
 
 - Acceptance criteria:
   - `store` owns the pool, the migrations and a helper that gives each test a fresh database.
-  - The five identity tables of `docs/architecture/data-model.md` exist, with `workspace_id`.
+  - The identity tables of `docs/architecture/data-model.md` exist, with `workspace_id`.
+    Not `passkeys`: it comes in phase 1 (F2).
   - A test proves that a query written without `workspace_id` cannot be expressed through the
     store's public functions.
 - Verification command: `just test-one store`
@@ -101,7 +106,8 @@ The frontier after 0.1 is 0.2 and 0.4. Do 0.4 first: it is the riskiest.
     The two new lines of copy are in `docs/product/rules.md`, last section. A link is
     single-use and expires. The session cookie is `HttpOnly`, `Secure`, `SameSite=Strict`,
     and only its hash is stored.
-  - A passkey can be added after the first link and used afterwards. No password exists.
+  - No password exists. "Use a passkey" is hidden until passkeys are built in phase 1 (F2).
+  - The owner's address is a server setting. It is never committed.
   - Requests without a session get 401 on every route except health and sign-in. Sign-in
     attempts are rate limited.
 - Verification command: `just test-one auth`, including a test that fails when the timing
@@ -128,8 +134,7 @@ The frontier after 0.1 is 0.2 and 0.4. Do 0.4 first: it is the riskiest.
 - Frames: the menu and header as they appear in `R1-Overview-FirstDay`, in day and night.
 - Acceptance criteria:
   - The fixed menu with its routes, the day and night look, and the "Connection lost" state.
-    A route whose screen is not built yet shows nothing invented: it is not in the menu until
-    its phase.
+    The whole menu is shown (F3, R-40). A page that is not built yet shows the words in F5.
   - Every word on screen comes from `frontend/src/messages/en.ts`. A test fails on an
     exclamation mark, an emoji, a banned word or a button named "Cancel", "OK" or "Submit"
     (R-37, R-38).
@@ -155,8 +160,9 @@ The frontier after 0.1 is 0.2 and 0.4. Do 0.4 first: it is the riskiest.
 
 | Decision | Chosen option | Why |
 | --- | --- | --- |
-| Passkey in phase 0 | Yes | The frames show it and "no password exists". Adding it later means a second sign-in design. |
-| Menu shows only built routes | Yes | An empty page behind a menu item is a dead end. |
+| Passkey in phase 0 | No, phase 1 (F2, 27 December) | No frame shows how one is added, and it belongs to a web address that is not chosen yet. |
+| Menu shows only built routes | No, the whole menu (F3, 27 December) | The owner's choice. R-40 says the menu is fixed. |
+| CI before sign-in | Yes (27 December) | Sign-in is on a trigger path, so the checks should exist first. |
 | Spike before sign-in screens | Yes | Every screen depends on D6. |
 
 ## Not yet specified

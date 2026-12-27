@@ -26,6 +26,10 @@ Conventions for every table:
 | `passkeys` | api | `member_id`, `credential_id`, `public_key`, `sign_count`, `last_used_at` |
 | `sessions` | api | `member_id`, `token_hash`, `expires_at`, `last_seen_at`, `user_agent` |
 
+`passkeys` is created in phase 1 (F2 in `docs/decisions-to-confirm.md`). Read again then: the
+library proposed for it, `webauthn-rs`, stores a passkey as one serialised value, so separate
+columns for the key and the counter may not fit.
+
 ## Phase 1: the owner gate
 
 | Table | Owner | Columns beyond the conventions |

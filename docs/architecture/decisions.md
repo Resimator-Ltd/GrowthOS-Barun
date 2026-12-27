@@ -122,6 +122,8 @@ systems.
 error at the field is only for text that is not an email address. The two new lines of copy
 are in `docs/decisions-to-confirm.md` under Q10 and are approved.
 
+**Timing (27 December 2026, F2):** the email link comes in phase 0 and the passkey in phase 1.
+
 ## D11. Copy lives in one catalogue
 
 **Status:** Accepted by the owner on 26 December 2026 (Q15).

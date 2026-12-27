@@ -44,7 +44,8 @@ One workflow, jobs in parallel. Every job must be green to merge.
 - Actions are pinned by commit. Images are pinned by digest.
 - Secrets live in the host's and the CI's secret stores. Production credentials are not
   available to pull requests.
-- `main` is protected: no direct push, checks required, one review. The owner sets this in the
+- `main` is protected: no direct push, checks required. No approving review is required:
+  see F6 in `docs/decisions-to-confirm.md`. The owner sets this in the
   repository settings (it cannot be done from code).
 - A check that has never been seen to fail is not trusted. Each gate is broken once on purpose
   in phase 0, and the red run is linked in the plan.

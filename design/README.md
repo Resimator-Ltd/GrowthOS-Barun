@@ -8,6 +8,14 @@ access to the canvases.
 | GrowthOS-platform | 496 | 59 | `1798309838-d13e` |
 | GrowthOS-platform, part 2 (trials and listings) | 35 | 5 | `1798309666-fb0a` |
 
+The live designs, which open only for the owner:
+
+| Design | What it holds | Version |
+| --- | --- | --- |
+| [Growth OS design system](https://claude.ai/artifact/HnRa1KanGsdZUtJdzak5J9) | Components, tokens, fonts, the logo | `1798307564-7fa1` |
+| [GrowthOS-platform](https://claude.ai/artifact/2iiwJmSD7G5CZUvNXFjmGg) | 496 frames, 59 journeys | `1798309838-d13e` |
+| [GrowthOS-platform, part 2](https://claude.ai/artifact/BgwATda1GuyE9BbYb5thMa) | 35 frames, trials and listings | `1798309666-fb0a` |
+
 The design system is "Growth OS design system", version `1798307564-7fa1`: 81 components and
 74 icons. This version has the new logo, the galaxy. Both canvases use it, and every
 screenshot here was made with it. Twenty-five more patterns were approved as system additions. They are drawn in the
@@ -22,6 +30,8 @@ frame `System-Additions` and are not in the component bundle.
 | `screenshots/part1`, `part2` | A picture of every frame, 1200 px wide. Good for layout and content. Small text can be soft: read the source for exact words. |
 | `source/part1`, `part2` | The frame files (`.dc.html`) and `canvas.json`. The exact words, component names and props. |
 | `source/canvas-helpers.css` | The layout helpers and the classes of the 25 system additions. |
+| `images/`, `images.csv` | The pictures the frames show: faces and the city. A frame's source names one as `/_blob/<id>`, and `images.csv` gives the file for that id. The world map (four `R8-World` frames) is not here yet: fetch it from the canvas in the phase that builds it. |
+| `THIRD-PARTY.md` | What was made by others, and under which licence. |
 | `design-system/` | Tokens, the component bundle and its types, fonts, and the written guidance (motion, effects, platforms, icons, logo, people, the city). |
 
 ## How to read a frame
