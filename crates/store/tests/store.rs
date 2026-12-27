@@ -295,6 +295,7 @@ async fn d7_what_outlives_a_transaction_does_not_reach_the_next_one() {
         for leftover in [
             "create temporary table kept as select email from app.members",
             "declare open_list cursor with hold for select email from app.members",
+            "set app.note = 'something of workspace one'",
         ] {
             sqlx::query(leftover)
                 .execute(work.connection())
@@ -307,6 +308,13 @@ async fn d7_what_outlives_a_transaction_does_not_reach_the_next_one() {
             let seen = sqlx::query(leftover).fetch_all(work.connection()).await;
             assert!(seen.is_err(), "{leftover} gave rows of another workspace");
         }
+        let mut work = store.begin(two).await.unwrap();
+        let note: Option<String> =
+            sqlx::query_scalar("select nullif(current_setting('app.note', true), '')")
+                .fetch_one(work.connection())
+                .await
+                .unwrap();
+        assert_eq!(note, None);
     }
 }
 

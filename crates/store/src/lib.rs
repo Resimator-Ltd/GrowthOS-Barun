@@ -19,8 +19,8 @@ pub enum Error {
     /// The tables could not be brought up to date.
     #[error("the database could not be brought up to date: {0}")]
     Migration(#[from] MigrateError),
-    /// The transaction had ended before the commit, so there was nothing left to save.
-    #[error("the work was over before it was committed, and nothing was saved")]
+    /// A query had ended the transaction by itself, so the commit had nothing left to save.
+    #[error("the work was over before it was committed")]
     AlreadyOver,
 }
 
@@ -96,7 +96,8 @@ fn pool_options() -> PgPoolOptions {
     PgPoolOptions::new().after_release(|connection, _| {
         Box::pin(async move {
             sqlx::raw_sql(
-                "close all; discard temp; unlisten *; reset role; reset app.workspace_id",
+                "close all; discard temp; unlisten *; reset role; reset all;
+                 select pg_advisory_unlock_all()",
             )
             .execute(connection)
             .await?;
@@ -124,7 +125,8 @@ impl Work {
     /// # Errors
     ///
     /// Returns an error if the database could not save it, or if an earlier query in this
-    /// transaction failed. Then nothing was saved.
+    /// transaction failed. Then nothing was saved. It is also an error if a query ended the
+    /// transaction by itself, which none should.
     pub async fn commit(mut self) -> Result<(), Error> {
         // After a failed query Postgres answers a commit by undoing everything, and does not call
         // that an error. Any query before it does fail, so one is asked first.

@@ -160,7 +160,8 @@ takes a workspace, switches to a role that owns nothing, and tells Postgres whic
 transaction is for. No other function of the store gives a connection.
 **Why:** D7 says every query takes the workspace. A person or an agent can forget that in one query
 out of hundreds. Then Postgres returns nothing from another workspace, in place of everything.
-**Cost:** Each piece of work is a transaction with two small extra commands. A new table needs its
+**Cost:** Each piece of work is a transaction with a few small extra commands: two at the start, one
+before the commit, and one that clears the connection afterwards. A new table needs its
 guard, and a test that looks at every table fails without it. A foreign key must name the workspace
 too, because Postgres checks keys past the guard.
 **Not covered:** SQL that gets around it, with `reset role` or by ending the transaction by hand. The
