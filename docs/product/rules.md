@@ -104,8 +104,8 @@ These came from the owner during design and replace what the brief says.
   is: "If this address can sign in, a link is on its way. It works for 15 minutes, once." The
   error at the field, for text that is not an email address, is: "This is not an email
   address. Check the spelling." (26 December, Q10).
-- The words of the sign-in link, its email and its errors are in F11 of
+- The words of the sign-in link, its email and its errors are in F20 of
   `docs/decisions-to-confirm.md` (27 December).
-- The "Connection lost" banner never promises to send answers later (27 December, F12).
+- The "Connection lost" banner never promises to send answers later (27 December, F21).
 - The logo is the galaxy, from design system version `1798307564-7fa1` (26 December, Q8).
 - The repository is public for now (26 December, Q5).
