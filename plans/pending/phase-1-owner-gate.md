@@ -1,10 +1,10 @@
 # Phase 1: The owner's yes
 
-Status: waiting for the owner's approval. Checked against the rules, the frames and the notes on
-28 December 2026. It is written as if the recommendations in F11 to F18, F20 and F21
-(`docs/decisions-to-confirm.md`) are accepted, and is corrected if an answer differs. It starts
-after step 0.7 (F11). Read it again against the code then: a decision made here was made before
-most of the code existed.
+Status: ready to start after step 0.7 (F11). The owner said on 28 December 2026 to continue the
+phases without stopping. The plan was checked against the rules, the frames and the notes that
+day. It follows the working choices in F12 to F18, F22 and F23 in
+`docs/decisions-to-confirm.md`, and is corrected if the owner changes one. Read it again against
+the code before starting: it was written before most of the code existed.
 
 Goal: prove the product's promise before any real agent exists. A scripted agent proposes an
 action. The owner sees why, the cost and what happens with no answer, and answers. A fake
@@ -105,7 +105,8 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
     a running job stops at its next step (R-09). The stop does not depend on the page. Jobs
     that only read stop too.
   - While stopped, a question past its deadline stays open and nothing runs. An approved action
-    that was refused is asked again after its team starts (F15).
+    that was refused is asked again after its team starts. Undo still
+    takes an answer back. Reversing something that already ran waits for its team too (F15).
   - `POST /teams/:id/start` starts one team. Nothing else starts with it. The action
     carries its `team_id`, so the gate does not read the runtime's tables.
 - Verification command: `just test-one r09`
@@ -135,7 +136,8 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Acceptance criteria:
   - Each frame above is a test with the frame's example data, and the screen matches it.
   - Answering is optimistic. On failure the row comes back with the error from the frame.
-  - "Answered today" shows Undo only inside the 10 minutes (F20).
+    No screen promises to send an answer later (F21).
+  - "Answered today" shows Undo only inside the 10 minutes (F22).
   - Keyboard: Tab reaches a question, Enter on the pink button answers. One brand button per
     view (R-35).
 - Verification command: `just test-one inbox`
@@ -150,7 +152,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Acceptance criteria:
   - Each frame is a test. Why, cost, "with no answer" and "answer by" are always shown.
   - "Always do this" appears only when the server offers it. Until the Memory screen is built in
-    phase 2, the server offers it with example data only (F21).
+    phase 2, the server offers it with example data only (F23).
   - "Ask Clara" and "Ask before you answer" are left out until phase 2 (F16). The line
     under "You said yes" follows F17.
   - Undo works from the page and from the toast, and stops working after the window.
@@ -165,6 +167,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Acceptance criteria:
   - The look and the language change at once, with no Save button, as the handoff note says.
     Alerts, the morning call and live trading are left out until they work (F16).
+  - The owner can sign out. The line about Ctrl K is hidden until the command menu exists (F21).
   - The stop dialog offers a "keep" button (R-38). The danger button is never the default.
   - With the connection lost while stopping, the screen says so and the server is still
     stopped.
@@ -181,6 +184,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
   - "Waiting for you" shows the open questions from real data. The menu shows their count.
   - Every other section is in its first-day state from the frame. Nothing is invented.
   - One brand button (R-35). The frame shows two: see F7.
+  - The "Connection lost" banner leaves out the sentence about answers (F21).
 - Verification command: `just test-one overview`
 - Files likely touched: `frontend/src/routes/overview/*`, `crates/api/src/overview.rs`.
 - Test seams: the rendered route.
@@ -216,15 +220,16 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | Decision | Chosen option | Why |
 | --- | --- | --- |
 | A scripted agent, not a real one | Yes | The gate must be proven without a model's unpredictability. |
-| Undo of an action that already ran | Say it cannot be undone | The brief asks for honesty over comfort (R-16). |
+| Undo of an action that already ran | Reverse it if it can be reversed. Otherwise say it cannot be undone | The brief asks for honesty over comfort (R-16). |
 | Jobs that only read during a stop | They stop too | `R8-Stop-Confirm` says it stops "All work". |
 | Order of questions with no deadline | First, oldest first | `R1-Inbox` shows them so. |
-| "Always do this" before Memory exists | Only with example data, if F21 is accepted | The frame says a rule is changed in Memory, which is built in phase 2. |
+| "Always do this" before Memory exists | Only with example data, if F23 is accepted | The frame says a rule is changed in Memory, which is built in phase 2. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 
 ## Not yet specified
 
-- Nothing known beyond F11 to F18, F20 and F21, which wait for the owner's answer.
+- Nothing known beyond F12 to F18, F22 and F23, which are working choices until the owner
+  confirms them.
 
 ## Progress
 

@@ -82,7 +82,8 @@ The private side becomes its own crate and its own database schema from its firs
 Everything an agent wants to do outside Growth OS is a value, not a call:
 
 ```
-ProposedAction { class, what, payload, agent, business, cost, reversible, undo_until }
+ProposedAction { class, what, payload, agent, team, business, cost, reversible, run_after,
+                 undo_until }
 ```
 
 The gate turns it into one of three decisions with a pure function, `decide(policy, action)`:
