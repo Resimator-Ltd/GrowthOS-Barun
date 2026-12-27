@@ -112,6 +112,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
   - A session ends 30 days after the last visit (F20). The screens use the day look only.
   - No password exists. "Use a passkey" is hidden until passkeys are built in phase 1 (F2).
   - The owner's address is a server setting. It is never committed.
+  - A request that cannot be read, such as bad JSON, is answered as `problem+json` too. The client
+    turns no answer, or one that is not ours, into the words of F20.
   - Requests without a session get 401 on every route except health and sign-in. Sign-in
     attempts are rate limited, with the same limit and the same error for every address (Q10).
 - Verification command: `just test-one auth`, including a test that fails when the timing

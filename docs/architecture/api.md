@@ -10,7 +10,11 @@ the server they live under `/api/v1`.
 
 - **JSON in and out.** Field names in `camelCase`, as in the handoff notes.
 - **A route has a guard.** The router takes only `Guarded::open` and `Guarded::owner`
-  (`crates/api/src/routing.rs`). After a change to a route or a type, run `just client`.
+  (`crates/api/src/routing.rs`), and the router never leaves that file. After a change to a route or
+  a type, run `just client`.
+- **The document can only say what the code says about itself.** `#[utoipa::path]` names the answer
+  by hand, so a test over HTTP checks what is really sent. Two types with one name become one in
+  the document: give each its own.
 - **The document is generated.** Request and response types are Rust structs. The OpenAPI
   document is generated from them, and the TypeScript client from the document. A hand-written
   type on either side of the wire is a review finding.

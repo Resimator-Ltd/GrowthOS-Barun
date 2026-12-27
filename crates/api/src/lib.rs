@@ -4,50 +4,26 @@ mod health;
 pub mod problem;
 pub mod routing;
 
-use std::any::Any;
 use std::future::Future;
 use std::io;
-use std::time::Duration;
 
-use axum::Router;
-use axum::response::{IntoResponse, Response};
 use tokio::net::TcpListener;
-use tokio::sync::oneshot;
-use tokio::time::sleep;
-use tower_http::catch_panic::CatchPanicLayer;
-use utoipa::openapi::{Info, OpenApi, Paths};
+use utoipa::openapi::OpenApi;
 use utoipa_axum::routes;
 
-use crate::problem::Problem;
-use crate::routing::{Api, Guarded};
+use crate::routing::{Api, App, Guarded};
 
-/// How long open requests may take to finish after the program is asked to stop. A host usually
-/// kills a program that takes longer than ten seconds.
-const LAST_REQUESTS: Duration = Duration::from_secs(3);
-
-/// Every route of the api, and the document that describes them.
-fn app() -> (Router, OpenApi) {
-    let api = Api::new().route(Guarded::open(routes!(health::health)));
-    let document = OpenApi::new(Info::new("Growth OS", "1"), Paths::new());
-    let (router, document) = api.finish("/api/v1", document);
-    (with_problems(router), document)
-}
-
-/// Makes everything that is not an answer from a route a [`Problem`].
-fn with_problems(router: Router) -> Router {
-    router
-        .fallback(async || Problem::not_found())
-        .method_not_allowed_fallback(async || Problem::wrong_method())
-        .layer(CatchPanicLayer::custom(
-            // The panic itself is in the log, and stays there.
-            |_: Box<dyn Any + Send>| -> Response { Problem::server_error().into_response() },
-        ))
+/// Every route of the api.
+fn app() -> App {
+    Api::new()
+        .route(Guarded::open(routes!(health::health)))
+        .finish()
 }
 
 /// The document that describes the api. The TypeScript client is made from it (D5).
 #[must_use]
 pub fn document() -> OpenApi {
-    app().1
+    app().into_document()
 }
 
 /// Answers requests on `listener` until `stop` completes. Open requests then get a few seconds to
@@ -60,18 +36,7 @@ pub async fn serve(
     listener: TcpListener,
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
-    let (stopping, asked_to_stop) = oneshot::channel();
-    let server = axum::serve(listener, app().0).with_graceful_shutdown(async move {
-        stop.await;
-        let _ = stopping.send(());
-    });
-    tokio::select! {
-        result = server => result,
-        () = async {
-            let _ = asked_to_stop.await;
-            sleep(LAST_REQUESTS).await;
-        } => Ok(()),
-    }
+    app().serve(listener, stop).await
 }
 
 #[cfg(test)]
@@ -79,7 +44,6 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request;
     use serde_json::{Value, json};
-    use tower::ServiceExt;
 
     use super::*;
 
@@ -94,17 +58,16 @@ mod tests {
     }
 
     async fn ask(method: &str, path: &str) -> (u16, Value) {
-        let api = Api::new()
+        let app = Api::new()
             .route(Guarded::owner(routes!(mine)))
-            .route(Guarded::open(routes!(broken)));
-        let document = OpenApi::new(Info::new("test", "1"), Paths::new());
-        let router = with_problems(api.finish("/api/v1", document).0);
+            .route(Guarded::open(routes!(broken)))
+            .finish();
         let request = Request::builder()
             .method(method)
             .uri(path)
             .body(Body::empty())
             .unwrap();
-        let answer = router.oneshot(request).await.unwrap();
+        let answer = app.answer(request).await;
         let status = answer.status().as_u16();
         let body = axum::body::to_bytes(answer.into_body(), 10_000).await;
         (status, serde_json::from_slice(&body.unwrap()).unwrap())
