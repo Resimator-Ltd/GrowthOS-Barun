@@ -203,8 +203,8 @@ Recommendation: yes.
 **Answer: yes.** Confirmed by the owner on 27 December 2026.
 
 Found on 28 December 2026, when the phase 1 plan was checked against the rules and the frames.
-F11 to F18 are needed before phase 1 starts. The plan is written as if each recommendation is
-accepted. F19 can wait for phase 6.
+F11 to F18, F20 and F21 are needed before phase 1 starts. The plan is written as if each
+recommendation is accepted. F19 can wait for phase 6.
 
 **F11. May phase 1 start before staging exists?**
 The roadmap says a phase starts when the one before it is done. Phase 0 ends with staging (step
@@ -218,7 +218,8 @@ Recommendation: yes. Phase 1 starts after step 0.7. Step 0.8 stays open and is d
 R-08 gives 10 minutes to undo an answer. If a payment runs the moment the owner says yes, there
 is nothing left to undo. In `R1-Question-Answered` the work starts 45 minutes later, at 11:00.
 Recommendation: an action that cannot be taken back waits until the 10 minutes are over. One that
-can be taken back runs at once, and undo reverses it.
+can be taken back runs at once, and undo reverses it. Pressing Undo is the owner's yes to that
+reversal and to nothing else.
 **Answer: open.**
 
 **F13. How long does a yes last if the action has not run?**
@@ -244,15 +245,19 @@ run is refused, and is asked again after its team starts.
 **F16. What do the parts show that phase 1 does not build?**
 `R1-Question` has "Ask Clara" and an "Ask before you answer" box, which need a model (phase 2).
 `R8-Settings` has Alerts to a phone, the morning call (phase 8) and live trading (phase 6). F5
-covers whole pages, not parts of a page.
+covers whole pages, not parts of a page. The page also says "Also reachable with Ctrl K, then
+"stop"", which is built in phase 2, and its header names alerts and the call time.
 Recommendation: leave each part out until it works, so that no switch or button does nothing.
-Links to pages that are not built show the words of F5.
+The Ctrl K line is left out too, and the header reads "Day or night, language, and one button that
+stops all agents." Links to pages that are not built show the words of F5.
 **Answer: open.**
 
 **F17. The line under "You said yes" asks for something the screen cannot do.**
 `R1-Question-Answered` says "This answer counts once. Tick "Always do this" to make it a rule."
 There is no box to tick on that screen.
-Recommendation: show only "This answer counts once.", the words of `R1-Question-Kept`.
+Recommendation: when the box was not ticked, show only "This answer counts once.", the words of
+`R1-Question-Kept`. When it was ticked no frame has words, so these are new: "This is now a rule.
+You can change it in Memory."
 **Answer: open.**
 
 **F18. May passkeys leave phase 1?**
@@ -264,6 +269,20 @@ by email stays the only way in, and "Use a passkey" stays hidden.
 
 **F19. May a manager move 10% of a budget between teams without asking?** Needed before phase 6.
 R-26 allows it and only asks for a report. R-01 and R-05, as changed by F9, allow moving money
-only when the owner has said "Always do this".
+without asking only when the owner has said "Always do this".
 Recommendation: a manager may do it only after the owner has turned it on with "Always do this".
+**Answer: open.**
+
+**F20. How long does Undo show under "Answered today"?**
+`R1-Inbox` shows Undo beside answers from 09:12 and 09:10, with the time at 10:15. R-08 allows 10
+minutes, and a rule beats a frame.
+Recommendation: Undo shows only while it works. Older answers stay in the list without it.
+**Answer: open.**
+
+**F21. Is "Always do this" offered before the Memory screen exists?**
+`R1-Question` says "You can change this in Memory", and Memory is built in phase 2. A rule given
+before that could not be changed. `R1-Inbox` also says money waits "whatever an agent may do
+alone", which F9 makes slightly wrong once such a rule exists.
+Recommendation: build it in phase 1 and show it with example data only. Offer it for real when
+Memory is built, and settle the words in `R1-Inbox` then.
 **Answer: open.**

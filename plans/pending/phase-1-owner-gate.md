@@ -1,7 +1,7 @@
 # Phase 1: The owner's yes
 
 Status: waiting for the owner's approval. Checked against the rules, the frames and the notes on
-28 December 2026. It is written as if the recommendations in F11 to F18
+28 December 2026. It is written as if the recommendations in F11 to F18, F20 and F21
 (`docs/decisions-to-confirm.md`) are accepted, and is corrected if an answer differs. It starts
 after step 0.7 (F11). Read it again against the code then: a decision made here was made before
 most of the code existed.
@@ -84,11 +84,14 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Acceptance criteria:
   - An answer can be undone for 10 minutes and not after (R-08). An action that already ran
     and cannot be reversed says so instead of pretending. An action that cannot be reversed
-    waits until the 10 minutes are over (F12).
+    waits until the 10 minutes are over. Undoing one that ran reverses it, once, through the gate:
+    the undo is the approval, and it covers only that reversal (F12, R-04).
   - At `expiresAt` the question does what its "with no answer" line said, and says so (R-07). A
     question with no deadline never does.
   - A worker runs an approved action through a fake connector exactly once, even when the
-    job is delivered twice. A yes older than 24 hours no longer runs and is asked again (F13).
+    job is delivered twice. A yes lasts 24 hours, or 24 hours after
+    the start time the question named, and is then asked again. An action due in three days runs
+    in three days (F13).
 - Verification command: `just test-one gate_time` with the clock moved in the test.
 - Files likely touched: `crates/gate/src/*`, `crates/store/src/jobs.rs`,
   `crates/connect/src/fake.rs`.
@@ -101,8 +104,10 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
   - After `POST /stop-all {confirm: true}` every proposed or approved action is refused, and
     a running job stops at its next step (R-09). The stop does not depend on the page. Jobs
     that only read stop too.
-  - While stopped, a question past its deadline stays open and nothing runs (F15).
-  - `POST /teams/:id/start` starts one team. Nothing else starts with it.
+  - While stopped, a question past its deadline stays open and nothing runs. An approved action
+    that was refused is asked again after its team starts (F15).
+  - `POST /teams/:id/start` starts one team. Nothing else starts with it. The action
+    carries its `team_id`, so the gate does not read the runtime's tables.
 - Verification command: `just test-one r09`
 - Files likely touched: `crates/gate/src/stop.rs`, `crates/api/src/stop.rs`.
 - Test seams: HTTP and the worker.
@@ -112,9 +117,9 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 ### Step 1.6: The questions API and live events (Size: M)
 
 - Acceptance criteria:
-  - The endpoints of phase 1 in `docs/architecture/api.md`, except `ask`, with the shapes of
-    the handoff notes. The list is ordered by `expiresAt`, then `askedAt`, with "No deadline"
-    first, as in `R1-Inbox`.
+  - The `/questions` endpoints of `docs/architecture/api.md`, except `ask`, and `GET /events`,
+    with the shapes of the handoff notes. The list is ordered by `expiresAt`, then `askedAt`,
+    with "No deadline" first, as in `R1-Inbox`.
   - Each endpoint: signed out gets 401, the owner gets the shape. The client is regenerated.
   - `question.created` and `question.answered` reach an open event stream.
 - Verification command: `just test-one questions_api` and `just contract`
@@ -130,6 +135,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Acceptance criteria:
   - Each frame above is a test with the frame's example data, and the screen matches it.
   - Answering is optimistic. On failure the row comes back with the error from the frame.
+  - "Answered today" shows Undo only inside the 10 minutes (F20).
   - Keyboard: Tab reaches a question, Enter on the pink button answers. One brand button per
     view (R-35).
 - Verification command: `just test-one inbox`
@@ -144,9 +150,9 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Acceptance criteria:
   - Each frame is a test. Why, cost, "with no answer" and "answer by" are always shown.
   - "Always do this" appears only when the server offers it. Until the Memory screen is built in
-    phase 2, the server offers it with example data only, because a rule is changed there.
-  - "Ask Clara" and "Ask before you answer" are left out until phase 2 (F16). After a yes the
-    line is "This answer counts once." (F17).
+    phase 2, the server offers it with example data only (F21).
+  - "Ask Clara" and "Ask before you answer" are left out until phase 2 (F16). The line
+    under "You said yes" follows F17.
   - Undo works from the page and from the toast, and stops working after the window.
 - Verification command: `just test-one question`
 - Files likely touched: `frontend/src/routes/inbox/question/*`.
@@ -213,12 +219,12 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | Undo of an action that already ran | Say it cannot be undone | The brief asks for honesty over comfort (R-16). |
 | Jobs that only read during a stop | They stop too | `R8-Stop-Confirm` says it stops "All work". |
 | Order of questions with no deadline | First, oldest first | `R1-Inbox` shows them so. |
-| "Always do this" before Memory exists | Only with example data | The frame says a rule is changed in Memory, which is built in phase 2. |
+| "Always do this" before Memory exists | Only with example data, if F21 is accepted | The frame says a rule is changed in Memory, which is built in phase 2. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 
 ## Not yet specified
 
-- Nothing beyond F11 to F18, which wait for the owner's answer.
+- Nothing known beyond F11 to F18, F20 and F21, which wait for the owner's answer.
 
 ## Progress
 
