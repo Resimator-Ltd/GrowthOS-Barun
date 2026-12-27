@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Agents · Test · Results</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v4 }}" foot="{{ v5 }}" current="settings" on-go="{{ v6 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Aino (Support): test, trial and review" note="Table notes. Hired by you on Friday 25 December." back="Company chart" on-back="{{ v1 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Results on past cases</h2><p>40 real questions from last month. Nothing was sent to anyone.</p></div></div><x-import component-from-global-scope="GrowthOS.FigureStrip" items="{{ v2 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Models compared, for answering a customer</h2></div></div><table class="gx-t" style="width:100%"><thead><tr><th style="width:34%;" scope="col">Model</th><th style="width:16%;text-align:end;" scope="col">Quality</th><th style="width:14%;text-align:end;" scope="col">Speed</th><th style="width:14%;text-align:end;" scope="col">Cost</th><th style="width:22%;" scope="col">Suggestion</th></tr></thead><tbody><tr><th style="text-align:start;font-weight:400" scope="row"><div><p class="ty-ui-strong">Mistral Large 3</p></div></th><td style="text-align:end;white-space:nowrap"><div>36 of 40</div></td><td style="text-align:end;white-space:nowrap"><div>11 s</div></td><td style="text-align:end;white-space:nowrap"><div>€0.58</div></td><td><div><x-import component-from-global-scope="GrowthOS.Verdict" value="Keep"></x-import></div></td></tr><tr><th style="text-align:start;font-weight:400" scope="row"><div><p class="ty-ui-strong">Mistral Medium 3.5</p></div></th><td style="text-align:end;white-space:nowrap"><div>33 of 40</div></td><td style="text-align:end;white-space:nowrap"><div>7 s</div></td><td style="text-align:end;white-space:nowrap"><div>€0.21</div></td><td><div><x-import component-from-global-scope="GrowthOS.Verdict" value="Watch"></x-import></div></td></tr><tr><th style="text-align:start;font-weight:400" scope="row"><div><p class="ty-ui-strong">Mistral Small 4</p></div></th><td style="text-align:end;white-space:nowrap"><div>24 of 40</div></td><td style="text-align:end;white-space:nowrap"><div>3 s</div></td><td style="text-align:end;white-space:nowrap"><div>€0.04</div></td><td><div><x-import component-from-global-scope="GrowthOS.Verdict" value="Drop"></x-import></div></td></tr></tbody></table></div><div class="go-section"><div class="go-two go-shead"><div><h2>Next</h2></div></div><p class="ty-ui">A trial of 14 days. Paolo reads every answer before it goes out. Then a review each month.</p><div style="display:flex;gap:12px;align-items:center;margin-top:14px"><x-import component-from-global-scope="GrowthOS.Button" variant="brand" href="R7-Trial.dc.html">Hire Aino for a trial</x-import><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-3.dc.html">Change something</x-import><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Chart.dc.html">Stop</x-import></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Where she is</h2></div></div><x-import component-from-global-scope="GrowthOS.PlanList" items="{{ v3 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Proof</h2></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" title="The 40 answers, side by side" note="With the answers Sofia gave" icon="link"></x-import></div></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R7-Chart.dc.html"},"v2":[{"label":"Answered well","value":"36 of 40"},{"label":"Promised something","value":"0"},{"label":"Median time","value":"11 s"},{"label":"Cost of the test","value":"€0.58"}],"v3":[{"text":"Test on past cases","who":"Today","state":"done"},{"text":"Trial, 14 days","who":"Paolo reads every answer","state":"next"},{"text":"Review each month","who":"Paolo (Manager) and Otto (Checker)","state":"next"}],"v4":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v5":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v6":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

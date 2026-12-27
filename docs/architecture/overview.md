@@ -1,0 +1,185 @@
+# Architecture overview
+
+Status: proposed on 26 December 2026, and accepted by the owner the same day for the
+load-bearing choices. Each choice has a record in `decisions.md` with its status. The owner's
+answers are in `docs/decisions-to-confirm.md`.
+
+## What the system has to do
+
+1. Show the owner the state of every business, agent and euro, with the age of every number.
+2. Let agents do real work at night and by day: read, write, plan, build, sell.
+3. Stop any action that matters until the owner says yes, and prove afterwards what was done.
+4. Connect existing tools instead of rebuilding them: mail, ads, payments, outreach, video,
+   brokers, model providers.
+
+The second and third are in tension, and the third wins. The architecture is built around one
+idea: **an agent can propose anything and can do nothing by itself**.
+
+## Shape
+
+One Rust program, one Postgres database, one React app.
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React app]
+  end
+  subgraph Server[One Rust binary, two modes]
+    API[api mode: HTTP, events]
+    W[worker mode: jobs, agent runs]
+    G[Owner gate]
+    R[Agent runtime]
+    M[Model router]
+    C[Connectors]
+    V[Secret vault]
+  end
+  DB[(Postgres)]
+  P[Model providers]
+  S[Third-party services]
+
+  UI -- REST and server-sent events --> API
+  API --> G
+  W --> R
+  R --> M --> P
+  R -- proposes an action --> G
+  G -- approved action only --> C --> S
+  C --> V
+  API --> DB
+  W --> DB
+  G --> DB
+```
+
+- **One binary, two modes.** `growthos api` serves HTTP. `growthos worker` runs jobs and agent
+  runs. Same code, same database. They scale apart when they need to, and run as one process
+  on a laptop.
+- **Postgres is the store, the queue and the event log.** Jobs are rows taken with
+  `FOR UPDATE SKIP LOCKED`. Events are rows announced with `LISTEN`/`NOTIFY` and sent to the
+  browser as server-sent events. No message broker and no cache server until a measurement
+  says one is needed.
+- **A modular monolith.** Modules are crates with one owner per table. A module reads another
+  module's data through that module's functions, never through its tables.
+
+## Modules
+
+Start with six crates. Split a module out when it earns it, not before.
+
+| Crate | Owns | Depends on |
+| --- | --- | --- |
+| `domain` | Pure types and rules: ids, money, permission levels, action classes, the gate policy as a pure function, the clock trait. No input or output. | nothing |
+| `store` | The connection pool, migrations, the transaction helper, the job queue, the event outbox. | `domain` |
+| `gate` | Questions, approvals, standing rules, undo, the emergency stop, the audit log. The only place an action becomes approved. | `domain`, `store` |
+| `runtime` | Agents, tasks, steps, proof, the model router, memory. Agents propose actions to the gate. | `domain`, `store`, `gate` |
+| `connect` | The secret vault, connections, one adapter per third-party service, webhooks. Side effects need an approval from `gate`. | `domain`, `store`, `gate` |
+| `api` | HTTP routes, sign-in, sessions, server-sent events, the OpenAPI document. | all of the above |
+
+Business areas (businesses and stages, growth, money, ideas, the private side) begin as
+modules inside `runtime` and `api` and become their own crates in the phase that builds them.
+The private side becomes its own crate and its own database schema from its first table
+(R-12).
+
+## The owner gate
+
+Everything an agent wants to do outside Growth OS is a value, not a call:
+
+```
+ProposedAction { class, what, payload, agent, business, cost, reversible, undo_until }
+```
+
+The gate turns it into one of three decisions with a pure function, `decide(policy, action)`:
+
+- **Run**: allowed by the agent's permission level, inside its limits, not one of the classes
+  that always wait.
+- **Ask the owner**: creates a Question with the recommendation, why, the cost, what happens
+  with no answer and by when (R-06).
+- **Refuse**: stopped by the emergency stop, a limit at 100%, a missing right to a service, or
+  a rule such as R-03.
+
+Only the gate can make an `Approved<A>` value. A connector's side-effecting function takes one
+as an argument, so code that tries to send, pay, post or trade without the gate does not
+compile (R-04). The approval is bound to a hash of exactly what the owner was shown. A changed
+text or amount needs a new approval.
+
+Every decision, approval, execution and undo is one row in the audit log, with who, what, when
+and the proof. The inbox, "Answered today", and the proof on a task are all read from it.
+
+## Agents
+
+An agent is a row: name, face, role, business, permission level, a model per kind of task with
+a backup, the services it may use, a monthly limit, a schedule and how it is judged.
+
+A task run is a loop that is saved after every step, so a crash or a restart continues where
+it was:
+
+1. Read the task and the memory that applies.
+2. Ask the model router for the next step. The router picks the model for this agent and this
+   kind of task, checks R-20, meters the cost, and falls back to the backup.
+3. Run the step. A step that only reads runs. A step that acts becomes a `ProposedAction` and
+   goes to the gate. If it waits for the owner, the task waits too.
+4. Collect proof. Without proof the task cannot be done (R-15).
+5. Hand it to the checker named for this agent.
+
+A task marked as a decision uses two models: a language model returns prospects, and a
+decision model picks one and says how sure it is. Below the bar it researches again, asks, or
+goes to the manager, as set for that task.
+
+Model output is untrusted input. Tool arguments are validated against a schema before
+anything runs. Text read from the web, mail or a document can never trigger an action by
+itself: only a `ProposedAction` through the gate can. See `docs/quality/security.md`.
+
+**Not specified yet:** how agents build software for a new business (round 4, "Production").
+The design shows progress, proof and a link to try it. It does not say what does the building.
+This is researched at the start of phase 5, not guessed now.
+
+## Connectors
+
+One trait per capability, one adapter per vendor:
+
+| Capability | First vendor | Used by |
+| --- | --- | --- |
+| Send mail, read mail | to be chosen (Q7) | Messages, trial messages, the private side |
+| Read payments | Stripe | Finances, trials, failed payments |
+| Outreach sequences | Instantly | Cold outreach |
+| Ads | Google Ads | Paid ads |
+| Social posts | Muse, Grok | Social |
+| Video | Higgsfield | The private side, YouTube |
+| Decisions | TypeSafe (Jev) | Any task marked as a decision |
+| Broker | Alpaca | Trading, paper first |
+
+Every adapter returns `updatedAt` with every number (R-17), checks "do not contact" before any
+send (R-31), and is tested against recorded real responses, not invented ones. What each
+service can and cannot do is in `integrations.md`, with the date it was checked.
+
+## The browser
+
+React 18, TypeScript in strict mode, built with Vite. Server state comes through a typed client
+generated from the server's OpenAPI document, so a changed endpoint breaks the build, not the
+user. Live changes (an agent's state, a talk line, the count of waiting questions) arrive as
+server-sent events.
+
+The design system is used as it is: `tokens.css`, `components/bundle.css` and
+`components/bundle.js`, with the types in `components/index.d.ts`. The 25 approved system
+additions are not in that bundle. They are built in the app, in one folder, with the class
+names the frames use, so they can move into the design system later.
+
+Every screen is built from its frame and has the states its journey lists. Each state is a
+test that renders the screen with the same example data the frame shows.
+
+## Data
+
+- One Postgres, two schemas: `app` for the businesses and `private` for the private side, with
+  separate database roles (R-12).
+- Every table has `workspace_id`, although there is one workspace. Other people may be invited
+  later, and adding the column later means touching every query.
+- Money is whole cents and a currency. Time is UTC in the database and Europe/Helsinki on
+  screen. The clock is injected, so tests can move it.
+- Migrations only go forward. A change that breaks old code is split: add, move the data,
+  switch the code, remove.
+
+## Running it
+
+- Local: `docker compose` for Postgres, `just dev` for the rest.
+- CI: every push runs the checks in `docs/quality/ci-cd.md`.
+- Staging and production: containers in an EU region, managed Postgres with point-in-time
+  recovery. The provider is Q4 in `docs/decisions-to-confirm.md`.
+- Live trading has three locks: a build flag, a server setting, and the owner's two-step
+  switch. All three are off until phase 6 says otherwise.

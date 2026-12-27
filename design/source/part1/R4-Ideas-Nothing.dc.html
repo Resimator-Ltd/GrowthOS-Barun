@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Idea to business · Idea factory · Nothing new</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v15 }}" foot="{{ v16 }}" current="ideas" on-go="{{ v17 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Idea factory" note="Finds problems people pay to solve. It runs on its own, whatever the businesses do." actions="{{ v1 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><x-import component-from-global-scope="GrowthOS.IdeaBelt" steps="{{ v10 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Today</h2></div></div><x-import component-from-global-scope="GrowthOS.EmptyState" title="Nothing new today" icon="ideas" action="Change where the agents look" on-action="{{ v9 }}">Amina read 1,240 posts and reviews and found no problem that came up more than once. Two ideas are still being scored.</x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Ideas, best first</h2><p>The score is out of 100: how much it hurts, and how easy buyers are to reach.</p></div></div><div><div><x-import component-from-global-scope="GrowthOS.IdeaRow" score="{{ v5 }}" title="Repair van booking" status="Being scored. Karin is checking who pays."></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.IdeaRow" score="{{ v6 }}" title="Tenant deposit papers" status="Being scored"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.IdeaRow" score="{{ v7 }}" title="Holiday handover notes" status="Being scored"></x-import></div></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>New problems today, grouped</h2></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" title="Suppliers who deliver late" note="9 people. Wholesalers, cafés, builders." on-click="{{ v11 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="Vans booked twice" note="5 people. Repair firms." on-click="{{ v12 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="Deposits not returned" note="4 people. Tenants." on-click="{{ v12 }}"></x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>The team</h2></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Amina" role="Listener" face="/_blob/749930b4a187909e18a68878b0ddcf6c" task="Reading Trustpilot reviews" on-select="{{ v13 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Peter" role="Sorter" face="/_blob/65eeef4dcd92cd149228aae2cc6f786f" task="Grouping 9 similar problems" on-select="{{ v13 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Karin" role="Judge" face="/_blob/64b577625d18463c545de48dd31f57aa" state="waiting" on-select="{{ v14 }}"></x-import></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"$el":["Button",{"variant":"quiet","href":"R4-Ideas-Sources.dc.html","icon":"search"},["Where the agents look"]]}],"v2":86,"v3":{"$go":"R4-Start.dc.html"},"v4":{"$go":"R4-Idea-NotNow.dc.html"},"v5":71,"v6":64,"v7":58,"v8":31,"v9":{"$go":"R4-Ideas-Sources.dc.html"},"v10":[{"label":"New today","count":0},{"label":"Grouped","count":0},{"label":"Being scored","count":2},{"label":"For you to decide","count":0},{"label":"Brief being written","count":1}],"v11":{"$go":"R4-Idea.dc.html"},"v12":{"$go":"R4-Idea-Thin.dc.html"},"v13":{"$go":"R2-Agent.dc.html"},"v14":{"$go":"R2-Agent-Waiting.dc.html"},"v15":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":3},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v16":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v17":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

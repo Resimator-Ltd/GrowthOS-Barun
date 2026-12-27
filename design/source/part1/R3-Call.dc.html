@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Step in · Call with one agent · Live</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:1;min-width:0"><x-import component-from-global-scope="GrowthOS.CallView" name="Paolo" role="Manager" face="/_blob/47473810d692d400fd74e5a6b71bed46" elapsed="01:12" caption="The store asks for pictures by 17:00. Three are ready and wait for your yes." voice="{{ true }}" camera="{{ true }}" on-end="{{ v1 }}" on-voice="{{ v2 }}" on-camera="{{ v3 }}"><div style="height:780px;width:100%;display:grid;place-items:center"><img class="go-face" style="width:300px;height:300px" src="/_blob/47473810d692d400fd74e5a6b71bed46" alt="paolo"></div></x-import></div><section class="go-panel" style="width:348px;flex:none;display:flex;flex-direction:column"><div class="go-section" style="flex:1"><x-import component-from-global-scope="GrowthOS.Talk" lines="{{ v4 }}"></x-import></div><div class="go-section"><div style="display:flex;gap:12px;align-items:center;"><div style="flex:1"><x-import component-from-global-scope="GrowthOS.Field" label="Type instead of speaking" placeholder="Type to Paolo"></x-import></div><div style="align-self:flex-end"><x-import component-from-global-scope="GrowthOS.Button" variant="brand" href="R3-Call.dc.html">Send</x-import></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R3-Call-Ended.dc.html"},"v2":{"$go":"R3-Call-VoiceFailed.dc.html"},"v3":{"$go":"R3-Call-CameraOff.dc.html"},"v4":[{"name":"Paolo","role":"Manager","face":"/_blob/47473810d692d400fd74e5a6b71bed46","text":"Hello. I am Paolo, an AI agent, and I run Table notes. We launch on Tuesday. Two of five checks are still open.","time":"14:00","step":null},{"you":true,"text":"Which two?"},{"name":"Paolo","role":"Manager","face":"/_blob/47473810d692d400fd74e5a6b71bed46","text":"The store pictures and the price page. Lena fixes the price page by 13:00 tomorrow.","time":"14:01","step":null}]});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

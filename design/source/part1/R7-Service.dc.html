@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Agents · One service · Default</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1092px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v5 }}" foot="{{ v6 }}" current="settings" on-go="{{ v7 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Google Ads" note="For Invoice check and Quote maker. Connected by you on 14 October." back="Costs and access" on-back="{{ v1 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>What it may do</h2></div></div><div style="color:var(--ink)"><dl class="ty-ui" style="display:grid;grid-template-columns:108px 1fr;gap:10px 16px;margin:0"><dt style="color:var(--ink-soft)">It may</dt><dd>See and change ads, up to the limit</dd><dt style="color:var(--ink-soft)">It may not</dt><dd>Change the payment card, raise its own limit, start ads for a new business</dd><dt style="color:var(--ink-soft)">Limit</dt><dd>€900 a month. At the limit agents stop and ask.</dd><dt style="color:var(--ink-soft)">Data it sees</dt><dd>Ad texts, spend and clicks. No personal data.</dd></dl></div><div style="margin-top:12px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R6-Budgets-Trim.dc.html" size="sm">Change the limit</x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Who uses it</h2><p>Only the agents named here can reach it.</p></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Clara" role="Ads manager" face="/_blob/cfd7bd312a9329fad6c17e520983e45a" task="Invoice check. Changes ads, inside her budget." on-select="{{ v2 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Hanna" role="Manager" face="/_blob/a67b9093d899cf286bba1fb9a7ae6c13" task="Quote maker. Reads only." on-select="{{ v2 }}"></x-import></div><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Service-Who.dc.html" size="sm">Change who may use it</x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>This month</h2></div></div><x-import component-from-global-scope="GrowthOS.FigureStrip" items="{{ v3 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Latest</h2></div></div><x-import component-from-global-scope="GrowthOS.Activity" items="{{ v4 }}"></x-import></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Checked</h2></div></div><div style="display:flex;gap:10px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Face" name="Vera" size="md"></x-import><div><x-import component-from-global-scope="GrowthOS.AgentName" name="Vera" role="Security reviewer"></x-import><p class="ty-small" style="color:var(--ink-soft);">Access checked on 21 December. Nothing beyond what is named here.</p></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>How it came in</h2></div></div><p class="ty-small" style="color:var(--ink-soft);">Connected by you on the first day, 14 October.</p></div><div class="go-section"><div class="go-two go-shead"><div><h2>Remove</h2></div></div><p class="ty-small" style="color:var(--ink-soft);">Agents lose it at once. Anything already running there keeps running until you stop it there.</p><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="danger" href="R7-Access-Remove.dc.html" size="sm">Remove the connection</x-import></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1092}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R7-Access-Many.dc.html"},"v2":{"$go":"R2-Agent.dc.html"},"v3":[{"label":"Spent","value":"€447","note":"of a €900 limit"},{"label":"Changes made","value":"38"},{"label":"Last used","value":"09:40"},{"label":"Sent back","value":"0"}],"v4":[{"name":"Clara","role":"Ads manager","doing":"started a test of a new headline","time":"09:40"},{"name":"Clara","role":"Ads manager","doing":"moved €60 from social to search","time":"Yesterday"},{"name":"Hanna","role":"Manager","doing":"read the weekly numbers","time":"Monday"}],"v5":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v6":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v7":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+# Phase 1: The owner's yes
+
+Status: blocked by phase 0. Read again and re-check against the code when phase 0 is done: a
+decision made here was made before any code existed.
+
+Goal: prove the product's promise before any real agent exists. A scripted agent proposes an
+action. The owner sees why, the cost and what happens with no answer, and answers. A fake
+service receives exactly what was approved, once. Every step is in the log. The owner can
+undo, and can stop everything.
+
+Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35, R-38.
+
+## Always / Never
+
+- Always: a rule's test carries its id in the name.
+- Always: after a guard is green, remove the guard, watch its test go red, and put it back.
+- Never: a second way to run a side effect. No "internal" or "admin" bypass.
+- Never: a real model or a real third-party service in this phase.
+- Never: the "Ask back" flow. It needs a model and belongs to phase 2.
+
+## Steps
+
+### Step 1.1: The gate policy as a pure function (Size: S)
+
+- Acceptance criteria:
+  - `decide(policy, action)` returns Run, Ask or Refuse for every action class and permission
+    level. Money, publishing, a message to a real person, a live trade, signing up or paying,
+    and accepting terms return Ask at every level (R-01, R-03).
+  - "Always do this" is refused for those classes (R-05).
+  - A property test: no input makes those classes return Run.
+- Verification command: `just test-one gate_policy`
+- Files likely touched: `crates/domain/src/gate/*`.
+- Test seams: the function.
+- Blocked by: phase 0.
+
+### Step 1.2: Approvals as types (Size: S, decision D3)
+
+- Acceptance criteria:
+  - `Approved<A>` can only be constructed inside `crates/gate`.
+  - A compile-fail test: a connector method called without one does not compile. A second:
+    code outside `gate` cannot construct one.
+  - The test-only constructor sits behind a feature, and a CI job proves the release binary
+    is built without it.
+- Verification command: `just test-one gate_types`
+- Files likely touched: `crates/gate/src/approved.rs`, `crates/gate/tests/compile-fail/*`.
+- Test seams: the compiler.
+- Blocked by: 1.1.
+- Trigger path: second review.
+
+### Step 1.3: Questions, approvals and the log in the database (Size: M)
+
+- Acceptance criteria:
+  - Proposing an action that needs the owner creates a question with every field of R-06. A
+    question without one of them cannot be stored.
+  - Answering yes creates an approval bound to the hash of what was shown. A changed payload
+    does not match and needs a new question.
+  - The audit log accepts inserts only. An update or a delete fails in the database.
+- Verification command: `just test-one gate_store`
+- Files likely touched: `crates/gate/src/*`, `migrations/*`.
+- Test seams: the gate's public functions against a real Postgres.
+- Blocked by: 1.2.
+
+### Step 1.4: Undo, expiry and running once (Size: M)
+
+- Acceptance criteria:
+  - An answer can be undone for 10 minutes and not after (R-08). An action that already ran
+    and cannot be reversed says so instead of pretending.
+  - At `expiresAt` the question does what its "with no answer" line said, and says so (R-07).
+  - A worker runs an approved action through a fake connector exactly once, even when the
+    job is delivered twice.
+- Verification command: `just test-one gate_time` with the clock moved in the test.
+- Files likely touched: `crates/gate/src/*`, `crates/store/src/jobs.rs`,
+  `crates/connect/src/fake.rs`.
+- Test seams: the gate and the job queue, with an injected clock.
+- Blocked by: 1.3.
+
+### Step 1.5: The emergency stop on the server (Size: S)
+
+- Acceptance criteria:
+  - After `POST /stop-all {confirm: true}` every proposed or approved action is refused, and
+    a running job stops at its next step (R-09). The stop does not depend on the page.
+  - `POST /teams/:id/start` starts one team. Nothing else starts with it.
+- Verification command: `just test-one r09`
+- Files likely touched: `crates/gate/src/stop.rs`, `crates/api/src/stop.rs`.
+- Test seams: HTTP and the worker.
+- Blocked by: 1.4.
+- Trigger path: second review.
+
+### Step 1.6: The questions API and live events (Size: M)
+
+- Acceptance criteria:
+  - The endpoints of phase 1 in `docs/architecture/api.md`, except `ask`, with the shapes of
+    the handoff notes. The list is ordered by `expiresAt`, then `askedAt`.
+  - Each endpoint: signed out gets 401, the owner gets the shape. The client is regenerated.
+  - `question.created` and `question.answered` reach an open event stream.
+- Verification command: `just test-one questions_api` and `just contract`
+- Files likely touched: `crates/api/src/questions/*`, `frontend/src/api/*`.
+- Test seams: HTTP against the booted app.
+- Blocked by: 1.4.
+
+### Step 1.7: The inbox (Size: M)
+
+- Frames: `R1-Inbox`, `R1-Inbox-Answered`, `R1-Inbox-Kept`, `R1-Inbox-AnsweredPrice`,
+  `R1-Inbox-Filtered`, `R1-Inbox-Expired`, `R1-Inbox-Empty`, `R1-Inbox-Loading`,
+  `R1-Inbox-Error`.
+- Acceptance criteria:
+  - Each frame above is a test with the frame's example data, and the screen matches it.
+  - Answering is optimistic. On failure the row comes back with the error from the frame.
+  - Keyboard: Tab reaches a question, Enter on the pink button answers. One brand button per
+    view (R-35).
+- Verification command: `just test-one inbox`
+- Files likely touched: `frontend/src/routes/inbox/*`, `frontend/src/additions/QuestionRow.tsx`.
+- Test seams: the rendered route with a mock server typed from the contract.
+- Blocked by: 1.6.
+
+### Step 1.8: One question (Size: M)
+
+- Frames: `R1-Question`, `R1-Question-Answered`, `R1-Question-Kept`, `R1-Question-Undone`,
+  `R1-Question-Failed`, `R1-Question-Next`.
+- Acceptance criteria:
+  - Each frame is a test. Why, cost, "with no answer" and "answer by" are always shown.
+  - "Always do this" appears only when the server offers it.
+  - Undo works from the page and from the toast, and stops working after the window.
+- Verification command: `just test-one question`
+- Files likely touched: `frontend/src/routes/inbox/question/*`.
+- Test seams: the rendered route.
+- Blocked by: 1.6.
+
+### Step 1.9: Settings and the stop button (Size: M)
+
+- Frames: `R8-Settings`, `R8-Stop-Confirm`, `R8-Stopping`, `R8-Stopped`, `R8-Stop-Offline`.
+- Acceptance criteria:
+  - Settings change at once, with no Save button, as the handoff note says.
+  - The stop dialog offers a "keep" button (R-38). The danger button is never the default.
+  - With the connection lost while stopping, the screen says so and the server is still
+    stopped.
+- Verification command: `just test-one settings`
+- Files likely touched: `frontend/src/routes/settings/*`, `crates/api/src/settings.rs`.
+- Test seams: the rendered route, HTTP.
+- Blocked by: 1.5, 1.6.
+
+### Step 1.10: Overview, first slice (Size: S)
+
+- Frames: `R1-Overview-FirstDay`, `R1-Overview-Clear`, `R1-Overview-Loading`,
+  `R1-Overview-Offline`.
+- Acceptance criteria:
+  - "Waiting for you" shows the open questions from real data. The menu shows their count.
+  - Every other section is in its first-day state from the frame. Nothing is invented.
+- Verification command: `just test-one overview`
+- Files likely touched: `frontend/src/routes/overview/*`, `crates/api/src/overview.rs`.
+- Test seams: the rendered route.
+- Blocked by: 1.7.
+
+### Step 1.11: The journey, end to end (Size: S)
+
+- Acceptance criteria:
+  - One browser test: sign in, a scripted agent proposes a payment, the question appears
+    without a reload, open it, answer yes, the fake service has exactly one call with the
+    approved payload, undo is offered, the log has every step. Then stop everything and show
+    that the next proposal is refused.
+  - The accessibility check passes on every screen of the journey.
+- Verification command: `just e2e question`
+- Files likely touched: `e2e/question.spec.ts`.
+- Test seams: the whole stack in a browser.
+- Blocked by: 1.8, 1.9, 1.10.
+
+## Deferred, with the reason
+
+| Frames | To | Why |
+| --- | --- | --- |
+| `R1-Question-AskBack` | Phase 2 | Needs a model. |
+| `R1-Inbox-Service` | Phase 3 | Needs new services. |
+| `R8-Settings-Live`, `R8-Settings-Live-Confirm` | Phase 6 | Live trading. |
+| `R8-Command` | Phase 2 | Calls an agent. |
+| The other Overview frames | Phase 2 | Need businesses, money and agents. |
+
+## Decision log
+
+| Decision | Chosen option | Why |
+| --- | --- | --- |
+| A scripted agent, not a real one | Yes | The gate must be proven without a model's unpredictability. |
+| Undo of an action that already ran | Say it cannot be undone | The brief asks for honesty over comfort (R-16). |
+| Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
+
+## Not yet specified
+
+- How long an approved action may wait before it needs a fresh yes. Proposed: until the
+  question's `expiresAt`. Confirm at this phase's start.
+- Whether the stop also pauses scheduled jobs that only read. Proposed: yes, everything.
+
+## Progress
+
+| Step | Status | Pull request | Verified by |
+| --- | --- | --- | --- |
+| 1.1 Policy | Not started | | |
+| 1.2 Types | Not started | | |
+| 1.3 Store | Not started | | |
+| 1.4 Time and once | Not started | | |
+| 1.5 Stop | Not started | | |
+| 1.6 API | Not started | | |
+| 1.7 Inbox | Not started | | |
+| 1.8 One question | Not started | | |
+| 1.9 Settings | Not started | | |
+| 1.10 Overview | Not started | | |
+| 1.11 Journey | Not started | | |

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Idea to business · Start a business · Missing answer</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:910px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v9 }}" foot="{{ v10 }}" current="ideas" on-go="{{ v11 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Start a business" note="From the idea &quot;Late supplier orders&quot;. Karin (Judge) filled this in. Change anything." back="Late supplier orders" on-back="{{ v1 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Name and place</h2></div></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;"><x-import component-from-global-scope="GrowthOS.Field" label="Name" default-value="Order watch"></x-import><x-import component-from-global-scope="GrowthOS.Select" label="Industry" options="{{ v2 }}" value="r" hint="A new industry gets its own sign and district."></x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Goal</h2></div></div><x-import component-from-global-scope="GrowthOS.Field" label="Goal for the first 28 days" default-value="" error="Say what should be true in 28 days. Agents plan from this."></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>First team</h2></div><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-1.dc.html" size="sm">Hire someone else</x-import></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Rosa" role="Manager" face="/_blob/c7cb10b065c3334d76e72477f7e0f141" task="Free from today. Ran Route day." on-select="{{ v3 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Leo" role="Outreach" task="Free from today." on-select="{{ v3 }}"></x-import></div><p class="ty-small" style="color:var(--ink-soft);margin-top:8px">Developers and a designer join when the brief is written, about day 3.</p></div><div class="go-section"><div class="go-two go-shead"><div><h2>First budget</h2></div></div><x-import component-from-global-scope="GrowthOS.Slider" label="A month, until launch" min="{{ v4 }}" max="{{ v5 }}" step="{{ v6 }}" value="{{ v7 }}" hint="€190 covers AI and tools for two agents. Ads need a separate yes."></x-import></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>What happens when you start</h2></div></div><x-import component-from-global-scope="GrowthOS.PlanList" items="{{ v8 }}"></x-import></div><div class="go-section"><div style="display:flex;flex-direction:column;gap:8px;"><x-import component-from-global-scope="GrowthOS.Button" variant="brand" href="R4-Start-Missing.dc.html" block="{{ true }}">Start Order watch</x-import><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R4-Start-Saved.dc.html" block="{{ true }}">Save for later</x-import></div><p class="ty-small" style="color:var(--ink-soft);margin-top:10px">Starting spends up to €190 a month. You can stop it any day.</p></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 910}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R4-Idea.dc.html"},"v2":[{"value":"r","label":"Restaurant & hospitality tech"},{"value":"n","label":"A new industry: Wholesale tech"}],"v3":{"$go":"R2-Agent.dc.html"},"v4":50,"v5":500,"v6":10,"v7":190,"v8":[{"text":"A building goes up in Production","who":"Today","state":"next"},{"text":"Validation and the brief start together","who":"Rosa, Leo","state":"next"},{"text":"First report in the morning call","who":"Monday","state":"next"}],"v9":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v10":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v11":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

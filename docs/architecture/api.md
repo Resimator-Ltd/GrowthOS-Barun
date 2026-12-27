@@ -1,0 +1,65 @@
+# API conventions
+
+The handoff notes in `design/journeys/` name an endpoint and a response shape for almost every
+journey. They are the starting contract. Paths in the notes are written without a prefix: on
+the server they live under `/api/v1`.
+
+`design/frames.csv` has a `routes` column with the browser route of every journey.
+
+## Rules for every endpoint
+
+- **JSON in and out.** Field names in `camelCase`, as in the handoff notes.
+- **The document is generated.** Request and response types are Rust structs. The OpenAPI
+  document is generated from them, and the TypeScript client from the document. A hand-written
+  type on either side of the wire is a review finding.
+- **Errors are one shape**, `application/problem+json`:
+  `{ "type", "title", "detail", "action" }`. `title` says what happened and `action` says
+  what to do, both in plain English ready for the screen (R-37). Never a stack trace, an
+  internal id or a secret.
+- **Every figure from a tool carries `updatedAt`** (R-17). A response whose data is older than
+  15 minutes says so with `"stale": true` at the top level.
+- **Deny by default.** A route without an explicit guard does not compile into the router.
+  Every route has one test that an unsigned request gets 401 and one that the owner gets 200.
+- **Writes are idempotent.** A `POST` that acts accepts an `Idempotency-Key` header. The same
+  key twice returns the first result.
+- **Undo is an endpoint**, not a client trick: `POST /questions/:id/undo`,
+  `POST /businesses/:id/restore`. After the window it returns a problem that says so (R-08).
+- **Lists** are ordered by the server in the order the screen shows them, and take `?filter=`
+  values named in the notes. Add paging when a list can pass 200 rows, with a cursor.
+- **Nothing private under `/api/v1`.** The private side is served under `/api/v1/private`
+  from its own module and schema (R-12).
+
+## Live data
+
+One stream per signed-in browser: `GET /api/v1/events` (server-sent events). Event names
+follow the thing that changed: `question.created`, `question.answered`, `agent.state`,
+`task.step`, `talk.line`, `stop.changed`. A payload is small and carries ids. The browser
+refetches what it shows. When the stream breaks, the screen shows the "Connection lost" state
+from the frames and says how old its data is.
+
+## The endpoints of phase 1
+
+Taken from the journeys "Inbox", "One question", "Overview" and "Settings and the emergency
+stop".
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /auth/link` | Send a sign-in link. Always the same answer and the same cost (D10, Q10). |
+| `POST /auth/session` | Exchange a link token for a session cookie. |
+| `DELETE /auth/session` | Sign out. |
+| `GET /overview` | Money, key numbers, decisions, businesses, agenda, to-dos, activity, suggestions. |
+| `GET /questions?state=open&filter=` | The inbox, ordered by `expiresAt` then `askedAt`, grouped by business. |
+| `GET /questions/:id` | One question with recommendation, why, proof, cost, what happens with no answer, plan, history and talk. |
+| `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
+| `POST /questions/:id/undo` | Takes the answer back inside the window. |
+| `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
+| `GET /stop-all` | `{ stopped, of }`. |
+| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). |
+| `POST /teams/:id/start` | Start one team again. |
+| `GET /events` | The live stream. |
+
+## Versioning
+
+`/api/v1` is the only version until there is a second client. A breaking change inside it is
+done by adding the new field or endpoint, moving the app, then removing the old one, each in
+its own pull request.

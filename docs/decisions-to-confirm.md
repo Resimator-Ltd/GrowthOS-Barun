@@ -1,0 +1,138 @@
+# Decisions to confirm
+
+Seventeen questions, asked once, before any code is written. **All seventeen are answered**
+(26 December 2026). Sixteen are settled. One, the host (Q4), is deliberately left open and
+blocks only step 0.8. Nothing answered here is asked again during the build.
+
+When Claude Code finds a conflict or a gap later, it adds it at the bottom, under "Found
+during the build", and stops that step.
+
+## Assumptions, confirmed
+
+The owner confirmed all five on 26 December 2026. They are settled and are not asked again.
+
+1. You are the only user. Nobody else signs in during phases 0 to 4.
+2. Web only, desktop first. No phone layout until it is designed.
+3. The design is the specification. A screen or state that is not drawn is not built.
+4. The example data in the frames (seven businesses, 46 agents, the money figures) is invented
+   and is used only for development and tests.
+5. The words in the frames are final unless a rule in `docs/product/rules.md` says otherwise.
+
+## Scope and order
+
+**Q1. Is the first release phases 0 to 4, in the order of `plans/roadmap.md`?**
+Recommendation: yes. That gives sign-in, the owner's yes, real agents on real models, safe
+keys, and one business that can write to one real person. Everything after it is planned when
+it is reached.
+Out of scope for the first release: ideas to business, money and trading, calls, the private
+side, most of Growth, the phone.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+**Q11. Is trading built on paper first, with real money last and behind three locks?**
+Recommendation: yes. A build flag, a server setting and your two-step switch all stay off
+until phase 6 is finished and you have watched paper trading for a period you choose.
+**Answer: yes, paper first.** Confirmed by the owner on 26 December 2026.
+
+**Q16. Are these left out until they are designed: the phone layout, referral offers, price
+tests, and screens for inviting other people?**
+Recommendation: yes.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+## Architecture
+
+**Q2. One Rust program, one Postgres that is also the job queue and the event log, and our
+own agent loop instead of an agent framework? (D1, D2, D9)**
+Recommendation: yes. One user and one developer: the hard part is correct approvals, not
+load. It can be split later, module by module.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+**Q3. Is the owner's yes enforced by the compiler, so that code which sends, pays, posts or
+trades without an approval does not build? (D3)**
+Recommendation: yes. It costs a little extra code in every connector and removes the failure
+you disliked most in the earlier tool.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+**Q14. One owner now, with a workspace id on every table for later, and the private side in
+its own database schema with its own access? (D7, D8)**
+Recommendation: yes.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+**Q15. English only for now, with every word in one catalogue so a second language is a new
+file later? (D11)**
+Recommendation: yes. The language choice in Settings shows English only until then.
+**Answer: yes, English only.** Confirmed by the owner on 26 December 2026.
+
+**Q8. Use the design system's shipped bundle as it is, and build the 25 approved additions in
+the app? (D6)**
+Recommendation: yes, with step 0.4 as the proof. If the bundle will not load in the app or in
+tests, the fallback needs you to share the component source from the design system.
+**Answer: yes, with the new logo.** The design system has a new logo, the galaxy. The export in `design/design-system/` is version `1798307564-7fa1`, which has it, and every screenshot was made again with it. Confirmed by the owner on 26 December 2026.
+
+## Things only you can provide
+
+**Q4. Host it with UpCloud in Helsinki, with their managed Postgres?**
+Recommendation: yes, to be confirmed against their current prices. It is a Finnish provider,
+its managed Postgres has Helsinki locations and point-in-time recovery, and it keeps the data
+in the EU (R-20). Say another provider if you already have an account elsewhere. You create
+the account. Claude Code never signs up or pays.
+**Answer: not decided yet.** The owner names the host later. It may be UpCloud or another provider. Nothing before step 0.8 depends on it. Confirmed by the owner on 26 December 2026.
+
+**Q5. A new private repository named `growth-os` under your GitHub organisation?**
+Recommendation: yes. You then protect `main` in its settings: no direct push, checks
+required.
+**Answer: yes, and public for now.** The owner's reason: GitHub's hosted runners are free for a public repository. What that changes is in `docs/quality/ci-cd.md` under "A public repository". Confirmed by the owner on 26 December 2026.
+
+**Q6. Start with model keys for the providers you already pay for, and leave "sign in with a
+ChatGPT plan" for later?**
+Recommendation: yes. Key access works today. The plan sign-in needs OpenAI to approve Growth
+OS as an app first. One provider with EU hosting is needed before any agent handles personal
+data (R-20): name it when phase 2 is planned.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+**Q7. Choose the mail service at step 0.5, from ones with EU sending, an API and signed
+webhooks?**
+Recommendation: yes, unless you already use one, then name it. Phase 0 only needs it for the
+sign-in link. Phase 4 needs it for real messages.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+**Q13. Build the map as a list first, and add the 3D city when you provide the prototype's
+source?**
+Recommendation: yes. Every place in the city is also a route (R-39), so nothing is lost. The
+prototype is not in this handover.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+**Q17. Will you arrange API access to TypeSafe's Jev for a spike before phase 4?**
+Recommendation: yes. The design assumes a decision model that returns a choice and how sure
+it is, in the EU and in the US (R-21). Its real API shape, regions, price and limits are
+unknown here, and the task-level design depends on them.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+## Product rules still open
+
+**Q9. May a trial or account message that you approved once be sent to each new person
+without asking again, as long as its text has not changed? (R-34)**
+Recommendation: yes. The brief says messages to real people always wait for you, and this
+keeps to it per text: any change to the wording comes back to you. Asking per person would
+mean a question for every sign-up. This was asked on 26 December and is not answered.
+**Answer: yes.** R-34 is confirmed. Confirmed by the owner on 26 December 2026.
+
+**Q10. Should sign-in give the same answer for every address, instead of an error for an
+unknown one?**
+Recommendation: yes. The frame `R8-SignIn-Wrong` says "We do not know this address", which
+tells a stranger which address is yours. With a yes, every address gets the "Check your email"
+screen, and its line changes from "We sent a sign-in link to…" to: "If this address can sign
+in, a link is on its way. It works for 15 minutes, once." The error at the field stays for an
+address that is not an email address, with the words: "This is not an email address. Check the
+spelling." Both lines are new copy and need your yes.
+**Answer: yes.** Both new lines are approved. Confirmed by the owner on 26 December 2026.
+
+**Q12. Will you take advice before two moments: storing the first real contact, and turning
+on real-money trading?**
+Recommendation: yes. The first is about personal data and the rules for unsolicited business
+email in each country you sell to. The second is about what company money may be traded. The
+build provides the mechanisms. It cannot tell you what is allowed.
+**Answer: yes.** Confirmed by the owner on 26 December 2026.
+
+## Found during the build
+
+Nothing yet.

@@ -1,0 +1,105 @@
+# Growth OS: how to work here
+
+## The goal
+
+Build Growth OS: a web app where one owner runs many small software businesses with AI agents
+as employees. The owner must be able to answer three questions in the first minute of the day:
+what needs me, what is going well and what is losing money, and what the agents are doing now.
+
+The owner is a solo founder and the only user. He has used a tool that built and ran companies
+with AI and disliked it, because agents said "done" without proof and acted without asking.
+So this product is judged on two things above all: **nothing that matters happens without the
+owner's yes**, and **nothing is called done without proof**. Hold your own work to the same two
+standards.
+
+## Sources of truth, in this order
+
+1. `docs/product/rules.md`: product rules as testable statements. A rule beats a frame.
+2. `design/`: the frames and their handoff notes. A frame beats your memory of the brief.
+3. `docs/product/design-brief.md`: the brief the design was made from.
+4. `docs/architecture/`: how the system is built. `decisions.md` records each choice and why.
+
+When two sources disagree, stop and write the conflict into `docs/decisions-to-confirm.md`.
+Do not pick one silently.
+
+## Boundaries
+
+- **Never weaken the owner gate.** Every action that moves money, publishes, writes to a real
+  person, trades, signs up, pays or accepts terms goes through `crates/gate`. There is no
+  second path. Read the `growthos-owner-gate` skill before touching it.
+- **Never put a secret anywhere it can be read.** No key, token or password in a response, a
+  log, a test fixture, a commit or a prompt. Name the variable, never print the value.
+- **Never build what the design does not show.** A missing screen or state is a question for
+  the owner, written into `docs/decisions-to-confirm.md`, not a guess.
+- **Never invent copy.** Words come from the frames. New words follow `docs/product/rules.md`
+  (R-37, R-38) and are listed in the pull request for the owner to read.
+- **The phone layout, the 3D city and live trading are out of scope** until their phase says
+  otherwise (`plans/roadmap.md`).
+- **Ask before** adding a dependency, a menu item, a colour, a table owned by another module,
+  an external service, or anything on the "Ask first" list in `docs/quality/security.md`.
+- Describing a problem is not a request to change code. When the owner thinks out loud, the
+  deliverable is an assessment. Change code when asked to, or when a plan step says so.
+
+## How work is done
+
+- **One plan step at a time**, from `plans/pending/`. Each step names its acceptance criteria,
+  its verification command and what it is blocked by. Update the plan's progress table when a
+  step lands.
+- **Test first.** Write the failing test, watch it fail for the right reason, make it pass.
+  A database change is proven against a real Postgres, never only against a mock.
+  Details: `docs/quality/testing.md`.
+- **Vertical slices.** One path from migration to API to screen, with its states, before the
+  next. Not all tables, then all endpoints, then all screens.
+- **Small pull requests** on a branch, never on `main`. Each one names the rules (R-ids) and
+  the frames it implements.
+- **Look things up.** Crate and package APIs change. Read the current documentation for the
+  version in the lockfile before using an API you have not used in this repository.
+
+## Verify before you report
+
+Before saying anything is done, check each claim against a tool result from this session.
+
+- Say what you ran and what it printed. "Tests pass" needs the command and its exit code.
+- Label anything you did not run as unverified. Name every step you skipped.
+- Report a failure with its output. Do not retry quietly until it passes.
+- The single command that must be green before a step is done: `just check`
+  (it exists after phase 0, step 0.1).
+
+## How to report
+
+Outcome first, then the evidence, then risks, then the next step. Plain sentences. No working
+labels, arrows or abbreviations the owner did not use. Keep it short.
+
+## Skills
+
+Project skills live in `.claude/skills/` and load by themselves when their description fits:
+
+| Skill | Use it when |
+| --- | --- |
+| `growthos-frame-to-code` | turning a frame or a journey into a screen |
+| `growthos-owner-gate` | anything that acts on the world, approvals, the inbox, undo, the stop button |
+| `growthos-backend` | Rust, migrations, queries, endpoints |
+| `growthos-frontend` | React screens, the design system, fixtures, states |
+| `growthos-connector` | connecting or calling a third-party service, secrets, webhooks |
+| `growthos-agent-runtime` | agents, tasks, models, proof, the decision model |
+| `growthos-done` | before calling a step, a pull request or a phase done |
+
+The owner's own skills are also installed. Use them where they fit, and prefer a project skill
+when both apply:
+
+| Work | Skill |
+| --- | --- |
+| Planning a phase, front-loading questions | `zizi-skills:planning` |
+| Test-first work, mutation checks | `zizi-skills:tdd-skill` |
+| Service boundaries, table ownership | `zizi-skills:service-architecture` |
+| Security review, secrets, dependency intake | `zizi-skills:security-and-hardening`, `claude-security:claude-security` |
+| Queries, indexes, schema | `zizi-skills:database-optimization` |
+| Frontend structure | `zizi-skills:frontend` |
+| Third-party APIs, webhooks, OAuth | `zizi-skills:integrations` |
+| Branches, commits, end-of-work sweep | `zizi-skills:git-sync` |
+| Reviewing a diff | `zizi-skills:code-quality`, `pr-review-toolkit:review-pr` |
+| Docs before code | `zizi-skills:source-driven-development` |
+| A failing test or build | `zizi-skills:debugging-and-error-recovery` |
+| Pausing or ending a session | `zizi-skills:handoff` |
+
+If a named skill is not installed in the session, carry on without it and say so.

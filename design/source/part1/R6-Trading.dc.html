@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Money · Trading · Default</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1392px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v10 }}" foot="{{ v11 }}" current="trading" on-go="{{ v12 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Trading" note="Four paper books of €10,000 each, started 1 October." actions="{{ v1 }}"></x-import><div class="go-section"><x-import component-from-global-scope="GrowthOS.Banner" title="Paper money only" tone="info" icon="lock">No real money moves on this page. Live trading is switched off and cannot be turned on from here.</x-import></div><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>The four books</h2><p>Each book has its own rules and its own loss limit.</p></div></div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;"><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);padding:16px;"><div style="display:flex;gap:12px;align-items:center;"><p class="ty-ui-strong">Safe</p><div style="margin-left:auto"><x-import component-from-global-scope="GrowthOS.Tag" icon="lock">Paper</x-import></div></div><p class="ty-figure-md" style="margin-top:6px">€10,240</p><p class="ty-small" style="color:var(--ink-soft);">+2.4% since October. Index +1.9%.</p><p class="ty-small" style="color:var(--ink-soft);">3 positions</p><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R6-Trading-StopConfirm.dc.html" size="sm">Pause</x-import></div></div><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);padding:16px;"><div style="display:flex;gap:12px;align-items:center;"><p class="ty-ui-strong">Long</p><div style="margin-left:auto"><x-import component-from-global-scope="GrowthOS.Tag" icon="lock">Paper</x-import></div></div><p class="ty-figure-md" style="margin-top:6px">€10,810</p><p class="ty-small" style="color:var(--ink-soft);">+8.1% since October. Index +6.2%.</p><p class="ty-small" style="color:var(--ink-soft);">6 positions</p><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R6-Trading-StopConfirm.dc.html" size="sm">Pause</x-import></div></div><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);padding:16px;"><div style="display:flex;gap:12px;align-items:center;"><p class="ty-ui-strong">Swing</p><div style="margin-left:auto"><x-import component-from-global-scope="GrowthOS.Tag" icon="lock">Paper</x-import></div></div><p class="ty-figure-md" style="margin-top:6px">€9,870</p><p class="ty-small" style="color:var(--ink-soft);">−1.3% since October. Index +0.4%.</p><p class="ty-small" style="color:var(--ink-soft);">2 positions</p><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R6-Trading-StopConfirm.dc.html" size="sm">Pause</x-import></div></div><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);padding:16px;"><div style="display:flex;gap:12px;align-items:center;"><p class="ty-ui-strong">Day</p><div style="margin-left:auto"><x-import component-from-global-scope="GrowthOS.Tag" icon="lock">Paper</x-import></div></div><p class="ty-figure-md" style="margin-top:6px">€9,960</p><p class="ty-small" style="color:var(--ink-soft);">−0.4% since October. Index +0.1%.</p><p class="ty-small" style="color:var(--ink-soft);">Nothing open</p><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R6-Trading-StopConfirm.dc.html" size="sm">Pause</x-import></div></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Against the index</h2></div></div><div style="max-width:560px"><x-import component-from-global-scope="GrowthOS.LineChart" title="All four books, in euro" values="{{ v2 }}" labels="{{ v3 }}" max="{{ v4 }}"></x-import></div><p class="ty-small" style="color:var(--ink-soft);margin-top:8px">The index is up 2.1% over the same time. The books are up 2.2%.</p></div><div class="go-section"><div class="go-two go-shead"><div><h2>Journal</h2><p>Every trade has its reason and its exit, written before buying.</p></div><x-import component-from-global-scope="GrowthOS.Button" variant="turn" href="R6-Trade.dc.html" size="sm">One waits for your yes</x-import></div><table class="gx-t" style="width:100%"><thead><tr><th style="width:16%;" scope="col">When</th><th style="width:9%;" scope="col">Book</th><th style="width:32%;" scope="col">What</th><th style="width:30%;" scope="col">Why</th><th style="width:13%;" scope="col">Result</th></tr></thead><tbody><tr><th style="text-align:start;font-weight:400" scope="row"><div>Yesterday 13:40</div></th><td><div>Swing</div></td><td><div><a class="go-link" href="R6-Trade.dc.html">Bought 40 Northwind Energy at €21.10</a></div></td><td><div>Three earnings reports beat forecasts</div></td><td><div>Open, −€18</div></td></tr><tr><th style="text-align:start;font-weight:400" scope="row"><div>Yesterday 11:05</div></th><td><div>Day</div></td><td><div><a class="go-link" href="R6-Trade.dc.html">Sold 15 Baltic Freight at €64.20</a></div></td><td><div>Reached the target set before buying</div></td><td><div>+€41</div></td></tr><tr><th style="text-align:start;font-weight:400" scope="row"><div>Tuesday 15:30</div></th><td><div>Long</div></td><td><div><a class="go-link" href="R6-Trade.dc.html">Bought 10 Harbor Software at €118.00</a></div></td><td><div>Elena (Risk) cut the size in half</div></td><td><div>Open, +€62</div></td></tr></tbody></table></div><div class="go-section"><div class="go-two go-shead"><div><h2>Is the data healthy?</h2></div></div><div><div><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Price data" used="Prices and news, every minute" state="connected" on-click="{{ v5 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ConnectionRow" name="Paper broker" used="Places paper orders and keeps the stops" state="connected" on-click="{{ v6 }}"></x-import></div></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Performance</h2><p>All four paper books since 1 October.</p></div></div><x-import component-from-global-scope="GrowthOS.FigureStrip" columns="{{ v7 }}" items="{{ v8 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Live trading</h2></div></div><x-import component-from-global-scope="GrowthOS.Switch" label="Trade with real money" note="Switched off. It can only be turned on in Settings, with a second confirmation." on="{{ false }}"></x-import><div style="margin-top:8px"><a class="go-link" href="R8-Settings.dc.html">Open Settings</a></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>The team</h2></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Diego" role="Data" face="/_blob/6e275d440af95e17bf9103291dff06b1" task="Watching the price data" on-select="{{ v9 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Elena" role="Risk" face="/_blob/fae68225929ed4302301634ef5277700" task="Holding both stops" on-select="{{ v9 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Marcus" role="Researcher" face="/_blob/2e93b6c345b92a05cf430cf50c757fe3" task="Reading 3 earnings reports" on-select="{{ v9 }}"></x-import></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1392}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"$el":["Button",{"variant":"danger","href":"R6-Trading-StopConfirm.dc.html","icon":"close","disabled":null},["Stop all trading"]]}],"v2":[40000,40300,40650,40420,40910,40880],"v3":["1 Oct","20 Oct","10 Nov","30 Nov","15 Dec","24 Dec"],"v4":42000,"v5":{"$go":"R7-Access-Expired.dc.html"},"v6":{"$go":"R7-Access.dc.html"},"v7":2,"v8":[{"label":"Value now","value":"€40,880","note":"+€880 on €40,000"},{"label":"Return","value":"+2.2%","note":"Index +2.1%"},{"label":"Biggest drop","value":"−€230","note":"10 to 30 November"},{"label":"Open positions","value":"11","note":"In 3 of 4 books"},{"label":"Trades closed","value":"38","note":"23 won, 15 lost"},{"label":"Average win","value":"+€46"},{"label":"Average loss","value":"−€31"},{"label":"Best book","value":"Long","note":"+8.1%"}],"v9":{"$go":"R2-Agent.dc.html"},"v10":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v11":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v12":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

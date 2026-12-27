@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Morning · Morning call · Someone missing</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:1;min-width:0"><x-import component-from-global-scope="GrowthOS.CallView" name="Victoria" role="Chief" face="/_blob/67a32c29ec7b0d45a1a71e12cb916cb2" elapsed="04:20" caption="Nadia is not here. Her report is late, so I read her note from last night." voice="{{ true }}" camera="{{ true }}" strip="{{ v2 }}" on-end="{{ v3 }}" on-voice="{{ v4 }}"><div style="height:780px;width:100%;display:grid;place-items:center"><img class="go-face" style="width:300px;height:300px" src="/_blob/67a32c29ec7b0d45a1a71e12cb916cb2" alt="Victoria"></div></x-import></div><section class="go-panel" style="width:380px;flex:none;display:flex;flex-direction:column"><div class="go-section"><x-import component-from-global-scope="GrowthOS.Banner" title="Nadia (Manager) is missing" tone="watch" action="Open Clinic reminders" on-action="{{ v1 }}">The reminder service has not answered since 07:50. Victoria reads her last note. Nadia reports as soon as the numbers arrive.</x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>This call</h2><p>About ten minutes</p></div></div><x-import component-from-global-scope="GrowthOS.PlanList" items="{{ v5 }}"></x-import></div><div class="go-section" style="flex:1"><x-import component-from-global-scope="GrowthOS.Talk" lines="{{ v6 }}"></x-import></div><div class="go-section"><div style="display:flex;gap:12px;align-items:center;"><div style="flex:1"><x-import component-from-global-scope="GrowthOS.Field" label="Type instead of speaking" placeholder="Ask everyone, or name one"></x-import></div><div style="align-self:flex-end"><x-import component-from-global-scope="GrowthOS.Button" variant="brand" href="R3-Morning-Decision.dc.html">Send</x-import></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R2-Biz-Now.dc.html"},"v2":[{"name":"Victoria","face":"/_blob/67a32c29ec7b0d45a1a71e12cb916cb2"},{"name":"Oliver","face":"/_blob/adbfe0b448c5b5781f16091393b3a69b"},{"name":"Maya","face":"/_blob/ed706e2563a374a4a7316f1b62be8394"},{"name":"Nadia","face":null},{"name":"Hanna","face":"/_blob/a67b9093d899cf286bba1fb9a7ae6c13"},{"name":"Paolo","face":"/_blob/47473810d692d400fd74e5a6b71bed46"},{"name":"Rosa","face":"/_blob/c7cb10b065c3334d76e72477f7e0f141"},{"name":"John","face":"/_blob/c44f9570539ed560076c49bd69f84840"},{"name":"Ruth","face":"/_blob/3d14cae2be60fe7e771f9270d57d02c6"},{"name":"Viktor","face":"/_blob/0ce89eeb5d644d5645857c989ed0dc94"},{"name":"Greta","face":null},{"name":"Ines","face":null}],"v3":{"$go":"R3-After.dc.html"},"v4":{"$go":"R3-After-Text.dc.html"},"v5":[{"text":"Opening","who":"Victoria","state":"done"},{"text":"Finance tech","who":"Oliver, Maya","state":"done"},{"text":"Health and home services","who":"Nadia, Hanna","state":"doing"},{"text":"Restaurant tech and production","who":"Paolo, Rosa, John and four more","state":"next"},{"text":"Closing","who":"Victoria","state":"next"}],"v6":[{"name":"Victoria","role":"Chief","face":"/_blob/67a32c29ec7b0d45a1a71e12cb916cb2","text":"Nadia (Manager) is missing: her numbers did not arrive from the reminder service. I read her note from last night. Clinic reminders is steady, 22 customers, nothing urgent.","time":"09:04","step":null}]});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

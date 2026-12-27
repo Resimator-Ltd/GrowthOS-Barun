@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Morning · Calendar · Week</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:911px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v18 }}" foot="{{ v19 }}" current="calendar" on-go="{{ v20 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="21 to 27 December" actions="{{ v14 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><div style="margin-top:-10px"><div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)"><div style="width:76px;flex:none;padding:6px 10px;border-radius:var(--radius-md);align-self:flex-start;color:var(--ink-soft)"><p class="ty-ui">Mon 21</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0"><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Morning call" start="{{ v1 }}" past="{{ true }}"></x-import></div><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="deadline" title="Weekly ad report" start="{{ v2 }}" past="{{ true }}"></x-import></div></div></div><div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)"><div style="width:76px;flex:none;padding:6px 10px;border-radius:var(--radius-md);align-self:flex-start;color:var(--ink-soft)"><p class="ty-ui">Tue 22</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0"><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Morning call" start="{{ v1 }}" past="{{ true }}"></x-import></div><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="meeting" title="Bank" start="{{ v3 }}" minutes="{{ v4 }}" past="{{ true }}"></x-import></div></div></div><div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)"><div style="width:76px;flex:none;padding:6px 10px;border-radius:var(--radius-md);align-self:flex-start;color:var(--ink-soft)"><p class="ty-ui">Wed 23</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0"><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Morning call" start="{{ v1 }}" past="{{ true }}"></x-import></div></div></div><div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)"><div style="width:76px;flex:none;padding:6px 10px;border-radius:var(--radius-md);align-self:flex-start;color:var(--ink-soft)"><p class="ty-ui">Thu 24</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0"><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Morning call" start="{{ v1 }}" past="{{ true }}"></x-import></div><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Price talk" start="{{ v5 }}" past="{{ true }}"></x-import></div></div></div><div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)"><div style="width:76px;flex:none;padding:6px 10px;border-radius:var(--radius-md);align-self:flex-start;background:var(--ink);color:var(--panel)"><p class="ty-ui-strong">Fri 25</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0"><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Morning call" start="{{ v1 }}" past="{{ true }}"></x-import></div><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="meeting" title="Accountant" start="{{ v6 }}" minutes="{{ v7 }}"></x-import></div><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Launch check" start="{{ v8 }}" minutes="{{ v9 }}" on-join="{{ v10 }}"></x-import></div><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="call" title="Stop or go" start="{{ v11 }}" on-join="{{ v10 }}"></x-import></div><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="deadline" title="Store pictures" start="{{ v12 }}"></x-import></div></div></div><div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)"><div style="width:76px;flex:none;padding:6px 10px;border-radius:var(--radius-md);align-self:flex-start;color:var(--ink-soft)"><p class="ty-ui">Sat 26</p></div><div style="display:flex;flex-wrap:wrap;gap:8px;flex:1;min-width:0"><div style="width:250px"><x-import component-from-global-scope="GrowthOS.CalendarEvent" kind="event" title="Family lunch" start="{{ v5 }}" minutes="{{ v13 }}"></x-import></div></div></div><div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)"><div style="width:76px;flex:none;padding:6px 10px;border-radius:var(--radius-md);align-self:flex-start;color:var(--ink-soft)"><p class="ty-ui">Sun 27</p></div><p class="ty-small" style="color:var(--ink-soft);padding:8px 0">Nothing planned</p></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>This week</h2></div></div><x-import component-from-global-scope="GrowthOS.FigureStrip" items="{{ v15 }}"></x-import></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Deadlines for you</h2></div></div><div style="padding-left:11px"><x-import component-from-global-scope="GrowthOS.TodoList" items="{{ v16 }}" on-open="{{ v17 }}"></x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Morning call</h2></div></div><p class="ty-small" style="color:var(--ink-soft);">Every weekday at 09:00, about ten minutes.</p><div style="margin-top:10px"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R3-Calendar-CallTime.dc.html" size="sm">Change the time</x-import></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 911}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":540,"v2":720,"v3":600,"v4":30,"v5":780,"v6":660,"v7":45,"v8":840,"v9":20,"v10":{"$go":"R3-Call-Connecting.dc.html"},"v11":930,"v12":1020,"v13":120,"v14":[{"$el":["Tabs",{"label":"View","items":[{"value":"day","label":"Day"},{"value":"week","label":"Week"}],"value":"week","onChange":{"$nav":{"day":"R3-Calendar-Day.dc.html","week":"R3-Calendar-Week.dc.html"}}},[]]},{"$el":["IconButton",{"icon":"chevron-left","label":"Earlier","variant":"outline","onClick":{"$go":"R3-Calendar-Past.dc.html"}},[]]},{"$el":["Button",{"variant":"quiet","href":"R3-Calendar-Day.dc.html"},["Today"]]},{"$el":["IconButton",{"icon":"chevron-right","label":"Later","variant":"outline","onClick":{"$go":"R3-Calendar-Empty.dc.html"}},[]]},{"$el":["Button",{"variant":"brand","href":"R3-Calendar-Add.dc.html","icon":"plus"},["Add to the calendar"]]}],"v15":[{"label":"Calls","value":"8","note":"5 morning calls"},{"label":"Meetings","value":"2"},{"label":"Deadlines","value":"4","note":"2 still open"},{"label":"Time in calls","value":"1 h 40"}],"v16":[{"id":"ads","title":"Raise the ad budget from €450 to €600?","note":"Invoice check","question":true},{"id":"price","title":"Ask buyers for €190 a month?","note":"Shift swap","question":true},{"id":"idea","title":"Start with \"Late supplier orders\"?","note":"Pains and ideas","question":true},{"id":"data","title":"Sign in to the price data again?","note":"Trading","question":true},{"id":"t1","title":"Approve the store pictures","note":"Today, 17:00, Table notes"},{"id":"t2","title":"Read the stop or go note","note":"Tomorrow, 12:00, Route day"},{"id":"t3","title":"Send VAT papers to the accountant","note":"Wednesday 30 December"}],"v17":{"$nav":{"ads":"R1-Question.dc.html","price":"R1-Question-Next.dc.html","idea":"R4-Idea.dc.html","data":"R6-Trading-Data.dc.html","t1":"R4-Store.dc.html","t2":"R1-KeepDrop.dc.html","t3":"R6-Finances.dc.html"}},"v18":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v19":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v20":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Private · Content studio · Declined</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v11 }}" foot="{{ v12 }}" current="private" on-go="{{ v13 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Private" note="Friday 25 December. Only you see this page." actions="{{ v8 }}"></x-import><div class="go-section" style="padding-top:10px;padding-bottom:10px"><x-import component-from-global-scope="GrowthOS.Tabs" label="Parts of the private side" items="{{ v9 }}" value="s" on-change="{{ v10 }}"></x-import></div><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Content studio</h2><p>One idea in several forms. Approve each form by itself.</p></div></div><div class="go-studio"><x-import component-from-global-scope="GrowthOS.IdeaPicker" items="{{ v1 }}" default-value="press"></x-import><x-import component-from-global-scope="GrowthOS.ContentDraft" title="The printing press was the first startup boom" now="A museum show opened this week" you="You follow history and technology" expected="About twice your usual comments" formats="{{ v2 }}" default-format="li" done="Dropped. Walter suggests fewer like it." on-yes="{{ v3 }}" on-all="{{ v3 }}" on-no="{{ v4 }}" on-undo="{{ v5 }}" on-format="{{ v6 }}"></x-import></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Goes out next</h2></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" title="Small teams with good tools" note="LinkedIn, today 17:30" icon="linkedin"></x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Written by</h2></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Walter" role="Writer" face="/_blob/eacd9baf32c505843f0b1a50da3c8666" task="Shortening a thread" on-select="{{ v7 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Sami" role="Video maker" face="/_blob/457e125a92aef9da2504756d7445ea42" task="Drawing scenes" on-select="{{ v7 }}"></x-import></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"id":"press","topic":"History","title":"The printing press was the first startup boom","formats":[{"name":"LinkedIn post","icon":"linkedin"},{"name":"X thread","icon":"x-post"},{"name":"Long video","icon":"long-video"},{"name":"Short video","icon":"short-video"}]},{"id":"small","topic":"Technology","title":"Small teams with good tools, big results","state":"Planned","formats":[{"name":"LinkedIn post","icon":"linkedin"},{"name":"Slides","icon":"slides"}]},{"id":"bell","topic":"Spirituality","title":"Why monks lived by a bell","formats":[{"name":"Short video","icon":"short-video"},{"name":"Blog","icon":"article"}]}],"v2":[{"id":"li","name":"LinkedIn post","icon":"linkedin","yes":"Post on LinkedIn","text":"Around 1450 one workshop in Mainz printed books.\n\nMany of the first printers went broke. The ones who lasted knew who would buy the next book.\n\nWhat would you print first?"},{"id":"x","name":"X thread","icon":"x-post","yes":"Post on X","text":"1. Around 1450, one workshop in Mainz printed books.\n\n2. Many of the first printers went broke. The machine was not the problem."},{"id":"long","name":"Long video","icon":"long-video","yes":"Make this video","note":"9 minutes, with one moment where viewers choose","frames":["One workshop in Mainz",{"text":"You are the printer. What do you print?","choice":true},"Why most went broke","What we can learn"]},{"id":"short","name":"Short video","icon":"short-video","yes":"Make this video","note":"40 seconds","tall":true,"frames":["1450: one press","Most went broke",{"text":"Who lasted?","choice":true}]}],"v3":{"$go":"R9-Studio-Approved.dc.html"},"v4":{"$go":"R9-Studio-Declined.dc.html"},"v5":{"$go":"R9-Studio.dc.html"},"v6":{"$nav":{"long":"R9-Studio-Video.dc.html","li":"R9-Studio.dc.html","x":"R9-Studio-X.dc.html","short":"R9-Studio-Short.dc.html"}},"v7":{"$go":"R9-Team.dc.html"},"v8":[{"$el":["Button",{"variant":"quiet","href":"R2-Map-City.dc.html","icon":"private"},["Visit the house"]]}],"v9":[{"value":"h","label":"Home"},{"value":"n","label":"News brief"},{"value":"e","label":"Email"},{"value":"s","label":"Content studio"},{"value":"c","label":"Channels"},{"value":"r","label":"Results"},{"value":"t","label":"Your team"},{"value":"x","label":"Private settings"}],"v10":{"$nav":{"h":"R9-Private-Home.dc.html","n":"R9-News.dc.html","e":"R9-Email.dc.html","s":"R9-Studio.dc.html","c":"R9-Channels.dc.html","r":"R9-Results.dc.html","t":"R9-Team.dc.html","x":"R9-Settings.dc.html"}},"v11":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v12":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v13":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

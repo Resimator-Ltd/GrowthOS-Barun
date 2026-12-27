@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Step in · One task · Lesson saved</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v9 }}" foot="{{ v10 }}" current="map" tight="{{ true }}" on-go="{{ v11 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Fix the PDF import for scanned invoices" note="Erik (Developer), Invoice check. Done today at 10:05." actions="{{ v1 }}" back="Invoice check" on-back="{{ v2 }}"></x-import><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Steps taken</h2></div></div><x-import component-from-global-scope="GrowthOS.PlanList" items="{{ v7 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Proof</h2><p>An agent never says done without proof: a link, a number or a picture.</p></div></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;"><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);padding:20px;"><p class="ty-small" style="color:var(--ink-soft);">A number</p><p class="ty-figure-md">40 of 40</p><p class="ty-small" style="color:var(--ink-soft);">scanned invoices now import</p></div><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);padding:20px;"><p class="ty-small" style="color:var(--ink-soft);">A link</p><p class="ty-ui">Test report, 214 of 214 passing</p><div style="margin-top:6px"><x-import component-from-global-scope="GrowthOS.Button" variant="plain" icon="link" size="sm">Open in GitHub</x-import></div></div><div style="border:1px solid var(--seam);border-radius:var(--radius-lg);padding:20px;"><p class="ty-small" style="color:var(--ink-soft);">A picture</p><div style="width:100%;aspect-ratio:16/9;background:var(--tray);border-radius:var(--radius-md);display:grid;place-items:center;font-size:14px;color:var(--ink-soft);text-align:center" data-picture-slot="contain">Before and after of one scanned invoice</div></div></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Why</h2></div></div><p class="ty-ui">Three customers reported it this week. Most small firms still scan their invoices.</p><div style="margin-top:8px"><a class="go-link" href="R2-Biz-Ops.dc.html">See the 3 reports</a></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Who</h2></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Erik" role="Developer" face="/_blob/3dea762a9a33b64da48ddceb1cca67c0" task="Did the work" on-select="{{ v3 }}" on-call="{{ v4 }}"></x-import><x-import component-from-global-scope="GrowthOS.AgentRow" name="Maya" role="Manager" face="/_blob/ed706e2563a374a4a7316f1b62be8394" task="Checks before shipping" on-select="{{ v3 }}"></x-import></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Cost</h2></div></div><x-import component-from-global-scope="GrowthOS.FigureStrip" columns="{{ v5 }}" items="{{ v6 }}"></x-import></div></div></div></section></div><div style="position:absolute;left:0;right:0;bottom:28px;display:flex;justify-content:center;z-index:30;pointer-events:none"><x-import component-from-global-scope="GrowthOS.Toast" action="Open Memory" on-action="{{ v8 }}">Lesson saved for everyone in Invoice check.</x-import></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"$el":["Button",{"variant":"brand","icon":"link"},["Open the proof"]]},{"$el":["Button",{"variant":"quiet","href":"R2-Task-SendBack.dc.html"},["Send it back"]]},{"$el":["Button",{"variant":"quiet","href":"R2-Task-Lesson.dc.html"},["Do this differently next time"]]}],"v2":{"$go":"R2-Biz-Product.dc.html"},"v3":{"$go":"R2-Agent.dc.html"},"v4":{"$go":"R3-Call-Connecting.dc.html"},"v5":2,"v6":[{"label":"AI","value":"€1.40"},{"label":"Time","value":"45 min"}],"v7":[{"text":"Read the 3 customer reports","who":"Erik","state":"done"},{"text":"Reproduce with 40 scanned invoices","who":"Erik","state":"done"},{"text":"Change how the scan is read","who":"Erik","state":"done"},{"text":"Run all 214 tests","who":"Erik","state":"done"},{"text":"Ship to customers","who":"Erik, after Maya checks","state":"done"}],"v8":{"$go":"R7-Memory.dc.html"},"v9":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v10":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v11":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

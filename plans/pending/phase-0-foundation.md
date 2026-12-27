@@ -1,0 +1,180 @@
+# Phase 0: Foundation
+
+Status: ready to start. The owner answered every question in
+`docs/decisions-to-confirm.md` on 26 December 2026. Two things are still to come from him:
+the repository (public, Q5) before step 0.6, and the host (Q4) before step 0.8.
+
+Goal: a repository where every later step can be done test-first and checked by one command,
+and a staging address where the owner signs in and sees the empty shell.
+
+## Always / Never
+
+- Always: one step per pull request, on a branch. The verification command of the step is run
+  and its output is in the pull request.
+- Always: read the current documentation of a crate or package before using it. Version
+  numbers are chosen at the step, not copied from this plan.
+- Always: every new dependency passes the intake checklist in `docs/quality/security.md`.
+- Never: a screen or a state that is not in `design/`.
+- Never: product features. No questions, agents or businesses in this phase.
+- Never: a real key or real data outside production.
+
+## Dependencies proposed for this phase
+
+Names to verify against the registry at the step that adds them. Anything not on this list
+needs the owner's yes.
+
+- Rust: `axum`, `tokio`, `tower`, `tower-http`, `sqlx` (Postgres), `serde`, `serde_json`,
+  `uuid`, `time`, `thiserror`, `tracing`, `tracing-subscriber`, `utoipa`, `webauthn-rs`,
+  `sha2`, `rand`, `trybuild` (tests), one mail client crate chosen in step 0.5.
+- JavaScript: `react` 18, `react-dom` 18, `typescript`, `vite`, `@tanstack/react-router`,
+  `@tanstack/react-query`, `vitest`, `@testing-library/react`, `msw`, `@playwright/test`,
+  `@axe-core/playwright`, `openapi-typescript`, `eslint`.
+- Tools: `just`, `docker compose`, `gitleaks`, `cargo-deny`.
+
+## Steps
+
+The frontier after 0.1 is 0.2 and 0.4. Do 0.4 first: it is the riskiest.
+
+### Step 0.1: Repository skeleton and one check command (Size: M)
+
+- Acceptance criteria:
+  - A Cargo workspace with the six crates of `docs/architecture/overview.md` and one binary
+    with `api` and `worker` subcommands that start and stop cleanly.
+  - `frontend/` with Vite, React 18 and TypeScript in strict mode, showing one empty page.
+  - `just check` runs format, lint and tests for both sides and exits non-zero when any fails.
+- Verification command: `just check; echo "EXIT=$?"`, then break one test on purpose and show
+  the non-zero exit.
+- Files likely touched: `Cargo.toml`, `crates/*`, `frontend/*`, `justfile`,
+  `docker-compose.yml`, `.env.example`.
+- Test seams: the binary's command line, the `just` commands.
+- Blocked by: none.
+
+### Step 0.2: Database, migrations and identity tables (Size: M)
+
+- Acceptance criteria:
+  - `store` owns the pool, the migrations and a helper that gives each test a fresh database.
+  - The five identity tables of `docs/architecture/data-model.md` exist, with `workspace_id`.
+  - A test proves that a query written without `workspace_id` cannot be expressed through the
+    store's public functions.
+- Verification command: `just test-one store`
+- Files likely touched: `crates/store/*`, `migrations/*`.
+- Test seams: the store's public functions, against a real Postgres.
+- Blocked by: 0.1.
+
+### Step 0.3: API skeleton and the contract (Size: M)
+
+- Acceptance criteria:
+  - `GET /api/v1/health` answers. Errors are `application/problem+json` with `title` and
+    `action` in plain English.
+  - A route cannot be added without a guard: the router only accepts guarded routes. One
+    compile-fail test proves it.
+  - The OpenAPI document is generated from the Rust types, the TypeScript client from the
+    document, and `just contract` fails when the committed client is stale.
+- Verification command: `just contract; echo "EXIT=$?"`, then change one response field
+  without regenerating and show the failure.
+- Files likely touched: `crates/api/*`, `frontend/src/api/*`, `justfile`.
+- Test seams: HTTP against the booted app, the generated client.
+- Blocked by: 0.2.
+
+### Step 0.4: The design system in the app (Size: M, the spike of D6)
+
+- Acceptance criteria:
+  - `tokens.css`, `bundle.css`, `bundle.js` and the fonts from `design/design-system/`
+    (version `1798307564-7fa1`, the galaxy logo) are vendored unchanged under `frontend/vendor/growthos/`, with a note of the version.
+  - A typed module exports the components from `window.GrowthOS` with the types of
+    `components/index.d.ts`. Using a prop that does not exist fails the type check.
+  - One page renders `Button`, `Question`, `Health` and `Sidebar` inside the `go` class, in
+    day and night, in the browser and in a Vitest test.
+- Verification command: `just test-one design-system` and a screenshot of the page beside the
+  design system's own picture.
+- Files likely touched: `frontend/vendor/growthos/*`, `frontend/src/ui/*`.
+- Test seams: a rendered component in a unit test, the page in a browser.
+- Blocked by: 0.1.
+- If it fails: stop. Write what failed into `docs/decisions-to-confirm.md` under Q8 and ask
+  the owner for the component source. Do not rebuild components.
+
+### Step 0.5: Sign-in (Size: M, split if it grows)
+
+- Frames: `R8-SignIn`, `R8-SignIn-Sent`, `R8-SignIn-Wrong`.
+- Acceptance criteria:
+  - `POST /auth/link` answers the same for every address, in the same time (Q10, settled).
+    The two new lines of copy are in `docs/product/rules.md`, last section. A link is
+    single-use and expires. The session cookie is `HttpOnly`, `Secure`, `SameSite=Strict`,
+    and only its hash is stored.
+  - A passkey can be added after the first link and used afterwards. No password exists.
+  - Requests without a session get 401 on every route except health and sign-in. Sign-in
+    attempts are rate limited.
+- Verification command: `just test-one auth`, including a test that fails when the timing
+  equalisation is removed.
+- Files likely touched: `crates/api/src/auth/*`, `frontend/src/routes/sign-in/*`.
+- Test seams: HTTP, with a fake mail sender and an injected clock.
+- Blocked by: 0.3, 0.4. The mail service is chosen in this step from ones with EU sending,
+  an API and signed webhooks, and put to the owner (Q7). Local uses a mail catcher.
+- Trigger path: second review.
+
+### Step 0.6: CI (Size: S)
+
+- Acceptance criteria:
+  - The jobs of `docs/quality/ci-cd.md` run on every push. Actions are pinned by commit.
+  - Each gate has been seen red once, on purpose, and the run is linked below.
+- Verification command: a green run on a pull request, and the list of red runs.
+- Files likely touched: `.github/workflows/*`, `deny.toml`.
+- Test seams: the pipeline itself.
+- Blocked by: 0.3, and the public repository existing (Q5). Follow "A public repository" in
+  `docs/quality/ci-cd.md`.
+
+### Step 0.7: The shell, the word catalogue and the example data (Size: M)
+
+- Frames: the menu and header as they appear in `R1-Overview-FirstDay`, in day and night.
+- Acceptance criteria:
+  - The fixed menu with its routes, the day and night look, and the "Connection lost" state.
+    A route whose screen is not built yet shows nothing invented: it is not in the menu until
+    its phase.
+  - Every word on screen comes from `frontend/src/messages/en.ts`. A test fails on an
+    exclamation mark, an emoji, a banned word or a button named "Cancel", "OK" or "Submit"
+    (R-37, R-38).
+  - One seed file holds the brief's example data, loaded in local and staging only.
+- Verification command: `just test-one words` and `just e2e shell`
+- Files likely touched: `frontend/src/shell/*`, `frontend/src/messages/*`, `seed/*`.
+- Test seams: rendered shell, the catalogue file, a browser run.
+- Blocked by: 0.4, 0.5.
+
+### Step 0.8: Staging (Size: M)
+
+- Acceptance criteria:
+  - A merge to `main` deploys to staging, runs migrations and a smoke test.
+  - The owner signs in on the staging address.
+  - A database restore to a point in time has been done once and written down.
+- Verification command: the smoke test's output against the staging address.
+- Files likely touched: `Dockerfile`, `.github/workflows/deploy.yml`, `docs/runbook.md`.
+- Test seams: the deployed address.
+- Blocked by: 0.6, 0.7, and the owner naming the host (Q4, not decided yet).
+- Trigger path: second review.
+
+## Decision log
+
+| Decision | Chosen option | Why |
+| --- | --- | --- |
+| Passkey in phase 0 | Yes | The frames show it and "no password exists". Adding it later means a second sign-in design. |
+| Menu shows only built routes | Yes | An empty page behind a menu item is a dead end. |
+| Spike before sign-in screens | Yes | Every screen depends on D6. |
+
+## Not yet specified
+
+- The host: the owner names it later (Q4). The mail service: chosen in step 0.5 (Q7).
+- Where the master key for secrets lives: decided with the host, needed in phase 3.
+- The first-day steps (`R8-FirstDay` and after): they connect a tool and start a business, so
+  they are built in phases 2 and 3.
+
+## Progress
+
+| Step | Status | Pull request | Verified by |
+| --- | --- | --- | --- |
+| 0.1 Skeleton | Not started | | |
+| 0.2 Database | Not started | | |
+| 0.3 API and contract | Not started | | |
+| 0.4 Design system | Not started | | |
+| 0.5 Sign-in | Not started | | |
+| 0.6 CI | Not started | | |
+| 0.7 Shell, words, data | Not started | | |
+| 0.8 Staging | Not started | | |

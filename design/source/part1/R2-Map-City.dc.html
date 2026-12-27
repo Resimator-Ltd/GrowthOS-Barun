@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Step in · Map · City, day</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:900px;overflow:hidden;background:var(--air);transform:translateZ(0)"><img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" src="/_blob/c6a5ad6db0e1b1f72df204bfbe6f049b" alt=""><div style="position:absolute;inset:0;pointer-events:none"><div style="position:absolute;left:43%;top:2.4%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="headquarters" name="Headquarters" on-open="{{ v12 }}"></x-import></div><div style="position:absolute;left:28%;top:8%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="home-services" name="Home services tech" businesses="{{ v13 }}" on-open="{{ v14 }}" on-business="{{ v15 }}"></x-import></div><div style="position:absolute;left:21.5%;top:18.5%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="finance" name="Finance tech" businesses="{{ v16 }}" on-open="{{ v14 }}" on-business="{{ v15 }}"></x-import></div><div style="position:absolute;left:52.5%;top:13.5%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="health" name="Health tech" businesses="{{ v17 }}" on-open="{{ v18 }}" on-business="{{ v15 }}"></x-import></div><div style="position:absolute;left:52.5%;top:29%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="food" name="Restaurant &amp; hospitality tech" businesses="{{ v19 }}" on-open="{{ v18 }}" on-business="{{ v20 }}"></x-import></div><div style="position:absolute;left:20.5%;top:52%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="factory" name="Idea factory" count="{{ v21 }}" note="31 new problems today" on-open="{{ v22 }}"></x-import></div><div style="position:absolute;left:38.5%;top:57%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="lab" name="R&amp;D lab" note="3 suggestions for you" on-open="{{ v23 }}"></x-import></div><div style="position:absolute;left:53.5%;top:56%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="production" name="Production" count="{{ v24 }}" note="2 validating, 2 designing, 1 building, 1 brief" on-open="{{ v25 }}"></x-import></div><div style="position:absolute;left:25.5%;top:74%;pointer-events:auto"><x-import component-from-global-scope="GrowthOS.PlaceSign" icon="private" name="Private home" count="{{ v26 }}" note="News, email and your own posts" on-open="{{ v27 }}"></x-import></div></div><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v28 }}" foot="{{ v29 }}" current="map" on-go="{{ v30 }}"></x-import></div><div style="flex:1;min-width:0;display:flex;flex-direction:column"><div style="display:flex;gap:10px;align-items:flex-start"><x-import component-from-global-scope="GrowthOS.Tabs" label="View" boxed="{{ true }}" items="{{ v1 }}" value="city" on-change="{{ v2 }}"></x-import><div style="display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:var(--radius-lg);box-shadow:var(--shadow-1);padding:0"><x-import component-from-global-scope="GrowthOS.IconButton" icon="search" label="Go to or ask, Ctrl K" variant="outline" on-click="{{ v3 }}"></x-import></div></div><div style="margin-top:auto;align-self:flex-start;box-shadow:var(--shadow-1);border-radius:var(--radius-sm)"><x-import component-from-global-scope="GrowthOS.Tag" icon="info">Pink means it is your turn</x-import></div></div><section class="go-panel" style="width:var(--side);flex:none;overflow:auto"><div class="go-section"><x-import component-from-global-scope="GrowthOS.NextCall" time="14:00" title="Launch check" who="With Paolo (Manager), Table notes" then="15:30 Rosa" on-join="{{ v4 }}" on-calendar="{{ v5 }}"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>5 decisions for you</h2></div></div><div><div><x-import component-from-global-scope="GrowthOS.ListRow" title="Sign in to the price data again?" note="Trading" on-click="{{ v6 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="Ask buyers for €190 a month?" note="Shift swap" on-click="{{ v7 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="Raise the ad budget from €450 to €600?" note="Invoice check" on-click="{{ v8 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="Start with &quot;Late supplier orders&quot;?" note="Pains and ideas" on-click="{{ v9 }}"></x-import></div><div style="border-top:1px solid var(--seam)"><x-import component-from-global-scope="GrowthOS.ListRow" title="Drop Route day?" note="Route day" on-click="{{ v10 }}"></x-import></div></div></div><div class="go-section"><div class="go-two go-shead"><div><h2>Happening now</h2><p>46 agents in 11 businesses</p></div></div><x-import component-from-global-scope="GrowthOS.Activity" items="{{ v11 }}"></x-import></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":[{"value":"city","label":"City"},{"value":"list","label":"List"}],"v2":{"$nav":{"city":"R2-Map-City.dc.html","list":"R2-Map-List.dc.html"}},"v3":{"$go":"R8-Command.dc.html"},"v4":{"$go":"R3-Call-Connecting.dc.html"},"v5":{"$go":"R3-Calendar-Day.dc.html"},"v6":{"$go":"R6-Trading-Data.dc.html"},"v7":{"$go":"R1-Question-Next.dc.html"},"v8":{"$go":"R1-Question.dc.html"},"v9":{"$go":"R4-Idea.dc.html"},"v10":{"$go":"R1-KeepDrop.dc.html"},"v11":[{"name":"Mei","role":"Tester","doing":"Checking old phones, Job photos","time":"10:14"},{"name":"Samuel","role":"Developer","doing":"Connecting text messages, Shift swap","time":"10:14"}],"v12":{"$go":"R7-Chart.dc.html"},"v13":[{"name":"Quote maker","health":"Good","running":"Partly running"}],"v14":{"$go":"R2-Industry.dc.html"},"v15":{"$go":"R2-Biz-Now.dc.html"},"v16":[{"name":"Invoice check","health":"Good","running":"Fully running","count":1},{"name":"Late payments","health":"Good","running":"Fully running"}],"v17":[{"name":"Clinic reminders","health":"Good","running":"Fully running"}],"v18":{"$go":"R2-Industry-One.dc.html"},"v19":[{"name":"Table notes","health":"Watch","running":"Launches Tuesday"}],"v20":{"$go":"R2-Biz-Watch.dc.html"},"v21":1,"v22":{"$go":"R4-Ideas.dc.html"},"v23":{"$go":"R4-Lab.dc.html"},"v24":2,"v25":{"$go":"R4-Build.dc.html"},"v26":5,"v27":{"$go":"R9-Private-Home.dc.html"},"v28":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v29":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v30":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R2-Map-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

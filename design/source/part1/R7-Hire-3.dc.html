@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner · Agents · Hire an agent · Step 3, models and checks</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/growthos/tokens.css">
+<link rel="stylesheet" href="ds/growthos/components/bundle.css">
+<script src="ds/growthos/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.gx-layer .go-scrim.go-inline{flex:1;border-radius:0}
+.gx-t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:15px;line-height:22px}
+.gx-t th,.gx-t td{padding:12px 16px 12px 0;border-top:1px solid var(--seam);vertical-align:top;text-align:start}
+.gx-t thead th{border-top:0;padding:6px 16px 8px 0;font-weight:400;font-size:14px;line-height:20px;color:var(--ink-soft);white-space:nowrap}
+.gx-t tr>*:last-child{padding-inline-end:0}
+.gx-two>*+*{border-inline-start:1px solid var(--seam)}
+.go-banner{flex-wrap:wrap}
+.go-banner>div{flex:1 1 220px}
+.gx-phone .go-tabs button,.gx-phone .go-sign>button,.gx-phone .go-ntag>button,.gx-phone .go-askbar button,.gx-phone .go-btn{min-height:44px}
+.gx-phone .go-btn.go-sm{height:auto;min-height:44px}
+.gx-phone input.go-input,.gx-phone .go-search input,.gx-phone .go-askrow input{min-height:44px}
+.gx-ov .go-day>.go-ev:nth-child(16){right:calc(50% - 24px)}
+.gx-ov .go-day>.go-ev:nth-child(17){left:calc(50% + 34px)}
+</style>
+</helmet>
+<div class="go" style="position:relative;width:1440px;height:1376px;overflow:hidden;background:var(--air);transform:translateZ(0)"><div style="position:relative;display:flex;gap:14px;height:100%;padding:20px;box-sizing:border-box"><div style="flex:none;display:flex;height:100%"><x-import component-from-global-scope="GrowthOS.Sidebar" items="{{ v5 }}" foot="{{ v6 }}" current="settings" on-go="{{ v7 }}"></x-import></div><section class="go-panel go-screen"><x-import component-from-global-scope="GrowthOS.PageHeader" title="Hire an agent" note="Step 3 of 5. Victoria (Chief) fills in what she can. You check it." back="Company chart" on-back="{{ v1 }}"></x-import><div class="go-section" style="padding-top:10px;padding-bottom:10px"><ol style="display:flex;gap:4px;flex-wrap:wrap" aria-label="Steps"><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;background:var(--brand);color:var(--on-brand)"><x-import component-from-global-scope="GrowthOS.Icon" name="check" size="{{ v4 }}"></x-import></div><span style="color:var(--ink-soft)">Describe</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;background:var(--brand);color:var(--on-brand)"><x-import component-from-global-scope="GrowthOS.Icon" name="check" size="{{ v4 }}"></x-import></div><span style="color:var(--ink-soft)">Role and job</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);background:var(--tray)"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;background:var(--brand);color:var(--on-brand)">3</div><span style="font-weight:600">Models and checks</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;border:1.5px solid var(--edge);color:var(--ink-soft)">4</div><span style="color:var(--ink-soft)">Limits</span></div><div style="display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:var(--radius-md);"><div style="width:24px;height:24px;border-radius:var(--radius-sm);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none;border:1.5px solid var(--edge);color:var(--ink-soft)">5</div><span style="color:var(--ink-soft)">Check and test</span></div></ol></div><div class="go-withside"><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>A model for each task, and a backup</h2><p>Victoria (Chief) suggests these from how Sofia does the same job. Change any of them.</p></div></div><table class="gx-t" style="width:100%"><thead><tr><th style="width:25%;" scope="col">Task</th><th style="width:24%;" scope="col">Model</th><th style="width:19%;" scope="col">Backup</th><th style="width:22%;" scope="col">Why</th><th style="width:10%;" scope="col"></th></tr></thead><tbody><tr><th style="text-align:start;font-weight:400" scope="row"><div><p class="ty-ui-strong">Answer a customer</p></div></th><td><div>Mistral Large 3</div></td><td><div>Mistral Medium 3.5</div></td><td><div>Tone matters</div></td><td><div><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-3-Pick.dc.html" size="sm">Change</x-import></div></td></tr><tr><th style="text-align:start;font-weight:400" scope="row"><div><p class="ty-ui-strong">Sort and tag messages</p></div></th><td><div>Mistral Small 4</div></td><td><div>Mistral Medium 3.5</div></td><td><div>Cheap, done 200 times a day</div></td><td><div><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-3-Pick-2.dc.html" size="sm">Change</x-import></div></td></tr><tr><th style="text-align:start;font-weight:400" scope="row"><div><p class="ty-ui-strong">Read invoices and guest notes</p></div></th><td><div>Mistral Small 4</div></td><td><div>Mistral Medium 3.5</div></td><td><div>Personal data, stays in the EU</div></td><td><div><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-3-Pick-3.dc.html" size="sm">Change</x-import></div></td></tr><tr><th style="text-align:start;font-weight:400" scope="row"><div><p class="ty-ui-strong">Decide when to pass a customer to Paolo</p></div></th><td><div><div><p class="ty-ui">Mistral Large 3 researches</p><p class="ty-small" style="color:var(--ink-soft);">Jev 1.13 decides, in the EU</p></div></div></td><td><div>The language model decides</div></td><td><div>A decision. Sofia works this way</div></td><td><div><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-3-Pair.dc.html" size="sm">Change how she decides</x-import></div></td></tr></tbody></table><p class="ty-small" style="color:var(--ink-soft);margin-top:12px">Models come from the providers you have connected. <a class="go-link" href="R7-Access.dc.html">Costs and access</a></p></div><div class="go-section"><div class="go-two go-shead"><div><h2>Who checks the work</h2></div></div><x-import component-from-global-scope="GrowthOS.RadioGroup" label="Checker" options="{{ v2 }}" default-value="b"></x-import></div><div class="go-section"><div class="go-two go-shead"><div><h2>Tools and data</h2></div></div><div style="display:flex;flex-direction:column;gap:0px;"><x-import component-from-global-scope="GrowthOS.Checkbox" label="Help desk" note="Read and answer" default-checked="{{ true }}"></x-import><x-import component-from-global-scope="GrowthOS.Checkbox" label="Customer list" note="Read only" default-checked="{{ true }}"></x-import><x-import component-from-global-scope="GrowthOS.Checkbox" label="Billing" note="Read only. Refunds always wait for you." default-checked="{{ true }}"></x-import><x-import component-from-global-scope="GrowthOS.Checkbox" label="Code" note="No access"></x-import></div></div><div class="go-section"><div style="display:flex;gap:12px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Button" variant="quiet" href="R7-Hire-2.dc.html">Back</x-import><div style="margin-left:auto"><x-import component-from-global-scope="GrowthOS.Button" variant="brand" href="R7-Hire-4.dc.html">Next</x-import></div></div></div></div><div style="min-width:0"><div class="go-section"><div class="go-two go-shead"><div><h2>Filled in by</h2></div></div><div style="display:flex;gap:10px;align-items:center;"><x-import component-from-global-scope="GrowthOS.Face" src="/_blob/67a32c29ec7b0d45a1a71e12cb916cb2" name="Victoria" size="md"></x-import><div><x-import component-from-global-scope="GrowthOS.AgentName" name="Victoria" role="Chief"></x-import><p class="ty-small" style="color:var(--ink-soft);">From one sentence, and from how Sofia works</p></div></div><p class="ty-small" style="color:var(--ink-soft);margin-top:10px">Every field can be changed. Nothing starts before the test.</p></div><div class="go-section"><div class="go-two go-shead"><div><h2>Like this one</h2></div></div><div style="margin:0 -10px"><x-import component-from-global-scope="GrowthOS.AgentRow" name="Sofia" role="Support" task="Invoice check. €38 a month." on-select="{{ v3 }}"></x-import></div></div></div></div></section></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1376}}'>
+class Component extends DCLogic {
+  go(f) { const a = document.createElement('a'); a.href = f; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); }
+  hy(v, key) {
+    if (Array.isArray(v)) return v.map((x, i) => this.hy(x, i));
+    if (v && typeof v === 'object') {
+      if (v.$go) { const f = v.$go; return () => this.go(f); }
+      if (v.$nav) { const m = v.$nav; return (id) => { if (m[id]) this.go(m[id]); }; }
+      if (v.$noop) return () => {};
+      if (v.$el) {
+        const R = window.React, G = window.GrowthOS || {};
+        if (!R) return null;
+        const c = v.$el[0], p = Object.assign({ key: key }, this.hy(v.$el[1] || {}));
+        const kids = (v.$el[2] || []).map((x, i) => (typeof x === 'string' ? x : this.hy(x, i)));
+        return R.createElement(G[c] || c, p, ...kids);
+      }
+      const o = {};
+      for (const k in v) o[k] = this.hy(v[k]);
+      return o;
+    }
+    return v;
+  }
+  renderVals() {
+    if (!this._v) this._v = this.hy({"v1":{"$go":"R7-Chart.dc.html"},"v2":[{"value":"m","label":"Paolo (Manager)","note":"Reads every answer for the first week"},{"value":"c","label":"Otto (Checker)","note":"Samples one answer in ten"},{"value":"b","label":"Both"}],"v3":{"$go":"R2-Agent.dc.html"},"v4":14,"v5":[{"id":"overview","icon":"overview","label":"Overview"},{"id":"map","icon":"map","label":"Map"},{"id":"inbox","icon":"inbox","label":"Inbox","count":4},{"id":"calendar","icon":"calendar","label":"Calendar"},{"id":"private","icon":"private","label":"Private","count":5},{"id":"ideas","icon":"ideas","label":"Ideas"},{"id":"lab","icon":"lab","label":"R&D"},{"id":"trading","icon":"trading","label":"Trading"},{"id":"money","icon":"money","label":"Finances"},{"id":"memory","icon":"memory","label":"Memory"},{"id":"world","icon":"world","label":"World map"}],"v6":[{"id":"mode","icon":"night","label":"Night"},{"id":"settings","icon":"settings","label":"Settings"}],"v7":{"$nav":{"overview":"R1-Overview.dc.html","map":"R2-Map-City.dc.html","inbox":"R1-Inbox.dc.html","calendar":"R3-Calendar-Day.dc.html","private":"R9-Private-Home.dc.html","ideas":"R4-Ideas.dc.html","lab":"R4-Lab.dc.html","trading":"R6-Trading.dc.html","money":"R6-Finances.dc.html","memory":"R7-Memory.dc.html","world":"R8-World.dc.html","settings":"R8-Settings.dc.html","mode":"R1-Overview-Night.dc.html"}}});
+    return this._v;
+  }
+}
+</script>
+</body>
+</html>

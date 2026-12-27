@@ -1,0 +1,60 @@
+# Integrations
+
+What each third-party service can and cannot do, as recorded during design on 25 and
+26 December 2026. "Not checked" means exactly that. These facts change. **Re-check each one against the service's own
+documentation in the phase that builds it**, and record the date.
+
+Every integration follows the same rules:
+
+- Connected by the owner on the service's own page. No agent signs up, pays or accepts terms
+  (R-03).
+- Its key or token goes into the secret vault and never comes back (R-19).
+- Every number it returns is stored with the time it was fetched (R-17).
+- Anything it sends, posts, spends or trades goes through the owner gate (R-04).
+- It is built behind a capability trait, so the screen and the agents do not know the vendor.
+
+## Models
+
+| Service | What the design assumes | What was found | Risk |
+| --- | --- | --- | --- |
+| Language model providers, by key | Each agent has a model per kind of task, with a backup. Keys are added in Costs and access. | Standard. | Low. |
+| A ChatGPT plan | The owner can use a ChatGPT Plus or Pro plan through "Sign in with ChatGPT". | OpenAI lets an approved app do this. Growth OS must be approved first, and the plan may only serve this app. | Medium: needs OpenAI's approval. Build key access first. |
+| A Claude plan | Not offered. | Anthropic does not permit other products to sign in with a Claude plan. Claude models connect by a key. | None: the design already shows key only. |
+| TypeSafe, Jev | A decision model that writes no text. It gets the prospects and the rules, one typed question (yes or no, a choice, or a score), and returns the answer with a probability. Runs in the EU for European data and in the US for US business. | This is the owner's description of the model. Its API was not checked. | High: a new kind of provider. Needs a spike before phase 4: the real API shape, regions, price, limits (Q17). |
+
+## Growth
+
+| Service | What the design assumes | What was found | Risk |
+| --- | --- | --- | --- |
+| Instantly | Cold outreach sequences the owner approved are created and sent. Replies come back. | Connects by key. The owner has the Growth plan and has used its API in another project. The API itself was not checked here. | Low. |
+| Google Ads | Campaigns, budgets and results. A limit per account. | Connects by the owner's sign-in. API access needs a developer token that Google approves. | Medium: apply for the token early. |
+| Meta, LinkedIn, X, TikTok ads | Listed as accounts, connected later. | Not checked in detail. | Check in phase 7. |
+| ChatGPT ads | A €50 test, paid per click. | A self-serve Ads Manager exists, with bidding per click, open to European advertisers since 31 August 2026. The owner signs up there himself. | Low. No API is assumed: results may be typed in or read later. |
+| Muse | Drafts social content and reads Facebook and Instagram numbers. | Connects by sign-in on Meta's page. It drafts and reads Meta numbers, and needs a network's own connection to post elsewhere. | High: posting to each network needs that network's own connection. The design shows drafts per network with an approval, which still holds. |
+| Grok | Drafts posts and reply suggestions for X. | Connects by sign-in with the X account. It can draft and read X. X does not allow programmatic replies on self-serve access. | High for replies: the design already opens X with the text ready, and the owner sends it. |
+| YouTube | A channel per business: upload after approval, results. | Not checked in detail. | Check in phase 7. |
+| Higgsfield | Video generation. The owner plans to use it for Seedance 2.5. | The design's form takes a key ID and a key, write-only. Which models one key opens and how cost is reported were not checked. | Medium: cost per video must be read back for the video cost line. |
+| Reddit | Reads public threads and each community's rules. The owner makes the profile and posts. | Each community has its own rules on self-promotion. Reddit's API terms were not checked. | Medium: read the API terms in phase 7. |
+| Trustpilot | Invitations to all customers, replies to reviews. | The review rule the design follows: invite every customer or none, nothing offered in return. Its API was not checked. | Medium: check in phase 7. |
+| Product Hunt | A launch the owner posts himself. | Scheduled up to 30 days ahead, live for one day from 12:01 Pacific time, posted from a personal account. Asking for votes is against its rules. | Low: no API is assumed. |
+| Medium | Articles, after the business's own site. | Medium issues no new integration tokens. The design opens Medium's import page, the copy carries a link back to the original, and the owner publishes. | None. |
+| Search data | What buyers type and where the site ranks. | Google's search data connects by sign-in. | Low. |
+| AI answer checks | Twenty buyer questions asked in four chat tools each month. | Done by asking the tools, not signed in, three times each. Results vary from day to day and are a sample. | Medium: each tool's terms on automated questions must be read first. |
+| Netvisor Marketplace | A listing sent for review. | A marketplace of partner integrations. The partner is responsible for the connection. | Low: the listing is sent by hand. |
+| Procountor | A listing after a connection is built. | The partner program needs API certification, and the integration must be in use with at least two customers. | Medium: weeks of lead time. |
+| Capterra | One free listing. | A basic listing is free and also appears on GetApp and Software Advice. | Low. |
+
+## Money
+
+| Service | What the design assumes | What was found | Risk |
+| --- | --- | --- | --- |
+| Stripe | Read payments, failed payments and retries. Growth OS never sees a card number. | Standard. Webhooks must be verified and handled once. | Low. |
+| Alpaca | Paper trading first, then real money behind three locks. | The owner already uses Alpaca with his trading desk. | High for real money: see `docs/quality/security.md` and phase 6. |
+| Price data | Health of the data feed is shown. A sign-in can expire. | Not chosen. | Choose in phase 6. |
+
+## Not chosen yet
+
+- The mail service for sending and reading business mail (Q7).
+- Where the product is hosted (Q4).
+- Voice and video for calls (phase 8).
+- What builds the software of a new business (phase 5).
