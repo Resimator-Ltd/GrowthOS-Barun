@@ -200,3 +200,42 @@ TypeScript. `prettier` is the usual one: MIT licence, no dependencies of its own
 developing and never sent to the browser.
 Recommendation: yes.
 **Answer: yes.** Confirmed by the owner on 27 December 2026.
+
+**F11. How do the sign-in link and its failures look and behave?** Needed before step 0.5.
+Found on 27 December 2026, when the frames of steps 0.5 and 0.7 were compared with the plan and
+the rules. No frame shows what the emailed link opens, a link that no longer works, the email
+itself, or the two errors in point 4. `R8-SignIn-Sent` has an "Open the city" button, which cannot
+work before the link is used.
+Recommendation:
+
+1. The link opens a card like `R8-SignIn`, with the title "Sign in" and the button "Open the
+   city". Pressing the button uses the link. Opening the page does not, so an email scanner that
+   only opens the link cannot use it up. "Check your email" loses its "Open the city" button.
+2. An expired or used link shows the same card with the title "This link no longer works", the
+   line "A link works for 15 minutes, once.", the email field and the button "Send me a sign-in
+   link".
+3. The email has the subject "Your Growth OS sign-in link" and the text "Open this link to sign in
+   to Growth OS. It works for 15 minutes, once. If you did not ask for it, ignore this email."
+4. Too many tries: "Too many tries. Wait a few minutes, then try again." No answer from the
+   server: "The link was not sent. Check your connection, then try again."
+5. A session lasts 30 days from the last visit. After that the normal sign-in screen shows.
+6. The sign-in screens always use the day look. No night frame exists.
+
+**Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.
+
+**F12. What does the shell do where the frames are silent or say too much?** Needed before step
+0.7.
+Sign out is drawn only in Settings, which step 1.9 builds. No frame shows an unknown web address.
+The "Connection lost" banner in `R1-Overview-Offline` promises "Answers you give now are sent when
+the connection is back", while `R1-Question-Failed` says an answer was not saved and offers "Send
+again". `R8-Settings` says the stop is reachable with Ctrl K, and the command menu comes in
+phase 2.
+Recommendation:
+
+1. Sign out waits for Settings in step 1.9.
+2. An unknown web address opens Overview.
+3. The banner leaves out the sentence about answers, in the shell and later. An answer that was
+   not saved follows `R1-Question-Failed`, because a yes that arrives late could be out of date.
+4. Settings hides the Ctrl K line until the command menu exists.
+
+**Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.

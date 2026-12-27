@@ -131,6 +131,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Frames: `R8-Settings`, `R8-Stop-Confirm`, `R8-Stopping`, `R8-Stopped`, `R8-Stop-Offline`.
 - Acceptance criteria:
   - Settings change at once, with no Save button, as the handoff note says.
+  - The owner can sign out. The line about Ctrl K is hidden until the command menu exists (F12).
   - The stop dialog offers a "keep" button (R-38). The danger button is never the default.
   - A passkey can be added and used, and "Use a passkey" appears on the sign-in screen (F2). The
     addition to Settings is not drawn: show it to the owner first. If this makes the step
@@ -150,6 +151,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
   - "Waiting for you" shows the open questions from real data. The menu shows their count.
   - Every other section is in its first-day state from the frame. Nothing is invented.
   - One brand button (R-35). The frame shows two: see F7.
+  - The "Connection lost" banner leaves out the sentence about answers (F12).
 - Verification command: `just test-one overview`
 - Files likely touched: `frontend/src/routes/overview/*`, `crates/api/src/overview.rs`.
 - Test seams: the rendered route.
