@@ -213,11 +213,11 @@ confirmed it. No new words are shown until the owner approves them. F19 can wait
 The roadmap says a phase starts when the one before it is done. Phase 0 ends with staging (step
 0.8), which needs a host, and the owner said on 28 December 2026 that the host can wait. Nothing
 in phase 1 needs a host: it runs on this machine and in CI.
-Recommendation: yes. Phase 1 starts after step 0.7. Step 0.8 stays open and is done before phase
-2, where real agents begin.
+Recommendation: yes. Phase 1 starts after step 0.7. Step 0.8 stays open and is done before the
+first real agent works (step 2.9).
 **Answer: yes** to starting phase 1. The owner said on 28 December 2026 to continue the phases
-without stopping. Every other stop in `CLAUDE.md` still applies. Finishing step 0.8 before phase 2
-is a working choice.
+without stopping. Every other stop in `CLAUDE.md` still applies. Finishing step 0.8 before step
+2.9 is a working choice.
 
 **F12. When does an approved action run?**
 R-08 gives 10 minutes to undo an answer. If a payment runs the moment the owner says yes, there
@@ -335,11 +335,11 @@ Recommendation: build it in phase 1 and show it with example data only. Offer it
 Memory is built, and settle the words in `R1-Inbox` then.
 **Answer: open.** Working choice: as recommended.
 
-Found on 28 December 2026, when the phase 2 plan was drafted. All eight wait for the owner. None of
+Found on 28 December 2026, when the phase 2 plan was drafted. All ten wait for the owner. None of
 them blocks phase 1.
 
 **F24. Which model provider, with which monthly limit, and where does its key live until phase 3?**
-Needed before step 2.8. The secret vault is built in phase 3, and phase 2 needs one real model.
+Needed before step 2.0. The secret vault is built in phase 3, and phase 2 needs one real model.
 Recommendation: one provider that runs its models in the EU, because agents may handle personal
 data later (Q6, R-20). The frames use Mistral. Its current region, terms and prices are checked at
 the step. The owner makes the account, sets a monthly limit there, and puts the key in the
@@ -353,7 +353,7 @@ Recommendation: a file with the business, its team and its agents, read by the o
 once by a command on the server. The hiring form and the performance pages are built in phase 3.
 **Answer: open.**
 
-**F26. What may the first agents read?** Needed before step 2.5.
+**F26. What may the first agents read?** Needed before step 2.4.
 Recommendation: Growth OS's own records, and public web pages at addresses the owner lists for each
 business. Nothing behind a sign-in. This adds one function that reads from the web and one table,
 `agent_tools`, for what each agent may use.
@@ -391,4 +391,19 @@ a voice note to Memory (phase 3).
 They call the provider, describe and check a tool's arguments, and read a web page. Their licences
 are MIT, Apache 2.0 or ISC (crates.io, 28 December 2026).
 Recommendation: yes. Each still passes the intake checklist in `docs/quality/security.md`.
+**Answer: open.**
+
+**F32. May phase 2 add the tables the design needs and the data model lacks?** Needed before step
+2.3. `R2-Biz-Plan` shows a goal, a plan, wins and misses. `R2-Biz-FocusSet` has a focus that can be
+undone. An answer can become a task. No table holds these. `providers` and `models` are planned for
+phase 3, and the router needs them, without a key, to know where a model runs.
+Recommendation: yes. `goals`, `results`, `focuses` and `answers` belong to `runtime`. `providers` and
+`models` belong to `connect` and are created early.
+**Answer: open.**
+
+**F33. How does the owner see and take back a rule given with "Always do this"?** Needed before
+step 2.13. The notes say such answers are kept in Memory. `R7-Memory` shows answers the owner gave
+under "About you", but no example of a rule about money.
+Recommendation: the rule is a row under "About you", and Delete takes it back at once. Its amount
+cannot be corrected there: a different amount needs a new yes.
 **Answer: open.**

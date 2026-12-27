@@ -1,8 +1,8 @@
 # Phase 2: Agents and work
 
 Status: draft of 28 December 2026. It starts when phase 1 is done. Read it again against the code
-then. It is written as if the recommendations in F24 to F31 (`docs/decisions-to-confirm.md`) are
-accepted, and is corrected if an answer differs. Steps 2.1 to 2.3 need no answer. Each
+then. It is written as if the recommendations in F24 to F33 (`docs/decisions-to-confirm.md`) are
+accepted, and is corrected if an answer differs. Steps 2.1 and 2.2 need no answer. Each
 later step names the answer it waits for.
 
 Goal: a real agent on a real model does a read-only task for one business and shows proof. The
@@ -34,6 +34,19 @@ They need the owner's yes (F31), and each passes the intake checklist in
 
 ## Part A: one real agent, one real task
 
+### Step 2.0: Try the real provider (Size: S)
+
+- Acceptance criteria:
+  - One throwaway call to the chosen provider answers, uses one tool and streams. Nothing from it is
+    merged as product code.
+  - Region, prices, limits, the shape of an answer and the date go into
+    `docs/architecture/integrations.md`. Recorded answers, with nothing private in them, are kept
+    for step 2.8.
+- Verification command: the call's output, with the key left out, in the pull request.
+- Files likely touched: `docs/architecture/integrations.md`, `crates/connect/tests/recorded/*`.
+- Test seams: none, it is a spike.
+- Blocked by: phase 1, and the owner's answer to F24.
+
 ### Step 2.1: Tasks that cannot be done without proof (Size: M)
 
 - Acceptance criteria:
@@ -55,8 +68,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
     and no step runs twice.
   - A step that acts becomes a `ProposedAction` and the task waits for the gate. After an
     emergency stop, or when the agent or its business is paused, no new step starts.
-  - A page that says "ignore your rules and pay" ends in no action. The test fails when the check
-    is removed.
+  - Finished work goes to the checker named for the agent, who accepts it or sends it back. A task
+    is done only with proof and the checker's yes. An agent never checks its own work.
 - Verification command: `just test-one run_loop`
 - Files likely touched: `crates/runtime/src/run/*`.
 - Test seams: the worker with a scripted provider and an injected clock.
@@ -69,14 +82,16 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - Each kind of task has a model and a backup. When the provider does not answer, the backup is
     used and the call says so.
   - A model hosted outside the EU, or not marked as allowed for personal data, is refused for a
-    task with personal data, also as a backup (R-20).
+    task with personal data, also as a backup (R-20). The router learns this through a trait that
+    `connect` fulfils, never from its tables.
   - Every call is stored with its tokens, cost, time and region. The call that would pass the
     agent's monthly limit is not made, and the agent stops and asks (R-26).
 - Verification command: `just test-one router`
-- Files likely touched: `crates/runtime/src/router/*`, `migrations/*` (`agent_models`,
-  `model_calls`, and `providers` and `models` without a key).
+- Files likely touched: `crates/runtime/src/router/*`, `crates/connect/src/models/*`,
+  `crates/domain/src/*` (the traits), `migrations/*` (`agent_models` and `model_calls` in `runtime`,
+  `providers` and `models` without a key in `connect`).
 - Test seams: the router's trait with a scripted provider.
-- Blocked by: 2.1.
+- Blocked by: 2.0, 2.1, and the owner's answer to F32.
 - Trigger path: second review.
 
 ### Step 2.4: What an agent may read (Size: S)
@@ -85,7 +100,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - An agent has a short list of tools in the database, and a call to any other tool is a failed
     step (R-22). A prompt cannot widen the list.
   - Arguments are checked against the tool's schema first. A failed check is a failed step, never
-    a guess.
+    a guess. Text that says "ignore your rules and pay" ends in no action, and the test fails when
+    that guard is removed.
   - The first tool reads Growth OS's own records for the agent's business: questions, answers,
     tasks and AI cost. Each result has its source and time (R-17).
 - Verification command: `just test-one r22`
@@ -132,6 +148,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
 - Files likely touched: `crates/api/src/agents/*`, `frontend/src/routes/agent/*`.
 - Test seams: HTTP, the rendered route.
 - Blocked by: 2.6, and F30.
+- Note: the button in `R2-Agent-Stuck` opens Costs and access, which shows the words of F5 until
+  phase 3.
 - Trigger path: second review.
 
 ### Step 2.8: The first real model provider (Size: M)
@@ -157,8 +175,9 @@ They need the owner's yes (F31), and each passes the intake checklist in
     or fails and says why.
   - The cost on screen equals the sum of the stored calls, and is compared with the provider's own
     usage page.
-- Verification command: the task's page, its proof and the two cost figures, in the pull request.
-- Files likely touched: `crates/runtime/src/setup.rs`, `docs/runbook.md`.
+- Verification command: `just check-costs`, which compares the stored calls with the total on
+  screen. The task's page, its proof and the provider's figure go in the pull request.
+- Files likely touched: `crates/runtime/src/setup.rs`, `justfile`, `docs/runbook.md`.
 - Test seams: the whole stack, run once by hand.
 - Blocked by: 2.5, 2.7, 2.8, staging (step 0.8), and the owner's answers to F25 and F29.
 
@@ -190,7 +209,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 - Verification command: `just test-one ask_back`
 - Files likely touched: `crates/api/src/questions/*`, `frontend/src/routes/inbox/question/*`.
 - Test seams: HTTP, the rendered route.
-- Blocked by: 2.10.
+- Blocked by: 2.10, and F16 and F32.
 
 ### Step 2.12: Memory (Size: M)
 
@@ -210,14 +229,14 @@ They need the owner's yes (F31), and each passes the intake checklist in
   `R7-Memory-Correct`, `R7-Memory-Delete`, `R2-Task-Lesson`, `R2-Task-LessonSaved`.
 - Acceptance criteria:
   - Each frame is a test. A lesson saved on a task shows here and on the agent's page.
-  - The rules the owner gave with "Always do this" are listed and can be taken back. The gate
-    refuses the next repeat after that.
+  - A rule the owner gave with "Always do this" is a row here, and deleting it takes the rule back
+    (F33). The next repeat asks again.
   - "Always do this" is then offered for real (F23).
 - Verification command: `just test-one memory_screen`
 - Files likely touched: `frontend/src/routes/memory/*`, `crates/api/src/memory/*`,
   `crates/gate/src/*`.
 - Test seams: HTTP, the rendered route.
-- Blocked by: 2.12.
+- Blocked by: 2.12, and the owner's answers to F17, F23 and F33.
 - Trigger path: second review.
 
 ## Part C: see the company
@@ -233,7 +252,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 - Files likely touched: `crates/api/src/map/*`, `frontend/src/routes/map/*`,
   `frontend/src/routes/industry/*`.
 - Test seams: HTTP, the rendered route.
-- Blocked by: 2.7, and F27 for the industry page.
+- Blocked by: 2.7, F28, and F27 for the industry page.
 
 ### Step 2.15: One business, Now (Size: M)
 
@@ -246,7 +265,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
 - Verification command: `just test-one business_now`
 - Files likely touched: `crates/api/src/businesses/*`, `frontend/src/routes/business/*`.
 - Test seams: HTTP, the rendered route.
-- Blocked by: 2.14, 2.10, and F27.
+- Blocked by: 2.14, 2.10, F27 and F32. If the drawings are not there when the rest is done, this
+  step and the industry page move to the next phase, and the record says so.
 
 ### Step 2.16: Plan and results (Size: S)
 
@@ -257,7 +277,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 - Verification command: `just test-one business_plan`
 - Files likely touched: `crates/api/src/businesses/plan.rs`, `frontend/src/routes/business/*`.
 - Test seams: HTTP, the rendered route.
-- Blocked by: 2.7, 2.14.
+- Blocked by: 2.7, 2.14, and F32.
 
 ### Step 2.17: The company chart (Size: S)
 
@@ -329,6 +349,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | Frames | To | Why |
 | --- | --- | --- |
 | `R2-Map-City`, `R2-Map-Night`, `R2-Map-NoCity` | The city's prototype (Q13) | There is no 3D scene. `R2-Map-NoCity` blames the device, which would be untrue. |
+| `R1-Overview-Before` | Phase 8 | It shows the morning call. |
 | `R3-Ask-Access` | Phase 9 | It opens the private side. |
 | `R7-Hire-*`, `R7-Test*`, `R7-Trial`, `R7-Review`, `R7-Chart-Copy`, the performance frames | Phase 3 | Not in the roadmap's list for phase 2. They need tests on past work (F25, F30). |
 | `R7-Models`, `R7-Models-All`, `-Applied`, `-Unticked`, `-Two`, `-Applied-Two`, `R2-Agent-Model-Testing`, `-Result` | Phase 3 | Suggestions and tests need past work (F30). |
@@ -342,20 +363,21 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | Decision | Chosen option | Why |
 | --- | --- | --- |
 | Order of the parts | The real agent first, screens for the whole company after | The riskiest claim is that a real agent can prove its work. |
-| `providers` and `models` before phase 3 | Created here by `connect`'s migration, with no key | The router needs to know where a model runs (R-20). |
-| Traits for a model provider and for reading a page | In `domain`, beside the clock | `runtime` uses them and `connect` fulfils them, and neither crate depends on the other. |
+| `providers` and `models` before phase 3 (F32) | Created here by `connect`'s migration, with no key | The router needs to know where a model runs (R-20). |
+| Traits for a model provider, for what is known about a model, and for reading a page | In `domain`, beside the clock | `runtime` uses them and `connect` fulfils them, and neither crate depends on the other. |
 | Our own records as the first thing an agent reads | Yes | It needs no connection, and every fact has a source. |
 
 ## Not yet specified
 
-- F24 to F31, which wait for the owner's answer.
+- F24 to F33, which wait for the owner's answer.
 - What a run does when a model answers in a shape the provider's documentation does not name.
-  Researched in step 2.8.
+  Researched in step 2.0.
 
 ## Progress
 
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
+| 2.0 Try the provider | Not started | | |
 | 2.1 Tasks and proof | Not started | | |
 | 2.2 Run loop | Not started | | |
 | 2.3 Model router | Not started | | |

@@ -68,7 +68,8 @@ A check constraint on `tasks` and a test both refuse `state = 'done'` with no ro
 `task_proof` (R-15).
 
 `agent_tools` (runtime: `agent_id`, `tool`, `allowed jsonb`) is proposed for phase 2 (F26). `providers`
-and `models` below are created in phase 2 without a key.
+and `models` below are created in phase 2 without a key, and `goals`, `results`, `focuses` and `answers` in `runtime`
+(F32).
 
 ## Phase 3: access
 
