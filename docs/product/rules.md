@@ -13,11 +13,11 @@ the owner made during design.
 
 | Id | Rule | Source | How it is tested |
 | --- | --- | --- | --- |
-| R-01 | Money, publishing, messages to real people and live trades always wait for the owner, whatever the agent's permission level. | Brief | Table-driven test of the gate policy: for every permission level and every action of these four classes the decision is "ask the owner". |
+| R-01 | Money, publishing, messages to real people and live trades always wait for the owner, whatever the agent's permission level. The one exception is a move of money that a rule under R-05 covers. | Brief, F9 | Table-driven test of the gate policy: for every permission level and every action of these four classes the decision is "ask the owner", unless a rule under R-05 covers it. |
 | R-02 | An agent has one of four permission levels, always shown in words: Suggest, Ask, Act and report, Act. | Brief | Policy test per level. The API returns the word, never a number. |
 | R-03 | No agent signs up for a service, pays, or accepts terms. A yes to a service only opens the service's own sign-in page. Agreements are accepted by the owner on the other party's page. | Brief, journeys "New services" and "Listings" | No connector exposes sign-up, pay or accept-terms. A compile-fail test proves there is no such method to call. |
 | R-04 | A side effect can run only with an approval made by the gate. There is no other path. | Decision D3 | Compile-fail test: a connector's side-effecting method cannot be called without an `Approved` value. Runtime test: the audit log has one approval for every executed action. |
-| R-05 | "Always do this" is offered only for repeats. It is never offered for money above the limit, publishing, messages or trades, and never on the private side. | Journey "One question", brief round 9 | Policy test: a standing rule for these classes is refused. |
+| R-05 | "Always do this" is offered only for repeats. For money it covers only moving it inside a budget the owner has already approved, up to the amount shown. Raising a budget or paying someone new always waits. It is never offered for publishing, messages or trades, and never on the private side. | Journey "One question", brief round 9, F9 | Policy test: a standing rule for anything else in these classes is refused, and a move one cent over the amount shown asks the owner. |
 | R-06 | A question shows the recommendation, why, the cost, what happens with no answer, and by when. | Brief | API schema test: these fields are required. A question without them cannot be created. |
 | R-07 | An expired question does what its "with no answer" line said, and says so. | Brief, journey "Inbox" | Clock-driven test: at `expiresAt` the stated default runs, or nothing runs when the default is "nothing". |
 | R-08 | An answer can be undone for 10 minutes. Dropping a business and deleting a memory can be undone for 7 days. | Journeys "Inbox", "Keep or drop", "Memory" | Clock-driven tests at the edge of each window. An undo after the window is refused with a plain reason. |
@@ -106,3 +106,5 @@ These came from the owner during design and replace what the brief says.
   address. Check the spelling." (26 December, Q10).
 - The logo is the galaxy, from design system version `1798307564-7fa1` (26 December, Q8).
 - The repository is public for now (26 December, Q5).
+- "Always do this" may cover moving money inside a budget the owner has already approved, up to
+  the amount shown (28 December, F9).

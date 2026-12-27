@@ -123,6 +123,7 @@ error at the field is only for text that is not an email address. The two new li
 are in `docs/decisions-to-confirm.md` under Q10 and are approved.
 
 **Timing (27 December 2026, F2):** the email link comes in phase 0 and the passkey in phase 1.
+F18 (28 December 2026, open) proposes to move the passkey later.
 
 ## D11. Copy lives in one catalogue
 

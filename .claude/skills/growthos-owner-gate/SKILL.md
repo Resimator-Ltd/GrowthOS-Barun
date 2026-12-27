@@ -31,7 +31,9 @@ rules it enforces.
   If something seems to need one, stop and ask.
 - These always wait for the owner, at every permission level: money, publishing, a message
   to a real person, a live trade, signing up or paying, accepting terms (R-01, R-03).
-- "Always do this" is never offered for those, and never on the private side (R-05, R-11).
+- "Always do this" is never offered for those, and never on the private side (R-05, R-11). The
+  one exception is moving money inside a budget the owner has already approved, up to the amount
+  shown.
 - The test-only way to make an approval lives behind a feature that release builds do not
   enable. Never enable it elsewhere.
 - The emergency stop is checked on the server for every action. It does not depend on a page

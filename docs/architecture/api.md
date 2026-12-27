@@ -53,6 +53,7 @@ stop".
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
+| `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
 | `GET /stop-all` | `{ stopped, of }`. |
 | `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). |
 | `POST /teams/:id/start` | Start one team again. |
