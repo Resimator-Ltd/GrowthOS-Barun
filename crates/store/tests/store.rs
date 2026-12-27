@@ -326,6 +326,6 @@ async fn r19_a_test_database_does_not_print_its_password() {
 }
 
 #[test]
-fn d7_the_connections_cannot_be_reached_without_a_workspace() {
+fn d7_a_connection_without_a_workspace_does_not_compile() {
     trybuild::TestCases::new().compile_fail("tests/compile-fail/*.rs");
 }

@@ -1,21 +1,23 @@
 # CI/CD
 
-Phase 0 builds what is described here. Nothing below exists yet. It is written so that step
-0.6 can be done without further questions, apart from the host (Q4).
+The checks on every push exist since step 0.6: `.github/workflows/ci.yml`. The parts about staging,
+production and scheduled jobs are built in step 0.8 and later.
 
 ## On every push and pull request
 
-One workflow, jobs in parallel. Every job must be green to merge.
+One workflow, jobs in parallel. Every job must be green to merge. Each runs one command of the
+`justfile` with the same name, so a failure can be repeated on a developer's machine. The exception
+is `secrets`, which runs `scripts/secrets.sh`, what `just secrets` runs.
 
 | Job | Does | Fails when |
 | --- | --- | --- |
 | `secrets` | Scans the diff and the history of the branch | Any finding |
-| `backend` | Format check, lint with warnings as errors, all Rust tests against a Postgres service, the check that prepared queries match the migrations | Any step fails |
-| `types` | The compile-fail tests, and a release build without the test-only approval feature (D3) | The release binary contains the feature |
+| `backend` | Format check, lint with warnings as errors, all Rust tests against a real Postgres. The check that prepared queries match the migrations comes with the first prepared query | Any step fails |
+| `types` | The compile-fail tests, and a release build without code that is only for tests. The test-only approval feature (D3) joins in step 1.2 | The release binary contains it |
 | `frontend` | Type check, lint, unit and screen tests, production build | Any step fails |
 | `contract` | Regenerates the OpenAPI document and the TypeScript client and compares with what is committed | They differ |
 | `rules` | Lists product rules whose phase has shipped and that have no test | The list is not empty |
-| `e2e` | Starts the stack with `docker compose`, runs the journey tests with the accessibility check | Any journey fails |
+| `e2e` | Starts the api, the worker and the page, runs the journey tests with the accessibility check | Any journey fails |
 | `deps` | Audits Rust and JavaScript dependencies, checks licences | A high finding (advisory until the first clean run, then blocking) |
 
 ## On merge to `main`

@@ -144,6 +144,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
     The whole menu is shown (F3, R-40). A page that is not built yet shows the words in F5.
   - The "Connection lost" banner has no sentence about answers, an unknown web address opens
     Overview, and there is no sign out yet (F21).
+  - The browser test checks the heading of the page too: the exception in
+    `frontend/e2e/skeleton.spec.ts` is gone.
   - Every word on screen comes from `frontend/src/messages/en.ts`. A test fails on an
     exclamation mark, an emoji, a banned word or a button named "Cancel", "OK" or "Submit"
     (R-37, R-38).
