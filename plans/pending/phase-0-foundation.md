@@ -112,6 +112,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
   - A session ends 30 days after the last visit (F20). The screens use the day look only.
   - No password exists. "Use a passkey" is hidden until passkeys are built in phase 1 (F2).
   - The owner's address is a server setting. It is never committed.
+  - A request that cannot be read, such as bad JSON, is answered as `problem+json` too. The client
+    turns no answer, or one that is not ours, into the words of F20.
   - Requests without a session get 401 on every route except health and sign-in. Sign-in
     attempts are rate limited, with the same limit and the same error for every address (Q10).
 - Verification command: `just test-one auth`, including a test that fails when the timing
@@ -185,9 +187,9 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 | --- | --- | --- | --- |
 | 0.1 Skeleton | Done | [2](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/2) | `just check` exits 0. Five deliberate breaks each made it exit non-zero. |
 | 0.2 Database | Done | [6](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/6) | `just test-one store` exits 0. Fifteen guards removed one at a time, each caught by a test. |
-| 0.3 API and contract | Being built, 27 December | branch `step/0.3-api` | |
+| 0.3 API and contract | Done | [8](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/8) | `just contract` exits 0, and 1 after a field is renamed without `just client`. |
 | 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` and `just check` exit 0. The second runs the type check. The previews compared by pixel, day and night: see D6. |
 | 0.5 Sign-in | Not started | | |
-| 0.6 CI | Not started | | |
+| 0.6 CI | Being built, 27 December | branch `step/0.6-ci` | |
 | 0.7 Shell, words, data | Not started | | |
 | 0.8 Staging | Not started | | |

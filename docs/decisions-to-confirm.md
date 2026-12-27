@@ -412,3 +412,16 @@ shows it as a note, and the rule itself stays off until the owner gives it again
 `R1-Inbox` becomes "Money, publishing, messages to real people and live trades wait for you, except
 money moves you allowed in a rule." These are new words.
 **Answer: open.**
+
+**F34. Which words do the errors of the server use?** Needed before a screen shows one, first in
+step 0.5.
+Found on 27 December 2026 in step 0.3. Every error carries a title and what to do (R-37), and no
+frame has words for these. No screen shows them yet.
+Recommendation:
+
+1. Not signed in: "You are not signed in" and "Sign in, then try again."
+2. A wrong address: "There is nothing at this address" and "Check the address, then try again."
+3. The server failed: "The server could not do this" and "Try again in a few minutes."
+
+**Answer: open.** The server already sends these words. No screen may show them before the owner
+says yes.

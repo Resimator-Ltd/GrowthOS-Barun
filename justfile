@@ -6,7 +6,7 @@ default:
     @just --list --unsorted
 
 # Everything a pull request needs: format, lint and all tests
-check: install check-format check-design-system lint test
+check: install check-format check-design-system lint contract test
 
 # Install the frontend packages exactly as locked
 install:
@@ -30,6 +30,14 @@ format:
 lint:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cd frontend && pnpm lint
+
+# Check that the client in the app was made from the api as it is now
+contract:
+    scripts/contract.sh check
+
+# Make the client again after the api changed
+client:
+    scripts/contract.sh write
 
 # Start Postgres on this machine, if it is not running
 postgres:
