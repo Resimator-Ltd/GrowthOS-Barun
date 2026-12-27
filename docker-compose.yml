@@ -1,4 +1,7 @@
 # Postgres for this machine. The api and the worker run outside it, with `just dev`.
+# One name for every working copy, so that they share this Postgres and its port.
+name: growthos
+
 services:
   postgres:
     # postgres:17-alpine, pinned by digest
