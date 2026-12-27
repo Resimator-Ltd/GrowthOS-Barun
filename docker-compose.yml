@@ -1,0 +1,22 @@
+# Postgres for this machine. The api and the worker run outside it, with `just dev`.
+services:
+  postgres:
+    # postgres:17-alpine, pinned by digest
+    image: postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: growthos
+      POSTGRES_DB: growthos
+      # Reachable from this machine only, and holds example data only.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username growthos"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+volumes:
+  postgres:

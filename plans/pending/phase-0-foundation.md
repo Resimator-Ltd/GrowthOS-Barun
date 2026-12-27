@@ -31,7 +31,7 @@ needs the owner's yes.
   `@tanstack/react-query`, `vitest`, `@testing-library/react`,
   `@testing-library/dom`, `jsdom`, `msw`, `@playwright/test`,
   `@axe-core/playwright`, `openapi-typescript`, `openapi-fetch`, `eslint`,
-  `typescript-eslint`.
+  `typescript-eslint`, `prettier` (asked in F10).
 - Tools: `just`, `docker compose`, `gitleaks`, `cargo-deny`.
 
 ## Steps
@@ -177,7 +177,7 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
-| 0.1 Skeleton | Not started | | |
+| 0.1 Skeleton | Built, in review | step/0.1-skeleton | `just check` exits 0. Five deliberate breaks each made it exit non-zero. |
 | 0.2 Database | Not started | | |
 | 0.3 API and contract | Not started | | |
 | 0.4 Design system | Not started | | |

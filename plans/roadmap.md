@@ -50,6 +50,6 @@ person, on the narrowest path. Money that can be lost comes after everything tha
 
 | Phase | Status | Plan | Record |
 | --- | --- | --- | --- |
-| 0 Foundation | Plan approved, no step built yet | `plans/pending/phase-0-foundation.md` | |
+| 0 Foundation | In progress | `plans/pending/phase-0-foundation.md` | |
 | 1 The owner's yes | Not started | `plans/pending/phase-1-owner-gate.md` | |
 | 2 to 10 | Not planned | | |

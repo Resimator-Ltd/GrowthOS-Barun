@@ -16,11 +16,11 @@ Two promises shape everything in it:
 
 ## Where it stands
 
-**The design is finished. The app is not built yet.** The first release is phases 0 to 4.
+**The design is finished. The app is an empty skeleton so far.** The first release is phases 0 to 4.
 
 | Phase | What it gives | Status |
 | --- | --- | --- |
-| 0 Foundation | Sign-in, the menu, the database and automatic checks | Plan approved, next to build |
+| 0 Foundation | Sign-in, the menu, the database and automatic checks | Being built |
 | 1 The owner's yes | Questions, the inbox, undo and the emergency stop | Planned |
 | 2 Agents and work | Real agents that do tasks and show proof | On the roadmap |
 | 3 Access | Safe storage for keys, limits and costs | On the roadmap |
@@ -46,7 +46,24 @@ Later phases and their order are in the [roadmap](plans/roadmap.md).
 A Rust backend (axum, tokio, sqlx), Postgres, and React 18 with TypeScript. Tests are written
 first. The reason for each choice is in [decisions.md](docs/architecture/decisions.md).
 
-There is nothing to run yet. The commands to start the app will be added here with step 0.1.
+## Run it
+
+You need [Rust](https://rustup.rs), Node 22.22.2 or newer, [pnpm](https://pnpm.io) 10 and
+[just](https://just.systems).
+
+```bash
+just dev
+```
+
+This starts the api, the worker and the web page at http://localhost:5173. The page is empty for
+now. Ctrl-C stops all three.
+
+```bash
+just check
+```
+
+This runs everything a pull request must pass: format, lint and all tests. `just` alone lists the
+other commands. `docker compose up` starts Postgres, which nothing uses until step 0.2.
 
 ## This repository is public
 

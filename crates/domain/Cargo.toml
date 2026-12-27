@@ -1,0 +1,12 @@
+[package]
+name = "growthos-domain"
+description = "Pure types and rules, with no input or output."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
