@@ -334,3 +334,61 @@ alone", which F9 makes slightly wrong once such a rule exists.
 Recommendation: build it in phase 1 and show it with example data only. Offer it for real when
 Memory is built, and settle the words in `R1-Inbox` then.
 **Answer: open.** Working choice: as recommended.
+
+Found on 28 December 2026, when the phase 2 plan was drafted. All eight wait for the owner. None of
+them blocks phase 1.
+
+**F24. Which model provider, with which monthly limit, and where does its key live until phase 3?**
+Needed before step 2.8. The secret vault is built in phase 3, and phase 2 needs one real model.
+Recommendation: one provider that runs its models in the EU, because agents may handle personal
+data later (Q6, R-20). The frames use Mistral. Its current region, terms and prices are checked at
+the step. The owner makes the account, sets a monthly limit there, and puts the key in the
+server's settings. The key moves to the vault in phase 3 and is never sent in a message.
+**Answer: open.**
+
+**F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
+Businesses start in the idea factory (phase 5), and agents through the hiring form, which the
+roadmap does not place in a phase. No frame adds a business that already exists.
+Recommendation: a file with the business, its team and its agents, read by the owner and entered
+once by a command on the server. The hiring form and the performance pages are built in phase 3.
+**Answer: open.**
+
+**F26. What may the first agents read?** Needed before step 2.5.
+Recommendation: Growth OS's own records, and public web pages at addresses the owner lists for each
+business. Nothing behind a sign-in. This adds one function that reads from the web and one table,
+`agent_tools`, for what each agent may use.
+**Answer: open.**
+
+**F27. What do an industry and a business look like without the 3D scene?** Needed before step 2.14.
+`R2-Industry` and the `R2-Biz-Now` frames float their panels over the city and the room, which wait
+for the prototype (Q13). No frame shows them without a scene.
+Recommendation: the owner has the pages drawn without the scene. Until then the map is a list, a
+business opens on "Plan and results", and steps 2.14 (industry) and 2.15 wait.
+**Answer: open.**
+
+**F28. What happens to figures whose source is not connected?** Needed before step 2.19.
+`R1-Overview` shows money in and out, revenue for each agent, best and worst, and keep or drop. The
+money comes from Stripe (phase 6) and the talks with buyers from phases 4 and 5. The roadmap puts
+keep or drop in phase 2.
+Recommendation: leave each section out until its source is connected. Keep or drop and "All key
+numbers" move to the phase that connects them.
+**Answer: open.**
+
+**F29. What is the first real task?** Needed before step 2.9.
+Recommendation: an agent reads the public pages of the first business and lists what is broken or
+out of date, such as dead links and old dates. It only reads, and its proof is a number and links
+the owner can open.
+**Answer: open.**
+
+**F30. Which parts of the built screens wait?** Needed before step 2.7.
+Recommendation: as in F16, a part is left out until it works. That covers call buttons (phase 8),
+the team index and "Performance" (phase 3), testing a model on past work and the suggested changes
+(phase 3, when there is past work), decision models (after the spike of Q17), and adding a file or
+a voice note to Memory (phase 3).
+**Answer: open.**
+
+**F31. May phase 2 add `reqwest`, `schemars`, `jsonschema` and `scraper`?** Needed before step 2.4.
+They call the provider, describe and check a tool's arguments, and read a web page. Their licences
+are MIT, Apache 2.0 or ISC (crates.io, 28 December 2026).
+Recommendation: yes. Each still passes the intake checklist in `docs/quality/security.md`.
+**Answer: open.**

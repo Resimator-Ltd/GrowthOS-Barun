@@ -3,7 +3,8 @@
 The design has 531 frames in 64 journeys. They are not built at once. Each phase is a set of
 vertical slices that ends with something the owner can use and judge.
 
-Only phases 0 and 1 have a decision-complete plan (`plans/pending/`). Every later phase gets
+Only phases 0 and 1 have a decision-complete plan (`plans/pending/`). Phase 2 has a draft that
+waits for the owner's answers. Every later phase gets
 its plan at its own start, with its own question round, because what is learned in the phase
 before changes it. A phase is not started until the one before it is done and its plan is
 approved, except as the owner said on 28 December 2026 (see "Rules for every phase").
@@ -54,4 +55,5 @@ person, on the narrowest path. Money that can be lost comes after everything tha
 | --- | --- | --- | --- |
 | 0 Foundation | In progress | `plans/pending/phase-0-foundation.md` | |
 | 1 The owner's yes | Not started | `plans/pending/phase-1-owner-gate.md` | |
-| 2 to 10 | Not planned | | |
+| 2 Agents and work | Draft plan, waits for F24 to F31 | `plans/pending/phase-2-agents-and-work.md` | |
+| 3 to 10 | Not planned | | |
