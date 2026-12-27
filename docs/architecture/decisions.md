@@ -67,7 +67,7 @@ decided in phase 8.
 
 ## D6. The design system is used as shipped
 
-**Status:** Accepted by the owner on 26 December 2026 (Q8). Step 0.4 proves it or reverses it.
+**Status:** Accepted by the owner on 26 December 2026 (Q8). Proved by step 0.4 on 27 December 2026.
 **Choice:** Vendor `tokens.css`, `bundle.css` and `bundle.js` (design system version
 `1798307564-7fa1`, with the galaxy logo) into `frontend/vendor/growthos`
 and wrap them in a small typed module. React 18, because the bundle is built for it. The 25
@@ -77,7 +77,12 @@ cost weeks and drift from the design.
 **Cost:** The bundle is compiled code without its source, and it expects React as a global.
 If it will not load under Vite, in tests or with strict types, the fallback is to ask the
 owner for the component source from the design system artifact.
-**Risk to prove first:** rendering in a unit test without a browser.
+**Proved:** the bundle runs in a unit test without a browser, in a production build and in a
+browser. The full previews of four components were drawn in the app and compared with the design
+system's own, by day and by night, counting every pixel that differed at all. Three of the eight
+pictures are identical. The worst of the rest differs in 332 of 454,464 pixels, each by at most 42
+steps of 255 (`docs/evidence/step-0.4-design-system.png`). The type check refuses a prop that does not
+exist.
 
 ## D7. One workspace now, a workspace id everywhere
 
