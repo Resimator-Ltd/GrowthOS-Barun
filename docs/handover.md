@@ -118,7 +118,8 @@ Say these out loud before relying on them.
 ## Blockers
 
 - Nothing blocks step 0.1.
-- F9 needs the owner before step 1.1.
+- Nothing blocks phase 1 once step 0.7 is done. The owner still confirms F12 to F18, F22 and
+  F23 in `docs/decisions-to-confirm.md`.
 - GitHub settings, needed before step 0.6. Only the owner can change them: protect `main` (a pull
   request is required, no approving review, see F6), and turn on secret scanning with push
   protection.

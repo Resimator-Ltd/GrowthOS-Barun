@@ -128,6 +128,8 @@ error at the field is only for text that is not an email address. The two new li
 are in `docs/decisions-to-confirm.md` under Q10 and are approved.
 
 **Timing (27 December 2026, F2):** the email link comes in phase 0 and the passkey in phase 1.
+Since 28 December 2026 the passkey waits for the host and a drawn screen. This is a working choice
+the owner has not confirmed (F18).
 
 ## D11. Copy lives in one catalogue
 

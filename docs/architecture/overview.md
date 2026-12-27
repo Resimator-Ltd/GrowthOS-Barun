@@ -82,13 +82,14 @@ The private side becomes its own crate and its own database schema from its firs
 Everything an agent wants to do outside Growth OS is a value, not a call:
 
 ```
-ProposedAction { class, what, payload, agent, business, cost, reversible, undo_until }
+ProposedAction { class, what, payload, agent, team, business, cost, reversible, run_after,
+                 undo_until }
 ```
 
 The gate turns it into one of three decisions with a pure function, `decide(policy, action)`:
 
 - **Run**: allowed by the agent's permission level, inside its limits, not one of the classes
-  that always wait.
+  that always wait, unless a rule under R-05 covers it.
 - **Ask the owner**: creates a Question with the recommendation, why, the cost, what happens
   with no answer and by when (R-06).
 - **Refuse**: stopped by the emergency stop, a limit at 100%, a missing right to a service, or

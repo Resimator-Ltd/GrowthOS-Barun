@@ -192,7 +192,8 @@ frame `R1-Question` offers one for moving up to €150 a month between ad channe
 it for all money.
 Recommendation: allow it only for moving money inside a budget the owner has already approved, up
 to the amount shown. Anything that raises a budget or pays someone new always waits.
-**Answer: open.**
+**Answer: yes, as recommended.** Confirmed by the owner on 28 December 2026. R-01 and R-05 now say
+this.
 
 **F10. May the frontend use `prettier`?** Needed before step 0.1 is merged.
 Step 0.1 asks for a format check on both sides, and the approved list names no formatter for
@@ -201,7 +202,82 @@ developing and never sent to the browser.
 Recommendation: yes.
 **Answer: yes.** Confirmed by the owner on 27 December 2026.
 
-F11 to F19 are the questions about the phase 1 plan and are added with it.
+Found on 28 December 2026, when the phase 1 plan was checked against the rules and the frames.
+F20 and F21 came from another step and are settled. On 28 December 2026 the owner said "Just
+continue the phases and don't stop work." That settles F11. For the others marked "working
+choice", the build follows the recommendation, the stricter reading wherever there was one, and
+the owner can still change it. A working choice is not the owner's answer: the owner has not
+confirmed it. No new words are shown until the owner approves them. F19 can wait for phase 6.
+
+**F11. May phase 1 start before staging exists?**
+The roadmap says a phase starts when the one before it is done. Phase 0 ends with staging (step
+0.8), which needs a host, and the owner said on 28 December 2026 that the host can wait. Nothing
+in phase 1 needs a host: it runs on this machine and in CI.
+Recommendation: yes. Phase 1 starts after step 0.7. Step 0.8 stays open and is done before phase
+2, where real agents begin.
+**Answer: yes** to starting phase 1. The owner said on 28 December 2026 to continue the phases
+without stopping. Every other stop in `CLAUDE.md` still applies. Finishing step 0.8 before phase 2
+is a working choice.
+
+**F12. When does an approved action run?**
+R-08 gives 10 minutes to undo an answer. If a payment runs the moment the owner says yes, there
+is nothing left to undo. In `R1-Question-Answered` the work starts 45 minutes later, at 11:00.
+Recommendation: an action that cannot be taken back waits until the 10 minutes are over. One that
+can be taken back runs at once, and undo reverses it. Pressing Undo is the owner's yes to that
+reversal and to nothing else.
+**Answer: open.** Working choice: as recommended.
+
+**F13. How long does a yes last if the action has not run?**
+The plan proposed: until the question's deadline. That fails when the owner answers one minute
+before the deadline, because F12 then holds the action past it.
+Recommendation: 24 hours after the yes, or after the start time the question named. Then it is
+asked again.
+**Answer: open.** Working choice: as recommended.
+
+**F14. May a question have no deadline?**
+R-06 says a question shows "by when", and R-07 is about what happens then. `R1-Question-Next`
+shows "No deadline", and `R1-Inbox` lists such questions first.
+Recommendation: yes. The question says "No deadline" in those words, and nothing runs by itself.
+**Answer: open.** Working choice: as recommended.
+
+**F15. What happens to waiting questions while everything is stopped?**
+R-09 refuses every agent action after a stop. R-07 says a question past its deadline does what its
+"with no answer" line said. No frame shows a deadline that passes during a stop.
+Recommendation: the question stays open and nothing runs. An action that was approved but had not
+run is refused, and is asked again after its team starts. Undo still takes an answer back, but
+reversing something that already ran waits until its team starts.
+**Answer: open.** Working choice: as recommended.
+
+**F16. What do the parts show that phase 1 does not build?**
+`R1-Question` has "Ask Clara" and an "Ask before you answer" box, which need a model (phase 2).
+`R8-Settings` has Alerts to a phone, the morning call (phase 8) and live trading (phase 6). F5
+covers whole pages, not parts of a page. The header of the page names alerts and the call time.
+Recommendation: leave each part out until it works, so that no switch or button does nothing.
+Links to pages that are not built show the words of F5. New words for the header, which need the
+owner's yes: "Day or night, language, and one button that stops all agents." Until then the
+header shows the title only.
+**Answer: open.** Working choice: as recommended.
+
+**F17. The line under "You said yes" asks for something the screen cannot do.**
+`R1-Question-Answered` says "This answer counts once. Tick "Always do this" to make it a rule."
+There is no box to tick on that screen.
+Recommendation: when the box was not ticked, show only "This answer counts once.", the words of
+`R1-Question-Kept`. When it was ticked no frame has words. New words, which need the owner's yes:
+"This is now a rule. You can change it in Memory." Until then that place stays empty.
+**Answer: open.** Working choice: as recommended.
+
+**F18. May passkeys leave phase 1?**
+F2 moved them to phase 1, with Settings. No frame shows how one is added, and a passkey belongs to
+one web address, which waits for the host (Q4).
+Recommendation: yes. They wait until the host is chosen and the screen is drawn. The sign-in link
+by email stays the only way in, and "Use a passkey" stays hidden.
+**Answer: open.** Working choice: as recommended.
+
+**F19. May a manager move 10% of a budget between teams without asking?** Needed before phase 6.
+R-26 allows it and only asks for a report. R-01 and R-05, as changed by F9, allow moving money
+without asking only when the owner has said "Always do this".
+Recommendation: a manager may do it only after the owner has turned it on with "Always do this".
+**Answer: open.**
 
 **F20. How do the sign-in link and its failures look and behave?** Needed before step 0.5.
 Found on 27 December 2026, when the frames of steps 0.5 and 0.7 were compared with the plan and
@@ -244,3 +320,17 @@ Recommendation:
 4. Settings hides the Ctrl K line until the command menu exists.
 
 **Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.
+
+**F22. How long does Undo show under "Answered today"?**
+`R1-Inbox` shows Undo beside answers from 09:12 and 09:10, with the time at 10:15. R-08 allows 10
+minutes, and a rule beats a frame.
+Recommendation: Undo shows only while it works. Older answers stay in the list without it.
+**Answer: open.** Working choice: as recommended.
+
+**F23. Is "Always do this" offered before the Memory screen exists?**
+`R1-Question` says "You can change this in Memory", and Memory is built in phase 2. A rule given
+before that could not be changed. `R1-Inbox` also says money waits "whatever an agent may do
+alone", which F9 makes slightly wrong once such a rule exists.
+Recommendation: build it in phase 1 and show it with example data only. Offer it for real when
+Memory is built, and settle the words in `R1-Inbox` then.
+**Answer: open.** Working choice: as recommended.

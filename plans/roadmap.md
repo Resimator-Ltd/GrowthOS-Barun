@@ -6,7 +6,7 @@ vertical slices that ends with something the owner can use and judge.
 Only phases 0 and 1 have a decision-complete plan (`plans/pending/`). Every later phase gets
 its plan at its own start, with its own question round, because what is learned in the phase
 before changes it. A phase is not started until the one before it is done and its plan is
-approved.
+approved, except as the owner said on 28 December 2026 (see "Rules for every phase").
 
 ## Order and reasons
 
@@ -32,7 +32,9 @@ person, on the narrowest path. Money that can be lost comes after everything tha
 
 - A phase starts with its plan: steps with acceptance criteria and a verification command,
   the frames each step builds, a question round with recommendations, and the owner's
-  approval. Use `zizi-skills:planning`.
+  approval. Use `zizi-skills:planning`. On 28 December 2026 the owner said to continue the
+  phases without stopping. Phase 1 starts after step 0.7, and staging follows when a host is
+  named (F11).
 - A phase that connects a third-party service starts with a spike against the real service,
   and updates `docs/architecture/integrations.md` with what was found and the date.
 - A phase ends with: every frame in its scope built or listed as deferred with a reason, every
