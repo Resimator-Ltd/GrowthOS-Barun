@@ -113,8 +113,8 @@ Say these out loud before relying on them.
   `docs/decisions-to-confirm.md`.
 - A throwaway test loaded the design system bundle with React 18 in a unit test, a production
   build and a browser, by day only. Step 0.4 still has to prove it in the app.
-- Every change is pushed to a branch and reviewed as a pull request. The rules are in
-  `CLAUDE.md`.
+- A coordinator builds, has each pull request reviewed by a separate agent, and merges it
+  without the owner. The rules are in `CLAUDE.md`.
 
 ## Blockers
 

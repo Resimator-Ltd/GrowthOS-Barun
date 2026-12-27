@@ -139,8 +139,9 @@ Found on 27 December 2026, when the phase 0 plan was checked against the design 
 versions of its packages.
 
 **F1. One branch and one pull request per step, pushed by Claude Code?**
-**Answer: yes.** Confirmed by the owner on 27 December 2026. Work is pushed without asking first,
-and the owner reviews the pull request before it is merged (`CLAUDE.md`).
+**Answer: yes.** Confirmed by the owner on 27 December 2026. The same day the owner asked
+for a coordinator to review and merge without his input. How that works, and where it still stops
+for him, is in `CLAUDE.md` under "Work runs without the owner".
 
 **F2. Can passkeys wait until Settings is built in phase 1?**
 No frame shows how a passkey is added. A passkey also belongs to one web address, and the host
@@ -168,8 +169,8 @@ Recommendation: the page keeps its title and shows the design system's `EmptySta
 **F6. Does `main` need an approving review?** Needed before step 0.6.
 GitHub does not let the author of a pull request approve it. If pull requests are opened under
 the owner's account, one required review would block every merge.
-Recommendation: require a pull request and green checks, and no approving review. The owner
-still reads and merges each one.
+Recommendation: require a pull request and green checks, and no approving review. A
+separate agent reviews each one before the merge (F1).
 **Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.
 
 **F7. `R1-Overview-FirstDay` shows two brand buttons.** Needed before step 1.10.
