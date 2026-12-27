@@ -192,6 +192,6 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 | 0.3 API and contract | Done | [8](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/8) | `just contract` exits 0, and 1 after a field is renamed without `just client`. |
 | 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` and `just check` exit 0. The second runs the type check. The previews compared by pixel, day and night: see D6. |
 | 0.5 Sign-in | Not started | | |
-| 0.6 CI | Being built, 27 December | branch `step/0.6-ci` | |
+| 0.6 CI | Done | [9](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/9) | [All eight jobs green](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186471617). [All eight red on purpose](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186563561), each for its own planted fault. |
 | 0.7 Shell, words, data | Not started | | |
 | 0.8 Staging | Not started | | |
