@@ -26,8 +26,8 @@ Conventions for every table:
 | `passkeys` | api | `member_id`, `credential_id`, `public_key`, `sign_count`, `last_used_at` |
 | `sessions` | api | `member_id`, `token_hash`, `expires_at`, `last_seen_at`, `user_agent` |
 
-`passkeys` is created in phase 1 (F2 in `docs/decisions-to-confirm.md`), or later if F18 is
-accepted. Read again then: the
+`passkeys` waits until the host is chosen and the screen is drawn. This is a working choice (F18
+in `docs/decisions-to-confirm.md`). Read again then: the
 library proposed for it, `webauthn-rs`, stores a passkey as one serialised value, so separate
 columns for the key and the counter may not fit.
 

@@ -223,7 +223,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | Undo of an action that already ran | Reverse it if it can be reversed. Otherwise say it cannot be undone | The brief asks for honesty over comfort (R-16). |
 | Jobs that only read during a stop | They stop too | `R8-Stop-Confirm` says it stops "All work". |
 | Order of questions with no deadline | First, oldest first | `R1-Inbox` shows them so. |
-| "Always do this" before Memory exists | Only with example data, if F23 is accepted | The frame says a rule is changed in Memory, which is built in phase 2. |
+| "Always do this" before Memory exists | Only with example data (working choice, F23) | The frame says a rule is changed in Memory, which is built in phase 2. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 
 ## Not yet specified

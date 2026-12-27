@@ -6,7 +6,7 @@ vertical slices that ends with something the owner can use and judge.
 Only phases 0 and 1 have a decision-complete plan (`plans/pending/`). Every later phase gets
 its plan at its own start, with its own question round, because what is learned in the phase
 before changes it. A phase is not started until the one before it is done and its plan is
-approved.
+approved, except as the owner said on 28 December 2026 (see "Rules for every phase").
 
 ## Order and reasons
 

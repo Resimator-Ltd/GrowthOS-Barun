@@ -215,7 +215,9 @@ The roadmap says a phase starts when the one before it is done. Phase 0 ends wit
 in phase 1 needs a host: it runs on this machine and in CI.
 Recommendation: yes. Phase 1 starts after step 0.7. Step 0.8 stays open and is done before phase
 2, where real agents begin.
-**Answer: yes.** Phases continue without a stop, said by the owner on 28 December 2026.
+**Answer: yes** to starting phase 1. The owner said on 28 December 2026 to continue the phases
+without stopping. Every other stop in `CLAUDE.md` still applies. Finishing step 0.8 before phase 2
+is a working choice.
 
 **F12. When does an approved action run?**
 R-08 gives 10 minutes to undo an answer. If a payment runs the moment the owner says yes, there
