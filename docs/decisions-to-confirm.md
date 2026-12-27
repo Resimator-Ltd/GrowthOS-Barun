@@ -210,9 +210,10 @@ itself, or the two errors in point 4. `R8-SignIn-Sent` has an "Open the city" bu
 work before the link is used.
 Recommendation:
 
-1. The link opens a small card in the look of `R8-SignIn`. It holds only the logo, the title "Sign
-   in" and the button "Open the city". Pressing the button uses the link. Opening the page does not, so an email scanner that
-   only opens the link cannot use it up. "Check your email" loses its "Open the city" button.
+1. The link opens a small card in the look of `R8-SignIn`, with the title "Sign in" and the
+   button "Open the city", and no email field. Pressing the button uses the link. Opening the page
+   does not, so an email scanner that only opens the link cannot use it up. "Check your email"
+   loses its "Open the city" button.
 2. An expired or used link shows the same card with the title "This link no longer works", the
    line "A link works for 15 minutes, once.", the email field and the button "Send me a sign-in
    link".

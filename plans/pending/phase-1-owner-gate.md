@@ -106,6 +106,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 - Acceptance criteria:
   - Each frame above is a test with the frame's example data, and the screen matches it.
   - Answering is optimistic. On failure the row comes back with the error from the frame.
+    No screen promises to send an answer later (F21).
   - Keyboard: Tab reaches a question, Enter on the pink button answers. One brand button per
     view (R-35).
 - Verification command: `just test-one inbox`
