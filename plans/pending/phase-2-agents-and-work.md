@@ -46,6 +46,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 - Files likely touched: `docs/architecture/integrations.md`, `crates/connect/tests/recorded/*`.
 - Test seams: none, it is a spike.
 - Blocked by: phase 1, and the owner's answer to F24.
+- Trigger path: second review.
 
 ### Step 2.1: Tasks that cannot be done without proof (Size: M)
 
@@ -69,7 +70,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - A step that acts becomes a `ProposedAction` and the task waits for the gate. After an
     emergency stop, or when the agent or its business is paused, no new step starts.
   - Finished work goes to the checker named for the agent, who accepts it or sends it back. A task
-    is done only with proof and the checker's yes. An agent never checks its own work.
+    is done only with proof and the checker's yes. An agent never checks its own work, and
+    a run does not start for an agent with no checker.
 - Verification command: `just test-one run_loop`
 - Files likely touched: `crates/runtime/src/run/*`.
 - Test seams: the worker with a scripted provider and an injected clock.
@@ -108,6 +110,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 - Files likely touched: `crates/runtime/src/tools/*`, `migrations/*` (`agent_tools`, F26).
 - Test seams: the run loop with a scripted provider.
 - Blocked by: 2.2, and the owner's answers to F26 and F31.
+- Trigger path: second review.
 
 ### Step 2.5: Reading public web pages (Size: M)
 

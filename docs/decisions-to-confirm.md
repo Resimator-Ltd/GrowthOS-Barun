@@ -343,7 +343,9 @@ Needed before step 2.0. The secret vault is built in phase 3, and phase 2 needs 
 Recommendation: one provider that runs its models in the EU, because agents may handle personal
 data later (Q6, R-20). The frames use Mistral. Its current region, terms and prices are checked at
 the step. The owner makes the account, sets a monthly limit there, and puts the key in the
-server's settings. The key moves to the vault in phase 3 and is never sent in a message.
+server's settings. The key moves to the vault in phase 3 and is never sent in a message. If the
+spike (step 2.0) runs before there is a server, the owner puts a separate key with a small limit
+in the secret settings of the machine that runs it, and deletes that key afterwards.
 **Answer: open.**
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
@@ -405,5 +407,8 @@ Recommendation: yes. `goals`, `results`, `focuses` and `answers` belong to `runt
 step 2.13. The notes say such answers are kept in Memory. `R7-Memory` shows answers the owner gave
 under "About you", but no example of a rule about money.
 Recommendation: the rule is a row under "About you", and Delete takes it back at once. Its amount
-cannot be corrected there: a different amount needs a new yes.
+cannot be corrected there: a different amount needs a new yes. Bringing the row back within 7 days
+shows it as a note, and the rule itself stays off until the owner gives it again. The line in
+`R1-Inbox` becomes "Money, publishing, messages to real people and live trades wait for you, except
+money moves you allowed in a rule." These are new words.
 **Answer: open.**
