@@ -4,6 +4,8 @@ Status: approved by the owner on 27 December 2026, with the changes F1 to F4 in
 `docs/decisions-to-confirm.md`. F5 and F6 there settle what an unbuilt page shows
 and how `main` is protected. Still to come from him: the host (Q4) before step 0.8.
 
+Rules proven in this phase: none. They begin with phase 1.
+
 Goal: a repository where every later step can be done test-first and checked by one command,
 and a staging address where the owner signs in and sees the empty shell.
 

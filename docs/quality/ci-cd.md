@@ -18,7 +18,7 @@ is `secrets`, which runs `scripts/secrets.sh`, what `just secrets` runs.
 | `contract` | Regenerates the OpenAPI document and the TypeScript client and compares with what is committed | They differ |
 | `rules` | Lists product rules whose phase has shipped and that have no test | The list is not empty |
 | `e2e` | Starts the api, the worker and the page, runs the journey tests with the accessibility check | Any journey fails |
-| `deps` | Audits Rust and JavaScript dependencies, checks licences | A high finding (advisory until the first clean run, then blocking) |
+| `deps` | Audits Rust and JavaScript dependencies, checks the licences of the Rust ones | A high finding (advisory until the first clean run, then blocking) |
 
 ## On merge to `main`
 

@@ -6,6 +6,13 @@ cd "$(dirname "$0")/.."
 
 cargo build --release --locked
 program=target/release/growthos
+[[ -f $program ]] || { echo "There is no $program to check." >&2; exit 1; }
+
+# The linker drops code that nothing calls yet, so the features are looked at as well.
+if cargo tree --locked --edges normal,features --prefix none | grep --quiet 'feature "testing"'; then
+  echo "The released program is built with a feature that is only for tests." >&2
+  exit 1
+fi
 
 marks=(
   # The test databases of the store

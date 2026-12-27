@@ -5,7 +5,7 @@ set positional-arguments
 default:
     @just --list --unsorted
 
-# Everything a pull request needs, except the browser tests. CI runs the same parts side by side.
+# The checks to run before every push. CI also runs types, e2e, deps and secrets.
 check: backend frontend contract rules
 
 # Format, lint and tests of the Rust code
@@ -35,7 +35,7 @@ client: install
     scripts/contract.sh write
 
 # List the product rules of the finished phases that have no test
-rules:
+rules: install
     scripts/rules.sh
 
 # The journeys in a browser, against everything running. Give a name to run one of them

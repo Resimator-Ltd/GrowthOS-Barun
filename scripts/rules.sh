@@ -1,26 +1,43 @@
 #!/usr/bin/env bash
 # Lists the product rules of finished phases that have no test. A phase is finished when its plan is
 # in plans/archive/, and the plan names its rules under "Rules proven in this phase:". A test for
-# R-09 has a name that starts with r09_ in Rust, or with R-09 in the app.
+# R-09 has a name that starts with r09_ in Rust, or that holds R-09 in the app. The tests are listed
+# by the test programs themselves, so one that is skipped or never runs does not count.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+shopt -s nullglob
+plans=(plans/archive/phase-*.md)
+if [[ ${#plans[@]} -eq 0 ]]; then
+  echo "No phase is finished yet, so there is no rule to look for."
+  exit 0
+fi
+
+tests=$(mktemp -d)
+trap 'rm -rf "$tests"' EXIT
+cargo test --workspace --locked --quiet -- --list --format terse > "$tests/rust-all"
+cargo test --workspace --locked --quiet -- --list --format terse --ignored > "$tests/rust-ignored"
+(cd frontend && pnpm exec vitest list) > "$tests/app"
+(cd frontend && pnpm exec playwright test --list) >> "$tests/app"
+
 missing=0
-finished=0
-for plan in plans/archive/phase-*.md; do
-  [[ -f $plan ]] || continue
-  finished=$((finished + 1))
+for plan in "${plans[@]}"; do
   rules=$(sed -n '/^Rules proven in this phase:/,/^$/p' "$plan" | grep -Eo 'R-[0-9]{2}' | sort -u || true)
+  if [[ -z $rules ]]; then
+    if ! grep -q '^Rules proven in this phase: none' "$plan"; then
+      echo "$plan does not say \"Rules proven in this phase:\". Name them, or write none." >&2
+      missing=$((missing + 1))
+    fi
+    continue
+  fi
   for rule in $rules; do
-    name="r${rule#R-}_"
-    if ! grep --recursive --quiet --include='*.rs' "fn $name" crates tests &&
-      ! grep --recursive --quiet --extended-regexp --include='*.test.ts' --include='*.test.tsx' \
-        --include='*.spec.ts' "(test|it)(\.each\(.*\))?\(['\"\`]$rule\b" frontend/src frontend/e2e; then
+    if ! grep -vxFf "$tests/rust-ignored" "$tests/rust-all" | grep -Eq "(^|::)r${rule#R-}_" &&
+      ! grep -Eq "$rule\b" "$tests/app"; then
       echo "$rule has no test. ($plan)" >&2
       missing=$((missing + 1))
     fi
   done
 done
 
-echo "Finished phases: $finished. Rules without a test: $missing."
+echo "Finished phases: ${#plans[@]}. Missing: $missing."
 [[ $missing -eq 0 ]]

@@ -12,9 +12,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  # On main every commit keeps its own result.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A newer push replaces the run of an older one. On main every commit has a group of its own, so
+  # each keeps its result.
+  group: ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # Looks for secrets in every commit, not only the last one
