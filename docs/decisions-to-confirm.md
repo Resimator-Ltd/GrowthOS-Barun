@@ -193,3 +193,10 @@ it for all money.
 Recommendation: allow it only for moving money inside a budget the owner has already approved, up
 to the amount shown. Anything that raises a budget or pays someone new always waits.
 **Answer: open.**
+
+**F10. May the frontend use `prettier`?** Needed before step 0.1 is merged.
+Step 0.1 asks for a format check on both sides, and the approved list names no formatter for
+TypeScript. `prettier` is the usual one: MIT licence, no dependencies of its own, used only while
+developing and never sent to the browser.
+Recommendation: yes.
+**Answer: yes.** Confirmed by the owner on 27 December 2026.
