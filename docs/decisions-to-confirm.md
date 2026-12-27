@@ -199,4 +199,4 @@ Step 0.1 asks for a format check on both sides, and the approved list names no f
 TypeScript. `prettier` is the usual one: MIT licence, no dependencies of its own, used only while
 developing and never sent to the browser.
 Recommendation: yes.
-**Answer: open.**
+**Answer: yes.** Confirmed by the owner on 27 December 2026.

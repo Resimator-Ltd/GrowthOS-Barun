@@ -31,7 +31,7 @@ needs the owner's yes.
   `@tanstack/react-query`, `vitest`, `@testing-library/react`,
   `@testing-library/dom`, `jsdom`, `msw`, `@playwright/test`,
   `@axe-core/playwright`, `openapi-typescript`, `openapi-fetch`, `eslint`,
-  `typescript-eslint`, `prettier` (asked in F10).
+  `typescript-eslint`, `prettier` (F10).
 - Tools: `just`, `docker compose`, `gitleaks`, `cargo-deny`.
 
 ## Steps
