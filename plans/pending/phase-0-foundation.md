@@ -106,10 +106,14 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
     The two new lines of copy are in `docs/product/rules.md`, last section. A link is
     single-use and expires. The session cookie is `HttpOnly`, `Secure`, `SameSite=Strict`,
     and only its hash is stored.
+  - Opening the emailed link does not use it. Pressing "Open the city" on the card it opens does.
+    The card, the expired or used link, the email and the two errors follow F20. "Check your
+    email" has no "Open the city" button.
+  - A session ends 30 days after the last visit (F20). The screens use the day look only.
   - No password exists. "Use a passkey" is hidden until passkeys are built in phase 1 (F2).
   - The owner's address is a server setting. It is never committed.
   - Requests without a session get 401 on every route except health and sign-in. Sign-in
-    attempts are rate limited.
+    attempts are rate limited, with the same limit and the same error for every address (Q10).
 - Verification command: `just test-one auth`, including a test that fails when the timing
   equalisation is removed.
 - Files likely touched: `crates/api/src/auth/*`, `frontend/src/routes/sign-in/*`.
@@ -136,6 +140,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 - Acceptance criteria:
   - The fixed menu with its routes, the day and night look, and the "Connection lost" state.
     The whole menu is shown (F3, R-40). A page that is not built yet shows the words in F5.
+  - The "Connection lost" banner has no sentence about answers, an unknown web address opens
+    Overview, and there is no sign out yet (F21).
   - Every word on screen comes from `frontend/src/messages/en.ts`. A test fails on an
     exclamation mark, an emoji, a banned word or a button named "Cancel", "OK" or "Submit"
     (R-37, R-38).

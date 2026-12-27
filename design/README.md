@@ -56,7 +56,8 @@ frame `System-Additions` and are not in the component bundle.
 - **Links between frames show the journey.** In the canvas every button leads to a frame. The
   `routes` column and the flow line say where it goes in the app.
 - **The sign-in error:** the frame `R8-SignIn-Wrong` shows "We do not know this address".
-  The app does not say that. It follows Q10 in `docs/decisions-to-confirm.md`.
+  The app does not say that. It follows Q10 in `docs/decisions-to-confirm.md`. What else differs
+  from the frames of sign-in, the "Connection lost" banner and Settings is in F20 and F21 there.
 - **Known leftovers:** in a few frames a toast sits over table text (for example
   `R5-Growth-Stopped`, `R5-Contact-Talk`, `R5-Messages-Sent`). The design system's Suggestion
   component labels its confirm button "Save". Follow rule R-38 in the app, not these.
