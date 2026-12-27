@@ -5,10 +5,11 @@
 use std::any::Any;
 use std::future::Future;
 use std::io;
+use std::net::SocketAddr;
 use std::time::Duration;
 
-use axum::extract::Request;
-use axum::middleware::{Next, from_fn};
+use axum::Extension;
+use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Response};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -18,6 +19,8 @@ use utoipa::openapi::{Content, Info, OpenApi, Paths, Ref, ResponseBuilder};
 use utoipa::{PartialSchema, ToSchema};
 use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouter};
 
+use crate::Shared;
+use crate::auth::only_the_owner;
 use crate::problem::Problem;
 
 /// Where every route is.
@@ -42,11 +45,6 @@ impl Guarded {
     pub fn owner((schemas, paths, routes): UtoipaMethodRouter) -> Self {
         Self((schemas, paths, routes.layer(from_fn(only_the_owner))))
     }
-}
-
-/// Nobody can sign in until step 0.5, so for now this refuses everyone.
-async fn only_the_owner(_request: Request, _next: Next) -> Response {
-    Problem::not_signed_in().into_response()
 }
 
 /// The routes of the api. It takes nothing but [`Guarded`] ones, so a route that was given no guard
@@ -97,14 +95,19 @@ impl App {
         self.document
     }
 
-    /// See [`crate::serve`].
+    /// See [`crate::Server::serve`].
     pub(crate) async fn serve(
         self,
+        shared: Shared,
         listener: TcpListener,
         stop: impl Future<Output = ()> + Send + 'static,
     ) -> io::Result<()> {
         let (stopping, asked_to_stop) = oneshot::channel();
-        let server = axum::serve(listener, self.router).with_graceful_shutdown(async move {
+        let service = self
+            .router
+            .layer(Extension(shared))
+            .into_make_service_with_connect_info::<SocketAddr>();
+        let server = axum::serve(listener, service).with_graceful_shutdown(async move {
             stop.await;
             let _ = stopping.send(());
         });
@@ -119,7 +122,7 @@ impl App {
 
     /// Answers one request without a connection.
     #[cfg(test)]
-    pub(crate) async fn answer(self, request: Request) -> Response {
+    pub(crate) async fn answer(self, request: axum::extract::Request) -> Response {
         use tower::ServiceExt;
 
         match self.router.oneshot(request).await {

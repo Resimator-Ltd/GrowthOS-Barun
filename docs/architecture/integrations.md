@@ -54,7 +54,7 @@ Every integration follows the same rules:
 
 ## Not chosen yet
 
-- The mail service for sending and reading business mail (Q7).
+- The mail service for sending and reading business mail (Q7). Compared in F35.
 - Where the product is hosted (Q4).
 - Voice and video for calls (phase 8).
 - What builds the software of a new business (phase 5).

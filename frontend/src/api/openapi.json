@@ -5,6 +5,81 @@
     "version": "1"
   },
   "paths": {
+    "/api/v1/auth/link": {
+      "post": {
+        "summary": "Sends a sign-in link, if the address may sign in. The answer is the same for every address and\ntakes the same time, so it tells nobody which one is right (Q10).",
+        "operationId": "send_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "post": {
+        "summary": "Uses a sign-in link, and starts a session.",
+        "operationId": "start_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Ends the session of this browser.",
+        "operationId": "end_session",
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "summary": "Says that the api answers.",
@@ -15,6 +90,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/settings": {
+      "get": {
+        "summary": "The settings of the signed in owner.",
+        "operationId": "settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerSettings"
                 }
               }
             }
@@ -52,6 +154,47 @@
           "ok"
         ]
       },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "en"
+        ]
+      },
+      "LinkRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "Look": {
+        "type": "string",
+        "description": "Day, night, or whichever it is outside.",
+        "enum": [
+          "day",
+          "night",
+          "auto"
+        ]
+      },
+      "OwnerSettings": {
+        "type": "object",
+        "required": [
+          "look",
+          "language"
+        ],
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look"
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret.",
@@ -80,8 +223,24 @@
         "enum": [
           "not-signed-in",
           "not-found",
-          "server-error"
+          "server-error",
+          "unreadable-request",
+          "not-an-email-address",
+          "link-no-longer-works",
+          "too-many-tries"
         ]
+      },
+      "SessionRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The part of the link after the #."
+          }
+        }
       }
     }
   }

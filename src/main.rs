@@ -7,13 +7,24 @@ use std::future::Future;
 use std::io::{self, IsTerminal};
 use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::sync::Arc;
 
+use growthos_api::auth::mail::Smtp;
+use growthos_api::{Server, Settings};
+use growthos_domain::Clock;
+use growthos_store::Store;
+use time::OffsetDateTime;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tracing::info;
 
 const ADDRESS: &str = "GROWTHOS_ADDRESS";
 const DEFAULT_ADDRESS: &str = "127.0.0.1:8080";
+const DATABASE_URL: &str = "GROWTHOS_DATABASE_URL";
+const PUBLIC_URL: &str = "GROWTHOS_PUBLIC_URL";
+const OWNER_EMAIL: &str = "GROWTHOS_OWNER_EMAIL";
+const SMTP_URL: &str = "GROWTHOS_SMTP_URL";
+const MAIL_FROM: &str = "GROWTHOS_MAIL_FROM";
 
 const USAGE: &str = "Say which mode to start:
   growthos api      answers the browser
@@ -66,11 +77,12 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
     match mode {
         Mode::Api => {
             let address = address()?;
+            let server = server().await?;
             let listener = TcpListener::bind(address)
                 .await
                 .map_err(|error| format!("cannot listen on {address}: {error}"))?;
             info!("api listening on {}", listener.local_addr()?);
-            growthos_api::serve(listener, stop).await?;
+            server.serve(listener, stop).await?;
         }
         Mode::Worker => {
             info!("worker started");
@@ -79,6 +91,41 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
     }
     info!("stopped");
     Ok(())
+}
+
+/// The api, with the database brought up to date and the owner known.
+async fn server() -> Result<Server, Box<dyn Error>> {
+    // Everything is read first, so that one start names what is missing before anything is done.
+    let database_url = setting(DATABASE_URL)?;
+    let settings = Settings::new(&setting(PUBLIC_URL)?, &setting(OWNER_EMAIL)?)?;
+    let mailer = Smtp::new(&setting(SMTP_URL)?, &setting(MAIL_FROM)?)
+        .map_err(|_| format!("{SMTP_URL} or {MAIL_FROM} makes no sense"))?;
+    let store = Store::connect(&database_url).await?;
+    store.migrate().await?;
+    let server = Server {
+        store,
+        clock: Arc::new(SystemClock),
+        mailer: Arc::new(mailer),
+        settings,
+    };
+    server.prepare().await?;
+    Ok(server)
+}
+
+/// A setting that has to be there. The message names it and never shows a value.
+fn setting(name: &str) -> Result<String, String> {
+    match env::var(name) {
+        Ok(value) if !value.trim().is_empty() => Ok(value),
+        _ => Err(format!("{name} is not set")),
+    }
+}
+
+struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> OffsetDateTime {
+        OffsetDateTime::now_utc()
+    }
 }
 
 fn address() -> Result<SocketAddr, String> {

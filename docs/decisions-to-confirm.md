@@ -422,6 +422,26 @@ Recommendation:
 1. Not signed in: "You are not signed in" and "Sign in, then try again."
 2. A wrong address: "There is nothing at this address" and "Check the address, then try again."
 3. The server failed: "The server could not do this" and "Try again in a few minutes."
+4. A request it cannot read: "The server could not read this" and "Load the page again, then try
+   again."
 
 **Answer: open.** The server already sends these words. No screen may show them before the owner
 says yes.
+
+**F35. Which mail service?** Needed before staging (step 0.8). Q7 asks for EU sending, an API and
+signed webhooks.
+Compared on 28 December 2026, from the services' own pages:
+
+| | Lettermint | MailerSend | Resend |
+| --- | --- | --- | --- |
+| Where mail is kept | Amsterdam, with backups in Germany. No company outside the EU handles it | Belgium, and its terms allow moving data to the US | Sent from Ireland, account data in the US |
+| Signed webhooks | Yes, with a time | Yes, no time found | Not checked further |
+| Free | 300 a month | 500 a month, asks for a card | Not checked further |
+| First paid plan | €10 a month for 10,000 | $7 a month for 5,000 | Not checked further |
+
+Scaleway refused to show its pages to the check, so it is not compared.
+Recommendation: Lettermint, on the free plan. It is the only one of the three that keeps mail in the
+EU, and it takes SMTP, which the program uses. Incoming mail needs the paid plan, in phase 4. Not
+found: what its terms say about writing to someone who did not ask for it. Check that before phase 4.
+The owner opens the account.
+**Answer: open.** On this machine a mail catcher stands in for it.

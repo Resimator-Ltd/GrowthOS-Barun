@@ -55,7 +55,8 @@ You need [Rust](https://rustup.rs), Node 22.22.2 or newer, [pnpm](https://pnpm.i
 just dev
 ```
 
-This starts the api, the worker and the web page at http://localhost:5173. The page is empty for
+This starts Postgres, the api, the worker and the web page at http://localhost:5173. Every mail that
+the program sends on this machine is at http://localhost:8025. The page is empty for
 now. Four components of the design system are at http://localhost:5173/design-system.html, a page for
 developers only. Ctrl-C stops all three.
 
