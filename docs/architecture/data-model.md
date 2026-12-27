@@ -67,6 +67,10 @@ question names an agent and a business, and the stop starts one team at a time.
 A check constraint on `tasks` and a test both refuse `state = 'done'` with no row in
 `task_proof` (R-15).
 
+`agent_tools` (runtime: `agent_id`, `tool`, `allowed jsonb`) is proposed for phase 2 (F26). So are
+`goals`, `results`, `focuses` and `answers` in `runtime`, and creating `providers` and `models`
+below early, without a key (F32).
+
 ## Phase 3: access
 
 | Table | Owner | Columns beyond the conventions |
