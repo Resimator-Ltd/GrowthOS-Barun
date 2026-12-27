@@ -139,8 +139,8 @@ Found on 27 December 2026, when the phase 0 plan was checked against the design 
 versions of its packages.
 
 **F1. One branch and one pull request per step, pushed by Claude Code?**
-**Answer: yes.** Confirmed by the owner on 27 December 2026. Each commit is shown to the owner
-first (`CLAUDE.md`).
+**Answer: yes.** Confirmed by the owner on 27 December 2026. Work is pushed without asking first,
+and the owner reviews the pull request before it is merged (`CLAUDE.md`).
 
 **F2. Can passkeys wait until Settings is built in phase 1?**
 No frame shows how a passkey is added. A passkey also belongs to one web address, and the host
@@ -163,19 +163,16 @@ TypeScript 5.9 instead of 7, because `openapi-typescript` and `typescript-eslint
 This follows from F3. No frame shows it, so these are new words.
 Recommendation: the page keeps its title and shows the design system's `EmptyState` with
 "Not built yet" and "This page comes in a later phase."
-**Answer: as recommended.** Put to the owner on 27 December 2026 as what happens unless he says
-otherwise. He approved the import without changing it.
+**Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.
 
 **F6. Does `main` need an approving review?** Needed before step 0.6.
 GitHub does not let the author of a pull request approve it. If pull requests are opened under
 the owner's account, one required review would block every merge.
 Recommendation: require a pull request and green checks, and no approving review. The owner
 still reads and merges each one.
-**Answer: as recommended.** Put to the owner on 27 December 2026 as what happens unless he says
-otherwise. He approved the import without changing it.
+**Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.
 
 **F7. `R1-Overview-FirstDay` shows two brand buttons.** Needed before step 1.10.
 R-35 allows one per view, and a rule beats a frame.
 Recommendation: "Look for ideas" stays the brand button and "Open the calendar" becomes quiet.
-**Answer: as recommended.** Put to the owner on 27 December 2026 as what happens unless he says
-otherwise. He approved the import without changing it.
+**Answer: yes, as recommended.** Confirmed by the owner on 27 December 2026.

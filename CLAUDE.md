@@ -68,11 +68,18 @@ Do not pick one silently.
 - **Look things up.** Crate and package APIs change. Read the current documentation for the
   version in the lockfile before using an API you have not used in this repository.
 
-## The owner sees it before it is committed
+## Every change reaches GitHub, and the owner merges
 
-Asked for by the owner on 27 December 2026. Before each commit, show what will be in it and
-wait for a yes. For a screen: the built screen beside its frame, in day and night, with the
-link to the design. For anything else: what changed, and the output and exit code of the checks.
+Asked for by the owner on 27 December 2026.
+
+- Commit and push finished work to its branch and open a pull request, without asking first.
+  Nothing is left only on this machine.
+- The owner reviews the pull request. Nothing is merged without the owner's yes.
+- The pull request shows the work. For a screen: the built screen beside its frame, in day and
+  night, with the link to the design. For anything else: what changed, and the output and exit
+  code of the checks.
+- Commits carry the owner's name as author, with GitHub's no-reply address, never a private one.
+  No AI attribution line in a commit or a pull request.
 
 ## Keep the context small
 

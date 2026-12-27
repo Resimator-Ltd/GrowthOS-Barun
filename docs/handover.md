@@ -29,8 +29,8 @@ answered all seventeen questions about it on 26 December 2026
   decision-complete plans for phases 0 and 1.
   Verified by: a script that checks every rule, decision, question and frame named in these
   documents exists, and every file path resolves. Its result is in "Verification" below.
-- NOT STARTED: all code. There is no repository, no `justfile`, no CI. Every command in the
-  plans is created by phase 0.
+- NOT STARTED: all code. There is no `justfile` and no CI. Every command in the plans is
+  created by phase 0.
 
 ## Decisions
 
@@ -105,55 +105,35 @@ Say these out loud before relying on them.
 
 ## Since this was written
 
-27 December 2026: the repository exists as `Resimator-Ltd/GrowthOS-Barun`, public. It keeps
-that name instead of `growth-os` (Q5). The phase 0 plan was checked and approved with changes:
-F1 to F4 in `docs/decisions-to-confirm.md`. A throwaway test loaded the design system bundle
-with React 18 in a unit test, a production build and a browser, by day only. The "Blockers" and
-"Next action" below are from the day before.
+27 December 2026:
+
+- The repository is `Resimator-Ltd/GrowthOS-Barun`, public. It keeps that name instead of
+  `growth-os` (Q5).
+- The phase 0 plan was checked and approved with changes: F1 to F7 in
+  `docs/decisions-to-confirm.md`.
+- A throwaway test loaded the design system bundle with React 18 in a unit test, a production
+  build and a browser, by day only. Step 0.4 still has to prove it in the app.
+- Every change is pushed to a branch and reviewed as a pull request. The rules are in
+  `CLAUDE.md`.
 
 ## Blockers
 
-- A repository. Unblocked by: the owner creating the public repository `growth-os`, or
-  asking for it to be created. Needed before step 0.6. Steps 0.1 to 0.5 can be done in a
-  local clone of this folder.
-- A host for staging. Unblocked by: the owner naming it (Q4). Needed for step 0.8 only.
 - Nothing blocks step 0.1.
+- GitHub settings, needed before step 0.6. Only the owner can change them: protect `main` (a pull
+  request is required, no approving review, see F6), and turn on secret scanning with push
+  protection.
+- A host for staging. Unblocked by: the owner naming it (Q4). Needed for step 0.8 only.
 
 ## Next action
 
-1. Put this folder in the repository, with `design/` unpacked inside it. The repository is
-   public: read "The repository is public" in `docs/quality/security.md` first.
-2. Open Claude Code in the repository and paste the prompt below.
-
-```text
-You are starting the build of Growth OS in this repository. Nothing is built yet.
-
-Read, in this order: docs/handover.md, docs/decisions-to-confirm.md, CLAUDE.md,
-docs/product/rules.md, docs/architecture/overview.md, docs/architecture/decisions.md,
-plans/roadmap.md, plans/pending/phase-0-foundation.md.
-
-Every question in docs/decisions-to-confirm.md is answered. Do not ask them again. The host
-is not chosen yet and is needed only for step 0.8. This repository is public.
-
-First, do not write code. Do these two things and then stop for my approval:
-1. Check the plan for phase 0 against the answers and against the current documentation of
-   the crates and packages it names. Tell me what you would change and why.
-2. List anything you still need from me before step 0.1, in one batch, each with your
-   recommendation.
-
-After I approve, work through plans/pending/phase-0-foundation.md one step at a time, each on
-its own branch with a pull request. Do step 0.4 straight after step 0.1, because it carries
-the most risk. Write the failing test first. Run the step's verification command and show me
-its output and exit code. Update the plan's progress table when a step lands. Stop and ask if
-a step needs something the design or the documents do not decide.
-
-Report in plain sentences: the outcome first, then the evidence, then what is unverified,
-then the next step.
-```
+Step 0.1 in `plans/pending/phase-0-foundation.md`, then step 0.4. A new session reads
+`CLAUDE.md` and that plan first, and follows the order given there. It does not ask the settled
+questions again.
 
 ## Verification
 
-Filled in by the check that ran when this package was last changed:
+Filled in by the check that ran on 26 December 2026, before the package was put in the
+repository:
 
 ```text
 documents checked: 26
