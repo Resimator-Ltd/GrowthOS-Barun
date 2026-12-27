@@ -29,7 +29,8 @@ Conventions for every table:
 | `passkeys` | api | `member_id`, `credential_id`, `public_key`, `sign_count`, `last_used_at` |
 | `sessions` | api | `member_id`, `token_hash`, `expires_at`, `last_seen_at`, `user_agent` |
 
-`passkeys` is created in phase 1 (F2 in `docs/decisions-to-confirm.md`). Read again then: the
+`passkeys` waits until the host is chosen and the screen is drawn. This is a working choice (F18
+in `docs/decisions-to-confirm.md`). Read again then: the
 library proposed for it, `webauthn-rs`, stores a passkey as one serialised value, so separate
 columns for the key and the counter may not fit.
 
@@ -37,16 +38,19 @@ columns for the key and the counter may not fit.
 
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
-| `actions` | gate | `class` (money, publish, message, live_trade, sign_up_or_pay, accept_terms, secret_change, destructive, other), `kind`, `payload jsonb`, `payload_hash`, `agent_id`, `business_id`, `cost_cents`, `currency`, `reversible`, `state` (proposed, waiting, approved, running, done, failed, refused, undone), `undo_until`, `idempotency_key unique` |
-| `questions` | gate | `action_id`, `agent_id`, `business_id`, `question`, `recommendation`, `why`, `yes_label`, `no_label`, `later_label`, `cost_text`, `if_no_answer`, `asked_at`, `expires_at`, `state` (open, answered, expired, undone), `answer`, `answered_at`, `undo_until` |
+| `actions` | gate | `class` (money, publish, message, live_trade, sign_up_or_pay, accept_terms, secret_change, destructive, other), `kind`, `payload jsonb`, `payload_hash`, `agent_id`, `team_id`, `business_id`, `cost_cents`, `currency`, `reversible`, `run_after`, `state` (proposed, waiting, approved, running, done, failed, refused, undone), `undo_until`, `idempotency_key unique` |
+| `questions` | gate | `action_id`, `agent_id`, `business_id`, `question`, `recommendation`, `why`, `yes_label`, `no_label`, `later_label`, `cost_text`, `if_no_answer`, `filter` (money, start, access), `plan jsonb`, `asked_at`, `expires_at null`, `state` (open, answered, expired, undone), `answer`, `answered_at`, `undo_until` |
 | `question_proof` | gate | `question_id`, `label`, `url`, `fetched_at` |
 | `question_talk` | gate | `question_id`, `from` (owner, agent), `text`, `step boolean`, `at` |
-| `approvals` | gate | `action_id`, `member_id`, `payload_hash`, `approved_at`, `standing_rule_id null` |
+| `approvals` | gate | `action_id`, `member_id`, `payload_hash`, `approved_at`, `valid_until`, `standing_rule_id null` |
 | `standing_rules` | gate | `scope` (agent, business, role), `kind`, `condition jsonb`, `made_from_question_id`, `revoked_at` |
 | `stops` | gate | `stopped_at`, `stopped_by`, `scope` (all, team), `team_id null`, `lifted_at` |
 | `audit_log` | gate | `at`, `actor` (owner, agent, system), `actor_id`, `event`, `action_id null`, `detail jsonb`. Append-only: no update, no delete, enforced by a trigger. |
 
 ## Phase 2: businesses, agents and tasks
+
+`industries`, `businesses`, `teams` and `agents` are created in phase 1 (step 1.0), because a
+question names an agent and a business, and the stop starts one team at a time.
 
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
@@ -65,6 +69,10 @@ columns for the key and the counter may not fit.
 
 A check constraint on `tasks` and a test both refuse `state = 'done'` with no row in
 `task_proof` (R-15).
+
+`agent_tools` (runtime: `agent_id`, `tool`, `allowed jsonb`) is proposed for phase 2 (F26). So are
+`goals`, `results`, `focuses` and `answers` in `runtime`, and creating `providers` and `models`
+below early, without a key (F32).
 
 ## Phase 3: access
 

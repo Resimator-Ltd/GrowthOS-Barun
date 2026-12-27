@@ -3,10 +3,11 @@
 The design has 531 frames in 64 journeys. They are not built at once. Each phase is a set of
 vertical slices that ends with something the owner can use and judge.
 
-Only phases 0 and 1 have a decision-complete plan (`plans/pending/`). Every later phase gets
+Only phases 0 and 1 have a decision-complete plan (`plans/pending/`). Phase 2 has a draft that
+waits for the owner's answers. Every later phase gets
 its plan at its own start, with its own question round, because what is learned in the phase
 before changes it. A phase is not started until the one before it is done and its plan is
-approved.
+approved, except as the owner said on 28 December 2026 (see "Rules for every phase").
 
 ## Order and reasons
 
@@ -32,7 +33,9 @@ person, on the narrowest path. Money that can be lost comes after everything tha
 
 - A phase starts with its plan: steps with acceptance criteria and a verification command,
   the frames each step builds, a question round with recommendations, and the owner's
-  approval. Use `zizi-skills:planning`.
+  approval. Use `zizi-skills:planning`. On 28 December 2026 the owner said to continue the
+  phases without stopping. Phase 1 starts after step 0.7, and staging follows when a host is
+  named (F11).
 - A phase that connects a third-party service starts with a spike against the real service,
   and updates `docs/architecture/integrations.md` with what was found and the date.
 - A phase ends with: every frame in its scope built or listed as deferred with a reason, every
@@ -52,4 +55,5 @@ person, on the narrowest path. Money that can be lost comes after everything tha
 | --- | --- | --- | --- |
 | 0 Foundation | In progress | `plans/pending/phase-0-foundation.md` | |
 | 1 The owner's yes | Not started | `plans/pending/phase-1-owner-gate.md` | |
-| 2 to 10 | Not planned | | |
+| 2 Agents and work | Draft plan, waits for F24 to F33 | `plans/pending/phase-2-agents-and-work.md` | |
+| 3 to 10 | Not planned | | |

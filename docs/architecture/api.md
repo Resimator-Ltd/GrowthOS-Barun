@@ -48,11 +48,12 @@ stop".
 | `POST /auth/session` | Exchange a link token for a session cookie. |
 | `DELETE /auth/session` | Sign out. |
 | `GET /overview` | Money, key numbers, decisions, businesses, agenda, to-dos, activity, suggestions. |
-| `GET /questions?state=open&filter=` | The inbox, ordered by `expiresAt` then `askedAt`, grouped by business. |
+| `GET /questions?state=open&filter=` | The inbox, ordered by `expiresAt` then `askedAt`, with "No deadline" first, grouped by business. |
 | `GET /questions/:id` | One question with recommendation, why, proof, cost, what happens with no answer, plan, history and talk. |
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
+| `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
 | `GET /stop-all` | `{ stopped, of }`. |
 | `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). |
 | `POST /teams/:id/start` | Start one team again. |
