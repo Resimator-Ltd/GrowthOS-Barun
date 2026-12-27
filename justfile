@@ -19,9 +19,7 @@ check-format:
 
 # Check that the design system in the app is the one in design/, unchanged
 check-design-system:
-    diff --recursive design/design-system/fonts frontend/vendor/growthos/fonts
-    diff design/design-system/tokens.css frontend/vendor/growthos/tokens.css
-    for file in bundle.css bundle.js index.d.ts; do diff "design/design-system/components/$file" "frontend/vendor/growthos/$file"; done
+    scripts/check-design-system.sh
 
 # Format both sides
 format:

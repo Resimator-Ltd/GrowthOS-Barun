@@ -82,8 +82,7 @@ Say these out loud before relying on them.
 - **Nothing in `docs/architecture/` has been built or run.** It is a proposal the owner
   accepted on paper.
 - **The design system bundle had not been loaded in a real app or a unit test** when this was
-  written. It has since (see "Since this was written"). Step 0.4
-  proves it or changes the plan. The bundle changed on 26 December (the logo), so the types
+  written. It has since (see "Since this was written"). The bundle changed on 26 December (the logo), so the types
   in `components/index.d.ts` changed too: the logo's moves are now `open`, `expand` and
   `launch`.
 - **The integrations.** What each service can do was recorded on 25 and 26 December from

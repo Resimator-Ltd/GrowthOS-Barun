@@ -180,7 +180,7 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 | 0.1 Skeleton | Done | [2](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/2) | `just check` exits 0. Five deliberate breaks each made it exit non-zero. |
 | 0.2 Database | Not started | | |
 | 0.3 API and contract | Not started | | |
-| 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` exits 0. Pixel comparison with the design system's previews, day and night. |
+| 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` and `just check` exit 0. The second runs the type check. The previews compared by pixel, day and night: see D6. |
 | 0.5 Sign-in | Not started | | |
 | 0.6 CI | Not started | | |
 | 0.7 Shell, words, data | Not started | | |

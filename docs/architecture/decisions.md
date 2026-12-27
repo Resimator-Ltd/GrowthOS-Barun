@@ -78,9 +78,11 @@ cost weeks and drift from the design.
 If it will not load under Vite, in tests or with strict types, the fallback is to ask the
 owner for the component source from the design system artifact.
 **Proved:** the bundle runs in a unit test without a browser, in a production build and in a
-browser. Four components match the design system's own previews by day and by night, with at most
-22 pixels of about 580,000 different (`docs/evidence/step-0.4-design-system.png`). A prop that does not
-exist fails the type check.
+browser. The full previews of four components were drawn in the app and compared with the design
+system's own, by day and by night, counting every pixel that differed at all. Three of the eight
+pictures are identical. The worst of the rest differs in 332 of 454,464 pixels, each by at most 42
+steps of 255 (`docs/evidence/step-0.4-design-system.png`). The type check refuses a prop that does not
+exist.
 
 ## D7. One workspace now, a workspace id everywhere
 

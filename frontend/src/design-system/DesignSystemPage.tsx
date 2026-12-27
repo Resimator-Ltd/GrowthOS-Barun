@@ -44,14 +44,26 @@ function Look({ name }: { name: 'day' | 'night' }) {
       style={{ background: 'var(--panel)' }}
     >
       <div role="group" aria-label="Button" className="go-demo">
-        <div className="go-acts">
-          <Button variant="brand">Set the focus</Button>
-          <Button>Not now</Button>
-          <Button variant="turn">Raise it</Button>
-          <Button variant="danger" icon="end-call">
-            End call
-          </Button>
-          <Button variant="plain">Show all</Button>
+        <div style={{ display: 'grid', gap: 20 }}>
+          <div className="go-acts">
+            <Button variant="brand">Set the focus</Button>
+            <Button>Not now</Button>
+            <Button variant="turn">Raise it</Button>
+            <Button variant="danger" icon="end-call">
+              End call
+            </Button>
+            <Button variant="plain">Show all</Button>
+          </div>
+          <div className="go-acts">
+            <Button variant="brand" icon="video">
+              Join
+            </Button>
+            <Button size="sm">Undo</Button>
+            <Button variant="brand" busy>
+              Saving
+            </Button>
+            <Button disabled>Join</Button>
+          </div>
         </div>
       </div>
       <div role="group" aria-label="Health" className="go-demo">
@@ -62,7 +74,7 @@ function Look({ name }: { name: 'day' | 'night' }) {
         </div>
       </div>
       <div role="group" aria-label="Question" className="go-demo">
-        <div style={{ maxWidth: 520 }}>
+        <div style={{ maxWidth: 520, display: 'grid', gap: 28 }}>
           <Question
             name="Maya"
             role="Manager"
@@ -82,11 +94,22 @@ function Look({ name }: { name: 'day' | 'night' }) {
               setAnswered('');
             }}
           />
+          <Question answered="You asked for €190 a month on Shift swap." onUndo={() => undefined} />
         </div>
       </div>
       <div role="group" aria-label="Sidebar" className="go-demo">
-        <div style={{ display: 'flex', height: 750, padding: 20, background: 'var(--air)' }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: 24,
+            height: 750,
+            padding: 20,
+            margin: -24,
+            background: 'var(--air)',
+          }}
+        >
           <Sidebar items={menu} foot={foot} current={current} onGo={setCurrent} />
+          <Sidebar items={menu} foot={foot} current={current} onGo={setCurrent} tight />
         </div>
       </div>
     </section>
