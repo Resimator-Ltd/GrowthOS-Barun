@@ -10,21 +10,26 @@ mod settings;
 use std::future::Future;
 use std::io;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::http::Uri;
 use growthos_domain::Clock;
 use growthos_store::Store;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
+use tokio::time::timeout;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::routes;
 
-use crate::auth::Limit;
 use crate::auth::mail::Mailer;
+use crate::auth::{Limit, Sending};
 use crate::routing::{Api, App, Guarded};
 
 /// How many asked sign-in links may wait for the mail service. There is one owner.
 const WAITING_LINKS: usize = 32;
+
+/// How long the last links may take to be sent when the program stops.
+const LAST_LINKS: Duration = Duration::from_secs(3);
 
 /// Every route of the api.
 fn app() -> App {
@@ -99,8 +104,6 @@ type Shared = Arc<Inner>;
 struct Inner {
     store: Store,
     clock: Arc<dyn Clock>,
-    mailer: Arc<dyn Mailer>,
-    settings: Settings,
     limit: Limit,
     links: mpsc::Sender<String>,
 }
@@ -111,13 +114,19 @@ impl Server {
     /// # Errors
     ///
     /// Returns an error if the database refuses or cannot be reached.
-    pub async fn prepare(&self) -> Result<(), growthos_store::Error> {
-        auth::know_owner(&self.store, &self.settings.owner_email).await
+    pub async fn into_prepared(self) -> Result<Prepared, growthos_store::Error> {
+        auth::know_owner(&self.store, &self.settings.owner_email).await?;
+        Ok(Prepared(self))
     }
+}
 
+/// A server that knows its owner, so it can start.
+pub struct Prepared(Server);
+
+impl Prepared {
     /// Answers requests on `listener` until `stop` completes. Open requests then get a few seconds
     /// to finish, and the ones that do not are cut off, so that one slow client cannot keep it
-    /// running.
+    /// running. Sign-in links that were asked for get a few seconds as well.
     ///
     /// # Errors
     ///
@@ -127,18 +136,27 @@ impl Server {
         listener: TcpListener,
         stop: impl Future<Output = ()> + Send + 'static,
     ) -> io::Result<()> {
+        let Self(server) = self;
         let (links, asked) = mpsc::channel(WAITING_LINKS);
+        let sending = tokio::spawn(auth::send_links(
+            Sending {
+                store: server.store.clone(),
+                clock: server.clock.clone(),
+                mailer: server.mailer,
+                public_url: server.settings.public_url.into(),
+            },
+            asked,
+        ));
         let shared = Arc::new(Inner {
-            store: self.store,
-            clock: self.clock,
-            mailer: self.mailer,
-            settings: self.settings,
+            store: server.store,
+            clock: server.clock,
             limit: Limit::default(),
             links,
         });
-        let sender = tokio::spawn(auth::send_links(shared.clone(), asked));
         let result = app().serve(shared, listener, stop).await;
-        sender.abort();
+        if timeout(LAST_LINKS, sending).await.is_err() {
+            tracing::warn!("stopped before every sign-in link was sent");
+        }
         result
     }
 }

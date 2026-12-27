@@ -4,6 +4,7 @@
 
 use std::future::{Future, pending};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use growthos_api::auth::mail::{Mail, MailError, Mailer};
@@ -15,6 +16,8 @@ use time::macros::datetime;
 use time::{Duration, OffsetDateTime};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
 
 pub const OWNER: &str = "owner@example.com";
 pub const STRANGER: &str = "stranger@example.com";
@@ -39,14 +42,19 @@ pub struct Outbox {
     pub mails: Mutex<Vec<Mail>>,
     pub delay: std::time::Duration,
     pub broken: bool,
+    pub panics_once: AtomicBool,
 }
 
 impl Mailer for Outbox {
     fn send(&self, mail: Mail) -> Pin<Box<dyn Future<Output = Result<(), MailError>> + Send + '_>> {
         Box::pin(async move {
             tokio::time::sleep(self.delay).await;
+            assert!(
+                !self.panics_once.swap(false, Ordering::SeqCst),
+                "a mail service that fails badly"
+            );
             if self.broken {
-                return Err(MailError);
+                return Err(MailError::NotReached);
             }
             self.mails.lock().unwrap().push(mail);
             Ok(())
@@ -78,6 +86,8 @@ pub struct Running {
     pub clock: Arc<TestClock>,
     pub outbox: Arc<Outbox>,
     pub database: TestDatabase,
+    stop: Mutex<Option<oneshot::Sender<()>>>,
+    stopped: JoinHandle<()>,
 }
 
 impl Running {
@@ -89,12 +99,32 @@ impl Running {
         let database = TestDatabase::new().await;
         let clock = Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC))));
         let outbox = Arc::new(outbox);
-        let address = start(&database, &clock, &outbox, OWNER).await;
+        let (stop, asked) = oneshot::channel();
+        let (address, stopped) = run(&database, &clock, &outbox, OWNER, async {
+            let _ = asked.await;
+        })
+        .await;
         Self {
             address,
             clock,
             outbox,
             database,
+            stop: Mutex::new(Some(stop)),
+            stopped,
+        }
+    }
+
+    /// Asks the program to stop, and waits until it did.
+    pub async fn stop(&self) {
+        self.stop
+            .lock()
+            .unwrap()
+            .take()
+            .expect("it runs")
+            .send(())
+            .unwrap();
+        while !self.stopped.is_finished() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
     }
 
@@ -140,12 +170,23 @@ impl Running {
     }
 }
 
+/// Starts another program on the same database.
 pub async fn start(
     database: &TestDatabase,
     clock: &Arc<TestClock>,
     outbox: &Arc<Outbox>,
     owner: &str,
 ) -> std::net::SocketAddr {
+    run(database, clock, outbox, owner, pending()).await.0
+}
+
+async fn run(
+    database: &TestDatabase,
+    clock: &Arc<TestClock>,
+    outbox: &Arc<Outbox>,
+    owner: &str,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> (std::net::SocketAddr, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = Server {
@@ -154,9 +195,19 @@ pub async fn start(
         mailer: outbox.clone(),
         settings: Settings::new("https://growthos.example/", owner).unwrap(),
     };
-    server.prepare().await.expect("the owner is known");
-    tokio::spawn(server.serve(listener, pending()));
-    address
+    let server = server.into_prepared().await.expect("the owner is known");
+    let running = tokio::spawn(async move { server.serve(listener, stop).await.unwrap() });
+    (address, running)
+}
+
+/// A program that was not started yet.
+pub fn server(database: &TestDatabase, owner: &str) -> Server {
+    Server {
+        store: database.store().clone(),
+        clock: Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC)))),
+        mailer: Arc::new(Outbox::default()),
+        settings: Settings::new("https://growthos.example/", owner).unwrap(),
+    }
 }
 
 pub async fn ask(

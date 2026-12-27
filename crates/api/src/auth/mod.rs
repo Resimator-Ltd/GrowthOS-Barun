@@ -6,6 +6,7 @@ mod store;
 mod token;
 
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use axum::Extension;
 use axum::extract::{ConnectInfo, Request};
@@ -13,6 +14,8 @@ use axum::http::header::{COOKIE, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use growthos_domain::Clock;
+use growthos_store::Store;
 use serde::Deserialize;
 use time::Duration;
 use tokio::sync::mpsc;
@@ -20,6 +23,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 pub(crate) use self::limit::Limit;
+use self::mail::Mailer;
 use self::token::Token;
 use crate::Shared;
 use crate::body::Body;
@@ -61,38 +65,49 @@ pub(crate) async fn send_link(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Only what matters here: that it can be one address, and nothing else. Whether it works shows
-/// when a mail arrives.
+/// Whether a mail can be sent there. That it arrives shows when it does.
 pub(crate) fn is_address(text: &str) -> bool {
-    let Some((name, host)) = text.split_once('@') else {
-        return false;
-    };
-    text.len() <= 254
-        && !name.is_empty()
-        && host.split('.').count() > 1
-        && host.split('.').all(|part| !part.is_empty())
-        && !text.contains(|c: char| c.is_whitespace() || c.is_control())
-        && !host.contains('@')
+    let host = text.rsplit_once('@').map_or("", |(_, host)| host);
+    text.len() <= 254 && host.contains('.') && text.parse::<lettre::Address>().is_ok()
+}
+
+/// What sending a link needs.
+#[derive(Clone)]
+pub(crate) struct Sending {
+    pub(crate) store: Store,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) mailer: Arc<dyn Mailer>,
+    pub(crate) public_url: Arc<str>,
 }
 
 /// Sends the links that were asked for, one after the other, until nobody can ask any more.
-pub(crate) async fn send_links(shared: Shared, mut asked: mpsc::Receiver<String>) {
+pub(crate) async fn send_links(sending: Sending, mut asked: mpsc::Receiver<String>) {
     while let Some(email) = asked.recv().await {
-        let now = shared.clock.now();
-        let token = Token::new();
-        let member = match store::add_link(&shared.store, &email, &token, now).await {
-            Ok(member) => member,
-            Err(error) => {
-                tracing::error!("a sign-in link could not be made: {error}");
-                continue;
-            }
-        };
-        // Nobody has this address, or its owner has enough links already.
-        let Some(address) = member else { continue };
-        let mail = mail::sign_in_link(address, &shared.settings.public_url, token.reveal());
-        if let Err(error) = shared.mailer.send(mail).await {
-            tracing::error!("{error}");
+        // A task of its own, so that one that fails badly does not end them all.
+        if tokio::spawn(send_one(sending.clone(), email))
+            .await
+            .is_err()
+        {
+            tracing::error!("sending a sign-in link failed badly");
         }
+    }
+}
+
+async fn send_one(sending: Sending, email: String) {
+    let token = Token::new();
+    let now = sending.clock.now();
+    let member = match store::add_link(&sending.store, &email, &token, now).await {
+        Ok(member) => member,
+        Err(error) => {
+            tracing::error!("a sign-in link could not be made: {error}");
+            return;
+        }
+    };
+    // Nobody has this address, or its owner has enough links already.
+    let Some(address) = member else { return };
+    let mail = mail::sign_in_link(address, &sending.public_url, token.reveal());
+    if let Err(error) = sending.mailer.send(mail).await {
+        tracing::error!("a sign-in link was not sent: {error}");
     }
 }
 

@@ -3,11 +3,10 @@
 
 mod common;
 
-use std::time::Instant;
-
 use growthos_domain::WorkspaceId;
 use serde_json::json;
 use time::Duration;
+use tokio::time::timeout;
 
 use common::{OWNER, Outbox, Running, STRANGER, ask, start, token_in};
 
@@ -24,18 +23,28 @@ async fn auth_link_gives_every_address_the_same_answer() {
     assert_eq!(answers[0], answers[1]);
 }
 
-/// A slow mail service would tell a stranger which address is the right one, if the answer waited.
+/// What the server has to do for the owner alone, it does after the answer. Here neither the mail
+/// service nor the database moves, so an answer that waited for either would never come.
 #[tokio::test]
 async fn auth_link_takes_the_same_time_for_every_address() {
     let app = Running::with(Outbox {
-        delay: std::time::Duration::from_secs(2),
+        delay: std::time::Duration::from_secs(60),
         ..Outbox::default()
     })
     .await;
-    for email in [STRANGER, OWNER] {
-        let start = Instant::now();
-        app.ask_for_link(email).await;
-        assert!(start.elapsed().as_millis() < 1000, "{email} took longer");
+    let mut blocked = app
+        .database
+        .store()
+        .begin(WorkspaceId::FIRST)
+        .await
+        .unwrap();
+    sqlx::query("lock table app.workspaces, app.members, app.sign_in_links, app.sessions")
+        .execute(blocked.connection())
+        .await
+        .unwrap();
+    for email in [STRANGER, OWNER, STRANGER, OWNER] {
+        let answer = timeout(std::time::Duration::from_secs(1), app.ask_for_link(email)).await;
+        assert_eq!(answer.expect("an answer at once").status, 204, "{email}");
     }
 }
 
@@ -69,6 +78,8 @@ async fn auth_link_says_when_the_text_is_not_an_address() {
         "owner@example",
         "a b@example.com",
         "a@b@example.com",
+        "a..b@example.com",
+        ".a@example.com",
         "owner@example.com\r\nBcc: x@example.com",
         &long,
     ] {
@@ -323,4 +334,104 @@ async fn auth_follows_the_owner_to_a_new_address() {
     let body = json!({ "email": "new@example.com" }).to_string();
     ask(moved, "POST", "/api/v1/auth/link", "", &body).await;
     assert_eq!(app.mail(2).await.to, "new@example.com");
+}
+
+#[tokio::test]
+async fn auth_sign_out_after_a_long_visit_does_not_give_the_cookie_back() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    app.clock.pass(Duration::hours(2));
+    let answer = app.ask("DELETE", "/api/v1/auth/session", &cookie, "").await;
+    let set: Vec<_> = answer
+        .headers
+        .iter()
+        .filter(|(name, _)| name == "set-cookie")
+        .collect();
+    assert_eq!(set.len(), 1);
+    assert!(set[0].1.contains("Max-Age=0"), "{set:?}");
+}
+
+#[tokio::test]
+async fn auth_one_mail_that_fails_badly_does_not_stop_the_next() {
+    let app = Running::with(Outbox {
+        panics_once: true.into(),
+        ..Outbox::default()
+    })
+    .await;
+    app.ask_for_link(OWNER).await;
+    app.ask_for_link(OWNER).await;
+    assert_eq!(app.mail(1).await.to, OWNER);
+}
+
+#[tokio::test]
+async fn auth_a_link_that_was_asked_for_is_sent_before_the_program_stops() {
+    let app = Running::with(Outbox {
+        delay: std::time::Duration::from_millis(500),
+        ..Outbox::default()
+    })
+    .await;
+    app.ask_for_link(OWNER).await;
+    app.stop().await;
+    assert_eq!(app.outbox.mails.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn auth_two_programs_can_start_at_once() {
+    for _ in 0..10 {
+        let database = growthos_store::testing::TestDatabase::new().await;
+        let starts = (0..4).map(|_| tokio::spawn(common::server(&database, OWNER).into_prepared()));
+        for start in starts.collect::<Vec<_>>() {
+            start.await.unwrap().expect("it starts");
+        }
+        let mut work = database.store().begin(WorkspaceId::FIRST).await.unwrap();
+        let owners: i64 = sqlx::query_scalar("select count(*) from app.members")
+            .fetch_one(work.connection())
+            .await
+            .unwrap();
+        assert_eq!(owners, 1);
+    }
+}
+
+/// A link that is being used while the owner's address changes must not leave a session behind.
+#[tokio::test]
+async fn auth_a_new_address_ends_a_session_that_starts_at_that_moment() {
+    let app = Running::new().await;
+    let token = app.token(1).await;
+    // What using a link does, stopped in the middle.
+    let mut using = app
+        .database
+        .store()
+        .begin(WorkspaceId::FIRST)
+        .await
+        .unwrap();
+    sqlx::query(
+        "update app.sign_in_links set used_at = now() where token_hash = sha256($1::bytea)",
+    )
+    .bind(token.as_bytes())
+    .execute(using.connection())
+    .await
+    .unwrap();
+    let change = tokio::spawn(common::server(&app.database, "new@example.com").into_prepared());
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    sqlx::query(
+        "insert into app.sessions (id, member_id, token_hash, expires_at, last_seen_at)
+         select gen_random_uuid(), id, sha256('x'), now() + interval '1 day', now() from app.members",
+    )
+    .execute(using.connection())
+    .await
+    .unwrap();
+    using.commit().await.unwrap();
+    change.await.unwrap().unwrap();
+
+    let mut work = app
+        .database
+        .store()
+        .begin(WorkspaceId::FIRST)
+        .await
+        .unwrap();
+    let left: i64 = sqlx::query_scalar("select count(*) from app.sessions")
+        .fetch_one(work.connection())
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }

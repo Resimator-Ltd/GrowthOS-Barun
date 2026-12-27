@@ -58,7 +58,8 @@ just dev
 This starts Postgres, the api, the worker and the web page at http://localhost:5173. Every mail that
 the program sends on this machine is at http://localhost:8025. The page is empty for
 now. Four components of the design system are at http://localhost:5173/design-system.html, a page for
-developers only. Ctrl-C stops all three.
+developers only. Ctrl-C stops the
+program and the page. Postgres and the mail catcher keep running until `docker compose down`.
 
 ```bash
 just check

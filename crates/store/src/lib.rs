@@ -3,6 +3,8 @@
 #[cfg(feature = "testing")]
 pub mod testing;
 
+use std::time::Duration;
+
 use growthos_domain::WorkspaceId;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions};
@@ -93,17 +95,20 @@ impl Store {
 /// The settings of every pool. A few things outlive a transaction in Postgres, such as a temporary
 /// table, so they are cleared before the connection serves another workspace.
 fn pool_options() -> PgPoolOptions {
-    PgPoolOptions::new().after_release(|connection, _| {
-        Box::pin(async move {
-            sqlx::raw_sql(
-                "close all; discard temp; unlisten *; reset role; reset all;
+    // Shorter than the usual 30 seconds, so that someone who waits soon hears that it failed.
+    PgPoolOptions::new()
+        .acquire_timeout(Duration::from_secs(5))
+        .after_release(|connection, _| {
+            Box::pin(async move {
+                sqlx::raw_sql(
+                    "close all; discard temp; unlisten *; reset role; reset all;
                  select pg_advisory_unlock_all()",
-            )
-            .execute(connection)
-            .await?;
-            Ok(true)
+                )
+                .execute(connection)
+                .await?;
+                Ok(true)
+            })
         })
-    })
 }
 
 /// A transaction in one workspace. Unless it is committed, it leaves no trace.

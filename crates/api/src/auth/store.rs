@@ -8,20 +8,17 @@ use uuid::Uuid;
 use super::token::Token;
 use super::{LINK_LIFE, LINKS_AT_ONCE, Owner, SESSION_LIFE, VISIT_STEP};
 
-/// Makes sure that the owner exists and has this address. When the address changed, every session
-/// and link of the old one ends.
+/// Makes sure that the owner exists and has this address. When the address changed, every link and
+/// session of the old one ends.
 pub(crate) async fn know_owner(store: &Store, email: &str) -> Result<(), Error> {
     let mut work = store.begin(WorkspaceId::FIRST).await?;
+    // Of two programs that start at once on an empty database, the second waits here for the first.
     sqlx::query(
         "insert into app.workspaces (id, name) values ($1, 'Growth OS') on conflict do nothing",
     )
     .bind(Uuid::from(WorkspaceId::FIRST))
     .execute(work.connection())
     .await?;
-    // Two programs may start at once. This makes the second wait for the first.
-    sqlx::query("select from app.workspaces for update")
-        .execute(work.connection())
-        .await?;
     let owner: Option<(Uuid, bool)> =
         sqlx::query_as("select id, email = $1::citext from app.members where role = 'owner'")
             .bind(email)
@@ -30,9 +27,11 @@ pub(crate) async fn know_owner(store: &Store, email: &str) -> Result<(), Error> 
     match owner {
         Some((_, true)) => {}
         Some((owner, false)) => {
+            // In this order: a link that is being used right now holds this up, and the session it
+            // starts is then there to be ended.
             for change in [
-                "delete from app.sessions where member_id = $1",
                 "delete from app.sign_in_links where member_id = $1",
+                "delete from app.sessions where member_id = $1",
             ] {
                 sqlx::query(change)
                     .bind(owner)

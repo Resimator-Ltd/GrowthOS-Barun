@@ -201,6 +201,21 @@ fn a_request_that_never_ends_does_not_keep_the_api_running() {
     assert_eq!(api.wait().code(), Some(0));
 }
 
+/// A host that asks a program to stop while it still waits for its database gets it at once.
+#[test]
+fn api_stops_while_it_waits_for_the_database() {
+    let silent = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = silent.local_addr().expect("its address");
+    let mut command = Ready::new().api();
+    command.env("GROWTHOS_DATABASE_URL", format!("postgres://x@{address}/x"));
+    let mut api = Running::start(command);
+    let _connection = silent.accept().expect("it asks the database");
+    let start = Instant::now();
+    api.signal("TERM");
+    assert_eq!(api.wait().code(), Some(0));
+    assert!(start.elapsed() < Duration::from_secs(2));
+}
+
 #[test]
 fn a_missing_setting_is_named() {
     let ready = Ready::new();

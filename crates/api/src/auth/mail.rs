@@ -5,6 +5,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use axum::http::Uri;
 use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
@@ -20,10 +21,43 @@ pub struct Mail {
     pub text: String,
 }
 
-/// The mail was not sent. It says no more, because the cause may name the address.
+/// The mail was not sent. It gives the kind of failure, and never the text of the mail service,
+/// because that may name the address.
 #[derive(Clone, Copy, Debug, thiserror::Error)]
-#[error("the mail with the sign-in link was not sent")]
-pub struct MailError;
+pub enum MailError {
+    /// The settings cannot be used.
+    #[error("the mail service must be smtps://, or smtp:// with ?tls=required, or on this machine")]
+    Settings,
+    /// The mail could not be put together.
+    #[error("the mail could not be written")]
+    Mail,
+    /// The service answered no, with this SMTP code. 535 means a wrong name or password.
+    #[error("the mail service refused it with code {0}")]
+    Refused(u16),
+    /// The service did not answer in time.
+    #[error("the mail service did not answer in time")]
+    TooSlow,
+    /// The connection could not be made safe.
+    #[error("the mail service has no valid certificate, or offers no encryption")]
+    NotSafe,
+    /// Anything else on the way there.
+    #[error("the mail service could not be reached")]
+    NotReached,
+}
+
+impl From<lettre::transport::smtp::Error> for MailError {
+    fn from(error: lettre::transport::smtp::Error) -> Self {
+        if let Some(code) = error.status() {
+            Self::Refused(code.into())
+        } else if error.is_timeout() {
+            Self::TooSlow
+        } else if error.is_tls() {
+            Self::NotSafe
+        } else {
+            Self::NotReached
+        }
+    }
+}
 
 /// Sends the mail with the sign-in link.
 pub trait Mailer: Send + Sync {
@@ -56,14 +90,26 @@ impl Smtp {
     ///
     /// # Errors
     ///
-    /// Returns an error if either makes no sense. It does not repeat them, because `url` holds a
-    /// password.
+    /// Returns an error if either makes no sense, or if the mail would leave this machine without
+    /// encryption: it holds the link that signs in. The error repeats neither.
     pub fn new(url: &str, from: &str) -> Result<Self, MailError> {
+        let address: Uri = url.parse().map_err(|_| MailError::Settings)?;
+        let safe = match address.scheme_str() {
+            Some("smtps") => true,
+            Some("smtp") => {
+                address.query() == Some("tls=required")
+                    || matches!(address.host(), Some("localhost" | "127.0.0.1" | "[::1]"))
+            }
+            _ => false,
+        };
+        if !safe {
+            return Err(MailError::Settings);
+        }
         Ok(Self {
             transport: AsyncSmtpTransport::<Tokio1Executor>::from_url(url)
-                .map_err(|_| MailError)?
+                .map_err(|_| MailError::Settings)?
                 .build(),
-            from: from.parse().map_err(|_| MailError)?,
+            from: from.parse().map_err(|_| MailError::Settings)?,
         })
     }
 }
@@ -73,12 +119,12 @@ impl Mailer for Smtp {
         Box::pin(async move {
             let message = Message::builder()
                 .from(self.from.clone())
-                .to(mail.to.parse().map_err(|_| MailError)?)
+                .to(mail.to.parse().map_err(|_| MailError::Mail)?)
                 .subject(mail.subject)
                 .header(ContentType::TEXT_PLAIN)
                 .body(mail.text)
-                .map_err(|_| MailError)?;
-            self.transport.send(message).await.map_err(|_| MailError)?;
+                .map_err(|_| MailError::Mail)?;
+            self.transport.send(message).await?;
             Ok(())
         })
     }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts the api, the worker and the frontend together. Ctrl-C stops all three, and so does any
-# one of them stopping. Works with bash 3.2, the one on a Mac.
+# one of them stopping. Postgres and the mail catcher keep running: `docker compose down` stops them.
+# Works with bash 3.2, the one on a Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

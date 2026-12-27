@@ -41,3 +41,30 @@ fn network(place: IpAddr) -> IpAddr {
         v4 @ IpAddr::V4(_) => v4,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use time::macros::datetime;
+
+    use super::*;
+
+    #[test]
+    fn auth_counts_a_whole_ipv6_network_as_one_place() {
+        let now = datetime!(2026-12-25 10:15 UTC);
+        let limit = Limit::default();
+        for last in 0..TRIES {
+            let place = format!("2001:db8:1:2:3::{last}").parse().unwrap();
+            assert!(limit.allows(place, now));
+        }
+        assert!(!limit.allows("2001:db8:1:2:ffff::1".parse().unwrap(), now));
+        assert!(limit.allows("2001:db8:1:3::1".parse().unwrap(), now));
+        // One IPv4 address, however it is written, is one place, and its neighbour is another.
+        for _ in 0..TRIES {
+            assert!(limit.allows("::ffff:192.0.2.1".parse().unwrap(), now));
+        }
+        assert!(!limit.allows("192.0.2.1".parse().unwrap(), now));
+        assert!(limit.allows("192.0.2.2".parse().unwrap(), now));
+    }
+}

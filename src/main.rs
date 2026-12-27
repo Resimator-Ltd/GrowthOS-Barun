@@ -6,16 +6,18 @@ use std::ffi::OsString;
 use std::future::Future;
 use std::io::{self, IsTerminal};
 use std::net::SocketAddr;
+use std::pin::pin;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use growthos_api::auth::mail::Smtp;
-use growthos_api::{Server, Settings};
+use growthos_api::{Prepared, Server, Settings};
 use growthos_domain::Clock;
 use growthos_store::Store;
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::oneshot;
 use tracing::info;
 
 const ADDRESS: &str = "GROWTHOS_ADDRESS";
@@ -73,16 +75,31 @@ fn mode(mut args: impl Iterator<Item = OsString>) -> Result<Mode, String> {
 #[tokio::main]
 async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
     // Listening for signals before anything else means none is missed during the start.
-    let stop = stop_signal()?;
+    let mut stop = pin!(stop_signal()?);
     match mode {
         Mode::Api => {
             let address = address()?;
-            let server = server().await?;
+            let server = tokio::select! {
+                server = server() => server?,
+                // Asked to stop before it had started, for example while it waits for the database.
+                () = &mut stop => return Ok(()),
+            };
             let listener = TcpListener::bind(address)
                 .await
                 .map_err(|error| format!("cannot listen on {address}: {error}"))?;
             info!("api listening on {}", listener.local_addr()?);
-            server.serve(listener, stop).await?;
+            // The rest of the wait goes on in the server, which needs it for as long as it lives.
+            let (stopping, stopped) = oneshot::channel::<()>();
+            let mut serving = pin!(server.serve(listener, async {
+                let _ = stopped.await;
+            }));
+            tokio::select! {
+                result = &mut serving => result?,
+                () = &mut stop => {
+                    let _ = stopping.send(());
+                    serving.await?;
+                }
+            }
         }
         Mode::Worker => {
             info!("worker started");
@@ -94,22 +111,22 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
 }
 
 /// The api, with the database brought up to date and the owner known.
-async fn server() -> Result<Server, Box<dyn Error>> {
+async fn server() -> Result<Prepared, Box<dyn Error>> {
     // Everything is read first, so that one start names what is missing before anything is done.
     let database_url = setting(DATABASE_URL)?;
     let settings = Settings::new(&setting(PUBLIC_URL)?, &setting(OWNER_EMAIL)?)?;
     let mailer = Smtp::new(&setting(SMTP_URL)?, &setting(MAIL_FROM)?)
-        .map_err(|_| format!("{SMTP_URL} or {MAIL_FROM} makes no sense"))?;
+        .map_err(|error| format!("{SMTP_URL} or {MAIL_FROM} makes no sense: {error}"))?;
     let store = Store::connect(&database_url).await?;
     store.migrate().await?;
-    let server = Server {
+    Ok(Server {
         store,
         clock: Arc::new(SystemClock),
         mailer: Arc::new(mailer),
         settings,
-    };
-    server.prepare().await?;
-    Ok(server)
+    }
+    .into_prepared()
+    .await?)
 }
 
 /// A setting that has to be there. The message names it and never shows a value.

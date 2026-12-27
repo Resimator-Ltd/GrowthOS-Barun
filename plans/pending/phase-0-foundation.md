@@ -193,7 +193,7 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 | 0.2 Database | Done | [6](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/6) | `just test-one store` exits 0. Fifteen guards removed one at a time, each caught by a test. |
 | 0.3 API and contract | Done | [8](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/8) | `just contract` exits 0, and 1 after a field is renamed without `just client`. |
 | 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` and `just check` exit 0. The second runs the type check. The previews compared by pixel, day and night: see D6. |
-| 0.5 Sign-in, the server | Done | branch `step/0.5-sign-in-server` | `just test-one auth` exits 0. Thirteen protections removed one at a time, each caught by a test. The answer that waits for the mail is one of them. |
+| 0.5 Sign-in, the server | Done | branch `step/0.5-sign-in-server` | `just test-one auth` exits 0. Twenty-two protections removed one at a time, each caught by a test. An answer that waits for the mail or for the database is one of them. |
 | 0.5 Sign-in, the screens | Being built, 28 December | branch `step/0.5-sign-in-screens` | |
 | 0.6 CI | Done | [9](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/9) | [All eight jobs green](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186471617). [All eight red on purpose](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186563561), each for its own planted fault. |
 | 0.7 Shell, words, data | Not started | | |
