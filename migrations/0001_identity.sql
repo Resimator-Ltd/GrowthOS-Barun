@@ -7,11 +7,17 @@
 create extension if not exists citext;
 
 -- All work is done as this role. It owns nothing, so no table lets it past its guard. Roles belong
--- to the whole server, so another database may have made it already.
+-- to the whole server, so another database may have made it already. One that could pass the guard
+-- is refused.
 do $$
 begin
   if not exists (select from pg_roles where rolname = 'growthos_app') then
     create role growthos_app nologin;
+  end if;
+  if exists (select from pg_roles where rolname = 'growthos_app' and (rolsuper or rolbypassrls))
+     or exists (select from pg_auth_members where member = 'growthos_app'::regrole) then
+    raise exception 'the role growthos_app can pass the workspace guard'
+      using hint = 'It must not be a superuser, bypass row-level security or belong to another role.';
   end if;
   if not pg_has_role(current_user, 'growthos_app', 'set') then
     execute format('grant growthos_app to %I with set true', current_user);

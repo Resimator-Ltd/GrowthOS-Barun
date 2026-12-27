@@ -2,14 +2,16 @@
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
 use std::env;
+use std::fmt;
 use std::str::FromStr;
 use std::thread;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use sqlx::postgres::{PgConnectOptions, PgConnection, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgConnection};
 use sqlx::{AssertSqlSafe, ConnectOptions, Connection};
-use uuid::Uuid;
+use uuid::{NoContext, Timestamp, Uuid};
 
-use crate::{MIGRATIONS, Store};
+use crate::{MIGRATIONS, Store, pool_options};
 
 /// Names the Postgres to use. Without it: the one `just postgres` starts.
 const URL: &str = "GROWTHOS_TEST_DATABASE_URL";
@@ -19,7 +21,6 @@ const DEFAULT_URL: &str = "postgres://growthos@127.0.0.1:5432/growthos";
 const LOCK: i64 = 0x0067_726F_7774_686F;
 
 /// A database for one test. It is removed when this value is dropped.
-#[derive(Debug)]
 pub struct TestDatabase {
     name: String,
     server: PgConnectOptions,
@@ -41,7 +42,7 @@ impl TestDatabase {
             format!("create database {name} template {template}"),
         )
         .await;
-        let pool = PgPoolOptions::new()
+        let pool = pool_options()
             .max_connections(3)
             .connect_with(server.clone().database(&name))
             .await
@@ -57,6 +58,16 @@ impl TestDatabase {
     #[must_use]
     pub fn store(&self) -> &Store {
         &self.store
+    }
+}
+
+/// Without the server, whose settings hold a password (R-19).
+impl fmt::Debug for TestDatabase {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("TestDatabase")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
     }
 }
 
@@ -98,6 +109,7 @@ async fn template(server: &PgConnectOptions, connection: &mut PgConnection) -> S
         .execute(&mut *connection)
         .await
         .expect("the lock is given");
+    remove_abandoned(connection).await;
     let ready: bool =
         sqlx::query_scalar("select exists (select from pg_database where datname = $1)")
             .bind(&name)
@@ -132,6 +144,30 @@ async fn template(server: &PgConnectOptions, connection: &mut PgConnection) -> S
         .await
         .expect("the lock is returned");
     name
+}
+
+/// Removes the databases of tests that were stopped before they could do it. The name holds the
+/// time it was made, so one that is less than an hour old is left alone.
+async fn remove_abandoned(connection: &mut PgConnection) {
+    let hour_ago = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("the clock is past 1970")
+        .as_secs()
+        - 60 * 60;
+    let limit = Uuid::new_v7(Timestamp::from_unix(NoContext, hour_ago, 0));
+    let abandoned: Vec<String> = sqlx::query_scalar(
+        "select datname::text from pg_database
+          where datname ~ '^growthos_test_[0-9a-f]{32}$' and datname < $1",
+    )
+    .bind(format!("growthos_test_{}", limit.simple()))
+    .fetch_all(&mut *connection)
+    .await
+    .expect("the server lists its databases");
+    for name in abandoned {
+        let _ = sqlx::raw_sql(AssertSqlSafe(format!("drop database if exists {name}")))
+            .execute(&mut *connection)
+            .await;
+    }
 }
 
 /// Removes the databases that older migrations were copied from. One that is in use stays.

@@ -19,6 +19,9 @@ pub enum Error {
     /// The tables could not be brought up to date.
     #[error("the database could not be brought up to date: {0}")]
     Migration(#[from] MigrateError),
+    /// The transaction had ended before the commit, so there was nothing left to save.
+    #[error("the work was over before it was committed, and nothing was saved")]
+    AlreadyOver,
 }
 
 /// The database. The only way to its tables is [`Store::begin`], for one workspace at a time.
@@ -34,7 +37,7 @@ impl Store {
     ///
     /// Returns an error if `url` makes no sense or the database cannot be reached.
     pub async fn connect(url: &str) -> Result<Self, Error> {
-        let pool = PgPoolOptions::new().connect(url).await?;
+        let pool = pool_options().connect(url).await?;
         Ok(Self { pool })
     }
 
@@ -80,18 +83,38 @@ impl Store {
             .bind(Uuid::from(workspace).to_string())
             .execute(&mut *transaction)
             .await?;
-        Ok(Work { transaction })
+        Ok(Work {
+            transaction,
+            workspace,
+        })
     }
+}
+
+/// The settings of every pool. A few things outlive a transaction in Postgres, such as a temporary
+/// table, so they are cleared before the connection serves another workspace.
+fn pool_options() -> PgPoolOptions {
+    PgPoolOptions::new().after_release(|connection, _| {
+        Box::pin(async move {
+            sqlx::raw_sql(
+                "close all; discard temp; unlisten *; reset role; reset app.workspace_id",
+            )
+            .execute(connection)
+            .await?;
+            Ok(true)
+        })
+    })
 }
 
 /// A transaction in one workspace. Unless it is committed, it leaves no trace.
 #[derive(Debug)]
 pub struct Work {
     transaction: sqlx::Transaction<'static, sqlx::Postgres>,
+    workspace: WorkspaceId,
 }
 
 impl Work {
-    /// The connection to run queries on. A module uses it for its own tables only.
+    /// The connection to run queries on. A module uses it for its own tables only, and never ends
+    /// the transaction through it.
     pub fn connection(&mut self) -> &mut PgConnection {
         &mut self.transaction
     }
@@ -100,8 +123,21 @@ impl Work {
     ///
     /// # Errors
     ///
-    /// Returns an error if the database could not save it. Then nothing was saved.
-    pub async fn commit(self) -> Result<(), Error> {
+    /// Returns an error if the database could not save it, or if an earlier query in this
+    /// transaction failed. Then nothing was saved.
+    pub async fn commit(mut self) -> Result<(), Error> {
+        // After a failed query Postgres answers a commit by undoing everything, and does not call
+        // that an error. Any query before it does fail, so one is asked first.
+        let still_open: bool = sqlx::query_scalar(
+            "select current_user = 'growthos_app'
+                    and current_setting('app.workspace_id', true) is not distinct from $1",
+        )
+        .bind(Uuid::from(self.workspace).to_string())
+        .fetch_one(&mut *self.transaction)
+        .await?;
+        if !still_open {
+            return Err(Error::AlreadyOver);
+        }
         Ok(self.transaction.commit().await?)
     }
 }

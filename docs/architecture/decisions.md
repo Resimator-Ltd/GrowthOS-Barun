@@ -163,5 +163,8 @@ out of hundreds. Then Postgres returns nothing from another workspace, in place 
 **Cost:** Each piece of work is a transaction with two small extra commands. A new table needs its
 guard, and a test that looks at every table fails without it. A foreign key must name the workspace
 too, because Postgres checks keys past the guard.
-**Not covered:** SQL written to get around it on purpose, with `reset role`. The guard is against
-mistakes. Text from outside must still never become SQL.
+**Not covered:** SQL that gets around it, with `reset role` or by ending the transaction by hand. The
+guard is against mistakes. Text from outside must still never become SQL. One thing does show across
+workspaces: an email address is unique in all of them, so adding one that exists elsewhere fails.
+**Needs from the server:** a login that may create roles, or the role `growthos_app` made beforehand
+and granted to it. The first migration refuses that role when it could pass the guard.
