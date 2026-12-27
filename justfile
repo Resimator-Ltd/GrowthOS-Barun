@@ -1,4 +1,5 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
 
 # List the commands
 default:
@@ -31,9 +32,9 @@ test:
     cargo test --workspace --locked
     cd frontend && pnpm test
 
-# The tests whose name, file or crate matches
+# The tests of one crate or one test file, or those whose name contains the text
 test-one name:
-    scripts/test-one.sh "{{ name }}"
+    scripts/test-one.sh "$1"
 
 # The whole stack on this machine
 dev: install

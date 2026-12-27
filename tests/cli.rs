@@ -1,8 +1,8 @@
 //! The program from the outside: its arguments, its exit codes, and how it starts and stops.
 #![allow(clippy::expect_used, clippy::panic)]
 
-use std::io::{BufRead, BufReader, Read};
-use std::net::TcpStream;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -143,6 +143,41 @@ fn api_accepts_connections_and_stops_cleanly() {
         assert_eq!(api.wait().code(), Some(0), "after {signal}");
         assert!(TcpStream::connect(&address).is_err(), "it still listens");
     }
+}
+
+#[test]
+fn a_request_that_never_ends_does_not_keep_the_api_running() {
+    let mut api = Running::start("api");
+    let address = api.wait_for("api listening on");
+    let mut slow = TcpStream::connect(&address).expect("it accepts a connection");
+    slow.write_all(b"GET / HTTP/1.1\r\n")
+        .expect("the request starts");
+    // Another request is answered, so the server has seen the slow one as well.
+    let mut other = TcpStream::connect(&address).expect("it accepts a second connection");
+    other
+        .write_all(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        .expect("the second request is sent");
+    let mut answer = String::new();
+    other
+        .read_to_string(&mut answer)
+        .expect("it is answered in full");
+    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
+
+    api.signal("TERM");
+    assert_eq!(api.wait().code(), Some(0));
+}
+
+#[test]
+fn an_address_in_use_is_named() {
+    let taken = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = taken.local_addr().expect("its address").to_string();
+    let output = growthos()
+        .arg("api")
+        .env("GROWTHOS_ADDRESS", &address)
+        .output()
+        .expect("the program runs");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains(&address));
 }
 
 #[test]

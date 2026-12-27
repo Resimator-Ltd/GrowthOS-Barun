@@ -65,7 +65,10 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
     let stop = stop_signal()?;
     match mode {
         Mode::Api => {
-            let listener = TcpListener::bind(address()?).await?;
+            let address = address()?;
+            let listener = TcpListener::bind(address)
+                .await
+                .map_err(|error| format!("cannot listen on {address}: {error}"))?;
             info!("api listening on {}", listener.local_addr()?);
             growthos_api::serve(listener, stop).await?;
         }
