@@ -56,7 +56,8 @@ just dev
 ```
 
 This starts the api, the worker and the web page at http://localhost:5173. The page is empty for
-now. Ctrl-C stops all three.
+now. Four components of the design system are at http://localhost:5173/design-system.html, a page for
+developers only. Ctrl-C stops all three.
 
 ```bash
 just check
