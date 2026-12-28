@@ -61,11 +61,14 @@ clean checkout of the commit on `main`:
 
 ```bash
 commit=$(git rev-parse --short HEAD)
-docker build --target program --tag growthos-program:$commit .
-docker build --target web --tag growthos-web:$commit .
+docker build --platform linux/amd64 --target program --tag growthos-program:$commit .
+docker build --platform linux/amd64 --target web --tag growthos-web:$commit .
 docker save growthos-program:$commit growthos-web:$commit | gzip | ssh SERVER 'gunzip | docker load'
 scp deploy/compose.yml SERVER:/srv/growthos/compose.yml
 ```
+
+The platform is that of the server, `linux/arm64` for one with ARM processors. Without it, a Mac builds
+images that an ordinary server cannot start. Building for another platform takes longer.
 
 On the server, write the commit into both images in `/srv/growthos/.env`, and then:
 
