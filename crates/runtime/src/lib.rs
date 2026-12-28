@@ -2,3 +2,4 @@
 
 pub mod example;
 pub mod records;
+pub mod tasks;

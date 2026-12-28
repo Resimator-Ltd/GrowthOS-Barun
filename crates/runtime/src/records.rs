@@ -451,12 +451,12 @@ pub async fn facts(work: &mut Work, working: Working<'_>) -> Result<Facts, Error
     })
 }
 
-fn optional_id<Id: From<Uuid>>(row: &PgRow, column: &str) -> Result<Option<Id>, Error> {
+pub(crate) fn optional_id<Id: From<Uuid>>(row: &PgRow, column: &str) -> Result<Option<Id>, Error> {
     Ok(row.try_get::<Option<Uuid>, _>(column)?.map(Id::from))
 }
 
 /// Reads a word that was stored for one of `all`.
-fn read<T: Copy, const N: usize>(
+pub(crate) fn read<T: Copy, const N: usize>(
     row: &PgRow,
     column: &'static str,
     all: [T; N],
@@ -469,6 +469,6 @@ fn read<T: Copy, const N: usize>(
 }
 
 /// The database holds something that this program does not know. Nothing is guessed from it.
-fn unknown(column: &str) -> Error {
+pub(crate) fn unknown(column: &str) -> Error {
     sqlx::Error::Decode(format!("{column} holds an unknown word").into()).into()
 }

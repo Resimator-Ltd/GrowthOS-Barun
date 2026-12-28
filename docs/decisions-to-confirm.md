@@ -677,3 +677,10 @@ when something has to be sent on later, such as the lines of a talk that the pag
 The package `futures-core` was approved by the owner on 28 December 2026 for this step.
 **Answer: used as recommended, not confirmed by the owner.** It adds nothing, and the table can come at
 any time.
+
+**F48. Until when can "Send it back" on a task be undone?** Found on 28 December 2026 in step 2.1.
+`R2-Task-SentBack` offers "Undo" while Erik already works on it again. An undo then would call work
+done that is being changed.
+Recommendation: until the agent starts again. After that the page does not offer it. The run loop
+(step 2.2) leaves a moment for it, as long as the message with "Undo" is shown.
+**Answer: used as recommended, not confirmed by the owner.** It can change without losing anything.
