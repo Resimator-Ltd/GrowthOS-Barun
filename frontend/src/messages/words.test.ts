@@ -21,9 +21,11 @@ function words(part: object, place = ''): [string, string][] {
 function fault(text: string): string | null {
   if (text.trim() === '') return 'empty';
   if (text.includes('!')) return 'an exclamation mark';
-  if (/\p{Extended_Pictographic}/u.test(text)) return 'an emoji';
+  if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(text)) return 'an emoji';
   const banned =
-    /\b(realm|planet|galaxy|bot|assistant|prompt|insight|workflow|pipeline|node)s?\b/i.exec(text);
+    /\b(realm|planet|galaxy|galaxie|bot|assistant|prompt|insight|workflow|pipeline|node)s?\b/i.exec(
+      text,
+    );
   if (banned && text !== 'Mail assistant') return `the word "${banned[0]}"`;
   if (/^(cancel|ok|okay|submit|yes)\.?$/i.test(text.trim()))
     return 'a button that names no outcome';
@@ -41,6 +43,8 @@ test('R-37 and R-38: the check finds what it looks for', () => {
     '',
     'Done!',
     'Sent 🎉',
+    'Finland 🇫🇮',
+    'Two galaxies',
     'Two workflows',
     'Your Assistant',
     'Cancel',
@@ -54,26 +58,39 @@ test('R-37 and R-38: the check finds what it looks for', () => {
 });
 
 const sources = import.meta.glob<string>(
-  ['../**/*.tsx', '!../**/*.test.tsx', '!../design-system/**'],
-  {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  },
+  [
+    '../**/*.{ts,tsx}',
+    '!../**/*.test.{ts,tsx}',
+    '!../{messages,testing,design-system,ui}/**',
+    '!../api/schema.d.ts',
+  ],
+  { query: '?raw', import: 'default', eager: true },
 );
 
-/** Text that stands in the code of a page itself, where it would be missed by the checks above. */
+/** Text with a capital letter or a space in it that no one reads. */
+const unseen = new Set(['en-GB', '2-digit', '(prefers-color-scheme: dark)']);
+
+/** Text that stands in the code itself, where the checks above would miss it. Anything that could be
+ * a word on screen counts, so a text for the program alone has to be excused by name. */
 function loose(source: string): string[] {
-  const shown = /^(title|label|note|text|action|alt|placeholder|aria-label|yes|no|hint|error)$/;
   const found: string[] = [];
   const see = (node: ts.Node) => {
+    // What the program tells a developer, the names of styles, and where code comes from.
+    if (ts.isNewExpression(node) && node.expression.getText() === 'Error') return;
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.SuperKeyword) return;
+    if (ts.isJsxAttribute(node) && node.name.getText() === 'className') return;
+    if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return;
     if (ts.isJsxText(node) && /\p{L}/u.test(node.text)) found.push(node.text.trim());
-    if (ts.isJsxAttribute(node) && shown.test(node.name.getText()) && node.initializer) {
-      const inside = (part: ts.Node) => {
-        if (ts.isStringLiteralLike(part) && /\p{L}/u.test(part.text)) found.push(part.text);
-        ts.forEachChild(part, inside);
-      };
-      inside(node.initializer);
+    if (
+      ts.isStringLiteralLike(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      // Between tags every letter is seen. Elsewhere a single small word may be a name in the code.
+      const between = ts.isJsxExpression(node.parent) && ts.isJsxElement(node.parent.parent);
+      const seen = between ? /\p{L}/u : /\p{Lu}|\p{L}\s|\s\p{L}/u;
+      if (seen.test(node.text) && !unseen.has(node.text)) found.push(node.text.trim());
     }
     ts.forEachChild(node, see);
   };
@@ -82,16 +99,24 @@ function loose(source: string): string[] {
 }
 
 test('D11: no page has words of its own', () => {
-  expect(Object.keys(sources).length).toBeGreaterThan(3);
+  expect(Object.keys(sources).length).toBeGreaterThan(8);
   const found = Object.entries(sources).flatMap(([file, source]) =>
     loose(source).map((text) => `${file}: ${text}`),
   );
   expect(found).toEqual([]);
 });
 
-test('D11: the check finds words in a page', () => {
-  expect(loose('const a = <p title="Hello">There {b ? "x" : "y"}</p>;')).toEqual([
-    'Hello',
-    'There',
-  ]);
+test('D11: the check finds words wherever they stand', () => {
+  for (const [code, text] of [
+    ['const a = <p>There</p>;', 'There'],
+    ["const a = <p>{'submit'}</p>;", 'submit'],
+    ['const a = <p title="Hello" />;', 'Hello'],
+    ["const a = <p>{b ? 'Yes it is' : c}</p>;", 'Yes it is'],
+    ['const a = `Since ${b}`;', 'Since'],
+    ['const a = `${b} | Growth OS`;', '| Growth OS'],
+    ["const foot = [{ id: 'mode', label: 'Night' }];", 'Night'],
+  ] as const) {
+    expect(loose(code), code).toEqual([text]);
+  }
+  expect(loose('throw new Error(\'No page\'); const a = <p className="Go on" />;')).toEqual([]);
 });

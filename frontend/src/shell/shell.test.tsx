@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -179,19 +180,228 @@ test('someone who is not signed in never sees a page of the owner', async () => 
   expect(screen.queryByRole('navigation')).toBeNull();
 });
 
-test('R1-Overview-Loading: a slow server leaves no empty page', async () => {
+/** A server that takes its time. `first` is how long the first answer takes, and so on. */
+function slowly(method: 'get' | 'patch', ...times: number[]) {
   server.use(
-    http.get('*/api/v1/settings', async () => {
-      await delay(1200);
+    http[method]('*/api/v1/settings', async ({ request }) => {
+      const change = method === 'patch' ? ((await request.json()) as { look: 'day' }) : {};
+      const before = state.settings;
+      await delay(times.shift() ?? 0);
+      // What a slow read says is what was true when it was asked.
+      if (method === 'get') return HttpResponse.json(before);
+      state.settings = { ...state.settings, ...change };
       return HttpResponse.json(state.settings);
     }),
   );
-  renderAt('/memory');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Memory' })).toBeTruthy();
-  expect(screen.queryByText('Not built yet')).toBeNull();
+}
+
+async function openInbox() {
+  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  const app = renderAt('/inbox');
+  await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+  return app;
+}
+const pass = (time: number) => act(() => vi.advanceTimersByTimeAsync(time));
+
+/** Opens a page of a server that takes three seconds, and looks at it after half a second. */
+async function openSlowly(address: string) {
+  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  slowly('get', 3000);
+  renderAt(address);
+  await pass(500);
   expect(document.querySelector('.go-skel')).toBeTruthy();
-  expect(await screen.findByText('Not built yet', {}, { timeout: 3000 })).toBeTruthy();
+}
+
+test('R1-Overview-Loading: a slow server leaves no empty page, and the menu works', async () => {
+  await openSlowly('/memory');
+  expect(screen.getByRole('heading', { level: 1, name: 'Memory' })).toBeTruthy();
+  expect(screen.queryByText('Not built yet')).toBeNull();
+  expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
+  const night = menuButton('Night');
+  night.focus();
+  fireEvent.click(night);
+  expect(look()).toBe('dark');
+  await pass(4000);
+  expect(screen.getByText('Not built yet')).toBeTruthy();
+  // The menu is still the same one, so nothing that was pressed or focused is lost.
+  expect(document.activeElement).toBe(night);
+  expect(state.settings.look).toBe('night');
+  expect(look()).toBe('dark');
 });
+
+test('someone who had the night sees no day while the page loads', async () => {
+  state.settings = { ...state.settings, look: 'night' };
+  renderAt('/overview');
+  await screen.findByText('Not built yet');
+  cleanup();
+  await openSlowly('/overview');
+  expect(look()).toBe('dark');
+});
+
+test.each([
+  ['before the change is kept', 500, 3000],
+  ['after the change is kept', 3000, 2000],
+])('an old answer that comes %s does not undo it', async (_, answer, change) => {
+  await openInbox();
+  slowly('get', answer);
+  slowly('patch', change);
+  await pass(29_000);
+  fireEvent.click(menuButton('Night'));
+  // The page asks at 30 seconds, while the change is on its way, and hears the old look.
+  for (let second = 0; second < 6; second += 1) {
+    await pass(1000);
+    expect(look()).toBe('dark');
+  }
+  expect(state.settings.look).toBe('night');
+});
+
+test('two changes in a row arrive in that order, also when the first is slow', async () => {
+  await openInbox();
+  slowly('patch', 2000, 1000);
+  fireEvent.click(menuButton('Night'));
+  await pass(50);
+  fireEvent.click(menuButton('Day'));
+  // The first one is kept in between, and the page does not flicker.
+  const kept = new Set<string>();
+  for (let step = 0; step < 16; step += 1) {
+    expect(look()).toBe('light');
+    kept.add(state.settings.look);
+    await pass(250);
+  }
+  expect([...kept]).toEqual(['day', 'night']);
+  expect(state.settings.look).toBe('day');
+  expect(look()).toBe('light');
+});
+
+test('two changes that both fail leave the look that the server has', async () => {
+  await openInbox();
+  server.use(http.patch('*/api/v1/settings', away));
+  fireEvent.click(menuButton('Night'));
+  fireEvent.click(menuButton('Day'));
+  await pass(500);
+  expect(look()).toBe('light');
+  expect(menuButton('Night')).toBeTruthy();
+});
+
+test('the banner goes when the server answers again, whatever failed', async () => {
+  await openInbox();
+  server.use(http.patch('*/api/v1/settings', away, { once: true }));
+  fireEvent.click(menuButton('Night'));
+  expect(await screen.findByRole('status')).toBeTruthy();
+  await pass(31_000);
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+test('a failed change does not make old things look new', async () => {
+  await openInbox();
+  server.use(http.get('*/api/v1/settings', away), http.patch('*/api/v1/settings', away));
+  await pass(10 * 60_000);
+  fireEvent.click(menuButton('Night'));
+  await pass(500);
+  expect(screen.getByText('Showing what we knew at 10:12.')).toBeTruthy();
+});
+
+test('"Try again" keeps the focus while it fails, and gives it to the page when it works', async () => {
+  await openInbox();
+  server.use(http.patch('*/api/v1/settings', away, { once: true }));
+  fireEvent.click(menuButton('Night'));
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  again.focus();
+  server.use(
+    http.get('*/api/v1/settings', async () => {
+      await delay(500);
+      return HttpResponse.error();
+    }),
+  );
+  fireEvent.click(again);
+  await pass(1000);
+  expect(document.activeElement).toBe(again);
+
+  server.resetHandlers();
+  fireEvent.click(again);
+  await waitFor(() => {
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+  expect(document.activeElement).toBe(screen.getByRole('main', { name: 'Inbox' }));
+});
+
+test('a server that never answers is a lost connection too', async () => {
+  await openInbox();
+  server.use(http.get('*/api/v1/settings', () => delay('infinite')));
+  await pass(45_000);
+  expect(screen.getByRole('status')).toBeTruthy();
+});
+
+test('a device without a network says so, and does not wait for one', async () => {
+  await openInbox();
+  onlineManager.setOnline(false);
+  try {
+    server.use(http.get('*/api/v1/settings', away), http.patch('*/api/v1/settings', away));
+    fireEvent.click(menuButton('Night'));
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(look()).toBe('light');
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+test('whoever signs in next gets nothing of the one before', async () => {
+  const { follow } = await openInbox();
+  state.signedIn = false;
+  await pass(31_000);
+  await screen.findByLabelText('Email');
+  state.settings = { ...state.settings, look: 'night' };
+  follow(`/sign-in#${'a1'.repeat(32)}`);
+  const open = await screen.findByRole('button', { name: 'Open the city' });
+  slowly('get', 3000);
+  fireEvent.click(open);
+  // The page waits for an answer to this one, and shows nothing that it knew before.
+  await pass(500);
+  expect(document.querySelector('.go-skel')).toBeTruthy();
+  expect(screen.queryByText('Not built yet')).toBeNull();
+  await pass(3000);
+  expect(screen.getByText('Not built yet')).toBeTruthy();
+  expect(look()).toBe('dark');
+});
+
+test('a session that ended is noticed at the next change', async () => {
+  const { location } = renderAt('/inbox');
+  await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+  state.signedIn = false;
+  server.use(http.patch('*/api/v1/settings', () => problem(401, 'not-signed-in')));
+  fireEvent.click(menuButton('Night'));
+  expect(await screen.findByLabelText('Email')).toBeTruthy();
+  expect(location()).toBe('/sign-in');
+});
+
+test('the page follows a device that goes from day to night', async () => {
+  let changed: () => void = () => undefined;
+  const device = {
+    matches: false,
+    addEventListener: (_: string, listener: () => void) => (changed = listener),
+    removeEventListener: vi.fn(),
+  };
+  vi.stubGlobal('matchMedia', () => device);
+  state.settings = { ...state.settings, look: 'auto' };
+  renderAt('/overview');
+  await screen.findByText('Not built yet');
+  expect(look()).toBe('light');
+  device.matches = true;
+  act(() => {
+    changed();
+  });
+  expect(look()).toBe('dark');
+});
+
+test.each(['/inbox/', '/Inbox'])(
+  '%s is the inbox, also in the menu and the tab',
+  async (address) => {
+    renderAt(address);
+    await screen.findByRole('heading', { level: 1, name: 'Inbox' });
+    expect(menuButton('Inbox').getAttribute('aria-current')).toBe('page');
+    expect(document.title).toBe('Inbox | Growth OS');
+  },
+);
 
 test('a server that fails at the start is no lost page', async () => {
   server.use(http.get('*/api/v1/settings', () => problem(500, 'server-error'), { once: true }));

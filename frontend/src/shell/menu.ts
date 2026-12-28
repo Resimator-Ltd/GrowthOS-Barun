@@ -58,5 +58,7 @@ export const pages = [...menu, settings];
 export type Page = (typeof pages)[number];
 
 export function pageAt(path: string): Page {
-  return pages.find((page) => page.path === path) ?? menu[0];
+  // The router opens a page however its address is written, so the menu has to follow.
+  const plain = path.toLowerCase().replace(/\/+$/, '');
+  return pages.find((page) => page.path === plain) ?? menu[0];
 }

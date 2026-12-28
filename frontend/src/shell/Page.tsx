@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { en } from '../messages/en';
 import { Banner, EmptyState, PageHeader } from '../ui';
@@ -9,11 +9,29 @@ const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-dig
 /** One page in the shell: its header, what is wrong with the connection, and what it shows. */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
   const { lostSince, tryAgain } = useConnection();
+  const page = useRef<HTMLElement>(null);
+
+  // The banner goes when the server is back. Whoever was on its button goes on in the page.
+  const lost = lostSince !== null;
+  const inBanner = useRef(false);
+  useEffect(() => {
+    if (!lost && inBanner.current) page.current?.focus();
+    inBanner.current = false;
+  }, [lost]);
+
   return (
-    <main className="go-panel go-screen">
+    <main ref={page} className="go-panel go-screen" tabIndex={-1} aria-label={title}>
       <PageHeader title={title} />
       {lostSince && (
-        <div className="go-section">
+        <div
+          className="go-section"
+          onFocus={() => {
+            inBanner.current = true;
+          }}
+          onBlur={() => {
+            inBanner.current = false;
+          }}
+        >
           <Banner
             title={en.errors.connectionLost}
             tone="offline"

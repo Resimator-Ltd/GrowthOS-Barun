@@ -153,8 +153,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
     exclamation mark, an emoji, a banned word or a button named "Cancel", "OK" or "Submit"
     (R-37, R-38).
   - One seed file holds the brief's example data, loaded in local and staging only.
-    Loading it waits for step 1.0, which makes the first tables it fits. The page for production is
-    checked to hold none of it.
+    Loading it waits for step 1.0, which makes the first tables it fits. Until then only tests may use
+    it, and a check of the page for production fails otherwise.
 - Verification command: `just test-one words` and `just e2e shell`
 - Files likely touched: `frontend/src/shell/*`, `frontend/src/messages/*`, `seed/*`.
 - Test seams: rendered shell, the catalogue file, a browser run.

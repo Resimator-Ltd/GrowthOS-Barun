@@ -3,6 +3,9 @@
  * them, it is named here.
  */
 export const en = {
+  /** The name of the browser tab. */
+  tab: (title: string) => `${title} | Growth OS`,
+  name: 'Growth OS',
   // The menu of every frame. It is fixed (R-40).
   menu: {
     overview: 'Overview',

@@ -73,9 +73,15 @@ test('the shell by keyboard, by day and by night, with and without the server', 
   await expect(banner).toContainText(/Connection lost.*Showing what we knew at \d\d:\d\d\./);
   await expect(day).toBeVisible();
   await expectNoAccessibilityProblem(page);
+  const again = banner.getByRole('button', { name: 'Try again' });
+  expect((await again.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await again.focus();
+  await page.keyboard.press('Enter');
+  await expect(again).toBeFocused();
   await page.unroute('**/api/v1/settings');
-  await banner.getByRole('button', { name: 'Try again' }).click();
+  await page.keyboard.press('Enter');
   await expect(banner).toBeHidden();
+  await expect(page.getByRole('main')).toBeFocused();
   await day.click();
   await expect(menu.getByRole('button', { name: 'Night', exact: true })).toBeVisible();
 

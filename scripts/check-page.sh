@@ -6,13 +6,33 @@ cd "$(dirname "$0")/.."
 built=frontend/dist
 [[ -f $built/index.html ]] || { echo "There is no page in $built to check." >&2; exit 1; }
 
-mark="Clinic reminders"
-if ! grep --quiet --fixed-strings "$mark" seed/example.json; then
-  echo "The example data does not hold \"$mark\" any more, so this check proves nothing." >&2
+# Only tests may use the example data. This also covers the amounts, which the build writes in
+# another way than the file does.
+if grep --recursive --files-with-matches --extended-regexp "[./]seed/" frontend/src \
+  --include="*.ts" --include="*.tsx" --exclude="*.test.ts" --exclude="*.test.tsx" >&2; then
+  echo "The files above use the example data outside a test." >&2
   exit 1
 fi
-if grep --recursive --quiet --fixed-strings "$mark" "$built"; then
-  echo "The page for production holds example data." >&2
+
+# And whichever way it came in: every text with two words and a capital letter.
+marks=$(mktemp)
+trap 'rm -f "$marks"' EXIT
+node --input-type=module --eval '
+  import { readFileSync } from "node:fs";
+  const marks = new Set();
+  const look = (part) => {
+    if (part && typeof part === "object") Object.values(part).forEach(look);
+    else if (typeof part === "string" && / /.test(part) && /\p{Lu}/u.test(part)) marks.add(part);
+  };
+  look(JSON.parse(readFileSync("seed/example.json", "utf8")));
+  console.log([...marks].join("\n"));
+' > "$marks"
+if [[ $(wc -l < "$marks") -lt 20 ]]; then
+  echo "The example data gave almost nothing to look for, so this check proves nothing." >&2
+  exit 1
+fi
+if grep --recursive --text --word-regexp --fixed-strings --only-matching --no-filename --file="$marks" "$built" --include='*.js' --include='*.html' --include='*.css' >&2; then
+  echo "The page for production holds the example data above." >&2
   exit 1
 fi
 if [[ -e $built/design-system.html ]]; then

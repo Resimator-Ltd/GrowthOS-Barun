@@ -11,3 +11,12 @@
   flex: none;
   overflow-y: auto;
 }
+/* The page takes the focus when its banner goes. It is no control, so it shows no ring. */
+.shell main:focus {
+  box-shadow: none;
+}
+/* The design system draws small buttons 36 px high. R-39 asks for 44, and a rule beats a frame. */
+.shell .go-banner .go-btn {
+  height: auto;
+  min-height: 44px;
+}

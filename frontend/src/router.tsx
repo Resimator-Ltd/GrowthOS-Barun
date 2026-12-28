@@ -19,7 +19,7 @@ import { Card, City } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
 import { pages } from './shell/menu';
 import { NotBuilt } from './shell/Page';
-import { Shell, ShellLoading } from './shell/Shell';
+import { PageLoading, Shell } from './shell/Shell';
 import { Button } from './ui';
 
 /** How long a page may be empty before it says that it is loading. */
@@ -103,10 +103,14 @@ function SignInPage() {
   return <SignIn key={token} token={token} />;
 }
 
+/** The menu around every page of the owner. It has nothing in it that a stranger may not see, and
+ * stands there while the route under it still asks who is here. */
+const shell = createRoute({ getParentRoute: () => root, id: 'shell', component: Shell });
+
 /** Everything that is only for the owner hangs under this, so no page can forget to ask. The answer
  * is kept, and the shell asks again while the page is open. */
 const owner = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => shell,
   id: 'owner',
   beforeLoad: async ({ context }) => {
     try {
@@ -116,8 +120,7 @@ const owner = createRoute({
       throw error;
     }
   },
-  pendingComponent: ShellLoading,
-  component: Shell,
+  pendingComponent: PageLoading,
 });
 
 const home = createRoute({
@@ -139,7 +142,10 @@ const ownerPages = pages.map(({ path, title, icon }) =>
 export function makeRouter(history?: RouterHistory) {
   const queries = new QueryClient();
   return createRouter({
-    routeTree: root.addChildren([signIn, owner.addChildren([home, ...ownerPages])]),
+    routeTree: root.addChildren([
+      signIn,
+      shell.addChildren([owner.addChildren([home, ...ownerPages])]),
+    ]),
     context: { queries },
     defaultPendingMs: PATIENCE,
     Wrap: ({ children }) => <QueryClientProvider client={queries}>{children}</QueryClientProvider>,

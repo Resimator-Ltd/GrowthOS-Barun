@@ -55,6 +55,7 @@ export function fakeServer() {
   });
   afterEach(() => {
     cleanup();
+    window.localStorage.clear();
     server.resetHandlers();
   });
   afterAll(() => {
