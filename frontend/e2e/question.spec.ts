@@ -1,12 +1,60 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { log, propose, workIn } from './agent';
 import { signIn } from './owner';
 
 const question = 'Pay the printer €80 for flyers?';
 
-async function expectNoAccessibilityProblem(page: Page) {
+/** What may be pink, as the design system lists it: the owner's turn, and nothing else (R-35). */
+const mayBePink = [
+  '.go-btn-turn',
+  '.go-count',
+  '.go-as-waiting i',
+  '.go-tick.go-turn',
+  '.go-isturn',
+  '.go-mark',
+  '.go-mine i',
+].join();
+
+/** Goes on with Tab until it is there, as someone without a mouse does. */
+async function tabTo(page: Page, there: Locator) {
+  for (let left = 60; left > 0; left -= 1) {
+    if (await there.evaluate((one) => one === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error('Tab does not reach it');
+}
+
+/** Pink, blue and the accessibility rules, on what is open now. */
+async function expectAsDesigned(page: Page) {
+  const colours = await page.evaluate((allowed) => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>('.go, .go *'));
+    const sample = document.createElement('i');
+    sample.style.backgroundColor = 'var(--turn)';
+    document.querySelector('.go')?.append(sample);
+    const pink = getComputedStyle(sample).backgroundColor;
+    sample.remove();
+    const paints = ['backgroundColor', 'color', 'borderTopColor', 'fill'] as const;
+    const wrong = all.filter(
+      (one) =>
+        !one.closest(allowed) &&
+        ['', '::before', '::after'].some((part) => {
+          const style = getComputedStyle(one, part || null);
+          return paints.some((paint) => style[paint] === pink);
+        }),
+    );
+    // A dialog is a view of its own.
+    const view = document.querySelector('[role=dialog]') ?? document;
+    return {
+      pink,
+      wrong: wrong.map((one) => one.className || one.tagName),
+      brand: view.querySelectorAll('.go-btn-brand').length,
+    };
+  }, mayBePink);
+  expect(colours.pink).not.toBe('rgba(0, 0, 0, 0)');
+  expect(colours.wrong).toEqual([]);
+  expect(colours.brand).toBeLessThanOrEqual(1);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
@@ -22,7 +70,7 @@ test('an agent asks, the owner says yes, it is done once, and a stop ends it', a
     if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text());
   });
   await expect(page.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
-  await expectNoAccessibilityProblem(page);
+  await expectAsDesigned(page);
   await page.goto('/inbox');
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
 
@@ -33,23 +81,33 @@ test('an agent asks, the owner says yes, it is done once, and a stop ends it', a
   await expect(asked).toBeHidden();
   expect(propose('flyers')).toEqual(['asked']);
   await expect(asked).toBeVisible({ timeout: 5000 });
-  await expectNoAccessibilityProblem(page);
+  await expectAsDesigned(page);
   expect(workIn(11)).toEqual([]);
 
-  // It is opened and answered by keyboard.
-  await page.getByRole('link', { name: `Details: ${question}` }).focus();
+  // It is opened and answered by keyboard, here in the inbox.
+  await tabTo(page, page.getByRole('link', { name: `Details: ${question}` }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: question })).toBeVisible();
-  await expectNoAccessibilityProblem(page);
+  await expectAsDesigned(page);
   // Nobody reads a question in less than half a second, so an answer does not count before (F41).
   await page.waitForTimeout(600);
-  await page.getByRole('button', { name: 'Pay €80' }).focus();
+  await tabTo(page, page.getByRole('button', { name: 'Pay €80' }));
+  const details = page.url();
+  await page.goBack();
+  await expect(asked).toBeVisible();
+  await page.waitForTimeout(600);
+  await tabTo(page, page.getByRole('button', { name: /^Pay €80/ }));
   await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('group', { name: question }).getByRole('button', { name: 'Undo' }),
+  ).toBeVisible();
+  await expectAsDesigned(page);
+  await page.goto(details);
   await expect(page.getByText('You said yes')).toBeVisible();
   await expect(
     page.getByRole('group', { name: question }).getByRole('button', { name: 'Undo' }),
   ).toBeVisible();
-  await expectNoAccessibilityProblem(page);
+  await expectAsDesigned(page);
 
   // For ten minutes it can be undone, so nothing is paid (R-08). Then it is paid once.
   expect(workIn(9)).toEqual([]);
@@ -68,7 +126,7 @@ test('an agent asks, the owner says yes, it is done once, and a stop ends it', a
   await expect(
     page.getByRole('alert').filter({ hasText: /All \d+ agents are stopped/ }),
   ).toBeVisible();
-  await expectNoAccessibilityProblem(page);
+  await expectAsDesigned(page);
   expect(propose('more flyers')).toEqual(['refused']);
   expect(log('more flyers')).toEqual(['proposed', 'decided']);
   await page.goto('/inbox');

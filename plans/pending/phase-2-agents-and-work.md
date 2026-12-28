@@ -1,7 +1,7 @@
 # Phase 2: Agents and work
 
-Status: draft of 28 December 2026. It starts when phase 1 is done. Read it again against the code
-then. It is written as if the recommendations in F24 to F33 (`docs/decisions-to-confirm.md`) are
+Status: draft of 28 December 2026. Phase 1 is done, so it can start. Read each step again against the code
+before building it. It is written as if the recommendations in F24 to F33 (`docs/decisions-to-confirm.md`) are
 accepted, and is corrected if an answer differs. Steps 2.1 and 2.2 need no answer. Each
 later step names the answer it waits for.
 
