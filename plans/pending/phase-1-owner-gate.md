@@ -235,10 +235,11 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | "A month" in "up to €150 a month" | The last 32 days, for the whole budget (step 1.3) | It keeps the promise in every calendar month and time zone, also in one with an extra hour when summer time ends. It may ask a little sooner than needed. |
 | What may happen with no answer | Nothing, or what the agent may do by its permission level alone (step 1.3) | Silence is never a yes. |
 | An action that was started when its worker went away, or whose service gave no clear answer | It is `lost`: nobody knows whether it was done, so it never starts again by itself (step 1.4) | Trying again could pay twice. |
-| An undo after the action ran | The question is open at once. A new yes waits until the first run is really taken back, and does not run if that failed. A second undo then says that it is still there (step 1.4) | `R1-Question-Undone` shows the question open. |
+| An undo after the action ran | The question is open at once. A new yes waits until the first run is really taken back, and does not run if that failed. An undo of that yes, or of a no, then says that it is still there (step 1.4) | `R1-Question-Undone` shows the question open. |
 | How long an undo may take to reverse something | As long as it needs (step 1.4) | The 24 hours of F13 are for a yes. The owner was already told that it is undone. |
 | A question that is asked again | The same words, with as long to answer it as the first time (step 1.4) | Nobody but the agent may write new words, and there is no agent in phase 1. |
 | What an "Always do this" let through and has not run when the rule ends | Is decided again (step 1.4) | A rule that was taken back lets nothing through. |
+| An undo when the action runs now, cannot be reversed, or nobody knows whether it was done | The answer stands and the owner is told why, but an "Always do this" that came with it ends all the same (step 1.4) | The owner took it back, so no more money may move by it. |
 | When the first action that a new "Always do this" covers runs | After the 10 minutes in which the answer that made the rule can be undone (step 1.4) | F12 says so for the yes itself. This is the same yes. |
 | What an action that says it can be taken back needs | A service that takes it back, or the program does not compile (step 1.4) | An undo must not promise what nobody does. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |

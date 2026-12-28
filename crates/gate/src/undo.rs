@@ -18,16 +18,35 @@ pub enum Undone {
     Before,
     /// It had been done, by this yes or by one before it. This action takes it back.
     Reversing(ActionId),
+    /// The answer is taken back. What was done by a yes before it is still there, because taking
+    /// that back did not work.
+    StillThere,
+    /// The answer stands, because what it did cannot be taken back now. Only a rule that was made
+    /// with it has ended.
+    Stands(Stands),
+}
+
+/// Why an answer stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stands {
+    /// It runs at this moment. When it is done it can be undone.
+    Running,
+    /// It was started, and nobody knows whether it was done.
+    Unsure,
+    /// It was done, and it is not something that can be taken back.
+    CannotReverse,
 }
 
 /// Takes the owner's answer back, within 10 minutes (R-08). The question is open again. What was
 /// done already is reversed, once: this is the owner's yes to that reversal and to nothing else
-/// (F12). A rule that was made with the answer ends.
+/// (F12).
+///
+/// A rule that was made with the answer ends in every case, also when what was done cannot be taken
+/// back. So the caller always saves `work`, and tells the owner what [`Undone`] says.
 ///
 /// # Errors
 ///
-/// The question has no answer, the 10 minutes are over, or what was done cannot be reversed. Then
-/// the caller must drop `work` without saving it, and nothing has changed.
+/// The question has no answer, or the 10 minutes are over. Then nothing has changed.
 pub async fn undo(
     work: &mut Work,
     question: QuestionId,
@@ -43,14 +62,28 @@ pub async fn undo(
     if read.answered_at.is_none_or(|at| at + UNDO <= now) {
         return Err(Error::UndoOver);
     }
+    let rule = sqlx::query(
+        "update app.standing_rules set revoked_at = $2
+          where made_from_question_id = $1 and revoked_at is null",
+    )
+    .bind(Uuid::from(question))
+    .bind(now)
+    .execute(work.connection())
+    .await?;
+    let owner = Actor::Owner(member.into());
+    if rule.rows_affected() > 0 {
+        log::write(work, now, owner, "rule_ended", action, &json!({})).await?;
+    }
     let state: String = sqlx::query_scalar("select state from app.actions where id = $1")
         .bind(action)
         .fetch_one(work.connection())
         .await?;
     match state.as_str() {
-        "running" => return Err(Error::Running),
-        "lost" => return Err(Error::Unsure),
-        "done" if !asked.facts.reversible => return Err(Error::CannotReverse),
+        "running" => return Ok(Undone::Stands(Stands::Running)),
+        "lost" => return Ok(Undone::Stands(Stands::Unsure)),
+        "done" if !asked.facts.reversible => {
+            return Ok(Undone::Stands(Stands::CannotReverse));
+        }
         _ => {}
     }
     // Of an earlier undo. It may still have to run, or it did not work.
@@ -60,11 +93,6 @@ pub async fn undo(
     .bind(action)
     .fetch_optional(work.connection())
     .await?;
-    if let Some((_, state)) = &earlier
-        && !matches!(state.as_str(), "approved" | "running")
-    {
-        return Err(Error::StillThere);
-    }
     let approval: Option<Uuid> = sqlx::query_scalar(
         "update app.approvals set taken_back_at = $2
           where action_id = $1 and taken_back_at is null returning id",
@@ -72,14 +100,6 @@ pub async fn undo(
     .bind(action)
     .bind(now)
     .fetch_optional(work.connection())
-    .await?;
-    sqlx::query(
-        "update app.standing_rules set revoked_at = $2
-          where made_from_question_id = $1 and revoked_at is null",
-    )
-    .bind(Uuid::from(question))
-    .bind(now)
-    .execute(work.connection())
     .await?;
     sqlx::query(
         "update app.questions set state = 'open', answer = null, answered_at = null,
@@ -107,14 +127,19 @@ pub async fn undo(
         );
         jobs::add(work, DEADLINE, &key, question.into(), at).await?;
     }
-    let owner = Actor::Owner(member.into());
     log::write(work, now, owner, "undone", action, &json!({})).await?;
     match approval {
         Some(approval) if state == "done" => {
             let reversal = reverse(work, asked, approval, member, now).await?;
             Ok(Undone::Reversing(reversal))
         }
-        _ => Ok(earlier.map_or(Undone::Before, |(id, _)| Undone::Reversing(id.into()))),
+        _ => Ok(match earlier {
+            None => Undone::Before,
+            Some((id, state)) if matches!(state.as_str(), "approved" | "running") => {
+                Undone::Reversing(id.into())
+            }
+            Some(_) => Undone::StillThere,
+        }),
     }
 }
 

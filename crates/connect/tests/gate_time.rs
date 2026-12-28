@@ -14,7 +14,7 @@ mod gate_time {
     use growthos_domain::{ActionId, AgentId, Clock, Currency, MemberId, Money, QuestionId};
     use growthos_gate::{
         self as gate, Action, Always, AlwaysFor, Answer, Deadline, Ended, Error, NewQuestion,
-        NoAnswer, Outcome, Prepared, Proposer, Undone,
+        NoAnswer, Outcome, Prepared, Proposer, Stands, Undone,
     };
     use growthos_runtime::records::{self, NewAgent, NewTeam};
     use growthos_store::testing::TestDatabase;
@@ -517,11 +517,13 @@ mod gate_time {
             assert_eq!(office.undo(question).await.unwrap(), first);
             office.raises.answer_undo(Some(trouble));
             office.at(NOW).await;
+            // A no and a yes can both be taken back, and neither undo says that it is gone.
+            for said in [Answer::No, YES] {
+                office.answer(question, said).await.unwrap();
+                assert_eq!(office.undo(question).await.unwrap(), Undone::StillThere);
+                assert_eq!(office.question(question).await, "open");
+            }
             office.answer(question, YES).await.unwrap();
-            assert!(matches!(
-                office.undo(question).await,
-                Err(Error::StillThere)
-            ));
             office.at(NOW + Duration::minutes(5)).await;
             assert_eq!(office.raises.calls().len(), 1);
             assert_eq!(office.raises.reversed().len(), 1);
@@ -530,10 +532,7 @@ mod gate_time {
                 office.events(action).await.last().map(String::as_str),
                 Some("given_up")
             );
-            assert!(matches!(
-                office.undo(question).await,
-                Err(Error::StillThere)
-            ));
+            assert_eq!(office.undo(question).await.unwrap(), Undone::StillThere);
         }
     }
 
@@ -546,7 +545,10 @@ mod gate_time {
         office.answer(question, YES).await.unwrap();
         office.at(NOW).await;
         assert_eq!(office.action(action).await, "lost");
-        assert!(matches!(office.undo(question).await, Err(Error::Unsure)));
+        assert_eq!(
+            office.undo(question).await.unwrap(),
+            Undone::Stands(Stands::Unsure)
+        );
         assert!(office.answer(question, YES).await.is_err());
         office.at(NOW + Duration::hours(1)).await;
         assert_eq!(office.raises.calls().len(), 1);
@@ -618,7 +620,7 @@ mod gate_time {
             work.commit().await.unwrap();
         };
         let (undone, ()) = tokio::join!(office.undo(question), save);
-        assert!(matches!(undone, Err(Error::Running)), "{undone:?}");
+        assert_eq!(undone.unwrap(), Undone::Stands(Stands::Running));
     }
 
     #[tokio::test]
@@ -688,7 +690,10 @@ mod gate_time {
             gate::start::<Raise>(&office.worker.store, office.worker.workspace, action, NOW)
                 .await
                 .unwrap();
-        assert!(matches!(office.undo(question).await, Err(Error::Running)));
+        assert_eq!(
+            office.undo(question).await.unwrap(),
+            Undone::Stands(Stands::Running)
+        );
         drop(approved);
         let mut work = office.begin().await;
         gate::finish(&mut work, action, Ended::Done, NOW)
@@ -699,11 +704,70 @@ mod gate_time {
         office
             .tamper("update app.actions set reversible = false")
             .await;
-        assert!(matches!(
-            office.undo(question).await,
-            Err(Error::CannotReverse)
-        ));
+        assert_eq!(
+            office.undo(question).await.unwrap(),
+            Undone::Stands(Stands::CannotReverse)
+        );
         assert_eq!(office.question(question).await, "answered");
+    }
+
+    /// The owner takes "Always do this" back. Whatever became of the action, no more money moves by
+    /// it.
+    #[tokio::test]
+    async fn r05_an_undo_ends_the_rule_also_when_the_action_stays() {
+        for why in ["still there", "unsure", "running", "cannot"] {
+            let office = office().await;
+            let budget = Uuid::now_v7();
+            let mut asks = question();
+            asks.deadline = Deadline::None;
+            asks.always = Some(Always {
+                text: "Move up to €150 a month.",
+                scope: AlwaysFor::Agent,
+                moves: Some((budget.into(), eur(15_000))),
+            });
+            let (_, question) = office.asked(&Raise { budget, ..raise() }, &asks).await;
+            let always = Answer::Yes { always: true };
+            if why == "unsure" {
+                office.raises.answer(Some(Trouble::Unsure(())));
+            }
+            if why == "still there" {
+                office.answer(question, YES).await.unwrap();
+                office.at(NOW).await;
+                office.undo(question).await.unwrap();
+                office.raises.answer_undo(Some(Trouble::NotDone(())));
+                office.at(NOW).await;
+            }
+            office.answer(question, always).await.unwrap();
+            let small = Move { budget, cents: 100 };
+            let moved = office.propose(&small, "two", &asks).await;
+            assert!(matches!(moved, Outcome::Approved(_)), "{why}: {moved:?}");
+            office.at(NOW).await;
+            let expected = match why {
+                "still there" => Undone::StillThere,
+                "unsure" => Undone::Stands(Stands::Unsure),
+                "running" => {
+                    office
+                        .tamper("update app.actions set state = 'running' where state = 'done'")
+                        .await;
+                    Undone::Stands(Stands::Running)
+                }
+                _ => {
+                    office
+                        .tamper("update app.actions set reversible = false where state = 'done'")
+                        .await;
+                    Undone::Stands(Stands::CannotReverse)
+                }
+            };
+            assert_eq!(office.undo(question).await.unwrap(), expected);
+            let next = office.propose(&small, "three", &asks).await;
+            assert!(matches!(next, Outcome::Asked(..)), "{why}: {next:?}");
+            office.at(NOW + TEN).await;
+            assert!(office.moves.calls().is_empty(), "{why}");
+            let ended: i64 = office
+                .one("select count(*) from app.audit_log where event = 'rule_ended'")
+                .await;
+            assert_eq!(ended, 1, "{why}");
+        }
     }
 
     /// A rule made by a slip ends with the answer, and what it let through does not run.
