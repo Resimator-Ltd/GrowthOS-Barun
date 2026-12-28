@@ -61,6 +61,8 @@ mod gate_time {
     struct Raise {
         budget: Uuid,
         cents: i64,
+        /// Not something that the gate knows about.
+        channel: String,
     }
 
     impl Action for Raise {
@@ -130,6 +132,7 @@ mod gate_time {
         Raise {
             budget: Uuid::nil(),
             cents: 15_000,
+            channel: "Search".to_owned(),
         }
     }
 
@@ -415,6 +418,10 @@ mod gate_time {
             assert_eq!(result.is_ok(), undone, "{result:?}");
             let state = if undone { "waiting" } else { "refused" };
             assert_eq!(office.action(action).await, state);
+            let then: String = office
+                .one("select state from app.actions where kind = 'note'")
+                .await;
+            assert_eq!(then, if undone { "proposed" } else { "refused" });
             // It is open again, so its deadline does what it said. Otherwise it was answered.
             office.at(NOW + Duration::hours(2)).await;
             assert_eq!(office.notes.calls().len(), usize::from(undone));
@@ -572,10 +579,7 @@ mod gate_time {
             scope: AlwaysFor::Agent,
             moves: Some((budget.into(), eur(15_000))),
         });
-        let raise = Raise {
-            budget,
-            cents: 15_000,
-        };
+        let raise = Raise { budget, ..raise() };
         let (_, question) = office.asked(&raise, &asks).await;
         office
             .answer(question, Answer::Yes { always: true })
@@ -744,9 +748,9 @@ mod gate_time {
     async fn r04_a_reversal_reverses_only_what_was_done() {
         let office = office().await;
         for (number, change) in [
-            r#"update app.actions set payload = '{"budget":"00000000-0000-0000-0000-000000000000","cents":1}'
+            r#"update app.actions set payload = '{"budget":"00000000-0000-0000-0000-000000000000","cents":15000,"channel":"x"}'
                 where reverses_action_id is not null"#,
-            r#"update app.actions set payload = '{"budget":"00000000-0000-0000-0000-000000000000","cents":1}'
+            r#"update app.actions set payload = '{"budget":"00000000-0000-0000-0000-000000000000","cents":15000,"channel":"x"}'
                 where reverses_action_id is null"#,
             "update app.actions set role = 'x' where reverses_action_id is not null",
         ]
@@ -805,9 +809,22 @@ mod gate_time {
             Outcome::Asked(action, second)
         );
         office.answer(second, YES).await.unwrap();
+        assert!(matches!(office.undo(first).await, Err(Error::NotAnswered)));
         office.at(late + TEN).await;
         assert_eq!(office.pays.calls(), [pay()]);
         assert!(office.notes.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn r04_what_changed_after_the_yes_is_not_asked_again() {
+        let office = office().await;
+        let (action, question) = office.asked(&pay(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.tamper("update app.questions set why = 'x'").await;
+        office.at(NOW + DAY).await;
+        assert_eq!(office.action(action).await, "refused");
+        let asked: i64 = office.one("select count(*) from app.questions").await;
+        assert_eq!(asked, 1);
     }
 
     #[tokio::test]
@@ -840,6 +857,13 @@ mod gate_time {
             assert!(office.raises.calls().is_empty());
             office.at(start + late).await;
             assert_eq!(office.raises.calls().len(), usize::from(runs), "{late}");
+            if !runs {
+                // The time it named to start is over, so a new yes does not name it either.
+                let starts_at: Option<OffsetDateTime> = office
+                    .one("select starts_at from app.questions where replaced_at is null")
+                    .await;
+                assert_eq!(starts_at, None);
+            }
         }
     }
 
