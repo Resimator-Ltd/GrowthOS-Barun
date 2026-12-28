@@ -253,7 +253,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.5 Stop | Not started | | |
 | 1.6 API | Not started | | |
 | 1.7 Inbox | The screen is built, 28 December. It waits for 1.6, which sends what `docs/architecture/api.md` lists under "What the inbox needs" | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one inbox` exits 0, with each frame of the step among the tests. |
-| 1.8 One question | The screen is built, 28 December. It waits for 1.6 like 1.7 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one question` exits 0, with each frame of the step among the tests. Of 18 faults put into the two screens, 17 were caught, and the last one changes nothing that can be seen. |
+| 1.8 One question | The screen is built, 28 December. It waits for 1.6 like 1.7 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
 | 1.9 Settings | Not started | | |
 | 1.10 Overview | The screen is taken like 1.7, not `crates/api/src/overview.rs` | | |
 | 1.11 Journey | Not started | | |

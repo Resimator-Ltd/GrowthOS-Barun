@@ -521,3 +521,62 @@ test('while an Undo is under way there is no other one to press', async () => {
   await pass(2500);
   expect(questions()).toHaveLength(4);
 });
+
+test('a question that expires under the keyboard leaves it on the page', async () => {
+  await open();
+  screen.getByRole('button', { name: 'Raise to €600' }).focus();
+  state.inbox.open = state.inbox.open.filter(({ id }) => id !== 'ad-budget');
+  state.inbox.expired = [{ ...expired, id: 'ad-budget' }];
+  await pass(31_000);
+  expect(document.activeElement).toBe(screen.getByRole('main'));
+});
+
+test('an expired question is not shown under a filter', async () => {
+  state.inbox.expired = [expired];
+  await open('/inbox?filter=money');
+  screen.getByText('2 of 4 questions are about money.');
+  expect(screen.queryByText(expired.text)).toBeNull();
+});
+
+test('a slow Undo does not pull back someone who went on', async () => {
+  await answered();
+  server.use(
+    http.post('*/api/v1/questions/:id/undo', async () => {
+      await delay(2000);
+      state.inbox = structuredClone(inbox);
+      return HttpResponse.json(state.inbox);
+    }),
+  );
+  fireEvent.click(undoHere());
+  await pass(100);
+  const elsewhere = screen.getByRole('button', { name: 'Start it' });
+  elsewhere.focus();
+  await pass(2500);
+  expect(questions()).toHaveLength(4);
+  expect(document.activeElement).toBe(elsewhere);
+});
+
+test('an Undo of one question leaves the answer to another one alone', async () => {
+  await answered();
+  const older = structuredClone(inbox);
+  server.use(
+    http.post('*/api/v1/questions/:id/undo', async () => {
+      await delay(1000);
+      // Written down before the other answer came.
+      return HttpResponse.json(older);
+    }),
+    http.get('*/api/v1/questions', async () => {
+      await delay(500);
+      return HttpResponse.json(state.inbox);
+    }),
+  );
+  fireEvent.click(undoHere());
+  await pass(100);
+  press('Use €190');
+  await pass(600);
+  state.inbox.open = older.open.filter(({ id }) => id !== 'price');
+  for (let step = 0; step < 10; step += 1) {
+    await pass(150);
+    expect(questions()).not.toContain('Ask buyers for €190 a month?');
+  }
+});

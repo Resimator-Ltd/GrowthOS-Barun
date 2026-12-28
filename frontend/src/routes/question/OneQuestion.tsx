@@ -6,6 +6,7 @@ import { useChanges } from '../../api/changes';
 import { inboxQuery, questionQuery } from '../../api/inbox';
 import type { Choice, WholeQuestion } from '../../api/inbox-contract';
 import { en } from '../../messages/en';
+import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
 import {
   AgentName,
@@ -25,7 +26,10 @@ import { dayName, deadline, howLong, timeOf } from '../inbox/when';
 import './question.css';
 
 export function OneQuestion({ id }: { id: string }) {
-  const { data, errorUpdateCount, refetch } = useQuery(questionQuery(id));
+  const { data, errorUpdateCount, refetch } = useQuery({
+    ...questionQuery(id),
+    refetchInterval: ASK_EVERY,
+  });
   const navigate = useNavigate();
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = data === undefined && errorUpdateCount > 0;
@@ -66,13 +70,14 @@ function Loaded({ question }: { question: WholeQuestion }) {
   const { data: inbox } = useQuery(inboxQuery);
   const now = useNow();
   const changes = useChanges();
-  const [always, setAlways] = useState(false);
   const [toast, setToast] = useToast<'answered' | 'undone'>();
   const top = useRef<HTMLDivElement>(null);
 
   const change = changes.of(id);
   const given = change?.kind === 'answer' ? change : null;
   const sending = given?.under ? given.choice : null;
+  // An answer that did not arrive was given on this page or before it, and its box stays as it was.
+  const [always, setAlways] = useState(given?.failed ? given.always : false);
   const inTime = answered !== null && new Date(answered.undoUntil) > now;
   const canUndo = inTime && !change?.under;
 
@@ -80,7 +85,9 @@ function Loaded({ question }: { question: WholeQuestion }) {
   async function answer(choice: Choice, asRule: boolean) {
     goOnAt(top.current);
     setToast(null);
-    if (await changes.answer(id, choice, asRule)) setToast('answered');
+    if (!(await changes.answer(id, choice, asRule))) return;
+    setToast('answered');
+    setAlways(false);
   }
 
   async function undo() {
@@ -161,7 +168,8 @@ function Loaded({ question }: { question: WholeQuestion }) {
               tone="act"
               action={en.inbox.sendAgain}
               onAction={() => {
-                void answer(given.choice, given.always);
+                // The box can have changed since then, and what it says now counts (R-05).
+                void answer(given.choice, given.choice === 'yes' && always);
               }}
             >
               {given.failed.connection
@@ -201,6 +209,12 @@ function Loaded({ question }: { question: WholeQuestion }) {
               {question.no}
             </Button>
           </div>
+          {/* A button that is busy shows no words, so they are said here. */}
+          {sending && (
+            <span className="inbox-unseen" role="status">
+              {question[sending]}
+            </span>
+          )}
           {question.always !== null && (
             <div className="question-always">
               <Checkbox

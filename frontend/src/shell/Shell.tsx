@@ -6,13 +6,10 @@ import { inboxQuery } from '../api/inbox';
 import { isSignedOut, settingsQuery } from '../api/settings';
 import { en } from '../messages/en';
 import { PageHeader, Sidebar, Skeleton } from '../ui';
-import { type Connection, ConnectionContext } from './connection';
+import { ASK_EVERY, type Connection, ConnectionContext } from './connection';
 import { useLook } from './look';
 import { menu, pageAt, pages, settings } from './menu';
 import './shell.css';
-
-/** How often the page asks whether the server is still there. */
-const ASK_EVERY = 30_000;
 
 /** The menu, and the page beside it. It stays the same one while pages load and change. */
 export function Shell() {

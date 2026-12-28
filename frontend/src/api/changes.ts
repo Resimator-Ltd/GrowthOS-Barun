@@ -65,7 +65,18 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
       const [inbox, question] = [inboxQuery.queryKey, questionQuery(id).queryKey];
       if (asked.kind === 'undo') {
         const now = await undoAnswer(id);
-        queries.setQueryData(inbox, now);
+        // Only this question is taken from it. Another one may have been answered in the meantime.
+        queries.setQueryData(
+          inbox,
+          (old): Inbox | undefined =>
+            old && {
+              ...old,
+              open: now.open.filter(
+                (one) => one.id === id || old.open.some((o) => o.id === one.id),
+              ),
+              answeredToday: old.answeredToday.filter((one) => one.id !== id),
+            },
+        );
         queries.setQueryData(question, (old) => old && { ...old, answered: null });
         return null;
       }

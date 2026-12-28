@@ -168,7 +168,14 @@ export const whole: Record<string, WholeQuestion> = {
     askedAt: '2026-12-24T16:05:00+02:00',
     expiresAt: null,
     proof: [],
-    plan: [{ text: 'Tell the two who are waiting', who: 'John', state: 'next' }],
+    plan: [
+      { text: 'Quote €190 to five buyers', who: 'John', state: 'next' },
+      {
+        text: 'Report who said yes and why not',
+        who: 'John, Wednesday 30 December',
+        state: 'next',
+      },
+    ],
     lastTime: null,
     always: null,
     answered: null,

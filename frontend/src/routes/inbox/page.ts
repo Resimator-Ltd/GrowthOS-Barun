@@ -37,6 +37,12 @@ export function goOnAt(part: HTMLElement | null | undefined) {
   (part ?? document.querySelector('main'))?.focus();
 }
 
+/** Whether nobody has gone on to something else while the server was asked. */
+export function waitsForUs(): boolean {
+  const { activeElement } = document;
+  return activeElement === document.body || activeElement === document.querySelector('main');
+}
+
 /** "Try again" goes when the page has loaded after all, by a press or by itself. */
 export function useFocusAfterFailure(failed: boolean) {
   const before = useRef(false);

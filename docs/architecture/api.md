@@ -92,7 +92,8 @@ about = { name, note, health: Good | Watch | Act }
   whole inbox as it is then.
 - An answer or an Undo that comes too late, or twice, gets a problem. The page then asks for the inbox
   and believes it.
-- `expired` holds the last day, `answeredToday` the day in Helsinki, newest first.
+- `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
+  can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).
 
 ### What one question needs
 
@@ -111,7 +112,8 @@ GET /questions/:id → {
 POST /questions/:id/answer { choice: yes | no, always?: true }
 ```
 
-- `always` is only ever sent with a yes, and only when the server offered it.
+- `always` is only ever sent with a yes, and only when the server offered it. The server refuses it
+  otherwise, whatever the page sends (R-05).
 - An id that does not exist is a 404, and the page opens the inbox.
 - A `url` of a proof begins with `https://`, or the page shows no link.
 

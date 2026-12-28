@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { answers, now, whole } from '../../testing/inbox';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
-import { fakeServer } from '../../testing/server';
+import { fakeServer, problem } from '../../testing/server';
 
 const fake = fakeServer();
 const { server, state } = fake;
@@ -299,4 +299,127 @@ test('leaving while an answer is under way does not let another one out', async 
   // And it says there that the answer did not arrive.
   screen.getByText('Your answer was not saved');
   expect(sent).toBe(1);
+});
+
+/** Loses one answer, and then works again. */
+async function loseOne(button: string) {
+  server.use(http.post('*/api/v1/questions/:id/answer', away, { once: true }));
+  press(button);
+  await screen.findByText('Your answer was not saved');
+}
+const always = () => screen.getByRole<HTMLInputElement>('checkbox', { name: /^Always do this/ });
+
+test('R-05: "Send again" makes a rule only when the box is ticked now', async () => {
+  await open();
+  fireEvent.click(always());
+  await loseOne('Raise to €600');
+  expect(always().checked).toBe(true);
+  fireEvent.click(always());
+  press('Send again');
+  await screen.findByText('This answer counts once.');
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('"Send again" sends a no as a no', async () => {
+  await open();
+  await loseOne('Keep €450');
+  press('Send again');
+  await screen.findByText('You said no');
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'no' }]);
+});
+
+test('the box still shows what was chosen after leaving and coming back', async () => {
+  const { follow } = await open();
+  fireEvent.click(always());
+  await loseOne('Raise to €600');
+  press('Inbox');
+  await screen.findByText('Ask buyers for €190 a month?');
+  follow('/inbox/ad-budget');
+  await screen.findByText('What you are deciding');
+  expect(always().checked).toBe(true);
+});
+
+test('"Send again" in the inbox keeps the rule that was chosen', async () => {
+  await open();
+  fireEvent.click(always());
+  await loseOne('Raise to €600');
+  press('Inbox');
+  await screen.findByText('Ask buyers for €190 a month?');
+  press('Send again');
+  await pass(300);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes, always' }]);
+});
+
+test('after Undo the box is empty again, as in the frame', async () => {
+  await open();
+  fireEvent.click(always());
+  press('Raise to €600');
+  await screen.findByText('You said yes');
+  fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
+  await screen.findByText('Undone. The question is open again.');
+  expect(always().checked).toBe(false);
+});
+
+test('the page finds out by itself what the server knows', async () => {
+  await open();
+  // The word of the answer is lost, and so is the look after it.
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', () => {
+      const [question, answered] = [state.whole['ad-budget'], answers['ad-budget yes']];
+      if (question && answered) question.answered = { ...answered, choice: 'yes', always: false };
+      return HttpResponse.error();
+    }),
+    http.get('*/api/v1/questions/:id', away, { once: true }),
+  );
+  press('Raise to €600');
+  await screen.findByText('Your answer was not saved');
+  await pass(31_000);
+  screen.getByText('You said yes');
+  expect(screen.queryByText('Your answer was not saved')).toBeNull();
+});
+
+test('an Undo that fails says so, and stops saying it when its time is over', async () => {
+  await open();
+  press('Raise to €600');
+  await screen.findByText('You said yes');
+  await pass(8 * 60_000);
+  server.use(http.post('*/api/v1/questions/:id/undo', away));
+  fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
+  await screen.findByText('Your answer was not taken back');
+  screen.getByText('It still counts.');
+  await pass(3 * 60_000);
+  expect(screen.queryByText('Your answer was not taken back')).toBeNull();
+  screen.getByText('You said yes');
+});
+
+test('a session that ended is noticed at the answer', async () => {
+  const { location } = await open();
+  state.signedIn = false;
+  server.use(http.post('*/api/v1/questions/:id/answer', () => problem(401, 'not-signed-in')));
+  press('Raise to €600');
+  await screen.findByLabelText('Email');
+  expect(location()).toBe('/sign-in');
+});
+
+test('while an answer is under way its button can still be heard', async () => {
+  await open();
+  state.slow = 2000;
+  press('Raise to €600');
+  await pass(100);
+  expect(screen.getByRole('status').textContent).toBe('Raise to €600');
+  await pass(2500);
+});
+
+test('the keyboard goes on in the next question', async () => {
+  state.inbox.open = state.inbox.open.filter(({ id }) => id !== 'price-data');
+  await open();
+  press('Raise to €600');
+  await screen.findByText('You said yes');
+  await pass(200);
+  const next = screen.getByRole('button', { name: 'Next question' });
+  next.focus();
+  fireEvent.click(next);
+  await screen.findByRole('heading', { level: 1, name: 'Ask buyers for €190 a month?' });
+  await pass(50);
+  expect(document.activeElement).toBe(screen.getByRole('main'));
 });

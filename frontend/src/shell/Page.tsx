@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { en } from '../messages/en';
@@ -22,13 +23,13 @@ export function Page(props: {
   const { lostSince, tryAgain } = useConnection();
   const page = useRef<HTMLElement>(null);
 
-  // The banner goes when the server is back. Whoever was on its button goes on in the page.
-  const lost = lostSince !== null;
-  const inBanner = useRef(false);
+  // What had the focus can go: a banner when the server is back, or a row that the server no longer
+  // sends. Whoever was on it goes on in the page. So does whoever came here by a link in another page.
+  const inside = useRef(useRouter().history.canGoBack());
   useEffect(() => {
-    if (!lost && inBanner.current) page.current?.focus();
-    inBanner.current = false;
-  }, [lost]);
+    if (inside.current && document.activeElement === document.body) page.current?.focus();
+    inside.current = page.current?.contains(document.activeElement) ?? false;
+  });
 
   return (
     <main
@@ -37,6 +38,12 @@ export function Page(props: {
       tabIndex={-1}
       aria-label={title}
       aria-busy={busy}
+      onFocus={() => {
+        inside.current = true;
+      }}
+      onBlur={() => {
+        inside.current = false;
+      }}
     >
       <PageHeader
         title={title}
@@ -45,15 +52,7 @@ export function Page(props: {
         actions={actions}
       />
       {lostSince && !ownProblem && (
-        <div
-          className="go-section"
-          onFocus={() => {
-            inBanner.current = true;
-          }}
-          onBlur={() => {
-            inBanner.current = false;
-          }}
-        >
+        <div className="go-section">
           <Banner
             title={en.errors.connectionLost}
             tone="offline"

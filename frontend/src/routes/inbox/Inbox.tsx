@@ -29,7 +29,7 @@ import {
   Toast,
 } from '../../ui';
 import './inbox.css';
-import { goOnAt, useFocusAfterFailure, useNow, useToast } from './page';
+import { goOnAt, useFocusAfterFailure, useNow, useToast, waitsForUs } from './page';
 import { type Kept, type Row, rowsOf } from './rows';
 import { dayName, deadline, timeOf } from './when';
 
@@ -113,7 +113,7 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
 
   // An Undo at the side opens a question that had no row. Whoever pressed it goes on there.
   useEffect(() => {
-    if (cameBack) goOnAt(rowOf(cameBack.id));
+    if (cameBack && waitsForUs()) goOnAt(rowOf(cameBack.id));
   }, [cameBack]);
 
   const sending = (id: string) => {
@@ -129,14 +129,14 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
   const waits = ({ question, answered }: Row) => !answered && !sending(question.id);
   const waiting = rows.filter(waits).length;
 
-  async function answer(question: OpenQuestion, choice: Choice) {
+  async function answer(question: OpenQuestion, choice: Choice, always = false) {
     const places = all.map((row) => row.question.id);
     const mine = { question, before: places.slice(0, places.indexOf(question.id)) };
     // The button that was pressed goes. Not to the next button: a key that is held down would press it.
     goOnAt(rowOf(question.id));
     setKept((before) => [...before.filter((one) => one.question.id !== question.id), mine]);
     setToast(null);
-    if (await changes.answer(question.id, choice)) setToast(question.id);
+    if (await changes.answer(question.id, choice, always)) setToast(question.id);
   }
 
   async function undo(id: string) {
@@ -208,8 +208,8 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
               now={now}
               change={changes.of(row.question.id)}
               canUndo={canUndo}
-              onAnswer={(choice) => {
-                void answer(row.question, choice);
+              onAnswer={(choice, always) => {
+                void answer(row.question, choice, always);
               }}
               onUndo={() => {
                 void undo(row.question.id);
@@ -315,7 +315,7 @@ function QuestionRow(props: {
   now: Date;
   change: Change | undefined;
   canUndo: (answered: AnsweredQuestion) => boolean;
-  onAnswer: (choice: Choice) => void;
+  onAnswer: (choice: Choice, always?: boolean) => void;
   onUndo: () => void;
 }) {
   const { row, now, change, canUndo, onAnswer, onUndo } = props;
@@ -337,7 +337,7 @@ function QuestionRow(props: {
               tone="act"
               action={en.inbox.sendAgain}
               onAction={() => {
-                onAnswer(given.choice);
+                onAnswer(given.choice, given.always);
               }}
             >
               {given.failed.connection
