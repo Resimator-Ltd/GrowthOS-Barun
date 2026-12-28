@@ -81,6 +81,8 @@ GET /questions → {
 about = { name, note, health: Good | Watch | Act }
 ```
 
+- `open` comes in the order of the page: "No deadline" first, then by `expiresAt`, then by `askedAt`.
+  Questions of one business stand together, at the place of the first of them.
 - `about` is a business, with its stage or industry in `note`, or a place such as the idea factory.
 - `ifNoAnswer` goes on after "With no answer," or "With no answer by 12:00,", so it starts like the
   middle of a sentence and ends with a full stop.
@@ -88,7 +90,32 @@ about = { name, note, health: Good | Watch | Act }
   `short` is the same in a few words, without a full stop, for the toast and "Answered today".
 - `POST /questions/:id/answer` returns one of `answeredToday`. `POST /questions/:id/undo` returns the
   whole inbox as it is then.
-- `expired` holds the last day, `answeredToday` the day in Helsinki, newest first.
+- An answer or an Undo that comes too late, or twice, gets a problem. The page then asks for the inbox
+  and believes it.
+- `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
+  can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).
+
+### What one question needs
+
+Built into the page in step 1.8, from the notes of `R1-Question`.
+
+```
+GET /questions/:id → {
+  id, about, agent, question, recommendation, yes, no, why, cost, ifNoAnswer, askedAt, expiresAt | null,
+  proof:    [{ label, url, updatedAt }],
+  plan:     [{ text, who, state: done | doing | next }],
+  lastTime: a sentence about the same question before | null,
+  always:   what "Always do this" would allow | null when it may not be offered (R-05),
+  answered: one of answeredToday with { choice, always } | null, also when it is older than today,
+  expired:  { at, text } | null
+}
+POST /questions/:id/answer { choice: yes | no, always?: true }
+```
+
+- `always` is only ever sent with a yes, and only when the server offered it. The server refuses it
+  otherwise, whatever the page sends (R-05).
+- An id that does not exist is a 404, and the page opens the inbox.
+- A `url` of a proof begins with `https://`, or the page shows no link.
 
 ## Versioning
 
