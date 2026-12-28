@@ -1,6 +1,7 @@
 //! Taking an answer back.
 
 use growthos_domain::{ActionId, MemberId, QuestionId};
+use growthos_store::events::{self, Event};
 use growthos_store::{Work, jobs};
 use serde_json::json;
 use time::OffsetDateTime;
@@ -135,6 +136,7 @@ pub async fn undo(
         jobs::add(work, DEADLINE, &key, question.into(), at).await?;
     }
     log::write(work, now, owner, "undone", action, &json!({})).await?;
+    events::tell(work, Event::QuestionCreated(question)).await?;
     match approval {
         Some(approval) if state == "done" => {
             let reversal = reverse(work, asked, approval, member, now).await?;

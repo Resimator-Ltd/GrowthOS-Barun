@@ -14,6 +14,7 @@ axum = { version = "0.8", default-features = false, features = [
     "json",
     "tokio",
 ] }
+futures-core = { version = "0.3", default-features = false }
 growthos-api = { path = "crates/api" }
 growthos-connect = { path = "crates/connect" }
 growthos-domain = { path = "crates/domain" }

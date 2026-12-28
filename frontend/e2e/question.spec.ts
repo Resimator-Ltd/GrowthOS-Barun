@@ -26,13 +26,13 @@ test('an agent asks, the owner says yes, it is done once, and a stop ends it', a
   await page.goto('/inbox');
   await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
 
-  // The question comes to a page that is open. Nothing is paid by asking.
+  // The question comes at once to a page that is open. Nothing is paid by asking.
   const asked = page.getByRole('heading', { level: 3, name: question });
   // What was asked before is there already, so this one can only come by itself.
   await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible();
   await expect(asked).toBeHidden();
   expect(propose('flyers')).toEqual(['asked']);
-  await expect(asked).toBeVisible({ timeout: 35_000 });
+  await expect(asked).toBeVisible({ timeout: 5000 });
   await expectNoAccessibilityProblem(page);
   expect(workIn(11)).toEqual([]);
 

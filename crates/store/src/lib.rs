@@ -1,5 +1,6 @@
-//! The connection pool, migrations, the job queue and the event outbox.
+//! The connection pool, migrations, the job queue and the live events.
 
+pub mod events;
 pub mod jobs;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -13,6 +14,10 @@ use sqlx::ConnectOptions;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgPool, PgPoolOptions, PgSslMode};
 use uuid::Uuid;
+
+/// How long to wait for a connection. Shorter than the usual 30 seconds, so that someone who waits
+/// soon hears that it failed.
+const PATIENCE: Duration = Duration::from_secs(5);
 
 static MIGRATIONS: Migrator = sqlx::migrate!("../../migrations");
 
@@ -135,9 +140,8 @@ fn is_safe(options: &PgConnectOptions) -> bool {
 /// The settings of every pool. A few things outlive a transaction in Postgres, such as a temporary
 /// table, so they are cleared before the connection serves another workspace.
 fn pool_options() -> PgPoolOptions {
-    // Shorter than the usual 30 seconds, so that someone who waits soon hears that it failed.
     PgPoolOptions::new()
-        .acquire_timeout(Duration::from_secs(5))
+        .acquire_timeout(PATIENCE)
         .after_release(|connection, _| {
             Box::pin(async move {
                 sqlx::raw_sql(

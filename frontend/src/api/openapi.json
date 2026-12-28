@@ -80,6 +80,33 @@
         }
       }
     },
+    "/api/v1/events": {
+      "get": {
+        "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered` or\n`stop.changed`. The page then asks for what it shows. When the stream ends, something may have been\nmissed, so the page opens it again and asks for everything.",
+        "operationId": "events",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "summary": "Says that the api answers.",
@@ -547,6 +574,16 @@
           "Watch",
           "Act"
         ]
+      },
+      "Changed": {
+        "type": "object",
+        "description": "What an event carries: which one changed, and nothing about it.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The question, when the event is about one."
+          }
+        }
       },
       "Chief": {
         "type": "object",

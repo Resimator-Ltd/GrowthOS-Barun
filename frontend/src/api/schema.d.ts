@@ -42,6 +42,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Says what changed, for as long as the page is open: `question.created`, `question.answered` or
+         *     `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
+         *     missed, so the page opens it again and asks for everything.
+         */
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -230,6 +251,11 @@ export interface components {
         };
         /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
+        /** @description What an event carries: which one changed, and nothing about it. */
+        Changed: {
+            /** @description The question, when the event is about one. */
+            id?: string;
+        };
         Chief: {
             face: string | null;
             name: string;
@@ -521,6 +547,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["Changed"];
+                };
             };
             /** @description What went wrong, and what to do about it. */
             default: {

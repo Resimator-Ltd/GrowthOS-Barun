@@ -22,7 +22,7 @@ mod questions_api {
     use time::{Duration, OffsetDateTime};
     use uuid::Uuid;
 
-    use super::common::{Answer, Running};
+    use super::common::{Answer, Running, Stream};
 
     /// 12:15 in Helsinki.
     const NOW: OffsetDateTime = datetime!(2026-12-25 10:15 UTC);
@@ -769,5 +769,60 @@ mod questions_api {
         assert_eq!(inbox["open"].as_array().unwrap().len(), 2);
         assert_eq!(inbox["answeredToday"], json!([]));
         assert_eq!(desk.one(id).await.status, 404);
+    }
+
+    #[tokio::test]
+    async fn an_open_page_hears_when_a_question_opens_and_closes() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let mut stream = Stream::open(desk.app.address, &desk.cookie).await;
+
+        let id = desk.asked(&clara, NOW, &question()).await;
+        let created = Some(("question.created".to_owned(), json!({ "id": id })));
+        let answered = Some(("question.answered".to_owned(), json!({ "id": id })));
+        assert_eq!(stream.event().await, created);
+        assert_eq!(desk.say(id, NO).await.status, 200);
+        assert_eq!(stream.event().await, answered);
+        // Open again.
+        assert_eq!(desk.undo(id).await.status, 200);
+        assert_eq!(stream.event().await, created);
+        assert_eq!(desk.say(id, YES).await.status, 200);
+        assert_eq!(stream.event().await, answered);
+    }
+
+    #[tokio::test]
+    async fn an_open_page_hears_when_nobody_answered_in_time() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let mut asks = question();
+        asks.deadline = Deadline::At(NOW + Duration::hours(2));
+        let id = desk.asked(&clara, NOW, &asks).await;
+        let mut stream = Stream::open(desk.app.address, &desk.cookie).await;
+        let mut work = desk.begin().await;
+        let later = NOW + Duration::hours(3);
+        gate::expire(&mut work, QuestionId::from(id), Permission::Ask, later)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let answered = ("question.answered".to_owned(), json!({ "id": id }));
+        assert_eq!(stream.event().await, Some(answered));
+    }
+
+    #[tokio::test]
+    async fn what_was_not_saved_is_not_told() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let mut stream = Stream::open(desk.app.address, &desk.cookie).await;
+        let mut work = desk.begin().await;
+        let raise = Raise {
+            budget: Uuid::now_v7(),
+        };
+        gate::propose(&mut work, &clara, &raise, "lost", Some(&question()), NOW)
+            .await
+            .unwrap();
+        drop(work);
+        let id = desk.asked(&clara, NOW, &question()).await;
+        let created = ("question.created".to_owned(), json!({ "id": id }));
+        assert_eq!(stream.event().await, Some(created));
     }
 }

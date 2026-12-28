@@ -3,6 +3,7 @@
 pub mod auth;
 mod body;
 mod connection;
+mod events;
 mod health;
 mod overview;
 pub mod problem;
@@ -21,13 +22,14 @@ use axum::http::Uri;
 use growthos_domain::Clock;
 use growthos_store::Store;
 use tokio::net::TcpListener;
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::{Notify, mpsc, oneshot};
 use tokio::time::timeout;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::routes;
 
 use crate::auth::mail::Mailer;
 use crate::auth::{Limit, Sending};
+use crate::events::News;
 use crate::routing::{Api, App, Guarded};
 use crate::visitor::Proxies;
 
@@ -44,6 +46,7 @@ fn app() -> App {
         .route(Guarded::open(routes!(auth::send_link)))
         .route(Guarded::open(routes!(auth::start_session)))
         .route(Guarded::owner(routes!(auth::end_session)))
+        .route(Guarded::owner(routes!(events::events)))
         .route(Guarded::owner(routes!(overview::overview)))
         .route(Guarded::owner(routes!(
             settings::settings,
@@ -134,6 +137,7 @@ struct Inner {
     links: mpsc::Sender<String>,
     /// A stop holds, and what was approved before it is not refused yet.
     unsure: Arc<Notify>,
+    news: News,
 }
 
 impl Server {
@@ -181,6 +185,14 @@ impl Prepared {
             server.clock.clone(),
             unsure.clone(),
         ));
+        let news = News::default();
+        let (last_word, over) = oneshot::channel::<()>();
+        let listening = tokio::spawn(events::listen(server.store.clone(), news.clone(), over));
+        // Before the server waits for the open requests, because a stream does not end by itself.
+        let stop = async move {
+            stop.await;
+            drop(last_word);
+        };
         let shared = Arc::new(Inner {
             store: server.store,
             clock: server.clock,
@@ -188,9 +200,11 @@ impl Prepared {
             proxies: server.settings.proxies,
             links,
             unsure,
+            news,
         });
         let result = app().serve(shared, listener, stop).await;
         settling.abort();
+        listening.abort();
         if timeout(LAST_LINKS, sending).await.is_err() {
             tracing::warn!("stopped before every sign-in link was sent");
         }

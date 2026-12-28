@@ -502,6 +502,7 @@ name = "growthos-api"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "futures-core",
  "growthos-domain",
  "growthos-gate",
  "growthos-runtime",

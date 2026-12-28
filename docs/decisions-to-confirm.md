@@ -667,3 +667,13 @@ and by night.
   reader each button names its team: "Start again: Invoice check".
 - **Every time on a page is the time in Helsinki**, also when the page is opened elsewhere.
 - **Small buttons are 44 pixels high**, not 36 (R-39).
+
+**F47. Do live events need a table?** Found on 28 December 2026 in step 1.6. D2 says that events go to
+an outbox table. The event only tells a page to ask again, and the page asks for everything when it
+opens the stream, so a kept event would never be read. Nothing is lost without the table: when an
+event may have been missed, the stream ends and the page asks again.
+Recommendation: no table now. Postgres passes the event on when the change is saved. The table comes
+when something has to be sent on later, such as the lines of a talk that the page did not hear.
+The package `futures-core` was approved by the owner on 28 December 2026 for this step.
+**Answer: used as recommended, not confirmed by the owner.** It adds nothing, and the table can come at
+any time.

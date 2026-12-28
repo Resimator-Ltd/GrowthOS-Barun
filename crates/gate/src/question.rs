@@ -2,6 +2,7 @@
 
 use growthos_domain::gate::{Act, MoneyAct, NeverARule, Scope, StandingRule};
 use growthos_domain::{BudgetId, MemberId, Money, QuestionId};
+use growthos_store::events::{self, Event};
 use growthos_store::{Work, jobs};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -428,6 +429,7 @@ async fn insert(
         &json!({ "question": id }),
     )
     .await?;
+    events::tell(work, Event::QuestionCreated(id.into())).await?;
     Ok(id.into())
 }
 
@@ -553,6 +555,7 @@ pub async fn answer(
         .bind(read.shown.no_answer_action)
         .execute(work.connection())
         .await?;
+    events::tell(work, Event::QuestionAnswered(question)).await?;
     let owner = Actor::Owner(member.into());
     let Answer::Yes { always } = answer else {
         sqlx::query("update app.actions set state = 'refused' where id = $1")

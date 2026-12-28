@@ -41,8 +41,18 @@ the server they live under `/api/v1`.
 One stream per signed-in browser: `GET /api/v1/events` (server-sent events). Event names
 follow the thing that changed: `question.created`, `question.answered`, `agent.state`,
 `task.step`, `talk.line`, `stop.changed`. A payload is small and carries ids. The browser
-refetches what it shows. When the stream breaks, the screen shows the "Connection lost" state
+refetches what it shows. When the server is away, the screen shows the "Connection lost" state
 from the frames and says how old its data is.
+
+Built so far: `question.created` when a question opens, with its `id`: a new one, one that
+is asked again under a new id, or one that is open again after Undo. `question.answered` when it was
+answered or its time is over, with its `id`. `stop.changed`
+after a stop or when a team starts again, with nothing in it. The others come with what they are
+about. An event is not kept (F47). So the stream ends when one may have been missed, and the page
+opens it again and asks for everything. The server finds out within 12 seconds when it no longer hears
+the database. The stream also ends within 5 seconds after the session does. Only a
+page that is seen holds one, and it still asks by itself every 30 seconds, for a stream that breaks
+without a word.
 
 ## The endpoints of phase 1
 
