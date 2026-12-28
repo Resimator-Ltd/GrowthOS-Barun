@@ -263,7 +263,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.2 Types | Merged, 28 December | #14 | `just test-one gate_types` exits 0. An open field, a copy, an approval that can be spent twice, the test-only way without its feature, and a service that takes the bare action each made it fail. `just types` failed with the test-only feature in the release. |
 | 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
 | 1.4 Time and once | Merged, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
-| 1.5 Stop | Being reviewed, 28 December | #24 | `just test-one r09` exits 0: 13 tests, through the worker and over HTTP, against a real Postgres. Twenty-five faults put in one at a time: 24 caught by a test. The last one takes away a lock when an action starts, where the locks on its row do the same. |
+| 1.5 Stop | Being reviewed, 28 December | #24 | `just test-one r09` exits 0: 23 tests, through the worker and over HTTP, against a real Postgres. Forty-two faults put in one at a time, among them each lock: all caught. |
 | 1.6 API | Not started | | |
 | 1.7 Inbox | The screen is taken by the session that built phase 0, 28 December. It is built on example data in the shapes of the handoff notes, and joined to the api when 1.6 is merged | | |
 | 1.8 One question | Taken like 1.7 | | |
