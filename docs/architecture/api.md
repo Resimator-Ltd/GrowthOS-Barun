@@ -62,7 +62,7 @@ stop".
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
 | `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
 | `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, agents, stopped }`. An agent that still finishes something is not counted in `stopped`, and none is until the server is sure that nothing is just being started. |
-| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer. Answers like `GET /stop-all`. |
+| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer, once the server knows who asks. Answers like `GET /stop-all`. |
 | `POST /teams/:id/start` | Start one team again. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
 
@@ -73,8 +73,8 @@ Built into the page in step 1.7, from the notes of `R1-Inbox`. Step 1.6 makes th
 ```
 GET /questions → {
   open:          [{ id, filter: money | start | access | null, about, agent: { name, role, face | null },
-                    question, why, yes, no, askedAt, expiresAt | null, ifNoAnswer }],
-  expired:       [{ id, about, expiredAt, text }],
+                    question, why, yes, no, askedAt, expiresAt | null, ifNoAnswer, earlier | null }],
+  expired:       [{ id, about, expiredAt, text, earlier | null }],
   answeredToday: [{ id, about, short, text, answeredAt, undoUntil }],
   rules:         how many answers are kept as rules
 }
@@ -86,12 +86,21 @@ about = { name, note, health: Good | Watch | Act }
 - `about` is a business, with its stage or industry in `note`, or a place such as the idea factory.
 - `ifNoAnswer` goes on after "With no answer," or "With no answer by 12:00,", so it starts like the
   middle of a sentence and ends with a full stop.
+- `health` is null until something measured it, and `note` is empty when nothing is known.
 - `text` says what was decided and what happens now: "Ad budget raised to €600. Clara starts at 11:00."
-  `short` is the same in a few words, without a full stop, for the toast and "Answered today".
+  `short` is the same in a few words, without a full stop, for the toast and "Answered today". The agent
+  writes both before the answer. It names no time: the server adds "Clara starts at 11:00." when the
+  question said when it starts, with the time at which it really does. When they turned out to be untrue, for example because the action
+  failed, the server says that instead.
 - `POST /questions/:id/answer` returns one of `answeredToday`. `POST /questions/:id/undo` returns the
   whole inbox as it is then.
+- `earlier` is null, except when a yes was carried out and then undone, and it is not certain that it is
+  gone. Then it says so in whole sentences: it is not taken back yet, nobody knows if that worked, or it
+  is still done. So a page may say "Undone. The ad budget is €450 again" only when `earlier` is null in
+  the answer to the Undo, for the question in `open`, or in `expired` when its time ran out. The page of the question has the same words in `lastTime`.
 - An answer or an Undo that comes too late, or twice, gets a problem. The page then asks for the inbox
-  and believes it.
+  and believes it. Its `type` says why: `not-found` (the agent asked again since), `already-answered`, `question-expired`, `question-changed`,
+  `agents-stopped`, `not-answered`, `undo-over` or `cannot-be-taken-back`.
 - `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
   can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).
 
@@ -129,7 +138,10 @@ POST /questions/:id/answer { choice: yes | no, always?: true }
 
 - `always` is only ever sent with a yes, and only when the server offered it. The server refuses it
   otherwise, whatever the page sends (R-05).
-- An id that does not exist is a 404, and the page opens the inbox.
+- An id that does not exist is a 404, and the page opens the inbox. So is one that was asked again: the
+  inbox has the new one.
+- The first line of the plan is what a yes itself starts, so `state` follows that action. The lines
+  after it stay `next` until the tasks of phase 2 know better.
 - A `url` of a proof begins with `https://`, or the page shows no link.
 
 ## Versioning

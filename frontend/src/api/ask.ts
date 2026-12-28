@@ -8,6 +8,13 @@ type Answer<Data> = { failure: null; data: Data } | { failure: Failure };
 // A type that the server adds makes this an error until it stands here too.
 const known = {
   'link-no-longer-works': true,
+  'already-answered': true,
+  'question-expired': true,
+  'question-changed': true,
+  'agents-stopped': true,
+  'not-answered': true,
+  'undo-over': true,
+  'cannot-be-taken-back': true,
   'not-an-email-address': true,
   'not-found': true,
   'not-signed-in': true,

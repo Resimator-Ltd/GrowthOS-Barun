@@ -499,3 +499,47 @@ whole team of that business. The other agents have no name, and none is invented
 permission is in a frame, Ask, so all have that. All limits are €0, and so is a budget that no frame
 names.
 **Answer: used as recommended**, by F37.
+
+**F44. What does the inbox say when the words written before an answer are not true?** Found on
+28 December 2026 in step 1.6. The agent writes "Ad budget raised to €600. Clara starts at 11:00."
+before the owner answers. The frames show no case where that then does not happen. Saying it anyway
+would call something done that is not. So the server has these new words, and the page shows them in
+the place of the others:
+
+| When | In the list | In full |
+| --- | --- | --- |
+| It was tried and failed | You said yes, and it did not work | You said yes, and it did not work. It is not tried again by itself. |
+| Nobody heard whether it was done | You said yes, and nobody knows if it was done | You said yes, and it was started. Nobody knows if it was done. Check it yourself. |
+| The emergency stop came first | Stopped before it started | Everything was stopped before this started. You are asked again when the team starts. |
+| It was given up before it started | You said yes, and it did not happen | You said yes, and it was given up before it started. So it did not happen. |
+| An Undo that is not carried out yet | It is not taken back yet | You said yes before and took it back. It is not taken back yet. |
+| An Undo of which nobody heard whether it worked | Nobody knows if it was taken back | You said yes before and took it back. Nobody knows if that worked. Check it yourself. |
+| An Undo that did not work | It is still done | You said yes before and took it back, but that did not work. It is still done. |
+
+The last three also stand with the question itself, open or run out, for as long as they are true. And no agent writes
+down when something starts: the server says "Clara starts at 11:00.", or "Clara starts on Monday
+28 December at 09:00." for another day, with the time at which it really does. After a stop or a late answer, that
+is not the time the agent had in mind.
+
+A question that ran out says who asked, and repeats the line the owner was shown: Clara (Ads manager)
+asked: "Raise the ad budget from €450 to €600?" With no answer, Clara keeps €450 and asks again on
+Monday. `R1-Inbox-Expired` tells what was done, which needs the proof that comes with the tasks in
+phase 2.
+
+An answer or an Undo that is refused has a title and an action of its own:
+
+- This question was already answered. Load the page again to see the answer.
+- The time for this question ran out. Load the page again to see what happens now.
+- This question changed after it was asked. It cannot be answered. The agent has to ask again.
+- The agents are stopped. Start the team again in Settings, then answer.
+- This question has no answer to undo. Load the page again to see the question.
+- This can no longer be undone. An answer can be undone for 10 minutes.
+- This is being done right now. Wait a minute, then undo it. If you also said "Always do this", that
+  has ended.
+- Nobody knows if this was done. Check it yourself. Growth OS cannot take it back. If you also said
+  "Always do this", that has ended.
+- This is done and cannot be taken back. If you also said "Always do this", that has ended.
+
+A business shows its industry, or how far it is when it has none, such as "Validating". `R1-Inbox`
+has "In production" for Shift swap, which is in no list of the brief.
+**Answer: used as recommended**, by F37.

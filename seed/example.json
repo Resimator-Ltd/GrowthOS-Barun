@@ -139,6 +139,8 @@
     },
     {
       "name": "Idea factory",
+      "note": "Pains and ideas",
+      "health": "Good",
       "budgetCents": 0,
       "reportsTo": "Victoria",
       "agents": [
@@ -181,6 +183,8 @@
     },
     {
       "name": "Trading, on paper",
+      "note": "Paper money",
+      "health": "Act",
       "budgetCents": 0,
       "reportsTo": "Noah",
       "agents": [

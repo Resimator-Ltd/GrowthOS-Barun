@@ -76,6 +76,74 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/questions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** Everything that the inbox shows. */
+        readonly get: operations["inbox"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/questions/{id}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** One question with everything there is to decide it. */
+        readonly get: operations["question"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/questions/{id}/answer": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /** Answers a question. A yes approves exactly what was shown, and nothing else. */
+        readonly post: operations["answer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/questions/{id}/undo": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /** Takes an answer back within 10 minutes (R-08), and answers with the inbox as it is then. */
+        readonly post: operations["undo"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/settings": {
         readonly parameters: {
             readonly query?: never;
@@ -136,16 +204,77 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description What a question is about: a business, or a team without one, such as the idea factory. */
+        readonly About: {
+            readonly health?: components["schemas"]["BusinessHealth"] | null;
+            readonly name: string;
+            /** @description Its industry or how far it is, in words. Empty when nothing is known. */
+            readonly note: string;
+        };
+        readonly AnsweredQuestion: {
+            readonly about: components["schemas"]["About"];
+            /** Format: date-time */
+            readonly answeredAt: string;
+            readonly id: string;
+            /** @description What was decided, in a few words and without a full stop. */
+            readonly short: string;
+            /** @description What was decided and what happens now, in whole sentences. */
+            readonly text: string;
+            /** Format: date-time */
+            readonly undoUntil: string;
+        };
+        readonly AskingAgent: {
+            readonly face?: string | null;
+            readonly name: string;
+            readonly role: string;
+        };
+        /** @enum {string} */
+        readonly BusinessHealth: "Good" | "Watch" | "Act";
         readonly Chief: {
             readonly face: string | null;
             readonly name: string;
             readonly role: string;
+        };
+        /** @enum {string} */
+        readonly Choice: "yes" | "no";
+        readonly ExpiredQuestion: {
+            readonly about: components["schemas"]["About"];
+            /** @description As for an open question. */
+            readonly earlier?: string | null;
+            /** Format: date-time */
+            readonly expiredAt: string;
+            readonly id: string;
+            /**
+             * @description Who asked what, and what happens with no answer. When something is left of an earlier yes, it
+             *     says that instead.
+             */
+            readonly text: string;
+        };
+        /** @description When the time of a question ran out, and what happens then. */
+        readonly Expiry: {
+            /** Format: date-time */
+            readonly at: string;
+            readonly text: string;
         };
         readonly Health: {
             readonly status: components["schemas"]["HealthStatus"];
         };
         /** @enum {string} */
         readonly HealthStatus: "ok";
+        /** @description Everything that the inbox shows. */
+        readonly Inbox: {
+            /** @description Newest first. Also what is older than today and can still be undone. */
+            readonly answeredToday: readonly components["schemas"]["AnsweredQuestion"][];
+            /** @description Those of the last day. */
+            readonly expired: readonly components["schemas"]["ExpiredQuestion"][];
+            /** @description In the order of the page. */
+            readonly open: readonly components["schemas"]["OpenQuestion"][];
+            /**
+             * Format: int64
+             * @description How many answers are kept as rules.
+             */
+            readonly rules: number;
+        };
         /** @enum {string} */
         readonly Language: "en";
         readonly LinkRequest: {
@@ -156,6 +285,30 @@ export interface components {
          * @enum {string}
          */
         readonly Look: "day" | "night" | "auto";
+        readonly OpenQuestion: {
+            readonly about: components["schemas"]["About"];
+            readonly agent: components["schemas"]["AskingAgent"];
+            /** Format: date-time */
+            readonly askedAt: string;
+            /**
+             * @description What is not taken back of an earlier yes that was undone, in whole sentences. Null when
+             *     nothing is left of it. Only then is an Undo finished.
+             */
+            readonly earlier?: string | null;
+            /**
+             * Format: date-time
+             * @description Null when it waits as long as it takes.
+             */
+            readonly expiresAt?: string | null;
+            readonly filter?: components["schemas"]["QuestionFilter"] | null;
+            readonly id: string;
+            /** @description Goes on after "With no answer,". */
+            readonly ifNoAnswer: string;
+            readonly no: string;
+            readonly question: string;
+            readonly why: string;
+            readonly yes: string;
+        };
         readonly Overview: {
             /**
              * Format: int64
@@ -170,10 +323,23 @@ export interface components {
             readonly businesses: number;
             readonly chief: components["schemas"]["Chief"] | null;
         };
+        /** @description What the owner says to a question. */
+        readonly OwnerAnswer: {
+            /** @description "Always do this". Only with a yes, and only when it was offered (R-05). */
+            readonly always?: boolean;
+            readonly choice: components["schemas"]["Choice"];
+        };
         readonly OwnerSettings: {
             readonly language: components["schemas"]["Language"];
             readonly look: components["schemas"]["Look"];
         };
+        readonly PlanLine: {
+            readonly state: components["schemas"]["PlanState"];
+            readonly text: string;
+            readonly who: string;
+        };
+        /** @enum {string} */
+        readonly PlanState: "done" | "doing" | "next";
         /** @description An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret. */
         readonly Problem: {
             /** @description What to do about it. */
@@ -186,7 +352,15 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        readonly ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries";
+        readonly ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back";
+        readonly ProofLink: {
+            readonly label: string;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly url: string;
+        };
+        /** @enum {string} */
+        readonly QuestionFilter: "money" | "start" | "access";
         readonly SessionRequest: {
             /** @description The part of the link after the #. */
             readonly token: string;
@@ -222,6 +396,38 @@ export interface components {
             readonly id: string;
             readonly name: string;
             readonly stopped: boolean;
+        };
+        /** @description The answer to one question. */
+        readonly WholeAnswer: components["schemas"]["AnsweredQuestion"] & {
+            /** @description It is kept as a rule. */
+            readonly always: boolean;
+            readonly choice: components["schemas"]["Choice"];
+        };
+        /** @description One question with everything there is to decide it, whatever became of it. */
+        readonly WholeQuestion: {
+            readonly about: components["schemas"]["About"];
+            readonly agent: components["schemas"]["AskingAgent"];
+            /** @description What "Always do this" would allow. Null when it may not be offered (R-05). */
+            readonly always?: string | null;
+            readonly answered?: components["schemas"]["WholeAnswer"] | null;
+            /** Format: date-time */
+            readonly askedAt: string;
+            readonly cost: string;
+            readonly expired?: components["schemas"]["Expiry"] | null;
+            /** Format: date-time */
+            readonly expiresAt?: string | null;
+            readonly id: string;
+            readonly ifNoAnswer: string;
+            /** @description What came of the same question before, if it was ever asked. */
+            readonly lastTime?: string | null;
+            readonly no: string;
+            readonly plan: readonly components["schemas"]["PlanLine"][];
+            readonly proof: readonly components["schemas"]["ProofLink"][];
+            readonly question: string;
+            /** @description What a yes does, in one whole sentence. */
+            readonly recommendation: string;
+            readonly why: string;
+            readonly yes: string;
         };
     };
     responses: never;
@@ -361,6 +567,128 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly inbox: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly question: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["WholeQuestion"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly answer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["OwnerAnswer"];
+            };
+        };
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AnsweredQuestion"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly undo: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Inbox"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

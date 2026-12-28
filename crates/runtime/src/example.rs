@@ -62,10 +62,22 @@ enum ExampleHealth {
     Act,
 }
 
+impl From<ExampleHealth> for Health {
+    fn from(health: ExampleHealth) -> Self {
+        match health {
+            ExampleHealth::Good => Self::Good,
+            ExampleHealth::Watch => Self::Watch,
+            ExampleHealth::Act => Self::Act,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ExampleTeam {
     name: String,
+    note: Option<String>,
+    health: Option<ExampleHealth>,
     business: Option<String>,
     budget_cents: i64,
     /// Nothing when they report to the owner.
@@ -133,11 +145,7 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
                 ExampleRunning::Partly => Running::Partly,
                 ExampleRunning::Fully => Running::Fully,
             },
-            health: business.health.map(|health| match health {
-                ExampleHealth::Good => Health::Good,
-                ExampleHealth::Watch => Health::Watch,
-                ExampleHealth::Act => Health::Act,
-            }),
+            health: business.health.map(Health::from),
         };
         businesses.insert(
             business.name.as_str(),
@@ -149,6 +157,8 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
         let new = NewTeam {
             business: find(&businesses, team.business.as_ref())?,
             name: &team.name,
+            note: team.note.as_deref(),
+            health: team.health.map(Health::from),
             budget: eur(team.budget_cents),
         };
         let id = records::add_team(work, new).await?;

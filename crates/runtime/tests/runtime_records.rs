@@ -50,6 +50,8 @@ mod runtime_records {
         let new = NewTeam {
             business: None,
             name: "Headquarters",
+            note: None,
+            health: None,
             budget: eur(0),
         };
         records::add_team(work, new).await.unwrap()
@@ -81,6 +83,8 @@ mod runtime_records {
         let new = NewTeam {
             business: Some(invoices),
             name: "Marketing",
+            note: None,
+            health: None,
             budget: eur(45_000),
         };
         let team = records::add_team(&mut work, new).await.unwrap();
@@ -103,6 +107,7 @@ mod runtime_records {
             business: Some(invoices),
             name: "Clara".to_owned(),
             role: "Ads manager".to_owned(),
+            face: None,
             permission: Permission::Ask,
         };
         assert_eq!(
@@ -123,6 +128,7 @@ mod runtime_records {
             [Business {
                 id: invoices,
                 industry: Some(industry),
+                industry_name: Some("Finance tech".to_owned()),
                 name: "Invoice check".to_owned(),
                 stage: Stage::Selling,
                 running: Running::Fully,
@@ -133,6 +139,8 @@ mod runtime_records {
             id,
             business,
             name: name.to_owned(),
+            note: None,
+            health: None,
         };
         assert_eq!(
             records::teams(&mut work).await.unwrap(),
@@ -242,6 +250,8 @@ mod runtime_records {
         let new = NewTeam {
             business: Some(invoices),
             name: "Marketing",
+            note: None,
+            health: None,
             budget: eur(0),
         };
         let refused = records::add_team(&mut work, new).await;
@@ -281,6 +291,8 @@ mod runtime_records {
         let new = NewTeam {
             business: None,
             name: "Marketing",
+            note: None,
+            health: None,
             budget: usd(45_001),
         };
         let team = records::add_team(&mut work, new).await.unwrap();
@@ -408,6 +420,8 @@ mod runtime_records {
                 business: Some(id),
                 name: "Marketing",
                 budget: eur(0),
+                health: None,
+                note: None,
             };
             let team = records::add_team(&mut work, team).await.unwrap();
             let new = NewAgent {
@@ -496,6 +510,8 @@ mod runtime_records {
             business: Some(id),
             name: "Marketing",
             budget: eur(0),
+            health: None,
+            note: None,
         };
         let team = records::add_team(&mut work, team).await.unwrap();
         let headquarters = shared_team(&mut work).await;
