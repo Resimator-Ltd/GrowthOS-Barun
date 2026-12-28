@@ -114,3 +114,4 @@ frame show the same thing. Example data never ships to production.
 for its own database, never for one that was set outside.
 The program holds none of it: it reads the file, and only where `GROWTHOS_EXAMPLE_DATA` is `yes`. A
 database that has any business, team or industry stays as it is.
+Its questions go through the gate like any other, and no service does what they are about.
