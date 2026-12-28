@@ -117,6 +117,11 @@ impl Running {
         }
     }
 
+    /// The database that the program uses, to put something there first.
+    pub fn store(&self) -> &growthos_store::Store {
+        self.database.store()
+    }
+
     /// Asks the program to stop, and waits until it did.
     pub async fn stop(&self) {
         self.stop

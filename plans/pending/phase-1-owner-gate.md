@@ -263,5 +263,5 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.7 Inbox | The screen is taken by the session that built phase 0, 28 December. It is built on example data in the shapes of the handoff notes, and joined to the api when 1.6 is merged | | |
 | 1.8 One question | Taken like 1.7 | | |
 | 1.9 Settings | Not started | | |
-| 1.10 Overview | The screen is taken like 1.7, not `crates/api/src/overview.rs` | | |
+| 1.10 Overview | The server side is built, 28 December. The screen waits for 1.6, in pull request 25 | [27](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/27) | `just test-one overview` exits 0. Nine faults put in one at a time, each caught. |
 | 1.11 Journey | Not started | | |

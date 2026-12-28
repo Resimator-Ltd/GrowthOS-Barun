@@ -496,6 +496,7 @@ dependencies = [
  "axum",
  "growthos-domain",
  "growthos-gate",
+ "growthos-runtime",
  "growthos-store",
  "lettre",
  "rand",

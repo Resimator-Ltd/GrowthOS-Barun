@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 axum.workspace = true
 growthos-domain.workspace = true
+growthos-runtime.workspace = true
 growthos-store.workspace = true
 lettre.workspace = true
 rand.workspace = true

@@ -318,6 +318,59 @@ pub async fn teams(work: &mut Work) -> Result<Vec<Team>, Error> {
         .collect()
 }
 
+/// How much there is, for Overview.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Facts {
+    /// Without those that were dropped.
+    pub businesses: i64,
+    /// Those that do something for a business that is still there, or for headquarters. One that waits
+    /// for its next task is among them, and one that is paused is not.
+    pub agents_working: i64,
+    pub chief: Option<Chief>,
+}
+
+/// The agent that plans the owner's day.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chief {
+    pub name: String,
+    pub role: String,
+    /// Where its picture is, if it has one.
+    pub face: Option<String>,
+}
+
+/// Counts what is there.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn facts(work: &mut Work) -> Result<Facts, Error> {
+    let (businesses, agents_working) = sqlx::query_as(
+        "select (select count(*) from app.businesses where dropped_at is null),
+                (select count(*)
+                   from app.agents a
+                   join app.teams t on t.id = a.team_id
+                   left join app.businesses b on b.id = t.business_id
+                  where a.state <> 'paused' and b.dropped_at is null)",
+    )
+    .fetch_one(work.connection())
+    .await?;
+    // The Chief of headquarters, which belongs to no business. The first one, if there are more.
+    let chief = sqlx::query_as(
+        "select a.name, a.role, nullif(a.face, '')
+           from app.agents a join app.teams t on t.id = a.team_id
+          where a.role = 'Chief' and a.state <> 'paused' and t.business_id is null
+          order by a.id limit 1",
+    )
+    .fetch_optional(work.connection())
+    .await?
+    .map(|(name, role, face)| Chief { name, role, face });
+    Ok(Facts {
+        businesses,
+        agents_working,
+        chief,
+    })
+}
+
 fn optional_id<Id: From<Uuid>>(row: &PgRow, column: &str) -> Result<Option<Id>, Error> {
     Ok(row.try_get::<Option<Uuid>, _>(column)?.map(Id::from))
 }
