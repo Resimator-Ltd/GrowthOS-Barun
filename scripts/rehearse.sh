@@ -71,6 +71,17 @@ done
 
 SMOKE_CA=$here/authority.pem scripts/smoke.sh "$page" "$plain"
 
+# The worker reaches the same database, and nothing goes wrong in it.
+for _ in $(seq 20); do
+  said=$(server logs --no-color worker 2>&1)
+  [[ $said == *"worker started"* ]] && break
+  sleep 1
+done
+sleep 3
+said=$(server logs --no-color worker 2>&1)
+[[ $said == *"worker started"* && $said != *"could not"* && $said != *"stopped"* ]] || { echo "The worker does not work: $said" >&2; exit 1; }
+echo "The worker works"
+
 # The program does not talk to a database whose certificate is for another machine, or signed by someone
 # else. Either would let a stranger on the way listen.
 refused() { # what is wrong, then the address of the database

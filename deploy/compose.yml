@@ -1,6 +1,13 @@
 # Growth OS on a server of its own, with its database elsewhere. docs/runbook.md says how to use it.
 name: growthos-server
 
+# What the program needs to know. As it is written: a $ or a quote in a password is part of it.
+x-settings: &settings
+  - { path: "${GROWTHOS_SETTINGS:-/etc/growthos/settings}", format: raw }
+
+x-authority: &authority
+  "${GROWTHOS_DATABASE_CA:-/etc/growthos/database-ca.pem}:/database-ca.pem:ro"
+
 x-safe: &safe
   restart: unless-stopped
   read_only: true
@@ -37,15 +44,12 @@ services:
     <<: *safe
     image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program}"
     command: [api]
-    env_file:
-      # As it is written: a $ or a quote in a password is part of it.
-      - { path: "${GROWTHOS_SETTINGS:-/etc/growthos/settings}", format: raw }
+    env_file: *settings
     environment:
       GROWTHOS_ADDRESS: 0.0.0.0:8080
       # The front door comes in from the server, which has this address here.
       GROWTHOS_TRUSTED_PROXIES: 172.30.41.1
-    volumes:
-      - "${GROWTHOS_DATABASE_CA:-/etc/growthos/database-ca.pem}:/database-ca.pem:ro"
+    volumes: [*authority]
     networks:
       inside: { ipv4_address: 172.30.41.2 }
 
@@ -53,7 +57,11 @@ services:
     <<: *safe
     image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program}"
     command: [worker]
+    env_file: *settings
+    volumes: [*authority]
     networks: [inside]
+    # It finishes what it has begun before it stops.
+    stop_grace_period: 60s
 
 networks:
   inside:

@@ -15,6 +15,10 @@ services:
     depends_on:
       database: { condition: service_healthy }
 
+  worker:
+    depends_on:
+      database: { condition: service_healthy }
+
   database:
     # postgres:17-alpine, as in docker-compose.yml
     image: postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
