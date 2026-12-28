@@ -169,6 +169,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
     `X-Forwarded-For` is seen as coming from its real address. The proxy has its own limits on
     connections and time, for each visitor. It keeps an unused connection to the api for less than
     15 seconds, because the api closes it then.
+  - The worker gets `GROWTHOS_DATABASE_URL` and trusts the same certificate of the database as the api.
+    Without the setting it does not start (step 1.11).
   - A database restore to a point in time has been done once and written down.
 - Verification command: the smoke test's output against the staging address.
 - Files likely touched: `Dockerfile`, `.github/workflows/deploy.yml`, `docs/runbook.md`.

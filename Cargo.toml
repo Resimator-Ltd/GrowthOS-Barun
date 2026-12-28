@@ -74,7 +74,9 @@ publish.workspace = true
 
 [dependencies]
 growthos-api.workspace = true
+growthos-connect.workspace = true
 growthos-domain.workspace = true
+growthos-gate.workspace = true
 growthos-runtime.workspace = true
 growthos-store.workspace = true
 time.workspace = true
@@ -84,6 +86,8 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 growthos-store = { workspace = true, features = ["testing"] }
+sqlx.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

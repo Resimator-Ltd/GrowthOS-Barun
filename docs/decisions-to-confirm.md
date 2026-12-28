@@ -626,7 +626,6 @@ no frame, so these words are new. They are only in the invented data, never in t
 
 The times move to the moment of loading, so the ad budget still has its 1 hour and 45 minutes. Days
 inside a sentence, such as "asks again on Monday", stay as in the frames. No service does
-what these questions are about, so a yes to one starts nothing. Until the worker runs in the program
-(step 1.11), the inbox goes on showing the words of the yes, "Ad budget raised to €600.", as if it had
-been done. After that it says that it did not happen.
+what these questions are about, so a yes to one starts nothing. Ten minutes after the yes, when it can
+no longer be undone, the worker finds that nobody can do it, and the inbox says that it did not happen.
 **Answer: used as recommended**, by F37.

@@ -276,4 +276,4 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.8 One question | The screen is built, 28 December. It is joined to the api of 1.6 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
 | 1.9 Settings | Not started | | |
 | 1.10 Overview | The server side is merged (#27), and the screen is built and joined to it, 28 December | #27, [25](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/25) | `just test-one overview` exits 0. 32 faults were put into the screens, one at a time, and each was caught. |
-| 1.11 Journey | Not started | | |
+| 1.11 Journey | The worker runs in the program, 28 December. The journey in the browser waits for the live events of 1.6 | #33 | `just test-one worker` exits 0. |
