@@ -171,8 +171,15 @@ async fn r09_no_agent_is_said_to_stand_still_before_that_is_sure() {
     assert_eq!(answer.body["teams"][0]["stopped"], true);
     assert_eq!(answer.body["stoppedAt"], "2026-12-25T10:15:00Z");
     drop(slow);
-    let answer = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
-    assert_eq!(answer.body["stopped"], 1);
+    // It becomes sure by itself.
+    for _ in 0..100 {
+        let answer = app.ask("GET", "/api/v1/stop-all", &cookie, "").await;
+        if answer.body["stopped"] == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("it never became sure");
 }
 
 /// The owner presses it and closes the page.

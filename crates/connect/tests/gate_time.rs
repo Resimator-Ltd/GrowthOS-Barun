@@ -1552,6 +1552,11 @@ mod gate_time {
                 slow.commit().await.unwrap();
             };
             tokio::join!(office.start_again(), stop);
+            // Nor does the log say that the team was started.
+            let starts: i64 = office
+                .one("select count(*) from app.audit_log where event = 'started_team'")
+                .await;
+            assert_eq!(starts, i64::from(other_team_first));
             assert!(!office.may_act(&office.clara).await && !office.may_act(&bruno).await);
         }
     }

@@ -62,7 +62,7 @@ stop".
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
 | `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
 | `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, agents, stopped }`. An agent that still finishes something is not counted in `stopped`, and none is until the server is sure that nothing is just being started. |
-| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer. Answers like `GET /stop-all`. |
+| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer, once the server knows who asks. Answers like `GET /stop-all`. |
 | `POST /teams/:id/start` | Start one team again. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
 

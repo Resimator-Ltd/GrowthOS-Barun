@@ -1,5 +1,7 @@
 //! The emergency stop, and starting one team at a time (R-09).
 
+use std::time::Duration;
+
 use axum::extract::Path;
 use axum::{Extension, Json};
 use growthos_domain::{TeamId, WorkspaceId};
@@ -99,15 +101,21 @@ pub(crate) async fn stop_all(
     }
     // In a task of its own: it goes on when the page is closed at this moment.
     let stopping = tokio::spawn(stop(shared.clone(), owner));
-    stopping.await.map_err(|_| Problem::server_error())??;
+    if !stopping.await.map_err(|_| Problem::server_error())?? {
+        tokio::spawn(settle(shared.clone()));
+    }
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     Ok(Json(state(&mut work).await?))
 }
 
-/// How often it tries to refuse what was approved, before it leaves that to the next press.
+/// How often it tries to refuse what was approved, before the owner gets an answer.
 const TRIES: u8 = 3;
+/// How often it goes on trying after that, and how long it waits between.
+const MORE_TRIES: u8 = 60;
+const PAUSE: Duration = Duration::from_secs(1);
 
-async fn stop(shared: Shared, owner: Owner) -> Result<(), Problem> {
+/// Stops everything. Says whether what was approved is refused, too.
+async fn stop(shared: Shared, owner: Owner) -> Result<bool, Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     gate::stop_all(&mut work, owner.member.into(), now).await?;
@@ -115,20 +123,35 @@ async fn stop(shared: Shared, owner: Owner) -> Result<(), Problem> {
     // From here on the stop holds, whatever happens to the rest. Until the rest is done, no agent is
     // said to stand still.
     for _ in 0..TRIES {
-        match refuse(&shared, now).await {
-            Ok(()) => return Ok(()),
-            Err(error) => {
-                tracing::error!("everything is stopped, but the approved actions wait: {error}");
-            }
+        if refuse(&shared, now).await {
+            return Ok(true);
         }
     }
-    Ok(())
+    Ok(false)
 }
 
-async fn refuse(shared: &Shared, now: OffsetDateTime) -> Result<(), gate::Error> {
-    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    gate::refuse_approved(&mut work, now).await?;
-    Ok(work.commit().await?)
+/// Goes on after the owner has an answer, so that the page does not say "Stopping" for ever.
+async fn settle(shared: Shared) {
+    for _ in 0..MORE_TRIES {
+        tokio::time::sleep(PAUSE).await;
+        if refuse(&shared, shared.clock.now()).await {
+            return;
+        }
+    }
+}
+
+/// Says whether it worked.
+async fn refuse(shared: &Shared, now: OffsetDateTime) -> bool {
+    let refused = async {
+        let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+        gate::refuse_approved(&mut work, now).await?;
+        Ok::<_, gate::Error>(work.commit().await?)
+    };
+    let refused = refused.await;
+    if let Err(error) = &refused {
+        tracing::error!("everything is stopped, but the approved actions wait: {error}");
+    }
+    refused.is_ok()
 }
 
 /// Starts one team again after a stop.
