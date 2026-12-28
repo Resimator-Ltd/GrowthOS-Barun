@@ -54,7 +54,7 @@ The five journeys from the brief, each added in the phase that completes it:
 
 | Journey | Phase |
 | --- | --- |
-| A question: an agent asks, the owner sees why and the cost, answers, undoes | 1 |
+| A question: an agent asks, the owner sees why and the cost, answers, and may undo | 1 |
 | Morning: Overview, decisions, inbox empty | 2 |
 | Step in: map, business, agent, ask, set a new focus | 2 |
 | Idea to business | 5 |
