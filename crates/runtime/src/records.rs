@@ -384,6 +384,73 @@ fn health(row: &PgRow) -> Result<Option<Health>, Error> {
         .transpose()
 }
 
+/// How much there is, for Overview.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Facts {
+    /// Without those that were dropped.
+    pub businesses: i64,
+    /// Those of a business that is still there, or of headquarters. One that waits for its next task is
+    /// among them. One that is paused, or whose team stands still, is not.
+    pub agents_working: i64,
+    pub chief: Option<Chief>,
+}
+
+/// Which teams work.
+#[derive(Clone, Copy, Debug)]
+pub enum Working<'a> {
+    Every,
+    Only(&'a [TeamId]),
+}
+
+/// The agent that plans the owner's day.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chief {
+    pub name: String,
+    pub role: String,
+    /// Where its picture is, if it has one.
+    pub face: Option<String>,
+}
+
+/// Counts what is there. `working` says which teams work: all of them, or only these, after an
+/// emergency stop.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn facts(work: &mut Work, working: Working<'_>) -> Result<Facts, Error> {
+    let teams: Option<Vec<Uuid>> = match working {
+        Working::Every => None,
+        Working::Only(teams) => Some(teams.iter().map(|id| Uuid::from(*id)).collect()),
+    };
+    let (businesses, agents_working) = sqlx::query_as(
+        "select (select count(*) from app.businesses where dropped_at is null),
+                (select count(*)
+                   from app.agents a
+                   join app.teams t on t.id = a.team_id
+                   left join app.businesses b on b.id = t.business_id
+                  where a.state <> 'paused' and b.dropped_at is null
+                    and ($1::uuid[] is null or a.team_id = any($1)))",
+    )
+    .bind(teams)
+    .fetch_one(work.connection())
+    .await?;
+    // The Chief of headquarters, which belongs to no business. The first one, if there are more.
+    let chief = sqlx::query_as(
+        "select a.name, a.role, nullif(a.face, '')
+           from app.agents a join app.teams t on t.id = a.team_id
+          where a.role = 'Chief' and a.state <> 'paused' and t.business_id is null
+          order by a.id limit 1",
+    )
+    .fetch_optional(work.connection())
+    .await?
+    .map(|(name, role, face)| Chief { name, role, face });
+    Ok(Facts {
+        businesses,
+        agents_working,
+        chief,
+    })
+}
+
 fn optional_id<Id: From<Uuid>>(row: &PgRow, column: &str) -> Result<Option<Id>, Error> {
     Ok(row.try_get::<Option<Uuid>, _>(column)?.map(Id::from))
 }

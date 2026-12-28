@@ -7,6 +7,7 @@ mod runtime_records {
     use growthos_domain::{AgentId, Currency, IndustryId, Money, TeamId};
     use growthos_runtime::records::{
         self, Agent, Business, Health, NewAgent, NewBusiness, NewTeam, Running, Stage, Team,
+        Working,
     };
     use growthos_store::testing::TestDatabase;
     use growthos_store::{Error, Work};
@@ -382,5 +383,202 @@ mod runtime_records {
                 .map_err(Error::from);
             assert_eq!(refused_by(refused), check);
         }
+    }
+
+    /// Changes something that no function changes yet.
+    async fn set(work: &mut Work, change: &'static str) {
+        let changed = sqlx::query(change)
+            .execute(work.connection())
+            .await
+            .unwrap();
+        assert_eq!(changed.rows_affected(), 1, "{change}");
+    }
+
+    #[tokio::test]
+    async fn overview_a_first_day_has_nothing_and_nobody() {
+        let database = TestDatabase::new().await;
+        let workspace = database.store().create_workspace("One").await.unwrap();
+        let mut work = database.store().begin(workspace).await.unwrap();
+        let facts = records::facts(&mut work, Working::Every).await.unwrap();
+        assert_eq!((facts.businesses, facts.agents_working), (0, 0));
+        assert_eq!(facts.chief, None);
+    }
+
+    #[tokio::test]
+    async fn overview_leaves_out_a_dropped_business_with_its_agents_and_a_paused_agent() {
+        let database = TestDatabase::new().await;
+        let workspace = database.store().create_workspace("One").await.unwrap();
+        let mut work = database.store().begin(workspace).await.unwrap();
+        let headquarters = shared_team(&mut work).await;
+        for name in ["Kept", "Paused", "Dropped"] {
+            let new = NewBusiness {
+                name,
+                ..business(None)
+            };
+            let id = records::add_business(&mut work, new).await.unwrap();
+            let team = NewTeam {
+                business: Some(id),
+                name: "Marketing",
+                budget: eur(0),
+                health: None,
+                note: None,
+            };
+            let team = records::add_team(&mut work, team).await.unwrap();
+            let new = NewAgent {
+                name,
+                ..agent(team)
+            };
+            records::add_agent(&mut work, new, NOW).await.unwrap();
+        }
+        let new = NewAgent {
+            name: "Resting",
+            ..agent(headquarters)
+        };
+        records::add_agent(&mut work, new, NOW).await.unwrap();
+        for change in [
+            "update app.businesses set paused_at = now() where name = 'Paused'",
+            "update app.businesses set dropped_at = now() where name = 'Dropped'",
+            "update app.agents set state = 'paused' where name = 'Resting'",
+        ] {
+            set(&mut work, change).await;
+        }
+        let facts = records::facts(&mut work, Working::Every).await.unwrap();
+        // A paused business is still one. The agents of the dropped one do nothing for it any more.
+        assert_eq!((facts.businesses, facts.agents_working), (2, 2));
+    }
+
+    #[tokio::test]
+    async fn overview_an_agent_works_in_every_state_but_paused() {
+        let database = TestDatabase::new().await;
+        let workspace = database.store().create_workspace("One").await.unwrap();
+        let mut work = database.store().begin(workspace).await.unwrap();
+        let team = shared_team(&mut work).await;
+        let new = agent(team);
+        records::add_agent(&mut work, new, NOW).await.unwrap();
+        for (state, count) in [
+            ("working", 1),
+            ("talking", 1),
+            ("looking", 1),
+            ("walking", 1),
+            ("waiting", 1),
+            ("stuck", 1),
+            ("paused", 0),
+        ] {
+            sqlx::query("update app.agents set state = $1")
+                .bind(state)
+                .execute(work.connection())
+                .await
+                .unwrap();
+            let facts = records::facts(&mut work, Working::Every).await.unwrap();
+            assert_eq!(facts.agents_working, count, "{state}");
+        }
+    }
+
+    #[tokio::test]
+    async fn overview_counts_only_the_agents_of_the_teams_that_work() {
+        let database = TestDatabase::new().await;
+        let workspace = database.store().create_workspace("One").await.unwrap();
+        let mut work = database.store().begin(workspace).await.unwrap();
+        let (one, other) = (shared_team(&mut work).await, shared_team(&mut work).await);
+        for team in [one, other, other] {
+            records::add_agent(&mut work, agent(team), NOW)
+                .await
+                .unwrap();
+        }
+        let every = [one, other];
+        for (working, count) in [
+            (Working::Every, 3),
+            (Working::Only(&every), 3),
+            (Working::Only(&every[..1]), 1),
+            (Working::Only(&every[1..]), 2),
+            (Working::Only(&[]), 0),
+        ] {
+            let facts = records::facts(&mut work, working).await.unwrap();
+            assert_eq!(facts.agents_working, count, "{working:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn overview_the_chief_is_the_one_of_headquarters() {
+        let database = TestDatabase::new().await;
+        let workspace = database.store().create_workspace("One").await.unwrap();
+        let mut work = database.store().begin(workspace).await.unwrap();
+        let id = records::add_business(&mut work, business(None))
+            .await
+            .unwrap();
+        let team = NewTeam {
+            business: Some(id),
+            name: "Marketing",
+            budget: eur(0),
+            health: None,
+            note: None,
+        };
+        let team = records::add_team(&mut work, team).await.unwrap();
+        let headquarters = shared_team(&mut work).await;
+        for (team, name, role) in [
+            (team, "Someone", "Chief"),
+            (headquarters, "Clara", "Ads manager"),
+            (headquarters, "Victoria", "Chief"),
+            (headquarters, "Later", "Chief"),
+        ] {
+            let new = NewAgent {
+                name,
+                role,
+                ..agent(team)
+            };
+            records::add_agent(&mut work, new, NOW).await.unwrap();
+        }
+        let chief = records::facts(&mut work, Working::Every)
+            .await
+            .unwrap()
+            .chief
+            .unwrap();
+        assert_eq!((&*chief.name, &*chief.role), ("Victoria", "Chief"));
+        assert_eq!(chief.face, None);
+        set(
+            &mut work,
+            "update app.agents set face = '/faces/1.webp' where name = 'Victoria'",
+        )
+        .await;
+        let chief = records::facts(&mut work, Working::Every)
+            .await
+            .unwrap()
+            .chief
+            .unwrap();
+        assert_eq!(chief.face.as_deref(), Some("/faces/1.webp"));
+        // One that rests does not plan the day.
+        set(
+            &mut work,
+            "update app.agents set state = 'paused' where name = 'Victoria'",
+        )
+        .await;
+        let chief = records::facts(&mut work, Working::Every)
+            .await
+            .unwrap()
+            .chief
+            .unwrap();
+        assert_eq!(chief.name, "Later");
+    }
+
+    #[tokio::test]
+    async fn overview_knows_nothing_of_another_workspace() {
+        let database = TestDatabase::new().await;
+        let one = database.store().create_workspace("One").await.unwrap();
+        let other = database.store().create_workspace("Other").await.unwrap();
+        let mut work = database.store().begin(one).await.unwrap();
+        records::add_business(&mut work, business(None))
+            .await
+            .unwrap();
+        let team = shared_team(&mut work).await;
+        let new = NewAgent {
+            role: "Chief",
+            ..agent(team)
+        };
+        records::add_agent(&mut work, new, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        let mut work = database.store().begin(other).await.unwrap();
+        let facts = records::facts(&mut work, Working::Every).await.unwrap();
+        assert_eq!((facts.businesses, facts.agents_working), (0, 0));
+        assert_eq!(facts.chief, None);
     }
 }

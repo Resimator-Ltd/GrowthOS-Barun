@@ -46,7 +46,7 @@ pub enum Stands {
 ///
 /// # Errors
 ///
-/// The question has no answer, or the 10 minutes are over. Then nothing has changed.
+/// The question is unknown or was asked again since, it has no answer, or the 10 minutes are over. Then nothing has changed.
 pub async fn undo(
     work: &mut Work,
     question: QuestionId,
@@ -57,7 +57,10 @@ pub async fn undo(
     let action = question::action_of(work, question).await?;
     let asked = stored(work, action).await?;
     let read = question::about(work, &asked).await?.ok_or(Error::Unknown)?;
-    if read.id() != Uuid::from(question) || read.state != "answered" {
+    if read.id() != Uuid::from(question) {
+        return Err(Error::Unknown);
+    }
+    if read.state != "answered" {
         return Err(Error::NotAnswered);
     }
     if read.answered_at.is_none_or(|at| at + UNDO <= now) {

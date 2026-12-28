@@ -4,6 +4,7 @@ pub mod auth;
 mod body;
 mod connection;
 mod health;
+mod overview;
 pub mod problem;
 mod questions;
 pub mod routing;
@@ -20,7 +21,7 @@ use axum::http::Uri;
 use growthos_domain::Clock;
 use growthos_store::Store;
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio::time::timeout;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::routes;
@@ -43,6 +44,7 @@ fn app() -> App {
         .route(Guarded::open(routes!(auth::send_link)))
         .route(Guarded::open(routes!(auth::start_session)))
         .route(Guarded::owner(routes!(auth::end_session)))
+        .route(Guarded::owner(routes!(overview::overview)))
         .route(Guarded::owner(routes!(
             settings::settings,
             settings::change_settings
@@ -130,6 +132,8 @@ struct Inner {
     limit: Limit,
     proxies: Proxies,
     links: mpsc::Sender<String>,
+    /// A stop holds, and what was approved before it is not refused yet.
+    unsure: Arc<Notify>,
 }
 
 impl Server {
@@ -171,14 +175,22 @@ impl Prepared {
             },
             asked,
         ));
+        let unsure = Arc::new(Notify::new());
+        let settling = tokio::spawn(stop::settle(
+            server.store.clone(),
+            server.clock.clone(),
+            unsure.clone(),
+        ));
         let shared = Arc::new(Inner {
             store: server.store,
             clock: server.clock,
             limit: Limit::default(),
             proxies: server.settings.proxies,
             links,
+            unsure,
         });
         let result = app().serve(shared, listener, stop).await;
+        settling.abort();
         if timeout(LAST_LINKS, sending).await.is_err() {
             tracing::warn!("stopped before every sign-in link was sent");
         }
