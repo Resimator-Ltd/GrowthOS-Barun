@@ -1,22 +1,32 @@
 //! The owner gate: the only place an action becomes approved.
 //!
 //! [`propose`] decides about an action: it may run, or the owner is asked. [`answer`] stores what
-//! the owner said. [`start`] is the only way to an [`Approved`] action, and gives each one once.
+//! the owner said, and [`undo`] takes it back. [`start`] is the only way to an [`Approved`] action,
+//! and gives each one once. [`expire`] and [`ask_again`] are for when time passes.
 
 mod action;
 mod approved;
+mod later;
 mod log;
 mod propose;
 mod question;
 mod start;
+mod undo;
 
 pub use action::{Action, Prepared};
 pub use approved::Approved;
+pub use later::{ask_again, asked_by, expire, give_up};
 pub use propose::{Outcome, Proposer, propose};
 pub use question::{
     Always, AlwaysFor, Answer, Deadline, Filter, NewQuestion, NoAnswer, Proof, Step, answer,
 };
-pub use start::start;
+pub use start::{Ended, Look, Reversal, finish, look, lost, start, start_reversal};
+pub use undo::{Stands, Undone, undo};
+
+/// The kind of job that runs an approved action. It is about the action.
+pub const RUN: &str = "run_action";
+/// The kind of job that ends a question at its deadline. It is about the question.
+pub const DEADLINE: &str = "question_deadline";
 
 /// Why the gate did not do what was asked of it. Nothing ran, and nothing was approved.
 #[derive(Debug, thiserror::Error)]
@@ -70,6 +80,15 @@ pub enum Error {
     /// The yes is too old. It is asked again.
     #[error("the approval is no longer valid")]
     TooLate,
+    /// It was undone, but taking it back did not work. It must not be done a second time.
+    #[error("what was done before is still there")]
+    StillThere,
+    /// There is no answer to take back.
+    #[error("the question has no answer")]
+    NotAnswered,
+    /// The 10 minutes are over (R-08).
+    #[error("the answer can no longer be undone")]
+    UndoOver,
 }
 
 impl From<serde_json::Error> for Error {

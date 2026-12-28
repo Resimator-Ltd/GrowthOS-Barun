@@ -15,6 +15,7 @@ axum = { version = "0.8", default-features = false, features = [
     "tokio",
 ] }
 growthos-api = { path = "crates/api" }
+growthos-connect = { path = "crates/connect" }
 growthos-domain = { path = "crates/domain" }
 growthos-gate = { path = "crates/gate" }
 growthos-runtime = { path = "crates/runtime" }

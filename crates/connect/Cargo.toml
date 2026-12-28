@@ -6,13 +6,26 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# A service that only remembers what it was told. For tests only.
+testing = []
+
 [dependencies]
+growthos-domain.workspace = true
 growthos-gate.workspace = true
+growthos-store.workspace = true
+time.workspace = true
 
 [dev-dependencies]
+growthos-connect = { workspace = true, features = ["testing"] }
 growthos-gate = { workspace = true, features = ["testing"] }
+growthos-runtime.workspace = true
+growthos-store = { workspace = true, features = ["testing"] }
+serde.workspace = true
+sqlx.workspace = true
 tokio.workspace = true
 trybuild.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true
