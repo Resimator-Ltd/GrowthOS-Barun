@@ -204,9 +204,13 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
     With the clock moved past the 10 minutes it has exactly one call with the approved payload,
     and the log has every step. Then stop everything and show
     that the next proposal is refused.
+  - `growthos worker` runs the queue of the gate. Until then nothing in the program carries out a yes or
+    ends a question whose time is over, and the inbox shows the words of a yes as if it had been done.
+    Found in the review of step 1.6. It has no service yet, so whatever is approved is given up, and the
+    inbox says that it did not happen.
   - The accessibility check passes on every screen of the journey.
 - Verification command: `just e2e question`
-- Files likely touched: `e2e/question.spec.ts`.
+- Files likely touched: `e2e/question.spec.ts`, `src/main.rs`.
 - Test seams: the whole stack in a browser.
 - Blocked by: 1.8, 1.9, 1.10.
 
@@ -219,6 +223,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | `R1-Inbox-Service` | Phase 3 | Needs new services. |
 | `R8-Settings-Live`, `R8-Settings-Live-Confirm` | Phase 6 | Live trading. |
 | `R8-Command` | Phase 2 | Calls an agent. |
+| What was done with no answer, in the text of a question that ran out while something was left of an earlier yes (R-07) | Phase 2 | Until real agents ask, no question has both. The log has it. Found in the review of step 1.6. |
 | The other Overview frames | Phase 2 | Need businesses, money and agents. |
 
 ## Decision log
@@ -260,13 +265,13 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
-| 1.0 Records | Merged, 28 December. The example questions come with step 1.6 | #15, #28 | `just test-one runtime_records` exits 0. Words, money, keys and checks were each broken once, and it failed each time. For the guards `d7_every_table_is_closed_to_other_workspaces` failed. `cargo test -p growthos-runtime` holds the example data to the frames. Six faults put in one at a time, each caught by a test. |
+| 1.0 Records | Merged, 28 December. The example questions are part of step 1.6 | #15, #28 | `just test-one runtime_records` exits 0. Words, money, keys and checks were each broken once, and it failed each time. For the guards `d7_every_table_is_closed_to_other_workspaces` failed. `cargo test -p growthos-runtime` holds the example data to the frames. Six faults put in one at a time, each caught by a test. |
 | 1.1 Policy | Merged, 28 December | #13 | `just test-one gate_policy` exits 0. Twenty-one faults put in one at a time, each caught by a test. |
 | 1.2 Types | Merged, 28 December | #14 | `just test-one gate_types` exits 0. An open field, a copy, an approval that can be spent twice, the test-only way without its feature, and a service that takes the bare action each made it fail. `just types` failed with the test-only feature in the release. |
 | 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
 | 1.4 Time and once | Merged, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
 | 1.5 Stop | Merged, 28 December | #24 | `just test-one r09` exits 0: 23 tests, through the worker and over HTTP, against a real Postgres. Forty-two faults put in one at a time, among them each lock: all caught. |
-| 1.6 API | Three parts: the questions, their answers and Undo are being reviewed. The live events and the example questions come after | #29 | `just test-one questions_api` exits 0: 12 tests over HTTP against a real Postgres. Fifty faults put in one at a time: 49 caught by a test. The last one takes away a filter in a query that a second one stands behind. |
+| 1.6 API | The questions, their answers and Undo are merged, 28 December. The example questions are being reviewed. The live events wait for the owner's word on a package | #29 | `just test-one questions_api` exits 0: 12 tests over HTTP against a real Postgres. Fifty faults put in one at a time: 49 caught by a test. The last one takes away a filter in a query that a second one stands behind. |
 | 1.7 Inbox | The screen is taken by the session that built phase 0, 28 December. It is built on example data in the shapes of the handoff notes, and joined to the api when 1.6 is merged | | |
 | 1.8 One question | Taken like 1.7 | | |
 | 1.9 Settings | Not started | | |

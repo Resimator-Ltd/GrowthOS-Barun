@@ -543,3 +543,27 @@ An answer or an Undo that is refused has a title and an action of its own:
 A business shows its industry, or how far it is when it has none, such as "Validating". `R1-Inbox`
 has "In production" for Shift swap, which is in no list of the brief.
 **Answer: used as recommended**, by F37.
+
+**F45. What do the example questions say where no frame has the words?** Found on 28 December 2026 in
+step 1.6. The four questions of `R1-Inbox` go into the example data. `R1-Question` has every word for
+the ad budget, and `R1-Question-Next` nearly every word for the price. The page of the other two is in
+no frame, so these words are new. They are only in the invented data, never in the program:
+
+- The price, after "Change price": "Said no to €190 a month". The frames word three things in two ways.
+  The example has the words of `R1-Inbox`: "They lose about six hours" and "Change price".
+  `R1-Question-Next` has "Buyers lose", "Ask John for another price" and one sentence more about no
+  answer.
+- "Late supplier orders": the recommendation repeats the question. The cost and the plan are from
+  `R4-Idea`. After a yes: "Late supplier orders" starts with 15 talks. You can stop it any day. In few
+  words: Said yes to "Late supplier orders". After a no: Said not now to "Late supplier orders". The idea stays scored and nothing starts.
+- The price data: the recommendation repeats the question, and so does the plan: "Sign in to the price
+  data", by "You". "Nothing. These books hold paper money only." as the cost. After a yes: "You sign in
+  to the price data again. New paper trades start after that." In few words: "Said yes to signing in
+  again". After a no: "Trading is paused. Open trades keep their stops." In few words: "Trading paused".
+
+The times move to the moment of loading, so the ad budget still has its 1 hour and 45 minutes. Days
+inside a sentence, such as "asks again on Monday", stay as in the frames. No service does
+what these questions are about, so a yes to one starts nothing. Until the worker runs in the program
+(step 1.11), the inbox goes on showing the words of the yes, "Ad budget raised to €600.", as if it had
+been done. After that it says that it did not happen.
+**Answer: used as recommended**, by F37.
