@@ -21,8 +21,8 @@ import {
   Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
-import { goOnAt, useFocusAfterFailure, useNow, useToast } from '../inbox/page';
-import { dayName, deadline, howLong, timeOf } from '../inbox/when';
+import { goOnAt, useFocusAfterFailure, useNow, useToast } from '../../shell/page-parts';
+import { dayName, deadline, howLong, timeOf } from '../../shell/when';
 import './question.css';
 
 export function OneQuestion({ id }: { id: string }) {

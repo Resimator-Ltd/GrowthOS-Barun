@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
-import type { Inbox, WholeQuestion } from '../api/inbox-contract';
+import type { Facts, Inbox, WholeQuestion } from '../api/inbox-contract';
 import type { components } from '../api/schema';
 
 type Problem = components['schemas']['Problem'];
@@ -16,6 +16,12 @@ export function problem(status: number, type: Problem['type']) {
   return HttpResponse.json(body, { status });
 }
 
+/** R1-Overview-FirstDay. */
+const firstDay = (): Facts => ({
+  businesses: 0,
+  agentsWorking: 1,
+  chief: { name: 'Victoria', role: 'Chief', face: null },
+});
 const nothing = (): Inbox => ({ open: [], expired: [], answeredToday: [], rules: 0 });
 
 /** Stands in for the server in every test of a file. */
@@ -24,6 +30,7 @@ export function fakeServer() {
     signedIn: true,
     settings: { look: 'day', language: 'en' } as OwnerSettings,
     inbox: nothing(),
+    facts: firstDay(),
     whole: {} as Record<string, WholeQuestion>,
     /** How long an answer to a question takes. */
     slow: 0,
@@ -36,6 +43,9 @@ export function fakeServer() {
     ),
     http.get('*/api/v1/questions', () =>
       state.signedIn ? HttpResponse.json(state.inbox) : problem(401, 'not-signed-in'),
+    ),
+    http.get('*/api/v1/overview', () =>
+      state.signedIn ? HttpResponse.json(state.facts) : problem(401, 'not-signed-in'),
     ),
     http.get<{ id: string }>('*/api/v1/questions/:id', ({ params: { id } }) => {
       if (!state.signedIn) return problem(401, 'not-signed-in');
@@ -75,6 +85,7 @@ export function fakeServer() {
     state.signedIn = true;
     state.settings = { look: 'day', language: 'en' };
     state.inbox = nothing();
+    state.facts = firstDay();
     state.whole = {};
     state.slow = 0;
     state.asked = [];

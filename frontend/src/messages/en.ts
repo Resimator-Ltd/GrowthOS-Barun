@@ -42,6 +42,47 @@ export const en = {
     hours: (count: number) => (count === 1 ? '1 hour' : `${String(count)} hours`),
     minutes: (count: number) => (count === 1 ? '1 minute' : `${String(count)} minutes`),
   },
+  // R1-Overview-FirstDay, -After, -Clear and -Loading.
+  overview: {
+    firstDay: 'Your first day',
+    waiting: 'Waiting for you',
+    decisions: (count: number, since: string) =>
+      count === 1
+        ? `1 decision, since ${since}`
+        : `${String(count)} decisions, the oldest since ${since}`,
+    openInbox: 'Open inbox',
+    carryOn: "Agents carry on with today's plan.",
+    seeAnswers: 'See your answers',
+    nothingWaits: (count: number) =>
+      `Nothing waits for you. You answered ${questions(count)} today.`,
+    opening: 'Opening your city',
+    emptyCity: 'Your city is empty',
+    emptyCityText:
+      'The first building goes up when you start an idea. The idea factory can begin today.',
+    lookForIdeas: 'Look for ideas',
+    doFirst: 'Good to do first',
+    doFirstNote: 'Three steps, about ten minutes. You can skip any of them.',
+    calendar: 'Connect your calendar',
+    calendarNote: 'So calls never land on your meetings',
+    budget: 'Set the AI budget',
+    budgetNote: 'Nothing is spent before you do',
+    whereToLook: 'Tell the idea factory where to look',
+    whereToLookNote: 'Industries you like, and ones you avoid',
+    willSee: 'What you will see here',
+    moneyIn: 'Money in',
+    moneyInNote: 'Fills in with your first customer',
+    agents: 'Agents working',
+    isHere: (name: string, role: string) => `${name} (${role}) is here`,
+    businesses: 'Businesses',
+    businessesNote: 'Start one from an idea',
+    waitingNote: 'Questions arrive here',
+    today: 'Today',
+    nothingPlanned: 'Nothing planned',
+    nothingPlannedText: 'The morning call starts when you have a business.',
+    openCalendar: 'Open the calendar',
+    chief: 'Your Chief',
+    readyToPlan: 'Ready to plan your first day',
+  },
   // R1-Inbox and its states.
   inbox: {
     filter: 'Filter',

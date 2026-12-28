@@ -93,6 +93,14 @@ export interface Inbox {
   rules: number;
 }
 
+/** What Overview needs beside the inbox, in its first slice (step 1.10). */
+export interface Facts {
+  businesses: number;
+  agentsWorking: number;
+  /** The agent that plans the owner's day, once there is one. */
+  chief: Agent | null;
+}
+
 interface Answers<Body> {
   responses: {
     200: { headers: Record<string, unknown>; content: { 'application/json': Body } };
@@ -104,6 +112,7 @@ interface One {
 }
 
 export interface InboxPaths {
+  '/api/v1/overview': { get: Answers<Facts> };
   '/api/v1/questions': { get: Answers<Inbox> };
   '/api/v1/questions/{id}': { get: One & Answers<WholeQuestion> };
   '/api/v1/questions/{id}/answer': {

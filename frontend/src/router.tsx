@@ -17,6 +17,7 @@ import type { QuestionFilter } from './api/inbox-contract';
 import { isSignedOut, settingsQuery } from './api/settings';
 import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
+import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
 import { Card, City } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
@@ -136,6 +137,12 @@ const home = createRoute({
   },
 });
 
+const overview = createRoute({
+  getParentRoute: () => owner,
+  path: '/overview',
+  component: Overview,
+});
+
 const inbox = createRoute({
   getParentRoute: () => owner,
   path: '/inbox',
@@ -160,7 +167,7 @@ const question = createRoute({
 });
 
 const ownerPages = pages
-  .filter(({ id }) => id !== 'inbox')
+  .filter(({ id }) => id !== 'inbox' && id !== 'overview')
   .map(({ path, title, icon }) =>
     createRoute({
       getParentRoute: () => owner,
@@ -174,7 +181,7 @@ export function makeRouter(history?: RouterHistory) {
   return createRouter({
     routeTree: root.addChildren([
       signIn,
-      shell.addChildren([owner.addChildren([home, inbox, question, ...ownerPages])]),
+      shell.addChildren([owner.addChildren([home, overview, inbox, question, ...ownerPages])]),
     ]),
     context: { queries },
     defaultPendingMs: PATIENCE,

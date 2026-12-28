@@ -507,3 +507,16 @@ By this answer the words in F34 are used as recommended.
    again". A rule is made only by a box that can be seen and is ticked at that moment (R-05).
 
 **Answer: used**, by F37.
+
+**F41. Where does Overview differ from its frames in the first slice?** Built in step 1.10, filled in by
+F37.
+
+1. The parts of `R1-Overview-FirstDay` show only while there is no business. After that only "Waiting for
+   you" is there, until the phases that bring the numbers, the calendar and the agents at work.
+2. "Your first day" becomes the date and the time, as in `R1-Overview`, as soon as a question was asked.
+3. "Open the calendar" is quiet (F7), and "Ask Victoria" waits for phase 2 (F16).
+4. After an answer the next question takes its place, and Undo stands in the toast and in the inbox.
+5. With one question the line is "1 decision, since yesterday". A question of today has its time: "since
+   08:40".
+
+**Answer: used**, by F37.

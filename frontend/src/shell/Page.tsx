@@ -4,8 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { en } from '../messages/en';
 import { Banner, EmptyState, PageHeader } from '../ui';
 import { useConnection } from './connection';
-
-const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+import { timeOf } from './when';
 
 /** Where each app was opened, until somebody goes on from there. */
 const opened = new WeakMap<object, string | null>();
@@ -73,7 +72,7 @@ export function Page(props: {
             action={en.errors.tryAgain}
             onAction={tryAgain}
           >
-            {en.errors.knownAt(clock.format(lostSince))}
+            {en.errors.knownAt(timeOf(lostSince))}
           </Banner>
         </div>
       )}

@@ -29,9 +29,9 @@ import {
   Toast,
 } from '../../ui';
 import './inbox.css';
-import { goOnAt, useFocusAfterFailure, useNow, useToast, waitsForUs } from './page';
+import { goOnAt, useFocusAfterFailure, useNow, useToast, waitsForUs } from '../../shell/page-parts';
 import { type Kept, type Row, rowsOf } from './rows';
-import { dayName, deadline, timeOf } from './when';
+import { dayName, deadline, timeOf } from '../../shell/when';
 
 export type Filter = 'all' | QuestionFilter;
 export const filters: Filter[] = ['all', 'money', 'start', 'access'];
