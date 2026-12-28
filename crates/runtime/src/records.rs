@@ -472,3 +472,41 @@ pub(crate) fn read<T: Copy, const N: usize>(
 pub(crate) fn unknown(column: &str) -> Error {
     sqlx::Error::Decode(format!("{column} holds an unknown word").into()).into()
 }
+
+/// Whether an agent, the business of its team, or `business` is paused. It stays so until `work`
+/// ends. An agent that is gone counts as paused.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn is_paused(
+    work: &mut Work,
+    agent: AgentId,
+    business: Option<BusinessId>,
+) -> Result<bool, Error> {
+    let of: Option<(String, Option<Uuid>)> = sqlx::query_as(
+        "select a.state, t.business_id from app.agents a join app.teams t on t.id = a.team_id
+          where a.id = $1 for share of a",
+    )
+    .bind(Uuid::from(agent))
+    .fetch_optional(work.connection())
+    .await?;
+    let Some((state, own)) = of else {
+        return Ok(true);
+    };
+    if state == "paused" {
+        return Ok(true);
+    }
+    let paused: Vec<bool> = sqlx::query_scalar(
+        "select paused_at is not null from app.businesses where id = any($1) order by id for share",
+    )
+    .bind(
+        [own, business.map(Uuid::from)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>(),
+    )
+    .fetch_all(work.connection())
+    .await?;
+    Ok(paused.contains(&true))
+}

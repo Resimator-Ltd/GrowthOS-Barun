@@ -6,7 +6,7 @@ use std::time::Duration;
 use axum::{Extension, Json};
 use growthos_domain::{Clock, TeamId, WorkspaceId};
 use growthos_gate as gate;
-use growthos_runtime::records;
+use growthos_runtime::{records, tasks};
 use growthos_store::{Store, Work};
 use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, UtcOffset};
@@ -49,7 +49,8 @@ async fn state(work: &mut Work) -> Result<StopState, Problem> {
     // The stop first. Once it is settled, whatever still started before it is seen as busy.
     let stop = gate::last_stop(work).await?;
     let holds = |team: TeamId| stop.as_ref().is_some_and(|stop| stop.holds(team));
-    let busy = gate::busy(work).await?;
+    let mut busy = gate::busy(work).await?;
+    busy.extend(tasks::busy(work).await?);
     let agents = records::agents(work).await?;
     let teams: Vec<_> = records::teams(work)
         .await?

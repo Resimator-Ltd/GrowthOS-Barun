@@ -117,7 +117,7 @@ Say these out loud before relying on them.
 
 ## Blockers
 
-- Nothing blocks steps 2.1 and 2.2. The owner still confirms F12 to F18, F22, F23 and F47 in
+- The steps after 2.2 wait for the answers F24 to F33. The owner still confirms F12 to F18, F22, F23 and F47 to F50 in
   `docs/decisions-to-confirm.md`.
 - GitHub settings, needed before step 0.6. Only the owner can change them: protect `main` (a pull
   request is required, no approving review, see F6), and turn on secret scanning with push

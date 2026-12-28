@@ -3,7 +3,7 @@
 //! What may follow what, and that nothing is done without proof, is kept by the database itself
 //! (`migrations/0007_tasks.sql`). A refusal names the constraint.
 
-use growthos_domain::{AgentId, BusinessId, Currency, Money, TaskId};
+use growthos_domain::{ActionId, AgentId, BusinessId, Currency, Money, TaskId};
 use growthos_store::{Error, Work};
 use sqlx::Row;
 use sqlx::postgres::PgRow;
@@ -70,16 +70,25 @@ pub enum Change<'a> {
     Wait,
     /// It runs again. After it failed or was sent back this is a new try, which needs new proof.
     GoOn,
-    /// It is done. Refused without proof, or with a step that is not done.
-    Finish,
+    /// It is done, and the checker looked at it. Refused without proof, with a step that is not done,
+    /// or when `by` is not the checker.
+    Finish {
+        by: AgentId,
+    },
     Fail {
         why: &'a str,
     },
-    /// Done, but not good enough.
+    /// The checker looked at it, and it is not good enough.
+    Return {
+        by: AgentId,
+        text: &'a str,
+    },
+    /// Done, but not good enough for the owner.
     SendBack {
         text: &'a str,
     },
-    /// The owner did not mean to send it back. Too late once the agent started again.
+    /// The owner did not mean to send it back. Too late once the agent started again, which is also
+    /// when it thinks about where to start.
     TakeBack,
 }
 
@@ -135,6 +144,14 @@ pub struct Step {
     pub text: String,
     pub who: String,
     pub state: StepState,
+    /// What it found or did, when it is done.
+    pub found: Option<String>,
+    /// What it asked the gate for last, also in an earlier try.
+    pub action: Option<ActionId>,
+    /// What it asked for before that, if that was done or may have been.
+    pub earlier: Option<ActionId>,
+    /// How often it asked, in this try.
+    pub proposals: i32,
 }
 
 /// A task as it is.
@@ -149,6 +166,14 @@ pub struct Task {
     pub state: State,
     /// What was wrong, when it failed or was sent back. Known until it is done.
     pub remark: Option<String>,
+    /// What the owner wrote when sending it back. Known until it is done, also when a try failed since.
+    pub owner_said: Option<String>,
+    /// The checker, when it was the one who sent it back.
+    pub sent_back_by: Option<AgentId>,
+    /// How often in a row the checker sent it back.
+    pub returned: i32,
+    /// Who works on it at this moment. The checker too, while it checks.
+    pub at_work: Option<AgentId>,
     /// Which try this is, counted from 1.
     pub round: i32,
     pub started_at: OffsetDateTime,
@@ -202,18 +227,35 @@ pub async fn start(
     Ok(id.into())
 }
 
-/// Says where a step is.
+/// Holds a task until `work` ends, so that nobody else changes it. Every function that writes does
+/// this first. So does whoever calls more than one of them.
 ///
 /// # Errors
 ///
-/// Returns an error if there is no such step, if another one is being done, or if the task does not
-/// run.
+/// `RowNotFound` if there is no such task, or if `round` is not the try it is in.
+pub async fn hold(work: &mut Work, id: TaskId, round: i32) -> Result<(), Error> {
+    sqlx::query("select from app.tasks where id = $1 and round = $2 for update")
+        .bind(Uuid::from(id))
+        .bind(round)
+        .fetch_one(work.connection())
+        .await?;
+    Ok(())
+}
+
+/// Says that a step is being done, or is to be done.
+///
+/// # Errors
+///
+/// Returns an error if there is no such step in this try, if another one is being done, or if the
+/// task does not run.
 pub async fn mark_step(
     work: &mut Work,
     id: TaskId,
+    round: i32,
     position: i32,
     state: StepState,
 ) -> Result<(), Error> {
+    hold(work, id, round).await?;
     sqlx::query(
         "update app.task_steps set state = $3 where task_id = $1 and position = $2 returning id",
     )
@@ -225,6 +267,116 @@ pub async fn mark_step(
     Ok(())
 }
 
+/// Says that a step is done, and what it found or did.
+///
+/// # Errors
+///
+/// Returns an error if `found` says nothing, if there is no such step in this try, or if the task
+/// does not run.
+pub async fn finish_step(
+    work: &mut Work,
+    id: TaskId,
+    round: i32,
+    position: i32,
+    found: &str,
+) -> Result<(), Error> {
+    hold(work, id, round).await?;
+    sqlx::query(
+        "update app.task_steps set state = 'done', found = $3
+          where task_id = $1 and position = $2 returning id",
+    )
+    .bind(Uuid::from(id))
+    .bind(position)
+    .bind(found)
+    .fetch_one(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// Says what a step asked the gate for. `keep` when what it asked for before was done, or may have
+/// been, so that this stays known too.
+///
+/// # Errors
+///
+/// Returns an error if there is no such step in this try, or if the task does not run.
+pub async fn asked(
+    work: &mut Work,
+    id: TaskId,
+    round: i32,
+    position: i32,
+    action: ActionId,
+    keep: bool,
+) -> Result<(), Error> {
+    hold(work, id, round).await?;
+    sqlx::query(
+        "update app.task_steps
+            set action_id = $3, proposals = proposals + 1,
+                earlier_action_id = case when $4 then action_id else earlier_action_id end
+          where task_id = $1 and position = $2 returning id",
+    )
+    .bind(Uuid::from(id))
+    .bind(position)
+    .bind(Uuid::from(action))
+    .bind(keep)
+    .fetch_one(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// Forgets what the steps from `position` on found, so that they are done again. What they asked the
+/// gate for last stays known, because it may have been done.
+///
+/// # Errors
+///
+/// Returns an error if the task is not in this try, or does not run.
+pub async fn reopen(work: &mut Work, id: TaskId, round: i32, position: i32) -> Result<(), Error> {
+    hold(work, id, round).await?;
+    sqlx::query(
+        "update app.task_steps set state = 'next', found = null, proposals = 0
+          where task_id = $1 and position >= $2",
+    )
+    .bind(Uuid::from(id))
+    .bind(position)
+    .execute(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// Says who works on a task now, or that nobody does.
+///
+/// # Errors
+///
+/// Returns an error if the task is not in this try, or if it is over or waits.
+pub async fn at_work(
+    work: &mut Work,
+    id: TaskId,
+    round: i32,
+    who: Option<AgentId>,
+) -> Result<(), Error> {
+    hold(work, id, round).await?;
+    sqlx::query("update app.tasks set at_work = $2 where id = $1")
+        .bind(Uuid::from(id))
+        .bind(who.map(Uuid::from))
+        .execute(work.connection())
+        .await?;
+    Ok(())
+}
+
+/// The agents that work on a task at this moment. After a stop they finish what they do and nothing
+/// more.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn busy(work: &mut Work) -> Result<Vec<AgentId>, Error> {
+    let busy: Vec<Uuid> = sqlx::query_scalar(
+        "select distinct at_work from app.tasks where at_work is not null order by at_work",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    Ok(busy.into_iter().map(AgentId::from).collect())
+}
+
 /// Adds proof to a running task, for the try that did the work.
 ///
 /// # Errors
@@ -232,6 +384,7 @@ pub async fn mark_step(
 /// Returns an error if the task does not run, if this try is over, or if the proof shows nothing, such as a picture
 /// without words.
 pub async fn prove(work: &mut Work, id: TaskId, round: i32, proof: &Proof) -> Result<(), Error> {
+    hold(work, id, round).await?;
     let (kind, value, label, source, fetched_at, url, alt_text) = match proof {
         Proof::Number {
             value,
@@ -277,27 +430,31 @@ pub async fn prove(work: &mut Work, id: TaskId, round: i32, proof: &Proof) -> Re
 /// # Errors
 ///
 /// Returns an error if the task cannot go there from where it is, or would be done without proof or
-/// with a step that is not done. `RowNotFound` when it is not where this change starts, or not known
-/// here.
+/// with a step that is not done. `RowNotFound` when it is not where this change starts, not in this
+/// try, or not known here.
 pub async fn change(
     work: &mut Work,
     id: TaskId,
+    round: i32,
     change: Change<'_>,
     now: OffsetDateTime,
 ) -> Result<(), Error> {
+    hold(work, id, round).await?;
     // Where it starts is part of a change: finishing and taking back both end at done, and only the
     // owner takes back what the owner sent back.
-    let (from, state, remark): (&[State], _, _) = match change {
-        Change::Wait => (&[State::Running], State::Waiting, None),
+    let (from, state, remark, by): (&[State], _, _, _) = match change {
+        Change::Wait => (&[State::Running], State::Waiting, None, None),
         Change::GoOn => (
             &[State::Waiting, State::Failed, State::SentBack],
             State::Running,
             None,
+            None,
         ),
-        Change::Finish => (&[State::Running], State::Done, None),
-        Change::Fail { why } => (&[State::Running], State::Failed, Some(why)),
-        Change::SendBack { text } => (&[State::Done], State::SentBack, Some(text)),
-        Change::TakeBack => (&[State::SentBack], State::Done, None),
+        Change::Finish { by } => (&[State::Running], State::Done, None, Some(by)),
+        Change::Fail { why } => (&[State::Running], State::Failed, Some(why), None),
+        Change::Return { by, text } => (&[State::Running], State::SentBack, Some(text), Some(by)),
+        Change::SendBack { text } => (&[State::Done], State::SentBack, Some(text), None),
+        Change::TakeBack => (&[State::SentBack], State::Done, None, None),
     };
     let from: Vec<&str> = from.iter().map(|state| state.stored()).collect();
     // Sending back and taking that back leave the time when the work was finished.
@@ -309,8 +466,21 @@ pub async fn change(
                                    when state in ('done', 'sent_back') then finished_at
                                    else $4 end,
                 sent_back_at = case when $2 = 'sent_back' then $4
-                                    when $2 in ('running', 'waiting') then sent_back_at end
+                                    when $2 in ('running', 'waiting') then sent_back_at end,
+                sent_back_by = case when $2 = 'sent_back' and state = 'running' then $6
+                                    when $2 in ('running', 'waiting') then sent_back_by end,
+                checked_by = case when $2 = 'done' and state = 'running' then $6
+                                  when $2 in ('done', 'sent_back') and state <> 'running'
+                                    then checked_by end,
+                owner_said = case when $2 = 'done' then null
+                                  when $2 = 'sent_back' and state = 'done' then $3
+                                  else owner_said end,
+                returned = case when $2 = 'sent_back' and state = 'running' then returned + 1
+                                when $2 in ('running', 'waiting') then returned
+                                else 0 end,
+                at_work = null
           where id = $1 and state = any($5)
+            and ($2 <> 'done' or state = 'running' or at_work is null)
           returning id",
     )
     .bind(Uuid::from(id))
@@ -318,6 +488,7 @@ pub async fn change(
     .bind(remark)
     .bind(now)
     .bind(from)
+    .bind(by.map(Uuid::from))
     .fetch_one(work.connection())
     .await?;
     Ok(())
@@ -332,7 +503,7 @@ pub async fn change(
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
         "select agent_id, business_id, checker_id, title, why, state, round, remark, started_at,
-                finished_at, sent_back_at, ai_cost_cents, currency, minutes
+                finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, minutes
            from app.tasks where id = $1",
     )
     .bind(Uuid::from(id))
@@ -343,7 +514,7 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     };
     let round: i32 = row.try_get("round")?;
     let steps = sqlx::query(
-        "select position, text, who, state from app.task_steps where task_id = $1
+        "select position, text, who, state, found, action_id, earlier_action_id, proposals from app.task_steps where task_id = $1
           order by position",
     )
     .bind(Uuid::from(id))
@@ -366,6 +537,10 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
         why: row.try_get("why")?,
         state: read(&row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,
+        owner_said: row.try_get("owner_said")?,
+        sent_back_by: optional_id(&row, "sent_back_by")?,
+        returned: row.try_get("returned")?,
+        at_work: optional_id(&row, "at_work")?,
         round,
         started_at: row.try_get("started_at")?,
         finished_at: row.try_get("finished_at")?,
@@ -387,6 +562,10 @@ fn read_step(row: &PgRow) -> Result<Step, Error> {
         text: row.try_get("text")?,
         who: row.try_get("who")?,
         state: read(row, "state", StepState::ALL, StepState::stored)?,
+        found: row.try_get("found")?,
+        action: optional_id(row, "action_id")?,
+        earlier: optional_id(row, "earlier_action_id")?,
+        proposals: row.try_get("proposals")?,
     })
 }
 

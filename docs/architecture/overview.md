@@ -117,7 +117,16 @@ it was:
 3. Run the step. A step that only reads runs. A step that acts becomes a `ProposedAction` and
    goes to the gate. If it waits for the owner, the task waits too.
 4. Collect proof. Without proof the task cannot be done (R-15).
-5. Hand it to the checker named for this agent.
+5. Hand it to the checker named for this agent, who says yes or sends it back.
+
+The loop is `crates/runtime/src/run.rs`. Each task has one job in the queue, and each delivery of that
+job does one thing: one step, the check, or the start of a new try. It thinks outside a transaction and
+saves what came of it, the end of the step and the next delivery together. A worker that lost its job to
+another one saves nothing. Nothing begins while the team is stopped or while the agent or the business is
+paused. The task hears what became of an action when the owner can no longer undo the answer
+(`growthos_gate::end_of`), and that nobody knows, when nobody does. Once something was done or may have
+been, the step asks for nothing more until the owner wants a new try. After three proposals of one step that led to nothing, or three times "not
+good enough" from the checker, the task fails and the owner sees why (F49).
 
 A task marked as a decision uses two models: a language model returns prospects, and a
 decision model picks one and says how sure it is. Below the bar it researches again, asks, or
