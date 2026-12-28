@@ -107,16 +107,28 @@ impl Store {
 
 /// Whether nobody on the way can read what is said, or pretend to be the database.
 fn is_safe(options: &PgConnectOptions) -> bool {
-    if matches!(options.get_ssl_mode(), PgSslMode::VerifyFull) || options.get_socket().is_some() {
+    let host = options.get_host();
+    if matches!(options.get_ssl_mode(), PgSslMode::VerifyFull)
+        || options.get_socket().is_some()
+        // A host that begins like this is the folder of a socket, too.
+        || host.starts_with('/')
+    {
         return true;
     }
-    // Goes before the name of the host, and the options do not tell it in another way.
-    let elsewhere = options.to_url_lossy();
-    if elsewhere.query_pairs().any(|(name, _)| name == "hostaddr") {
+    let is_here = |address: &str| {
+        let address = address.trim_matches(['[', ']']);
+        address.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    };
+    if !host.eq_ignore_ascii_case("localhost") && !is_here(host) {
         return false;
     }
-    let host = options.get_host().trim_matches(['[', ']']);
-    host == "localhost" || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    // An address given as `hostaddr` is called in place of the host. The options tell it only as part
+    // of a whole address, which cannot be made from every name, so these are replaced by plain ones.
+    let plain = options.clone().username("name").host("localhost");
+    plain
+        .to_url_lossy()
+        .query_pairs()
+        .all(|(name, address)| name != "hostaddr" || is_here(&address))
 }
 
 /// The settings of every pool. A few things outlive a transaction in Postgres, such as a temporary
@@ -209,5 +221,23 @@ mod tests {
             assert_eq!(left, (before.clone(), None));
             held.push(connection);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What `PGHOST` can say, which no address can.
+    #[test]
+    fn a_host_from_the_environment_follows_the_same_rule() {
+        let from = |host: &str| PgConnectOptions::new_without_pgpass().host(host);
+        for here in ["/var/run/postgresql", "::1", "127.0.0.1", "localhost"] {
+            assert!(is_safe(&from(here)), "{here}");
+        }
+        for elsewhere in ["", "db.example", "2001:db8::7", "127.0.0.1.example"] {
+            assert!(!is_safe(&from(elsewhere)), "{elsewhere}");
+        }
+        assert!(!is_safe(&from("::1").hostaddr([203, 0, 113, 7])));
     }
 }
