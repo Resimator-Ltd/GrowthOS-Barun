@@ -80,11 +80,10 @@ fn scopes() -> [Scope; 3] {
 }
 
 /// The rule of the frame `R1-Question`: up to €150 a month between ad channels.
-fn in_use(scope: Scope, moved: i64) -> RuleInUse {
+fn money_rule(scope: Scope) -> RuleInUse {
     RuleInUse {
         id: id(RULE),
         rule: StandingRule::new(scope, &moves(15_000), Some(eur(15_000))).expect("a rule"),
-        moved_this_month: Some(eur(moved)),
     }
 }
 
@@ -92,16 +91,25 @@ fn ordinary_rule(scope: Scope) -> RuleInUse {
     RuleInUse {
         id: id(RULE),
         rule: StandingRule::new(scope, &ordinary(), None).expect("a rule"),
-        moved_this_month: None,
     }
 }
 
 fn decide_with(permission: Permission, rules: &[RuleInUse], proposal: &Proposal) -> Decision {
+    decide_after(permission, rules, Some(eur(0)), proposal)
+}
+
+fn decide_after(
+    permission: Permission,
+    rules: &[RuleInUse],
+    moved_this_month: Option<Money>,
+    proposal: &Proposal,
+) -> Decision {
     decide(
         &Policy {
             permission,
             stopped: false,
             rules,
+            moved_this_month,
         },
         proposal,
     )
@@ -194,9 +202,10 @@ fn r05_a_rule_covers_a_move_up_to_the_amount_and_not_one_cent_more() {
                 (20_000, 1, Decision::Ask),
             ] {
                 assert_eq!(
-                    decide_with(
+                    decide_after(
                         permission,
-                        &[in_use(scope.clone(), moved)],
+                        &[money_rule(scope.clone())],
+                        Some(eur(moved)),
                         &proposal(moves(amount))
                     ),
                     expected,
@@ -207,53 +216,65 @@ fn r05_a_rule_covers_a_move_up_to_the_amount_and_not_one_cent_more() {
     }
 }
 
+/// The owner may say it twice, or to an agent and to its role. The amount shown stays the amount
+/// for the month.
+#[test]
+fn r05_two_rules_for_one_budget_do_not_add_up() {
+    let [agent, _, role] = scopes();
+    for rules in [
+        [money_rule(agent.clone()), money_rule(agent.clone())],
+        [money_rule(agent), money_rule(role)],
+    ] {
+        for (moved, amount, expected) in [
+            (0, 15_000, BY_RULE()),
+            (0, 15_001, Decision::Ask),
+            (15_000, 1, Decision::Ask),
+            (15_000, 15_000, Decision::Ask),
+        ] {
+            assert_eq!(
+                decide_after(
+                    Permission::Act,
+                    &rules,
+                    Some(eur(moved)),
+                    &proposal(moves(amount))
+                ),
+                expected,
+                "moved {moved}, wants {amount}"
+            );
+        }
+    }
+}
+
 #[test]
 fn r05_a_rule_does_not_cover_an_amount_that_makes_no_sense() {
-    let ask = |rule: RuleInUse, amount: Money| {
-        let act = Act::Money(MoneyAct::MoveInside {
-            budget: id(ADS),
-            amount,
-        });
-        assert_eq!(
-            decide_with(Permission::Act, std::slice::from_ref(&rule), &proposal(act)),
-            Decision::Ask,
-            "{amount:?} after {:?}",
-            rule.moved_this_month
-        );
-    };
     let usd = Money {
         cents: 1,
         currency: Currency::parse("USD").expect("a currency"),
     };
-    let scope = || Scope::Agent(id(AGENT));
-    // A move backwards would make room for more than was shown.
-    ask(in_use(scope(), 0), eur(0));
-    ask(in_use(scope(), 100), eur(-1));
-    ask(in_use(scope(), 0), usd);
-    ask(in_use(scope(), i64::MAX), eur(1));
-    ask(in_use(scope(), -1), eur(1));
-    ask(
-        RuleInUse {
-            moved_this_month: None,
-            ..in_use(scope(), 0)
-        },
-        eur(1),
-    );
-    ask(
-        RuleInUse {
-            moved_this_month: Some(usd),
-            ..in_use(scope(), 0)
-        },
-        eur(1),
-    );
-    // Both in another currency than the rule.
-    ask(
-        RuleInUse {
-            moved_this_month: Some(usd),
-            ..in_use(scope(), 0)
-        },
-        usd,
-    );
+    for (moved, amount) in [
+        (Some(eur(0)), eur(0)),
+        // A move backwards would make room for more than was shown.
+        (Some(eur(100)), eur(-1)),
+        (Some(eur(-1)), eur(1)),
+        (Some(eur(i64::MAX)), eur(1)),
+        (Some(eur(0)), usd),
+        (Some(usd), eur(1)),
+        // Both in another currency than the rule.
+        (Some(usd), usd),
+        // Nobody knows what was moved.
+        (None, eur(1)),
+    ] {
+        let act = Act::Money(MoneyAct::MoveInside {
+            budget: id(ADS),
+            amount,
+        });
+        let rules = [money_rule(Scope::Agent(id(AGENT)))];
+        assert_eq!(
+            decide_after(Permission::Act, &rules, moved, &proposal(act)),
+            Decision::Ask,
+            "{amount:?} after {moved:?}"
+        );
+    }
 }
 
 #[test]
@@ -287,7 +308,7 @@ fn r05_a_rule_counts_only_for_whom_and_what_it_was_given() {
         (agent.clone(), other_budget),
     ] {
         assert_eq!(
-            decide_with(Permission::Act, &[in_use(scope.clone(), 0)], &wrong),
+            decide_with(Permission::Act, &[money_rule(scope.clone())], &wrong),
             Decision::Ask,
             "{scope:?} {wrong:?}"
         );
@@ -312,51 +333,53 @@ fn r05_a_rule_lets_an_ordinary_repeat_run() {
     }
 }
 
-/// Every mix of the edges: without a rule that covers exactly this move, none of the acts that
-/// always wait runs.
+/// Every mix of the edges, with every set of rules: without a rule that covers exactly this move,
+/// none of the acts that always wait runs.
 #[test]
 fn r01_no_mix_of_settings_lets_an_act_run_that_waits() {
     let edges = [i64::MIN, -1, 0, 1, 14_999, 15_000, 15_001, i64::MAX];
-    let mut rules: Vec<RuleInUse> = scopes().into_iter().map(ordinary_rule).collect();
-    for scope in scopes() {
-        rules.extend(edges.map(|moved| in_use(scope.clone(), moved)));
-    }
+    let all: Vec<RuleInUse> = scopes()
+        .into_iter()
+        .flat_map(|scope| [ordinary_rule(scope.clone()), money_rule(scope)])
+        .collect();
     let mut acts = always_wait();
     acts.extend(edges.map(moves));
 
     let (mut ran, mut asked) = (0, 0);
-    for permission in Permission::ALL {
-        for rule in &rules {
-            for act in &acts {
-                let decision = decide_with(
-                    permission,
-                    std::slice::from_ref(rule),
-                    &proposal(act.clone()),
-                );
-                let covered = match (act, rule.moved_this_month) {
-                    (Act::Money(MoneyAct::MoveInside { amount, .. }), Some(moved)) => {
-                        let total = i128::from(moved.cents) + i128::from(amount.cents);
-                        moved.cents >= 0 && amount.cents > 0 && total <= 15_000
-                    }
-                    _ => false,
-                };
-                if covered {
-                    ran += 1;
-                    assert_eq!(decision, BY_RULE(), "{permission:?} {rule:?} {act:?}");
-                } else {
-                    asked += 1;
-                    assert_eq!(decision, Decision::Ask, "{permission:?} {rule:?} {act:?}");
+    for set in 0..1_usize << all.len() {
+        let rules: Vec<RuleInUse> = (0..all.len())
+            .filter(|place| set >> place & 1 == 1)
+            .map(|place| all[place].clone())
+            .collect();
+        let any_for_money = (0..all.len()).any(|place| place % 2 == 1 && set >> place & 1 == 1);
+        for permission in Permission::ALL {
+            for moved in edges.map(Some).into_iter().chain([None]) {
+                for act in &acts {
+                    let covered = match (act, moved) {
+                        (Act::Money(MoneyAct::MoveInside { amount, .. }), Some(moved)) => {
+                            let total = i128::from(moved) + i128::from(amount.cents);
+                            any_for_money && moved >= 0 && amount.cents > 0 && total <= 15_000
+                        }
+                        _ => false,
+                    };
+                    let expected = if covered { BY_RULE() } else { Decision::Ask };
+                    *(if covered { &mut ran } else { &mut asked }) += 1;
+                    assert_eq!(
+                        decide_after(permission, &rules, moved.map(eur), &proposal(act.clone())),
+                        expected,
+                        "{permission:?} {rules:?} {moved:?} {act:?}"
+                    );
                 }
             }
         }
     }
-    assert!(ran > 0 && asked > 1_000, "{ran} ran, {asked} asked");
+    assert!(ran > 1_000 && asked > 10_000, "{ran} ran, {asked} asked");
 }
 
 #[test]
 fn r09_after_the_stop_everything_is_refused() {
     let rules = [
-        in_use(Scope::Agent(id(AGENT)), 0),
+        money_rule(Scope::Agent(id(AGENT))),
         ordinary_rule(Scope::Agent(id(AGENT))),
     ];
     let mut acts = always_wait();
@@ -367,6 +390,7 @@ fn r09_after_the_stop_everything_is_refused() {
                 permission,
                 stopped: true,
                 rules: &rules,
+                moved_this_month: Some(eur(0)),
             };
             assert_eq!(
                 decide(&policy, &proposal(act.clone())),
