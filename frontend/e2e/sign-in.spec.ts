@@ -83,3 +83,29 @@ test('the owner signs in by keyboard, with the link from a real mail', async ({
   await expectNoAccessibilityProblem(page);
   expect(problems).toEqual([]);
 });
+
+test('without the server the page says so, and can be tried again by keyboard', async ({
+  page,
+}) => {
+  let tries = 0;
+  await page.route('**/api/v1/settings', (route) => {
+    tries += 1;
+    return route.abort();
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Connection lost' })).toBeVisible();
+  await expectNoAccessibilityProblem(page);
+
+  const button = page.getByRole('button', { name: 'Try again' });
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  for (const count of [2, 3]) {
+    await page.keyboard.press('Enter');
+    await expect.poll(() => tries).toBe(count);
+    await expect(button).toBeFocused();
+  }
+
+  await page.unroute('**/api/v1/settings');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});

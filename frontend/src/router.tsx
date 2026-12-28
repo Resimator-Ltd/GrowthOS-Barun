@@ -7,6 +7,7 @@ import {
   useLocation,
   useRouter,
 } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
 
 import { ask } from './api/ask';
 import { api } from './api/client';
@@ -28,14 +29,36 @@ const root = createRootRoute({ errorComponent: ServerAway });
 /** The page could not find out who is here. No frame shows this: see F36. */
 function ServerAway() {
   const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(0);
+  const button = useRef<HTMLDivElement>(null);
+
+  // As on the sign-in card: a button that waits loses the focus, so it gets it back.
+  useEffect(() => {
+    if (failed > 0) button.current?.querySelector('button')?.focus();
+  }, [failed]);
+
+  async function tryAgain() {
+    setBusy(true);
+    try {
+      // Asked here first, because loading the page again would replace this card, focus and all.
+      await isSignedIn();
+      await router.invalidate();
+    } catch {
+      setBusy(false);
+      setFailed((count) => count + 1);
+    }
+  }
+
   return (
     <Card title={en.errors.connectionLost}>
-      <div className="sign-in-button">
+      <div ref={button} className="sign-in-button">
         <Button
           variant="brand"
           block
+          busy={busy}
           onClick={() => {
-            void router.invalidate();
+            void tryAgain();
           }}
         >
           {en.errors.tryAgain}

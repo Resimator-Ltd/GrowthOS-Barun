@@ -262,3 +262,36 @@ test('the used link does not stay in the way back', async () => {
     expect(steps()).toEqual({ address: '/', behind: false });
   });
 });
+
+test('"Try again" keeps its place while the server stays away', async () => {
+  let tries = 0;
+  server.use(
+    http.get('*/api/v1/settings', () => {
+      tries += 1;
+      return HttpResponse.error();
+    }),
+  );
+  renderAt('/');
+  const button = await screen.findByRole('button', { name: 'Try again' });
+  button.focus();
+  for (const count of [2, 3]) {
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(tries).toBe(count);
+      expect(button).toHaveProperty('disabled', false);
+    });
+    // The same button, still on the page and with the focus.
+    expect(document.activeElement).toBe(button);
+  }
+});
+
+test('the browser tab does not keep the name of the sign-in card', async () => {
+  const { location } = renderAt(`/sign-in#${token}`);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open the city' }));
+  await waitFor(() => {
+    expect(location()).toBe('/');
+  });
+  await waitFor(() => {
+    expect(document.title).toBe('Growth OS');
+  });
+});

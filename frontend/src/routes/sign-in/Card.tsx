@@ -18,6 +18,9 @@ export function Card({ title, text, replaced = false, children }: CardProps) {
   useEffect(() => {
     document.title = `${title} | Growth OS`;
     if (replaced) heading.current?.focus();
+    return () => {
+      document.title = 'Growth OS';
+    };
   }, [title, replaced]);
   return (
     <div className="go sign-in">
