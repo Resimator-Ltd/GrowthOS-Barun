@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::action::stored;
 use crate::log::{self, Actor};
 use crate::propose::{Proposer, rules, settle};
-use crate::{Error, Outcome, question};
+use crate::{Error, Outcome, question, stop};
 
 /// Who asked a question.
 ///
@@ -34,13 +34,15 @@ pub async fn asked_by(work: &mut Work, question: QuestionId) -> Result<AgentId, 
 ///
 /// # Errors
 ///
-/// It is not open, or its deadline has not passed. One without a deadline never ends.
+/// It is not open, or its deadline has not passed. One without a deadline never ends, and none ends
+/// while its team is stopped (F15).
 pub async fn expire(
     work: &mut Work,
     question: QuestionId,
     permission: Permission,
     now: OffsetDateTime,
 ) -> Result<Outcome, Error> {
+    stop::hold_one(work).await?;
     let action = question::action_of(work, question).await?;
     let asked = stored(work, action).await?;
     let read = question::about(work, &asked).await?.ok_or(Error::Unknown)?;
@@ -49,6 +51,9 @@ pub async fn expire(
     }
     if read.expires_at.is_none_or(|at| at > now) {
         return Err(Error::TooEarly);
+    }
+    if stop::is_stopped(work, asked.from.team).await? {
+        return Err(Error::Stopped);
     }
     sqlx::query("update app.questions set state = 'expired' where id = $1")
         .bind(Uuid::from(question))
@@ -90,7 +95,11 @@ pub async fn ask_again(
     permission: Permission,
     now: OffsetDateTime,
 ) -> Result<Outcome, Error> {
+    stop::hold_one(work).await?;
     let asked = stored(work, action.into()).await?;
+    if stop::is_stopped(work, asked.from.team).await? {
+        return Err(Error::Stopped);
+    }
     let taken_back = sqlx::query(
         "update app.approvals p set taken_back_at = $2 from app.actions a
           where p.action_id = $1 and a.id = $1 and a.state = 'approved' and p.taken_back_at is null

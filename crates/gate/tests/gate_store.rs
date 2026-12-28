@@ -821,6 +821,7 @@ mod gate_store {
             [
                 "actions.finished_at UPDATE",
                 "actions.ran_at UPDATE",
+                "actions.refused_by_stop UPDATE",
                 "actions.run_after UPDATE",
                 "actions.state UPDATE",
                 "approvals.taken_back_at UPDATE",

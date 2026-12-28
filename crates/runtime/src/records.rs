@@ -253,15 +253,34 @@ pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error>
     .bind(Uuid::from(id))
     .fetch_optional(work.connection())
     .await?;
-    let Some(row) = row else { return Ok(None) };
-    Ok(Some(Agent {
+    row.as_ref().map(read_agent).transpose()
+}
+
+/// All agents, the oldest first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn agents(work: &mut Work) -> Result<Vec<Agent>, Error> {
+    let rows = sqlx::query(
+        "select a.id, a.team_id, t.business_id, a.name, a.role, a.permission
+           from app.agents a join app.teams t on t.id = a.team_id
+          order by a.id",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter().map(read_agent).collect()
+}
+
+fn read_agent(row: &PgRow) -> Result<Agent, Error> {
+    Ok(Agent {
         id: row.try_get::<Uuid, _>("id")?.into(),
         team: row.try_get::<Uuid, _>("team_id")?.into(),
-        business: optional_id(&row, "business_id")?,
+        business: optional_id(row, "business_id")?,
         name: row.try_get("name")?,
         role: row.try_get("role")?,
-        permission: read(&row, "permission", Permission::ALL, stored)?,
-    }))
+        permission: read(row, "permission", Permission::ALL, stored)?,
+    })
 }
 
 /// All businesses, the oldest first.

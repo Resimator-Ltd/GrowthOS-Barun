@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::action::{Prepared, Stored, hash, stored};
 use crate::log::{self, Actor};
 use crate::propose::{Yes, approve};
-use crate::{DEADLINE, Error, Outcome};
+use crate::{DEADLINE, Error, Outcome, stop};
 
 /// Everything that the owner reads before an answer (R-06). Every part is needed.
 #[derive(Clone, Debug)]
@@ -455,7 +455,8 @@ pub(crate) async fn about(work: &mut Work, asked: &Stored) -> Result<Option<Read
 /// # Errors
 ///
 /// The question is unknown, answered or expired, it is no longer what was shown, or "Always do
-/// this" was not offered. Then the caller must drop `work` without saving it.
+/// this" was not offered. While the team is stopped only a no is taken, because a yes could not do
+/// what it says. Then the caller must drop `work` without saving it.
 pub async fn answer(
     work: &mut Work,
     question: QuestionId,
@@ -463,6 +464,7 @@ pub async fn answer(
     answer: Answer,
     now: OffsetDateTime,
 ) -> Result<Outcome, Error> {
+    stop::hold_one(work).await?;
     let action = action_of(work, question).await?;
     // The action first and then its question, as everywhere here. In another order two could each
     // wait for the other.
@@ -476,6 +478,9 @@ pub async fn answer(
     }
     if read.hash != read.asked_hash {
         return Err(Error::Changed);
+    }
+    if answer != Answer::No && stop::is_stopped(work, asked.from.team).await? {
+        return Err(Error::Stopped);
     }
     sqlx::query(
         "update app.questions

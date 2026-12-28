@@ -966,4 +966,261 @@ mod gate_time {
             .await;
         assert!(waits);
     }
+
+    impl Office {
+        async fn stop(&self) {
+            let now = self.clock.now();
+            let mut work = self.begin().await;
+            gate::stop_all(&mut work, self.owner, now).await.unwrap();
+            work.commit().await.unwrap();
+            let mut work = self.begin().await;
+            gate::refuse_approved(&mut work, now).await.unwrap();
+            work.commit().await.unwrap();
+        }
+
+        async fn start_again(&self) {
+            let mut work = self.begin().await;
+            gate::start_team(&mut work, self.clara.team, self.owner, self.clock.now())
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+        }
+
+        async fn open_question(&self) -> QuestionId {
+            let id: Uuid = self
+                .one("select id from app.questions where state = 'open' and replaced_at is null")
+                .await;
+            id.into()
+        }
+    }
+
+    #[tokio::test]
+    async fn r09_after_a_stop_what_was_approved_is_refused_and_asked_again() {
+        let office = office().await;
+        let start = NOW + Duration::minutes(30);
+        let mut asks = question();
+        asks.starts_at = Some(start);
+        let (action, first) = office.asked(&raise(), &asks).await;
+        office.answer(first, YES).await.unwrap();
+        let outcome = office.propose(&note(), "alone", &asks).await;
+        let Outcome::Approved(alone) = outcome else {
+            unreachable!("{outcome:?}")
+        };
+        office.stop().await;
+        for id in [action, alone] {
+            assert_eq!(office.action(id).await, "refused");
+            let events = office.events(id).await;
+            assert_eq!(events.last().map(String::as_str), Some("stopped"));
+        }
+        office.at(start).await;
+        assert!(office.raises.calls().is_empty() && office.notes.calls().is_empty());
+
+        office.start_again().await;
+        office.at(start + Duration::minutes(1)).await;
+        assert!(office.raises.calls().is_empty() && office.notes.calls().is_empty());
+        // What the agent wanted to do alone does not come back by itself.
+        assert_eq!(office.action(alone).await, "refused");
+        let second = office.open_question().await;
+        assert_ne!(first, second);
+        office.answer(second, YES).await.unwrap();
+        office.at(start + Duration::minutes(1)).await;
+        assert_eq!(office.raises.calls(), [raise()]);
+        // Starting it a second time changes nothing.
+        office.start_again().await;
+        assert_eq!(office.action(action).await, "done");
+    }
+
+    #[tokio::test]
+    async fn r09_while_stopped_nothing_is_approved() {
+        let office = office().await;
+        let (action, question_id) = office.asked(&raise(), &question()).await;
+        office.stop().await;
+        for (key, asks) in [("a", question()), ("b", question())] {
+            let outcome = office.propose(&note(), key, &asks).await;
+            assert!(matches!(outcome, Outcome::Refused(_)), "{outcome:?}");
+        }
+        let outcome = office.propose(&pay(), "c", &question()).await;
+        assert!(matches!(outcome, Outcome::Refused(_)), "{outcome:?}");
+        // The question that waited still waits. A yes could not do what it says.
+        assert!(matches!(
+            office.answer(question_id, YES).await,
+            Err(Error::Stopped)
+        ));
+        assert_eq!(office.question(question_id).await, "open");
+        assert_eq!(office.action(action).await, "waiting");
+        assert!(office.answer(question_id, Answer::No).await.is_ok());
+    }
+
+    /// The part after the stop may fail or be late. The stop itself is enough.
+    #[tokio::test]
+    async fn r09_the_stop_holds_before_anything_is_refused() {
+        let office = office().await;
+        let (action, first) = office.asked(&raise(), &question()).await;
+        office.answer(first, YES).await.unwrap();
+        let mut work = office.begin().await;
+        gate::stop_all(&mut work, office.owner, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        office.at(NOW).await;
+        assert_eq!(office.action(action).await, "approved");
+        let mut work = office.begin().await;
+        let again = gate::ask_again(&mut work, action, Permission::Act, NOW + 2 * DAY).await;
+        assert!(matches!(again, Err(Error::Stopped)));
+        drop(work);
+        assert!(office.raises.calls().is_empty());
+        // Nor does it run without a new yes when the team starts.
+        office.start_again().await;
+        office.at(NOW + Duration::minutes(1)).await;
+        assert!(office.raises.calls().is_empty());
+        assert_ne!(office.open_question().await, first);
+    }
+
+    #[tokio::test]
+    async fn r09_a_question_stays_open_past_its_deadline_until_the_team_starts() {
+        let office = office().await;
+        let mut asks = question();
+        asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+        let (_, question) = office.asked(&pay(), &asks).await;
+        office.stop().await;
+        office.at(NOW + Duration::hours(3)).await;
+        assert_eq!(office.question(question).await, "open");
+        office.start_again().await;
+        office
+            .at(NOW + Duration::hours(3) + Duration::minutes(1))
+            .await;
+        assert_eq!(office.question(question).await, "expired");
+        assert_eq!(office.notes.calls(), [note()]);
+    }
+
+    #[tokio::test]
+    async fn r09_undo_works_while_stopped_and_reversing_waits() {
+        // Not run yet: it is simply open again, and the stop has nothing more to ask.
+        let office = office().await;
+        let (action, question_id) = office.asked(&pay(), &question()).await;
+        office.answer(question_id, YES).await.unwrap();
+        office.stop().await;
+        assert_eq!(office.undo(question_id).await.unwrap(), Undone::Before);
+        assert_eq!(office.action(action).await, "waiting");
+        office.start_again().await;
+        assert_eq!(office.open_question().await, question_id);
+
+        // Run already: it is taken back when the team starts. The undo before the stop as well.
+        for undo_first in [true, false] {
+            let office = self::office().await;
+            let (_, question_id) = office.asked(&raise(), &question()).await;
+            office.answer(question_id, YES).await.unwrap();
+            office.at(NOW).await;
+            if undo_first {
+                office.undo(question_id).await.unwrap();
+                office.stop().await;
+            } else {
+                office.stop().await;
+                office.undo(question_id).await.unwrap();
+            }
+            office.at(NOW + Duration::minutes(5)).await;
+            assert!(office.lowers.calls().is_empty());
+            office.start_again().await;
+            office.at(NOW + Duration::minutes(6)).await;
+            assert_eq!(office.lowers.calls().len(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn r09_teams_start_one_at_a_time_and_can_be_stopped_again() {
+        let office = office().await;
+        let mut work = office.begin().await;
+        let team = NewTeam {
+            business: None,
+            name: "Sales",
+            budget: eur(0),
+        };
+        let sales = records::add_team(&mut work, team).await.unwrap();
+        let agent = NewAgent {
+            team: sales,
+            name: "Bruno",
+            role: "Seller",
+            permission: Permission::Act,
+            reports_to: None,
+            checker: None,
+            monthly_limit: eur(0),
+        };
+        let bruno = records::add_agent(&mut work, agent, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        let bruno = Proposer {
+            agent: bruno,
+            team: sales,
+            ..office.clara.clone()
+        };
+        let try_as = async |who: &Proposer, key: &str| {
+            let mut work = office.begin().await;
+            let outcome = gate::propose(&mut work, who, &note(), key, None, NOW)
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+            matches!(outcome, Outcome::Approved(_))
+        };
+        // The start of a team without a stop does nothing.
+        office.start_again().await;
+        assert!(try_as(&office.clara, "1").await);
+        office.stop().await;
+        assert!(!try_as(&office.clara, "2").await && !try_as(&bruno, "3").await);
+        // Pressed twice, it is one stop.
+        office.stop().await;
+        let stops: i64 = office.one("select count(*) from app.stops").await;
+        assert_eq!(stops, 1);
+        office.start_again().await;
+        assert!(try_as(&office.clara, "4").await && !try_as(&bruno, "5").await);
+        // Pressed after a start, everything stands still again.
+        office.stop().await;
+        assert!(!try_as(&office.clara, "6").await && !try_as(&bruno, "7").await);
+        let pressed: Vec<String> = {
+            let mut work = office.begin().await;
+            sqlx::query_scalar("select event from app.audit_log where actor = 'owner' order by id")
+                .fetch_all(work.connection())
+                .await
+                .unwrap()
+        };
+        assert_eq!(pressed, ["stopped_all", "started_team", "stopped_all"]);
+    }
+
+    /// What is being approved or started at the moment of the stop is refused as well, or it had
+    /// started before the owner was told that everything is stopped.
+    #[tokio::test]
+    async fn r09_nothing_slips_through_at_the_moment_of_the_stop() {
+        let office = office().await;
+        // An agent is about to have something approved. It looked before the stop.
+        let mut slow = office.begin().await;
+        let outcome = gate::propose(&mut slow, &office.clara, &note(), "slow", None, NOW).await;
+        let Ok(Outcome::Approved(action)) = outcome else {
+            unreachable!("{outcome:?}")
+        };
+        let save = async {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            slow.commit().await.unwrap();
+        };
+        tokio::join!(office.stop(), save);
+        assert_eq!(office.action(action).await, "refused");
+        office.at(NOW).await;
+        assert!(office.notes.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn r09_what_runs_already_finishes_and_is_written_down() {
+        let office = office().await;
+        let outcome = office.propose(&note(), "one", &question()).await;
+        let Outcome::Approved(action) = outcome else {
+            unreachable!("{outcome:?}")
+        };
+        let approved =
+            gate::start::<Note>(&office.worker.store, office.worker.workspace, action, NOW)
+                .await
+                .unwrap();
+        office.stop().await;
+        let mut work = office.begin().await;
+        assert_eq!(gate::busy(&mut work).await.unwrap(), [office.clara.agent]);
+        drop(approved);
+        gate::finish(&mut work, action, true, NOW).await.unwrap();
+        assert!(gate::busy(&mut work).await.unwrap().is_empty());
+        work.commit().await.unwrap();
+        assert_eq!(office.action(action).await, "done");
+    }
 }
