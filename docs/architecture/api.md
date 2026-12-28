@@ -55,16 +55,40 @@ stop".
 | `POST /auth/session` | Exchange a link token for a session cookie. |
 | `DELETE /auth/session` | Sign out. |
 | `GET /overview` | Money, key numbers, decisions, businesses, agenda, to-dos, activity, suggestions. |
-| `GET /questions?state=open&filter=` | The inbox, ordered by `expiresAt` then `askedAt`, with "No deadline" first, grouped by business. |
+| `GET /questions` | Everything the inbox shows, see below. The page filters by itself, because each filter shows its count. |
 | `GET /questions/:id` | One question with recommendation, why, proof, cost, what happens with no answer, plan, history and talk. |
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
 | `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
-| `GET /stop-all` | `{ stopped, of }`. |
-| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). |
-| `POST /teams/:id/start` | Start one team again. |
+| `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, stopped }`. |
+| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). Answers like `GET /stop-all`. |
+| `POST /teams/:id/start` | Start one team again. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
+
+### What the inbox needs
+
+Built into the page in step 1.7, from the notes of `R1-Inbox`. Step 1.6 makes the server send it.
+
+```
+GET /questions → {
+  open:          [{ id, filter: money | start | access | null, about, agent: { name, role, face | null },
+                    question, why, yes, no, askedAt, expiresAt | null, ifNoAnswer }],
+  expired:       [{ id, about, expiredAt, text }],
+  answeredToday: [{ id, about, short, text, answeredAt, undoUntil }],
+  rules:         how many answers are kept as rules
+}
+about = { name, note, health: Good | Watch | Act }
+```
+
+- `about` is a business, with its stage or industry in `note`, or a place such as the idea factory.
+- `ifNoAnswer` goes on after "With no answer," or "With no answer by 12:00,", so it starts like the
+  middle of a sentence and ends with a full stop.
+- `text` says what was decided and what happens now: "Ad budget raised to €600. Clara starts at 11:00."
+  `short` is the same in a few words, without a full stop, for the toast and "Answered today".
+- `POST /questions/:id/answer` returns one of `answeredToday`. `POST /questions/:id/undo` returns the
+  whole inbox as it is then.
+- `expired` holds the last day, `answeredToday` the day in Helsinki, newest first.
 
 ## Versioning
 

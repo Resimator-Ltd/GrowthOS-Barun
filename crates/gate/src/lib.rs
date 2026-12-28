@@ -22,7 +22,7 @@ pub use propose::{Outcome, Proposer, propose};
 pub use question::{
     Always, AlwaysFor, Answer, Deadline, Filter, NewQuestion, NoAnswer, Proof, Step, answer,
 };
-pub use start::{Look, Reversal, finish, look, lost, start, start_reversal};
+pub use start::{Ended, Look, Reversal, finish, look, lost, start, start_reversal};
 pub use stop::{Stop, busy, last_stop, refuse_approved, start_team, stop_all};
 pub use undo::{Undone, undo};
 
@@ -86,7 +86,8 @@ pub enum Error {
     /// Everything is stopped, or this team is not started again yet (R-09).
     #[error("the agents are stopped")]
     Stopped,
-    /// It was undone, but taking it back did not work, so it must not be done a second time.
+    /// It was undone, but taking it back did not work. It must not be done a second time, and no
+    /// second undo may say that it is gone.
     #[error("what was done before is still there")]
     StillThere,
     /// There is no answer to take back.

@@ -374,6 +374,19 @@ pub(crate) async fn approve(
         Yes::Rule(rule) => ("rule", None, Some(Uuid::from(rule)), Actor::System),
         Yes::Permission => ("permission", None, None, Actor::System),
     };
+    // What an "Always do this" lets through waits as long as the answer that made the rule can be
+    // undone.
+    let start = match yes {
+        Yes::Rule(rule) => {
+            let made_at: OffsetDateTime =
+                sqlx::query_scalar("select made_at from app.standing_rules where id = $1")
+                    .bind(Uuid::from(rule))
+                    .fetch_one(work.connection())
+                    .await?;
+            start.max(made_at + UNDO)
+        }
+        _ => start,
+    };
     // The owner can take an answer back for a while, so what cannot be taken back waits (F12).
     let run_after = if matches!(yes, Yes::Owner(_)) && !action.facts.reversible {
         start.max(now + UNDO)

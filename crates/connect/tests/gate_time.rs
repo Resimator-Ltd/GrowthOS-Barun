@@ -7,13 +7,14 @@ mod gate_time {
     use std::pin::Pin;
     use std::sync::{Arc, Mutex};
 
+    use growthos_connect::Trouble;
     use growthos_connect::fake::Fake;
     use growthos_connect::worker::{Permissions, Services, Worker};
     use growthos_domain::gate::{Act, MoneyAct, Permission};
     use growthos_domain::{ActionId, AgentId, Clock, Currency, MemberId, Money, QuestionId};
     use growthos_gate::{
-        self as gate, Action, Always, AlwaysFor, Answer, Deadline, Error, NewQuestion, NoAnswer,
-        Outcome, Prepared, Proposer, Reversal, Undone,
+        self as gate, Action, Always, AlwaysFor, Answer, Deadline, Ended, Error, NewQuestion,
+        NoAnswer, Outcome, Prepared, Proposer, Undone,
     };
     use growthos_runtime::records::{self, NewAgent, NewTeam};
     use growthos_store::testing::TestDatabase;
@@ -45,14 +46,12 @@ mod gate_time {
 
     impl Action for Pay {
         const KIND: &'static str = "pay";
+        const REVERSIBLE: bool = false;
         fn act(&self) -> Act {
             Act::Money(MoneyAct::Pay)
         }
         fn cost(&self) -> Money {
             eur(4_900)
-        }
-        fn reversible(&self) -> bool {
-            false
         }
     }
 
@@ -67,6 +66,7 @@ mod gate_time {
 
     impl Action for Raise {
         const KIND: &'static str = "raise";
+        const REVERSIBLE: bool = true;
         fn act(&self) -> Act {
             Act::Money(MoneyAct::RaiseBudget {
                 budget: self.budget.into(),
@@ -74,9 +74,6 @@ mod gate_time {
         }
         fn cost(&self) -> Money {
             eur(self.cents)
-        }
-        fn reversible(&self) -> bool {
-            true
         }
     }
 
@@ -89,6 +86,7 @@ mod gate_time {
 
     impl Action for Move {
         const KIND: &'static str = "move";
+        const REVERSIBLE: bool = true;
         fn act(&self) -> Act {
             Act::Money(MoneyAct::MoveInside {
                 budget: self.budget.into(),
@@ -97,9 +95,6 @@ mod gate_time {
         }
         fn cost(&self) -> Money {
             eur(0)
-        }
-        fn reversible(&self) -> bool {
-            true
         }
     }
 
@@ -111,14 +106,12 @@ mod gate_time {
 
     impl Action for Note {
         const KIND: &'static str = "note";
+        const REVERSIBLE: bool = true;
         fn act(&self) -> Act {
             Act::Ordinary("note".to_owned())
         }
         fn cost(&self) -> Money {
             eur(0)
-        }
-        fn reversible(&self) -> bool {
-            true
         }
     }
 
@@ -196,7 +189,6 @@ mod gate_time {
         worker: Worker,
         pays: Arc<Fake<Pay>>,
         raises: Arc<Fake<Raise>>,
-        lowers: Arc<Fake<Reversal<Raise>>>,
         moves: Arc<Fake<Move>>,
         notes: Arc<Fake<Note>>,
     }
@@ -234,7 +226,6 @@ mod gate_time {
         let clock = Arc::new(TestClock(Mutex::new(NOW)));
         let pays = Arc::new(Fake::<Pay>::default());
         let raises = Arc::new(Fake::<Raise>::default());
-        let lowers = Arc::new(Fake::<Reversal<Raise>>::default());
         let moves = Arc::new(Fake::<Move>::default());
         let notes = Arc::new(Fake::<Note>::default());
         let worker = Worker {
@@ -243,10 +234,9 @@ mod gate_time {
             clock: clock.clone(),
             services: Services::default()
                 .does::<Pay, _>(&pays)
-                .does::<Raise, _>(&raises)
-                .reverses::<Raise, _>(&lowers)
-                .does::<Move, _>(&moves)
-                .does::<Note, _>(&notes),
+                .does_and_reverses::<Raise, _>(&raises)
+                .does_and_reverses::<Move, _>(&moves)
+                .does_and_reverses::<Note, _>(&notes),
             permissions: Arc::new(Staff),
         };
         Office {
@@ -263,7 +253,6 @@ mod gate_time {
             worker,
             pays,
             raises,
-            lowers,
             moves,
             notes,
         }
@@ -490,7 +479,7 @@ mod gate_time {
         assert!(matches!(as_reversal, Err(Error::Changed)));
 
         office.at(NOW + Duration::minutes(1)).await;
-        assert_eq!(office.lowers.calls(), [Reversal(raise())]);
+        assert_eq!(office.raises.reversed(), [raise()]);
         assert_eq!(office.action(reversal).await, "done");
         assert_eq!(
             office.events(reversal).await,
@@ -498,7 +487,7 @@ mod gate_time {
         );
         office.at(NOW + Duration::minutes(2)).await;
         assert_eq!(office.raises.calls(), [raise(), raise()]);
-        assert_eq!(office.lowers.calls().len(), 1);
+        assert_eq!(office.raises.reversed().len(), 1);
     }
 
     /// The program may be down for days. The owner was told that it is undone, so it still is.
@@ -512,26 +501,178 @@ mod gate_time {
         office.at(NOW).await;
         office.undo(question).await.unwrap();
         office.at(NOW + 3 * DAY).await;
-        assert_eq!(office.lowers.calls().len(), 1);
+        assert_eq!(office.raises.reversed().len(), 1);
     }
 
     #[tokio::test]
-    async fn r08_what_could_not_be_reversed_is_not_done_twice() {
+    async fn r08_what_could_not_be_reversed_is_not_done_twice_nor_called_undone() {
+        for trouble in [Trouble::NotDone(()), Trouble::Unsure(())] {
+            let office = office().await;
+            let (action, question) = office.asked(&raise(), &question()).await;
+            office.answer(question, YES).await.unwrap();
+            office.at(NOW).await;
+            let first = office.undo(question).await.unwrap();
+            // The owner says yes and undoes that as well, before the first one was taken back.
+            office.answer(question, YES).await.unwrap();
+            assert_eq!(office.undo(question).await.unwrap(), first);
+            office.raises.answer_undo(Some(trouble));
+            office.at(NOW).await;
+            office.answer(question, YES).await.unwrap();
+            assert!(matches!(
+                office.undo(question).await,
+                Err(Error::StillThere)
+            ));
+            office.at(NOW + Duration::minutes(5)).await;
+            assert_eq!(office.raises.calls().len(), 1);
+            assert_eq!(office.raises.reversed().len(), 1);
+            assert_eq!(office.action(action).await, "refused");
+            assert_eq!(
+                office.events(action).await.last().map(String::as_str),
+                Some("given_up")
+            );
+            assert!(matches!(
+                office.undo(question).await,
+                Err(Error::StillThere)
+            ));
+        }
+    }
+
+    /// A service that did not answer in time may have done it.
+    #[tokio::test]
+    async fn r04_what_may_have_been_done_does_not_run_again() {
+        let office = office().await;
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.raises.answer(Some(Trouble::Unsure(())));
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        assert_eq!(office.action(action).await, "lost");
+        assert!(matches!(office.undo(question).await, Err(Error::Unsure)));
+        assert!(office.answer(question, YES).await.is_err());
+        office.at(NOW + Duration::hours(1)).await;
+        assert_eq!(office.raises.calls().len(), 1);
+    }
+
+    /// The job of an earlier yes may come while the action runs by a later one.
+    #[tokio::test]
+    async fn r04_what_runs_now_is_not_called_lost() {
         let office = office().await;
         let (action, question) = office.asked(&raise(), &question()).await;
         office.answer(question, YES).await.unwrap();
-        office.at(NOW).await;
         office.undo(question).await.unwrap();
-        office.lowers.fail(true);
-        office.at(NOW).await;
         office.answer(question, YES).await.unwrap();
-        office.at(NOW + Duration::hours(1)).await;
-        assert_eq!(office.raises.calls().len(), 1);
-        assert_eq!(office.action(action).await, "refused");
-        assert_eq!(
-            office.events(action).await.last().map(String::as_str),
-            Some("given_up")
+        let approved =
+            gate::start::<Raise>(&office.worker.store, office.worker.workspace, action, NOW)
+                .await
+                .unwrap();
+        office.at(NOW).await;
+        office.at(NOW + jobs::LEASE - MOMENT).await;
+        assert_eq!(office.action(action).await, "running");
+        drop(approved);
+        // Whoever ran it is gone.
+        office.at(NOW + jobs::LEASE + Duration::minutes(1)).await;
+        assert_eq!(office.action(action).await, "lost");
+        // The news came late.
+        let mut work = office.begin().await;
+        gate::finish(&mut work, action, Ended::Done, NOW)
+            .await
+            .unwrap();
+        assert!(
+            gate::finish(&mut work, action, Ended::Done, NOW)
+                .await
+                .is_err()
         );
+        work.commit().await.unwrap();
+        assert_eq!(office.action(action).await, "done");
+    }
+
+    /// The owner takes a yes back at the moment that a worker starts the action.
+    #[tokio::test]
+    async fn r08_an_undo_and_a_start_at_once_do_not_both_win() {
+        let office = office().await;
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        let mut work = office.begin().await;
+        let undone = gate::undo(&mut work, question, office.owner, NOW).await;
+        assert_eq!(undone.unwrap(), Undone::Before);
+        let save = async {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            work.commit().await.unwrap();
+        };
+        let start =
+            gate::start::<Raise>(&office.worker.store, office.worker.workspace, action, NOW);
+        let (started, ()) = tokio::join!(start, save);
+        assert!(matches!(started, Err(Error::NotApproved)), "{started:?}");
+        assert_eq!(office.action(action).await, "waiting");
+
+        // The other way round.
+        office.answer(question, YES).await.unwrap();
+        let mut work = office.begin().await;
+        sqlx::query("update app.actions set state = 'running', ran_at = $2 where id = $1")
+            .bind(Uuid::from(action))
+            .bind(NOW)
+            .execute(work.connection())
+            .await
+            .unwrap();
+        let save = async {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            work.commit().await.unwrap();
+        };
+        let (undone, ()) = tokio::join!(office.undo(question), save);
+        assert!(matches!(undone, Err(Error::Running)), "{undone:?}");
+    }
+
+    #[tokio::test]
+    async fn a_worker_does_not_wait_for_the_job_of_another() {
+        let office = office().await;
+        let [first, second] = [Uuid::now_v7(), Uuid::now_v7()];
+        let mut work = office.begin().await;
+        for id in [first, second] {
+            jobs::add(&mut work, "new", &id.to_string(), id, NOW)
+                .await
+                .unwrap();
+        }
+        work.commit().await.unwrap();
+        // Another worker is just taking the first one.
+        let mut work = office.begin().await;
+        sqlx::query("select from app.jobs where subject_id = $1 for update")
+            .bind(first)
+            .execute(work.connection())
+            .await
+            .unwrap();
+        let taken = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            jobs::take(&office.worker.store, office.worker.workspace, NOW),
+        )
+        .await;
+        assert_eq!(taken.unwrap().unwrap().unwrap().subject, second);
+    }
+
+    /// The owner can still undo the answer that made the rule.
+    #[tokio::test]
+    async fn f12_what_a_new_rule_lets_through_waits_ten_minutes() {
+        let office = office().await;
+        let budget = Uuid::now_v7();
+        let mut asks = question();
+        asks.always = Some(Always {
+            text: "Move up to €150 a month.",
+            scope: AlwaysFor::Agent,
+            moves: Some((budget.into(), eur(15_000))),
+        });
+        let (_, question) = office.asked(&Raise { budget, ..raise() }, &asks).await;
+        office
+            .answer(question, Answer::Yes { always: true })
+            .await
+            .unwrap();
+        let small = Move { budget, cents: 100 };
+        office.propose(&small, "two", &asks).await;
+        office.at(NOW + TEN - MOMENT).await;
+        assert!(office.moves.calls().is_empty());
+        office.at(NOW + TEN).await;
+        assert_eq!(office.moves.calls().len(), 1);
+        // From then on they run at once.
+        office.propose(&small, "three", &asks).await;
+        office.at(NOW + TEN).await;
+        assert_eq!(office.moves.calls().len(), 2);
     }
 
     #[tokio::test]
@@ -549,15 +690,10 @@ mod gate_time {
                 .unwrap();
         assert!(matches!(office.undo(question).await, Err(Error::Running)));
         drop(approved);
-        // Whoever ran it is gone.
-        office.at(NOW).await;
-        assert_eq!(office.action(action).await, "lost");
-        assert!(matches!(office.undo(question).await, Err(Error::Unsure)));
-        assert!(office.raises.calls().is_empty());
-        // The news came late.
         let mut work = office.begin().await;
-        gate::finish(&mut work, action, true, NOW).await.unwrap();
-        assert!(gate::finish(&mut work, action, true, NOW).await.is_err());
+        gate::finish(&mut work, action, Ended::Done, NOW)
+            .await
+            .unwrap();
         work.commit().await.unwrap();
         // If it were something that cannot be taken back, it says so instead of pretending.
         office
@@ -598,7 +734,7 @@ mod gate_time {
             office.propose(&small, "three", &asks).await,
             Outcome::Asked(..)
         ));
-        office.at(NOW).await;
+        office.at(NOW + TEN).await;
         assert!(office.moves.calls().is_empty());
         assert_eq!(office.action(moved).await, "refused");
         let again = office
@@ -717,7 +853,7 @@ mod gate_time {
     async fn an_action_that_fails_is_not_tried_again_by_itself() {
         let office = office().await;
         let (action, question) = office.asked(&raise(), &question()).await;
-        office.raises.fail(true);
+        office.raises.answer(Some(Trouble::NotDone(())));
         office.answer(question, YES).await.unwrap();
         office.at(NOW).await;
         assert_eq!(office.action(action).await, "failed");
@@ -725,11 +861,11 @@ mod gate_time {
         assert_eq!(office.raises.calls().len(), 1);
         // Nothing was done, so there is nothing to reverse, and the owner may say yes again.
         assert_eq!(office.undo(question).await.unwrap(), Undone::Before);
-        office.raises.fail(false);
+        office.raises.answer(None);
         office.answer(question, YES).await.unwrap();
         office.at(NOW + Duration::minutes(5)).await;
         assert_eq!(office.raises.calls().len(), 2);
-        assert!(office.lowers.calls().is_empty());
+        assert!(office.raises.reversed().is_empty());
     }
 
     #[tokio::test]
@@ -779,7 +915,7 @@ mod gate_time {
             office.undo(question).await.unwrap();
             office.tamper(change).await;
             office.at(NOW).await;
-            assert!(office.lowers.calls().is_empty(), "{change}");
+            assert!(office.raises.reversed().is_empty(), "{change}");
         }
     }
 
@@ -1117,10 +1253,10 @@ mod gate_time {
                 office.undo(question_id).await.unwrap();
             }
             office.at(NOW + Duration::minutes(5)).await;
-            assert!(office.lowers.calls().is_empty());
+            assert!(office.raises.reversed().is_empty());
             office.start_again().await;
             office.at(NOW + Duration::minutes(6)).await;
-            assert_eq!(office.lowers.calls().len(), 1);
+            assert_eq!(office.raises.reversed().len(), 1);
         }
     }
 
@@ -1218,7 +1354,9 @@ mod gate_time {
         let mut work = office.begin().await;
         assert_eq!(gate::busy(&mut work).await.unwrap(), [office.clara.agent]);
         drop(approved);
-        gate::finish(&mut work, action, true, NOW).await.unwrap();
+        gate::finish(&mut work, action, Ended::Done, NOW)
+            .await
+            .unwrap();
         assert!(gate::busy(&mut work).await.unwrap().is_empty());
         work.commit().await.unwrap();
         assert_eq!(office.action(action).await, "done");

@@ -1,0 +1,29 @@
+error[E0080]: evaluation panicked: this action needs a service that reverses it
+ --> $RUST/core/src/panic.rs
+  |
+  = note: evaluation of `growthos_connect::worker::Services::does::<Note, growthos_connect::fake::Fake<Note>>::{constant#0}` failed here
+  |
+ ::: src/worker.rs
+  |
+  | /             assert!(
+  | |                 !A::REVERSIBLE,
+  | |                 "this action needs a service that reverses it"
+  | |             )
+  | |_____________- in this macro invocation
+
+note: erroneous constant encountered
+ --> src/worker.rs
+  |
+  | /         const {
+  | |             assert!(
+  | |                 !A::REVERSIBLE,
+  | |                 "this action needs a service that reverses it"
+  | |             )
+  | |         }
+  | |_________^
+
+note: the above error was encountered while instantiating `fn Services::does::<Note, Fake<Note>>`
+  --> tests/compile-fail/reversible_without_a_way_back.rs:26:13
+   |
+26 |     let _ = Services::default().does::<Note, _>(&Arc::new(Fake::default()));
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
