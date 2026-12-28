@@ -345,7 +345,7 @@ export interface components {
             ai: components["schemas"]["Amount"];
             /**
              * Format: int64
-             * @description How long the agents worked on it, without the time in which it waited.
+             * @description How long an agent was at it. Not the time in which it waited or everything was stopped.
              */
             minutes: number;
         };
@@ -415,6 +415,8 @@ export interface components {
             id: string;
             /** @description Of this try. A task is never done without (R-15). */
             proof: components["schemas"]["TaskProof"][];
+            /** @description The question that waits for the owner, when the task does. */
+            question: string | null;
             /**
              * Format: int32
              * @description Which try this is. What the owner says goes to the try that the page showed.
@@ -511,13 +513,13 @@ export interface components {
             at: string;
             /** @description The checker does this too. */
             byOwner: boolean;
+            /**
+             * @description Whether it can still be taken back: not when the checker sent it back, and not once the agent
+             *     has begun.
+             */
+            canUndo: boolean;
             /** @description What should change. */
             text: string;
-            /**
-             * Format: date-time
-             * @description Until when it can be taken back. Null when it cannot.
-             */
-            undoUntil: string | null;
         };
         SessionRequest: {
             /** @description The part of the link after the #. */

@@ -1,4 +1,12 @@
 /* What the frames of one task set beside the design system. Sizes are those of R2-Task-Done. */
+/* A long word, such as an address, stays in its column. */
+.task,
+.go-screen:has(> .task) h1 {
+  overflow-wrap: anywhere;
+}
+.task > div {
+  min-width: 0;
+}
 .task-main:focus {
   outline: none;
 }

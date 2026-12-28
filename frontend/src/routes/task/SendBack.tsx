@@ -1,7 +1,11 @@
-import { type ChangeEvent, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { en } from '../../messages/en';
+import { UNREAD } from '../../shell/page-parts';
 import { Button, Dialog, Field } from '../../ui';
+
+/** In letters. The server takes a little more, whatever they are. */
+const LONGEST = 2000;
 
 /** Asks what should change before a task goes back (R2-Task-SendBack). `onSend` gives what is wrong, when
  * it was not sent. */
@@ -14,6 +18,21 @@ export function SendBack(props: {
   const { name, busy, onSend, onClose } = props;
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
+  const opened = useRef(Infinity);
+  useEffect(() => {
+    opened.current = performance.now();
+  }, []);
+  // The dialog keeps the first `close` that it was given, so that one has to look here.
+  const sending = useRef(busy);
+  useEffect(() => {
+    sending.current = busy;
+  }, [busy]);
+
+  // Not by the second half of the double click that opened it, and not while it is being sent: then
+  // nobody would hear that it was not.
+  function close() {
+    if (!sending.current && performance.now() - opened.current > UNREAD) onClose();
+  }
 
   async function send() {
     if (text.trim() === '') setWrong(en.task.sayWhat);
@@ -24,7 +43,7 @@ export function SendBack(props: {
     <Dialog
       open
       title={en.task.sendBackTo(name)}
-      onClose={onClose}
+      onClose={close}
       actions={
         <>
           <Button
@@ -36,13 +55,14 @@ export function SendBack(props: {
           >
             {en.task.sendBack}
           </Button>
-          <Button onClick={onClose}>{en.task.leave}</Button>
+          <Button onClick={close}>{en.task.leave}</Button>
         </>
       }
     >
       <Field
         label={en.task.whatToChange}
         multiline
+        maxLength={LONGEST}
         value={text}
         {...(wrong !== null && { error: wrong })}
         onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {

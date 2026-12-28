@@ -6,7 +6,7 @@ mod common;
 use std::time::Duration;
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, Currency, Money, TeamId, WorkspaceId};
+use growthos_domain::{AgentId, Clock, Currency, Money, TeamId, WorkspaceId};
 use growthos_runtime::records::{self, NewAgent, NewTeam};
 use growthos_runtime::tasks::{self, NewTask};
 use serde_json::{Value, json};
@@ -198,7 +198,7 @@ async fn r09_an_agent_that_works_on_a_step_is_not_counted_as_stopped() {
     };
     let now = datetime!(2026-12-25 10:15 UTC);
     let task = tasks::start(&mut work, new, now).await.unwrap();
-    tasks::at_work(&mut work, task, 1, Some(bruno))
+    tasks::at_work(&mut work, task, 1, Some(bruno), app.clock.now())
         .await
         .unwrap();
     work.commit().await.unwrap();
@@ -206,7 +206,9 @@ async fn r09_an_agent_that_works_on_a_step_is_not_counted_as_stopped() {
     assert_eq!(answer.body["stopped"], 1);
 
     let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
-    tasks::at_work(&mut work, task, 1, None).await.unwrap();
+    tasks::at_work(&mut work, task, 1, None, app.clock.now())
+        .await
+        .unwrap();
     work.commit().await.unwrap();
     let answer = app.ask("GET", "/api/v1/stop-all", &cookie, "").await;
     assert_eq!(answer.body["stopped"], 2);

@@ -148,15 +148,11 @@ pub async fn send_back(
     wake(work, id, now + UNDO_SHOWN).await
 }
 
-/// Until when the page offers "Undo" for work that the owner sent back. Nothing when there is nothing to
-/// take back: the checker sent it back, or the agent is at it.
+/// Whether the owner can still take back that this was sent back: not when the checker sent it back, and
+/// not once the agent is at it.
 #[must_use]
-pub fn undo_until(task: &Task) -> Option<OffsetDateTime> {
-    let there = task.state == State::SentBack && task.sent_back_by.is_none();
-    let at = task
-        .sent_back_at
-        .filter(|_| there && task.at_work.is_none())?;
-    Some(at + UNDO_SHOWN)
+pub fn can_undo(task: &Task) -> bool {
+    task.state == State::SentBack && task.sent_back_by.is_none() && task.at_work.is_none()
 }
 
 /// The owner lets the agent try again after it failed. It goes on at the step that was not done. If
@@ -342,7 +338,7 @@ impl Runner {
         let Some(turn) = turn else {
             // Whoever was at it is gone.
             if task.at_work.is_some() {
-                tasks::at_work(&mut work, id, round, None).await?;
+                tasks::at_work(&mut work, id, round, None, now).await?;
             }
             jobs::go_on(&mut work, job, now + SOON).await?;
             work.commit().await?;
@@ -354,7 +350,7 @@ impl Runner {
         if let Turn::Step { position, .. } = turn {
             tasks::mark_step(&mut work, id, round, position, StepState::Doing).await?;
         }
-        tasks::at_work(&mut work, id, round, Some(turn.who(&task))).await?;
+        tasks::at_work(&mut work, id, round, Some(turn.who(&task)), now).await?;
         let task = tasks::task(&mut work, id).await?.unwrap_or(task);
         work.commit().await?;
         Ok(Some((task, turn)))
@@ -374,7 +370,7 @@ impl Runner {
             // It took too long, and somebody else went on. Or the owner took the sending back.
             return Ok(());
         }
-        tasks::at_work(&mut work, task.id, task.round, None).await?;
+        tasks::at_work(&mut work, task.id, task.round, None, now).await?;
         let next = match (turn, thought) {
             (Turn::Step { position, ended }, Thought::Stepped(stepped)) => {
                 self.stepped(
@@ -489,7 +485,7 @@ impl Runner {
                 return Ok(());
             }
             if task.at_work.is_some() {
-                tasks::at_work(&mut work, id, task.round, None).await?;
+                tasks::at_work(&mut work, id, task.round, None, self.clock.now()).await?;
             }
         }
         jobs::later(&mut work, job, self.clock.now() + wait).await?;

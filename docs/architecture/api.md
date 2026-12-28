@@ -88,10 +88,12 @@ Built in step 2.6, from the notes of `R2-Task`.
 - `round` counts the tries. What the owner says names the try that the page showed. When the task has moved
   on since, the answer is a problem of the type `task-changed`, and nothing happened.
 - `failed` says why, and is null unless `state` is `failed`. `sentBack` is there until the work is done, so also while the
-  agent works on it again. `undoUntil` in it is null when there is nothing to take back: the checker sent
+  agent works on it again. `canUndo` in it is false when there is nothing to take back: the checker sent
   it back, or the agent has begun.
 - `proof` is that of this try. A number has `source` and `updatedAt` (R-16, R-17).
-- `cost.minutes` counts the time in which agents worked. `cost.ai` stays 0 until the model router counts
+- `state` is `waiting` only when `question` names one that the owner can answer now. An agent that waits
+  for anything else is `running` for the page.
+- `cost.minutes` counts the time in which an agent was at it, and nothing else. `cost.ai` stays 0 until the model router counts
   calls (step 2.3).
 - Every answer to a `POST` is the task as it is then.
 

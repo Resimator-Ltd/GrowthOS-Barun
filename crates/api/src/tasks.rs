@@ -2,6 +2,7 @@
 
 use axum::{Extension, Json};
 use growthos_domain::{AgentId, TaskId, WorkspaceId};
+use growthos_gate as gate;
 use growthos_runtime::tasks::{self, Change, Proof, State, StepState, Task};
 use growthos_runtime::{records, run};
 use growthos_store::{Error, Work};
@@ -23,6 +24,9 @@ pub(crate) struct OneTask {
     title: String,
     why: String,
     state: TaskState,
+    /// The question that waits for the owner, when the task does.
+    #[schema(value_type = Option<String>, required)]
+    question: Option<Uuid>,
     /// Which try this is. What the owner says goes to the try that the page showed.
     round: i32,
     /// The business, when it is for one.
@@ -54,7 +58,7 @@ pub(crate) struct OneTask {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum TaskState {
     Running,
-    /// For the owner's answer in the inbox.
+    /// For the owner's answer to `question`. A task that waits for anything else is running.
     Waiting,
     Done,
     Failed,
@@ -79,10 +83,9 @@ pub(crate) struct SentBack {
     at: OffsetDateTime,
     /// The checker does this too.
     by_owner: bool,
-    /// Until when it can be taken back. Null when it cannot.
-    #[serde(with = "time::serde::rfc3339::option")]
-    #[schema(value_type = Option<String>, format = DateTime, required)]
-    undo_until: Option<OffsetDateTime>,
+    /// Whether it can still be taken back: not when the checker sent it back, and not once the agent
+    /// has begun.
+    can_undo: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -140,7 +143,7 @@ pub(crate) struct Amount {
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Cost {
     ai: Amount,
-    /// How long the agents worked on it, without the time in which it waited.
+    /// How long an agent was at it. Not the time in which it waited or everything was stopped.
     minutes: i64,
 }
 
@@ -178,13 +181,12 @@ pub(crate) async fn send_back(
     Body(WhatToChange { text, round }): Body<WhatToChange>,
 ) -> Result<Json<OneTask>, Problem> {
     let text = text.trim();
-    // The database keeps no text with a zero in it, and none that says nothing.
-    if text.contains('\0') || !text.contains(char::is_alphanumeric) {
-        return Err(Problem::unreadable());
-    }
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let id = found(&mut work, id.into()).await?.id;
+    if !tasks::says_something(&mut work, text).await? {
+        return Err(Problem::unreadable());
+    }
     let sent = run::send_back(&mut work, id, round, text, now).await;
     save(work, id, sent, now).await
 }
@@ -200,7 +202,7 @@ pub(crate) async fn undo_send_back(
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let task = found(&mut work, id.into()).await?;
     // Only the owner's own.
-    if run::undo_until(&task).is_none() {
+    if !run::can_undo(&task) {
         return Err(Problem::task_changed());
     }
     let undone = tasks::change(&mut work, task.id, round, Change::TakeBack, now).await;
@@ -254,7 +256,13 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         }
         None => None,
     };
-    let undo_until = run::undo_until(&task);
+    let can_undo = run::can_undo(&task);
+    // The agent also waits while an action that nobody has to answer for has not run yet.
+    let current = task.steps.iter().find(|one| one.state == StepState::Doing);
+    let question = match (task.state, current.and_then(|one| one.action)) {
+        (State::Waiting, Some(action)) => gate::open_question(work, action).await?,
+        _ => None,
+    };
     let minutes = task.minutes(now);
     let failed = task.remark.clone().filter(|_| task.state == State::Failed);
     // What the owner wrote is kept through every later try. What the checker wrote is the remark.
@@ -268,12 +276,13 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         title: task.title,
         why: task.why,
         state: match task.state {
-            State::Running => TaskState::Running,
-            State::Waiting => TaskState::Waiting,
+            State::Waiting if question.is_some() => TaskState::Waiting,
+            State::Running | State::Waiting => TaskState::Running,
             State::Done => TaskState::Done,
             State::Failed => TaskState::Failed,
             State::SentBack => TaskState::SentBack,
         },
+        question: question.map(Uuid::from),
         round: task.round,
         about: about.map(|business| business.name),
         agent,
@@ -285,7 +294,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
             text,
             at,
             by_owner,
-            undo_until,
+            can_undo,
         }),
         steps: task.steps.into_iter().map(step).collect(),
         proof: task.proof.into_iter().map(proof).collect(),

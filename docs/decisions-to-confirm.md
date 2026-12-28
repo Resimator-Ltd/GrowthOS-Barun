@@ -725,12 +725,13 @@ the emergency stop holds that up.
 6. **"Checks the work"** in place of "Checks before shipping", because most work is not shipped.
 7. **The dialog says** "Erik starts again in a few seconds. Until then you can undo it." The frame says "at
    once", and promises that what was shipped stays live, which the page cannot know.
-8. **The time counts only while agents work**, not while a task waits for the owner or lies there done.
+8. **The time counts only while an agent is at it**, not in the queue, during a stop, or while the task
+   waits for the owner.
 9. **A task that waits for the owner is in no frame:** "Needs your answer.", "Erik needs your answer" and
-   "Open inbox".
+   "Open the question".
 10. **Other new words:** "Erik could not finish this", "Erik did not start again", "Maya sent this back",
     "Erik starts again in a moment.", "Erik is working on it again.", "Say what should change.", "It was
-    not sent. Check your connection, then try again.", "It was not sent back", "It was not undone", "Your
+    not sent." with "Check your connection, then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
     Undo came too late", "Undone. The task stays done.", "This task has moved on. Look at it again, then
     decide.", "Open in" with the name of the site, and "2 h 55 min".
 

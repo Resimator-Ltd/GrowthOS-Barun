@@ -5,14 +5,18 @@ mod common;
 
 /// In a module, so that `just test-one task_screen` finds them.
 mod task_screen {
-    use growthos_domain::gate::Permission;
+    use growthos_domain::gate::{Act, Permission};
     use growthos_domain::{AgentId, Currency, Money, TaskId, WorkspaceId};
+    use growthos_gate::{
+        self as gate, Action, Deadline, Decided, NewQuestion, NoAnswer, Outcome, Proposer,
+    };
     use growthos_runtime::records::{
         self, Health, NewAgent, NewBusiness, NewTeam, Running as Runs, Stage,
     };
     use growthos_runtime::run;
     use growthos_runtime::tasks::{self, Change, NewStep, NewTask, Proof, StepState};
     use growthos_store::Work;
+    use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
     use time::macros::datetime;
     use time::{Duration, OffsetDateTime};
@@ -38,6 +42,49 @@ mod task_screen {
             label: "scanned invoices now import".to_owned(),
             source: "Test report".to_owned(),
             fetched_at: datetime!(2026-12-25 08:04 UTC),
+        }
+    }
+
+    /// Ordinary, so an agent may do it alone.
+    #[derive(Serialize, Deserialize)]
+    struct Note;
+
+    impl Action for Note {
+        const KIND: &'static str = "note";
+        const REVERSIBLE: bool = true;
+        fn act(&self) -> Act {
+            Act::Ordinary("note".to_owned())
+        }
+        fn cost(&self) -> Money {
+            eur(0)
+        }
+    }
+
+    const fn question() -> NewQuestion<'static> {
+        let decided = Decided {
+            short: "Noted",
+            text: "It is noted.",
+        };
+        NewQuestion {
+            question: "Write it down?",
+            recommendation: "Write it down.",
+            why: "It is easy to forget.",
+            cost: "Nothing.",
+            yes: "Write it down",
+            no: "Leave it",
+            after_yes: decided,
+            after_no: decided,
+            last_time: None,
+            no_answer: NoAnswer {
+                text: "nothing is written down.",
+                then: None,
+            },
+            deadline: Deadline::None,
+            starts_at: None,
+            filter: None,
+            plan: &[],
+            proof: &[],
+            always: None,
         }
     }
 
@@ -203,6 +250,7 @@ mod task_screen {
                 "title": "Fix the PDF import for scanned invoices",
                 "why": "Three customers reported it this week.",
                 "state": "running",
+                "question": null,
                 "round": 1,
                 "about": "Invoice check",
                 "agent": { "name": "Erik", "role": "Developer", "face": null },
@@ -216,8 +264,8 @@ mod task_screen {
                     { "text": "Ship to customers", "who": "Erik, after Maya checks", "state": "next" },
                 ],
                 "proof": [],
-                // From 09:20 to 12:15 in Helsinki.
-                "cost": { "ai": { "cents": 0, "currency": "EUR" }, "minutes": 175 },
+                // Nobody was at it yet.
+                "cost": { "ai": { "cents": 0, "currency": "EUR" }, "minutes": 0 },
             })
         );
     }
@@ -229,7 +277,6 @@ mod task_screen {
         let task = desk.read().await;
         assert_eq!(task["state"], "done");
         assert_eq!(task["finishedAt"], "2026-12-25T08:05:00Z");
-        assert_eq!(task["cost"]["minutes"], 45);
         assert_eq!(
             task["proof"],
             json!([
@@ -267,11 +314,10 @@ mod task_screen {
                 "text": "Test with Swedish invoices too.",
                 "at": "2026-12-25T10:15:00Z",
                 "byOwner": true,
-                "undoUntil": "2026-12-25T10:15:15Z",
+                "canUndo": true,
             })
         );
-        // Erik does not work while it lies there, and begins when the Undo is gone (F48).
-        assert_eq!(sent.body["cost"]["minutes"], 45);
+        // Erik begins when the Undo is gone (F48).
         assert_eq!(desk.next_look().await, Some(NOW + Duration::seconds(15)));
 
         let undone = desk.ask("POST", "/undo-send-back", r#"{"round":1}"#).await;
@@ -295,7 +341,7 @@ mod task_screen {
         );
         // The page still says what the owner wrote, and the proof of the first try proves nothing now.
         assert_eq!(task["sentBack"]["text"], "Test with Swedish invoices too.");
-        assert_eq!(task["sentBack"]["undoUntil"], Value::Null);
+        assert_eq!(task["sentBack"]["canUndo"], false);
         assert_eq!(task["proof"], json!([]));
         for round in [1, 2] {
             let body = json!({ "round": round }).to_string();
@@ -312,9 +358,6 @@ mod task_screen {
         }
         // Only what is done can be sent back, and only the try that the owner looked at.
         assert_eq!(desk.send_back("Again.").await.status, 409);
-        // The minutes of the first try count, and those in between do not.
-        desk.app.clock.pass(Duration::minutes(5));
-        assert_eq!(desk.read().await["cost"]["minutes"], 50);
     }
 
     #[tokio::test]
@@ -332,7 +375,7 @@ mod task_screen {
                 "text": "The Swedish ones fail.",
                 "at": "2026-12-25T10:15:00Z",
                 "byOwner": false,
-                "undoUntil": null,
+                "canUndo": false,
             })
         );
         let undone = desk.ask("POST", "/undo-send-back", r#"{"round":1}"#).await;
@@ -349,7 +392,6 @@ mod task_screen {
         assert_eq!(task["state"], "failed");
         assert_eq!(task["failed"], why);
         assert_eq!(task["finishedAt"], "2026-12-25T07:58:00Z");
-        assert_eq!(task["cost"]["minutes"], 38);
 
         let again = desk.ask("POST", "/try-again", r#"{"round":1}"#).await;
         assert_eq!(again.status, 200, "{}", again.body);
@@ -367,11 +409,110 @@ mod task_screen {
     async fn the_owner_has_to_say_what_should_change() {
         let desk = Desk::new().await;
         desk.finish().await;
-        for text in ["", "  \n ", "\u{200b}", "a\u{0}b"] {
+        for text in ["", "  \n ", "\u{200b}", "a\u{0}b", "👍", "?", "½"] {
             let refused = desk.send_back(text).await;
             assert_eq!(refused.status, 400, "{text:?} {}", refused.body);
         }
         assert_eq!(desk.read().await["state"], "done");
+    }
+
+    /// Only while somebody was at it: not in the queue, not while everything is stopped, and not for
+    /// longer than anyone has a job, because then whoever was at it is gone.
+    #[tokio::test]
+    async fn the_time_is_that_of_the_agents_at_work() {
+        let desk = Desk::new().await;
+        let at_work = async |who: Option<AgentId>, minute: i64| {
+            let mut work = desk.begin().await;
+            let at = NOW + Duration::minutes(minute);
+            tasks::at_work(&mut work, desk.task, FIRST, who, at)
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+        };
+        let minutes = async || desk.read().await["cost"]["minutes"].clone();
+        at_work(Some(desk.maya), 0).await;
+        desk.app.clock.pass(Duration::minutes(4));
+        assert_eq!(minutes().await, 4);
+        at_work(None, 5).await;
+        assert_eq!(minutes().await, 5);
+        // Eight hours in which nobody was at it.
+        desk.app.clock.pass(Duration::hours(8));
+        assert_eq!(minutes().await, 5);
+        // The next turn ends with the task.
+        at_work(Some(desk.maya), 500).await;
+        let failed_at = NOW + Duration::minutes(503);
+        desk.change(FIRST, Change::Fail { why: "No." }, failed_at)
+            .await;
+        assert_eq!(minutes().await, 8);
+        // Another worker takes over from one that is gone.
+        desk.ask("POST", "/try-again", r#"{"round":1}"#).await;
+        let mut work = desk.begin().await;
+        for (who, hour) in [(Some(desk.maya), 10), (None, 20)] {
+            let at = NOW + Duration::hours(hour);
+            tasks::at_work(&mut work, desk.task, 2, who, at)
+                .await
+                .unwrap();
+        }
+        work.commit().await.unwrap();
+        assert_eq!(minutes().await, 18);
+    }
+
+    /// An agent may do something alone, and still waits until it ran.
+    #[tokio::test]
+    async fn a_task_waits_for_the_owner_only_when_there_is_a_question() {
+        let desk = Desk::new().await;
+        let ask = async |permission: Permission, key: &str| {
+            let mut work = desk.begin().await;
+            let agent = records::agent(&mut work, desk.maya).await.unwrap().unwrap();
+            let from = Proposer {
+                agent: agent.id,
+                team: agent.team,
+                role: agent.role,
+                business: agent.business,
+                permission,
+            };
+            let asks = question();
+            let outcome = gate::propose(&mut work, &from, &Note, key, Some(&asks), NOW);
+            let (action, asked) = match outcome.await.unwrap() {
+                Outcome::Asked(action, asked) => (action, Some(asked)),
+                Outcome::Approved(action) | Outcome::Refused(action) => (action, None),
+            };
+            tasks::asked(&mut work, desk.task, FIRST, 1, action, false)
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+            asked.map(Uuid::from)
+        };
+        let mut work = desk.begin().await;
+        tasks::mark_step(&mut work, desk.task, FIRST, 1, StepState::Doing)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+
+        assert_eq!(ask(Permission::Act, "alone").await, None);
+        desk.change(FIRST, Change::Wait, NOW).await;
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["state"], &task["question"]),
+            (&json!("running"), &Value::Null)
+        );
+
+        desk.change(FIRST, Change::GoOn, NOW).await;
+        let asked = ask(Permission::Suggest, "asked").await.unwrap();
+        desk.change(FIRST, Change::Wait, NOW).await;
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["state"], &task["question"]),
+            (&json!("waiting"), &json!(asked))
+        );
+        // Once it is answered, the owner has nothing more to do.
+        let path = format!("/api/v1/questions/{asked}/answer");
+        let no = r#"{"choice":"no"}"#;
+        assert_eq!(
+            desk.app.ask("POST", &path, &desk.cookie, no).await.status,
+            200
+        );
+        assert_eq!(desk.read().await["state"], "running");
     }
 
     #[tokio::test]
@@ -387,6 +528,14 @@ mod task_screen {
             .await
             .unwrap();
         work.commit().await.unwrap();
+        let mut work = desk.begin().await;
+        tasks::mark_step(&mut work, desk.task, FIRST, 1, StepState::Done)
+            .await
+            .unwrap();
+        tasks::at_work(&mut work, desk.task, FIRST, None, NOW)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
         let stop = r#"{"confirm":true}"#;
         let path = "/api/v1/stop-all";
         assert_eq!(
@@ -394,6 +543,7 @@ mod task_screen {
             200
         );
         assert_eq!(stream.event().await, Some(("task.step".to_owned(), told)));
+        // A look that changes nothing is not told.
         assert_eq!(stream.event().await.unwrap().0, "stop.changed");
     }
 

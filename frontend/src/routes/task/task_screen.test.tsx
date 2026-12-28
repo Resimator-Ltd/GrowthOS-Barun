@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -33,6 +33,8 @@ const stepLines = () =>
   part('Steps taken')
     .getAllByRole('listitem')
     .map((line) => line.textContent);
+/** What stands under "You sent this back". */
+const sentBackSays = () => document.querySelector('main bdi')?.parentElement?.textContent;
 const told = (path: string) => state.asked.filter((one) => one.path === path);
 
 async function open(task: OneTask) {
@@ -56,7 +58,9 @@ test('R2-Task: a running task, with its current step in words', async () => {
     expect.stringMatching(/^Run all 214 tests.*Erik, doing now$/),
     expect.stringMatching(/^Ship to customers.*Erik, after Maya checks, next$/),
   ]);
-  part('Proof').getByText('Comes when the task is done. So far: 37 of 40 scanned invoices import.');
+  part('Proof').getByText(
+    'Comes when the task is done. So far: 37 of 40 scanned invoices import. From Test report, updated 09:57.',
+  );
   part('Why').getByText(/^Three customers reported it this week\./);
   part('Who').getByText('Did the work');
   part('Who').getByText('Checks the work');
@@ -132,6 +136,7 @@ test('R2-Task-SendBack: a dialog asks what should change', async () => {
   await open(tasks.done);
   press('Send it back');
   const dialog = screen.getByRole('dialog', { name: 'Send it back to Erik' });
+  await pass(600);
   const field = within(dialog).getByLabelText('What should change?');
   within(dialog).getByText('Erik starts again in a few seconds. Until then you can undo it.');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Send it back' }));
@@ -162,7 +167,7 @@ test('R2-Task-SentBack: it says what was sent back, and can be undone', async ()
   expect(screen.queryByRole('dialog')).toBeNull();
   screen.getByText('Erik (Developer), Invoice check. Sent back by you at 10:10.');
   screen.getByText('You sent this back');
-  screen.getByText('"Test with Swedish invoices too." Erik starts again in a moment.');
+  expect(sentBackSays()).toBe('"Test with Swedish invoices too." Erik starts again in a moment.');
   expect(parts()).toEqual(['Steps taken', 'Why', 'Who', 'Cost']);
   screen.getByText('Sent back to Erik.');
   await pass(600);
@@ -179,29 +184,12 @@ test('Undo is offered only as long as the server takes it', async () => {
   button('Undo');
   // The agent was quicker than the page.
   state.task = { ...tasks.sentBack, state: 'running', round: 2, steps: tasks.running.steps };
-  state.task.sentBack = { ...tasks.sentBack.sentBack, undoUntil: null };
+  state.task.sentBack = { ...tasks.sentBack.sentBack, canUndo: false };
   FakeEvents.live[0]?.says('task.step');
   await pass(300);
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
-  screen.getByText('"Test with Swedish invoices too." Erik is working on it again.');
+  expect(sentBackSays()).toBe('"Test with Swedish invoices too." Erik is working on it again.');
   screen.getByText(/Sent back by you at 10:10\.$/);
-});
-
-test('Undo goes when its time is over, also while the message stands', async () => {
-  await open(tasks.done);
-  const undoUntil = new Date(Date.now() + 4000).toISOString();
-  const sentBack = { ...tasks.sentBack.sentBack, undoUntil };
-  server.use(
-    http.post('*/api/v1/tasks/:id/send-back', () => {
-      state.task = { ...tasks.sentBack, sentBack };
-      return HttpResponse.json(state.task);
-    }),
-  );
-  await sendBack();
-  button('Undo');
-  await pass(6000);
-  screen.getByText('Sent back to Erik.');
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
 });
 
 test('an Undo that comes too late says so', async () => {
@@ -212,6 +200,112 @@ test('an Undo that comes too late says so', async () => {
   press('Undo');
   await screen.findByText('Your Undo came too late');
   screen.getByText('This task has moved on. Look at it again, then decide.');
+});
+
+/** The page is asked for as before. Only what the owner says does not arrive, or its answer. */
+const lose = (path: string, change?: (task: OneTask) => OneTask) => {
+  server.use(
+    http.post(`*/api/v1/tasks/:id/${path}`, () => {
+      if (change && state.task) state.task = change(state.task);
+      return HttpResponse.error();
+    }),
+  );
+};
+
+test('an Undo that was lost can be pressed again', async () => {
+  await open(tasks.done);
+  await sendBack();
+  await pass(600);
+  lose('undo-send-back');
+  press('Undo');
+  await screen.findByText('It was not undone');
+  screen.getByText('Check your connection, then try again.');
+  server.resetHandlers();
+  working(fake, state.task ?? tasks.sentBack);
+  await pass(600);
+  press('Try again');
+  await screen.findByText('Undone. The task stays done.');
+  expect(screen.queryByText('It was not undone')).toBeNull();
+});
+
+test('a lost Undo is told as too late once the agent has begun', async () => {
+  await open(tasks.done);
+  await sendBack();
+  await pass(600);
+  lose('undo-send-back');
+  press('Undo');
+  await screen.findByText('It was not undone');
+  state.task = { ...tasks.sentBack, state: 'running', round: 2 };
+  FakeEvents.live[0]?.says('task.step');
+  await screen.findByText('Your Undo came too late');
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test('what did arrive is not called lost, when only the answer was', async () => {
+  await open(tasks.failed);
+  lose('try-again', (task) => ({ ...task, state: 'running', round: 2, failed: null }));
+  press('Let Erik try again');
+  await screen.findByText(/Running since 09:20\.$/);
+  expect(screen.queryByText('Erik did not start again')).toBeNull();
+
+  cleanup();
+  await open(tasks.done);
+  lose('send-back', () => tasks.sentBack);
+  await sendBack();
+  await screen.findByText('Sent back to Erik.');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await pass(600);
+  lose('undo-send-back', () => tasks.done);
+  press('Undo');
+  await screen.findByText('Undone. The task stays done.');
+});
+
+test('a dialog that is sending stays until it knows', async () => {
+  await open(tasks.done);
+  let answer: () => void = () => undefined;
+  server.use(
+    http.post('*/api/v1/tasks/:id/send-back', async () => {
+      await new Promise<void>((done) => (answer = done));
+      return HttpResponse.error();
+    }),
+  );
+  await sendBack();
+  await pass(600);
+  fireEvent.keyDown(document, { key: 'Escape' });
+  press('Leave it done');
+  answer();
+  await screen.findByText('It was not sent. Check your connection, then try again.');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('What should change?').value).toBe(
+    'Test with Swedish invoices too.',
+  );
+});
+
+test('the second half of a double click does not close the dialog', async () => {
+  await open(tasks.done);
+  press('Send it back');
+  const scrim = document.querySelector('.go-scrim');
+  if (!scrim) throw new Error('no dialog');
+  fireEvent.mouseDown(scrim);
+  screen.getByRole('dialog');
+  await pass(600);
+  fireEvent.mouseDown(scrim);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('words that the server cannot use are not blamed on the connection', async () => {
+  await open(tasks.done);
+  const refuse = (status: number, type: 'unreadable-request' | 'server-error') => {
+    server.use(http.post('*/api/v1/tasks/:id/send-back', () => problem(status, type)));
+  };
+  refuse(400, 'unreadable-request');
+  await sendBack('👍');
+  const dialog = within(screen.getByRole('dialog'));
+  dialog.getByText('Say what should change.');
+  refuse(500, 'server-error');
+  await pass(600);
+  fireEvent.click(dialog.getByRole('button', { name: 'Send it back' }));
+  await screen.findByText('It was not sent. Try again in a few minutes.');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('What should change?').maxLength).toBe(2000);
 });
 
 test('what was written stays when it could not be sent', async () => {
@@ -247,19 +341,24 @@ test('a try that does not begin says so, and can be pressed again', async () => 
 });
 
 test('what the checker sent back is told as such', async () => {
-  const sentBack = { ...tasks.sentBack.sentBack, byOwner: false, undoUntil: null };
+  const sentBack = { ...tasks.sentBack.sentBack, byOwner: false, canUndo: false };
   await open({ ...tasks.running, sentBack });
   screen.getByText('Erik (Developer), Invoice check. Sent back by Maya at 10:10.');
   screen.getByText('Maya sent this back');
 });
 
-test('a task that waits for the owner leads to the inbox', async () => {
-  const { location } = await open({ ...tasks.running, state: 'waiting' });
+test('a task that waits for the owner leads to the question', async () => {
+  const { sentBack } = tasks.sentBack;
+  const waiting: OneTask = { ...tasks.running, state: 'waiting', question: 'ad-budget', sentBack };
+  const { location } = await open(waiting);
   screen.getByText('Erik (Developer), Invoice check. Needs your answer.');
   screen.getByText('Erik needs your answer');
-  press('Open inbox');
-  await pass(100);
-  expect(location()).toBe('/inbox');
+  // Nobody works on it while it waits.
+  screen.getByText('"Test with Swedish invoices too."');
+  press('Open the question');
+  await vi.waitFor(() => {
+    expect(location()).toMatch(/^\/inbox/);
+  });
 });
 
 test('a new step appears by itself', async () => {

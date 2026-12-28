@@ -21,6 +21,7 @@ const running: OneTask = {
   title: 'Fix the PDF import for scanned invoices',
   why: 'Three customers reported it this week. Most small firms still scan their invoices.',
   state: 'running',
+  question: null,
   round: 1,
   about: 'Invoice check',
   agent: { name: 'Erik', role: 'Developer', face: null },
@@ -87,7 +88,7 @@ export const tasks = {
       text: 'Test with Swedish invoices too.',
       at: '2026-12-25T10:10:00+02:00',
       byOwner: true,
-      undoUntil: '2026-12-25T10:10:15+02:00',
+      canUndo: true,
     },
   },
 } satisfies Record<string, OneTask>;
@@ -110,9 +111,8 @@ export function working(fake: ReturnType<typeof fakeServer>, first: OneTask) {
     );
   server.use(
     answer('send-back', (task, { text = '' }) => {
-      const now = Date.now();
-      const undoUntil = new Date(now + 15_000).toISOString();
-      const sentBack = { text, at: new Date(now).toISOString(), byOwner: true, undoUntil };
+      const at = new Date().toISOString();
+      const sentBack = { text, at, byOwner: true, canUndo: true };
       return { ...task, state: 'sentBack', sentBack };
     }),
     answer('undo-send-back', (task) => ({ ...task, state: 'done', sentBack: null })),

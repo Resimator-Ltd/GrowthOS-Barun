@@ -79,14 +79,24 @@ function useBack() {
 }
 
 /** Something that the owner asked for and that was not done. */
-interface Refused {
+interface NotDone {
   title: string;
   text: string;
+  /** Where the task was. Without a word from the server nobody knows whether it was done, so this is no
+   * longer said once the task is somewhere else. Null when the server refused it. */
+  unless: string | null;
+  isUndo?: boolean;
 }
 
-/** The words of the server when it refused, or else ours: then nobody answered. */
-function reason(error: unknown): string {
-  return (error instanceof NoAnswer ? error.reason : null) ?? en.task.checkConnection;
+const placeOf = ({ state, round }: Task) => `${state} ${String(round)}`;
+
+/** Why it was not done: the words of the server when it refused, or else ours. */
+function reasonOf(error: unknown): { text: string; refused: boolean } {
+  if (!(error instanceof NoAnswer)) throw error;
+  if (error.reason !== null) return { text: error.reason, refused: true };
+  if (error.failure === 'no-answer') return { text: en.task.checkConnection, refused: false };
+  if (error.failure === 'unreadable-request') return { text: en.task.sayWhat, refused: false };
+  return { text: en.task.tryLater, refused: false };
 }
 
 function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
@@ -98,13 +108,14 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
   const top = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<Refused | null>(null);
+  const [notDone, setNotDone] = useState<NotDone | null>(null);
   const [toast, setToast] = useToast<'sent' | 'undone'>();
 
-  /** Only what the server says is shown. After a refusal the page asks how things are now. */
-  async function change(asked: Promise<Task>): Promise<unknown> {
+  /** Only what the server says is shown. When it did not answer, the page asks how things are now, and
+   * `arrived` tells whether it was done all the same. */
+  async function change(asked: Promise<Task>, arrived: (after: Task) => boolean) {
     setBusy(true);
-    setRefused(null);
+    setNotDone(null);
     setToast(null);
     const { queryKey } = taskQuery(task.id);
     try {
@@ -113,47 +124,57 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
       queries.setQueryData(queryKey, changed);
       return null;
     } catch (error) {
-      void queries.invalidateQueries({ queryKey });
-      return error;
+      const why = reasonOf(error);
+      await queries.refetchQueries({ queryKey });
+      const after = queries.getQueryData<Task | null>(queryKey);
+      return !why.refused && after && arrived(after) ? null : why;
     } finally {
       setBusy(false);
     }
   }
 
+  /** Gives what is wrong, while what was written stays in the dialog. */
   async function onSend(text: string): Promise<string | null> {
-    const error = await change(sendBack(task, text));
-    // What was written stays in the dialog when nobody answered.
-    if (error && !(error instanceof NoAnswer && error.reason)) return en.task.notSent;
+    const why = await change(
+      sendBack(task, text),
+      (after) => after.sentBack?.byOwner === true && after.sentBack.text === text.trim(),
+    );
+    if (why && !why.refused) {
+      return why.text === en.task.sayWhat ? why.text : en.task.notSent(why.text);
+    }
     setAsking(false);
     goOnAt(top.current);
-    if (error) setRefused({ title: en.task.notSentBack, text: reason(error) });
+    if (why) setNotDone({ title: en.task.notSentBack, text: why.text, unless: null });
     else setToast('sent');
     return null;
   }
 
   async function onUndo() {
     goOnAt(top.current);
-    const error = await change(undoSendBack(task));
-    if (!error) setToast('undone');
+    const why = await change(undoSendBack(task), (after) => after.state === 'done');
+    if (!why) setToast('undone');
+    else if (why.refused) setNotDone({ title: en.task.undoTooLate, text: why.text, unless: null });
     else {
-      const late = error instanceof NoAnswer && error.reason;
-      const title = late ? en.task.undoTooLate : en.task.notUndone;
-      setRefused({ title, text: reason(error) });
+      const unless = placeOf(task);
+      setNotDone({ title: en.task.notUndone, text: why.text, unless, isUndo: true });
     }
   }
 
   async function onTryAgain() {
-    const error = await change(tryAgain(task));
-    if (error) setRefused({ title: en.task.notStarted(agent.name), text: reason(error) });
-    else goOnAt(null);
+    const why = await change(tryAgain(task), (after) => after.round > task.round);
+    if (!why) goOnAt(null);
+    else {
+      const unless = why.refused ? null : placeOf(task);
+      setNotDone({ title: en.task.notStarted(agent.name), text: why.text, unless });
+    }
   }
 
   const { sentBack } = task;
   // It is said until the work is done, so also while the agent works on it again.
   const returned = state === 'done' || state === 'failed' ? null : sentBack;
   const by = returned?.byOwner ? en.task.you : checker.name;
-  const canUndo =
-    sentBack?.undoUntil != null && new Date(sentBack.undoUntil) > now && state === 'sentBack';
+  const canUndo = sentBack?.canUndo === true && !busy;
+  const overtaken = notDone !== null && notDone.unless !== null && notDone.unless !== placeOf(task);
   const openable = state === 'done' ? task.proof.map(addressOf).find((url) => url) : undefined;
 
   let actions: ReactNode = null;
@@ -196,13 +217,28 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
       back={back}
       actions={actions}
     >
-      <div className="go-withside">
+      <div className="go-withside task">
         <div ref={top} tabIndex={-1} className="task-main">
-          {refused && (
+          {notDone && !overtaken && (
             <Section>
-              <Banner title={refused.title} tone="act">
-                {refused.text}
+              <Banner
+                title={notDone.title}
+                tone="act"
+                {...(notDone.isUndo &&
+                  canUndo && {
+                    action: en.errors.tryAgain,
+                    onAction: () => {
+                      void onUndo();
+                    },
+                  })}
+              >
+                {notDone.text}
               </Banner>
+            </Section>
+          )}
+          {notDone?.isUndo && overtaken && state !== 'done' && (
+            <Section>
+              <Banner title={en.task.undoTooLate} tone="act" />
             </Section>
           )}
           {task.failed !== null && (
@@ -217,18 +253,23 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
               <Banner
                 title={en.task.waits(agent.name)}
                 tone="watch"
-                action={en.overview.openInbox}
-                onAction={() => {
-                  void navigate({ to: '/inbox' });
-                }}
+                {...(task.question !== null && {
+                  action: en.task.openQuestion,
+                  onAction: () => {
+                    const questionId = task.question ?? '';
+                    void navigate({ to: '/inbox/$questionId', params: { questionId } });
+                  },
+                })}
               />
             </Section>
           )}
           {returned && (
             <Section>
               <Banner title={en.task.sentThisBack(by)} tone="watch">
-                {en.task.quoted(returned.text)}{' '}
-                {state === 'sentBack' ? en.task.startsSoon(agent.name) : en.task.again(agent.name)}
+                {/* Whatever was written, it cannot turn our own words around. */}
+                <bdi>{en.task.quoted(returned.text)}</bdi>
+                {state === 'sentBack' && ` ${en.task.startsSoon(agent.name)}`}
+                {state === 'running' && ` ${en.task.again(agent.name)}`}
               </Banner>
             </Section>
           )}
@@ -246,7 +287,7 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
           )}
           {state === 'running' && !returned && (
             <Section title={en.task.proof}>
-              <p className="ty-small inbox-soft">{soFar(task.proof)}</p>
+              <p className="ty-small inbox-soft">{soFar(task.proof, now)}</p>
             </Section>
           )}
         </div>
@@ -285,8 +326,7 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
         <div className="inbox-toast">
           <Toast
             {...(toast === 'sent' &&
-              canUndo &&
-              !busy && {
+              canUndo && {
                 action: en.inbox.undo,
                 onAction: () => {
                   void onUndo();
@@ -318,13 +358,18 @@ function where(task: Task, returned: Task['sentBack'], by: string, now: Date): s
   return state === 'failed' ? en.task.failedAt(...at) : en.task.doneAt(...at);
 }
 
-/** The proof there is before the work is done. Only what the server knows the source of. */
-function soFar(proof: TaskProof[]): string {
-  const numbers = proof.flatMap((one) =>
-    one.kind === 'number' ? [`${one.value} ${one.label}`] : [],
-  );
-  const last = numbers.at(-1);
-  return last === undefined ? en.task.proofLater : `${en.task.proofLater} ${en.task.soFar(last)}`;
+/** The proof there is before the work is done, with where it is from (R-16). */
+function soFar(proof: TaskProof[], now: Date): string {
+  const last = proof.findLast((one) => one.kind === 'number');
+  if (!last) return en.task.proofLater;
+  const number = `${last.value} ${last.label}`;
+  return `${en.task.proofLater} ${en.task.soFar(number)} ${sourceOf(last, now)}`;
+}
+
+function sourceOf(proof: Extract<TaskProof, { kind: 'number' }>, now: Date): string {
+  const day = dayName(proof.updatedAt, now);
+  const from = day === en.time.today ? null : day;
+  return en.question.proofFrom(proof.source, from, timeOf(proof.updatedAt));
 }
 
 /** An agent gave the address, so it is a link only when it is a safe one. */
@@ -338,15 +383,11 @@ function Proof({ proof, now }: { proof: TaskProof; now: Date }) {
   const kind = { number: en.task.number, link: en.task.link, picture: en.task.picture }[proof.kind];
   let shown: ReactNode;
   if (proof.kind === 'number') {
-    const day = dayName(proof.updatedAt, now);
-    const from = day === en.time.today ? null : day;
     shown = (
       <>
         <p className="ty-figure-md">{proof.value}</p>
         <p className="ty-small inbox-soft">{proof.label}</p>
-        <p className="ty-small inbox-soft">
-          {en.question.proofFrom(proof.source, from, timeOf(proof.updatedAt))}
-        </p>
+        <p className="ty-small inbox-soft">{sourceOf(proof, now)}</p>
       </>
     );
   } else if (proof.kind === 'link') {

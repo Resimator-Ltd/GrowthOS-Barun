@@ -391,7 +391,7 @@ mod r15 {
         assert_eq!(task.finished_at, Some(LATER));
         assert_eq!(task.sent_back_at, None);
         assert_eq!(task.remark, None);
-        assert_eq!((task.ai_cost, task.worked), (eur(0), Duration::minutes(45)));
+        assert_eq!((task.ai_cost, task.worked), (eur(0), Duration::ZERO));
         assert_ne!(task.agent, task.checker);
         assert_eq!(
             records::agent(&mut work, task.checker)
@@ -838,7 +838,7 @@ mod r15 {
             tasks::mark_step(&mut work, id, 1, 1, StepState::Next).await,
             tasks::finish_step(&mut work, id, 1, 1, "Late").await,
             tasks::reopen(&mut work, id, 1, 1).await,
-            tasks::at_work(&mut work, id, 1, None).await,
+            tasks::at_work(&mut work, id, 1, None, LATER).await,
             tasks::asked(&mut work, id, 1, 1, Uuid::now_v7().into(), false).await,
         ];
         for late in late {

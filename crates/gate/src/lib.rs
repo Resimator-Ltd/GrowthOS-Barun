@@ -18,7 +18,7 @@ mod stop;
 mod undo;
 
 pub use action::{Action, Prepared};
-pub use after::{End, end_of, may_begin};
+pub use after::{End, end_of, may_begin, open_question};
 pub use approved::Approved;
 pub use inbox::{
     Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox, question,

@@ -823,7 +823,7 @@
           "minutes": {
             "type": "integer",
             "format": "int64",
-            "description": "How long the agents worked on it, without the time in which it waited."
+            "description": "How long an agent was at it. Not the time in which it waited or everything was stopped."
           }
         }
       },
@@ -965,6 +965,7 @@
           "title",
           "why",
           "state",
+          "question",
           "round",
           "about",
           "agent",
@@ -1019,6 +1020,13 @@
               "$ref": "#/components/schemas/TaskProof"
             },
             "description": "Of this try. A task is never done without (R-15)."
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The question that waits for the owner, when the task does."
           },
           "round": {
             "type": "integer",
@@ -1299,7 +1307,7 @@
           "text",
           "at",
           "byOwner",
-          "undoUntil"
+          "canUndo"
         ],
         "properties": {
           "at": {
@@ -1310,17 +1318,13 @@
             "type": "boolean",
             "description": "The checker does this too."
           },
+          "canUndo": {
+            "type": "boolean",
+            "description": "Whether it can still be taken back: not when the checker sent it back, and not once the agent\nhas begun."
+          },
           "text": {
             "type": "string",
             "description": "What should change."
-          },
-          "undoUntil": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time",
-            "description": "Until when it can be taken back. Null when it cannot."
           }
         }
       },
