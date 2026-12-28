@@ -412,7 +412,7 @@
       "no": "Keep €450",
       "afterYes": {
         "short": "Ad budget raised to €600",
-        "text": "Ad budget raised to €600. Clara starts at 11:00."
+        "text": "Ad budget raised to €600."
       },
       "afterNo": {
         "short": "Ad budget stays at €450",

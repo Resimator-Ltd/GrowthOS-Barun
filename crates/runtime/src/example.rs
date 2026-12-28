@@ -268,7 +268,7 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
     for team in &example.teams {
         let business = find(&businesses, team.business.as_ref())?;
         let new = NewTeam {
-            business: business,
+            business,
             name: &team.name,
             note: team.note.as_deref(),
             health: team.health.map(Health::from),
@@ -293,7 +293,7 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
                 agent: added,
                 team: id,
                 role: agent.role.clone(),
-                business: business,
+                business,
                 permission: Permission::Ask,
             };
             askers.insert(&agent.name, asker);

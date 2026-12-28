@@ -548,7 +548,7 @@ no frame, so these words are new. They are only in the invented data, never in t
   to the price data again. New paper trades start after that." After a no: "Trading is paused. Open
   trades keep their stops."
 
-The times move to the moment of loading, so the ad budget still has its 1 hour and 45 minutes. Times
-and days inside a sentence, such as "Clara starts at 11:00", stay as in the frames. No service does
+The times move to the moment of loading, so the ad budget still has its 1 hour and 45 minutes. Days
+inside a sentence, such as "asks again on Monday", stay as in the frames. No service does
 what these questions are about. So a yes to one starts nothing, and the inbox says that.
 **Answer: used as recommended**, by F37.
