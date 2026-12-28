@@ -403,28 +403,150 @@
       "role": "Ads manager",
       "about": "Invoice check",
       "question": "Raise the ad budget from €450 to €600?",
-      "why": "Search ads brought 4 of the last 6 customers, at about €112 each."
+      "recommendation": "Raise search ads from €450 to €600 a month, starting today.",
+      "why": "Search ads brought 4 of the last 6 customers, at about €112 each.",
+      "whyMore": "Social ads brought none in 30 days.",
+      "cost": "€150 more a month, from Invoice check's own profit of €2,130. The ad budget is then at 82% of its limit.",
+      "costCents": 15000,
+      "yes": "Raise to €600",
+      "no": "Keep €450",
+      "afterYes": {
+        "short": "Ad budget raised to €600",
+        "text": "Ad budget raised to €600."
+      },
+      "afterNo": {
+        "short": "Ad budget stays at €450",
+        "text": "The ad budget stays at €450. Clara asks again on Monday."
+      },
+      "ifNoAnswer": "Clara keeps €450 and asks again on Monday.",
+      "kind": "Budget",
+      "askedAt": "2026-12-25T08:40:00+02:00",
+      "expiresAt": "2026-12-25T12:00:00+02:00",
+      "startsAt": "2026-12-25T11:00:00+02:00",
+      "plan": [
+        {
+          "text": "Move €150 to search ads",
+          "who": "Clara"
+        },
+        {
+          "text": "Pause the two weakest social ads",
+          "who": "Clara"
+        },
+        {
+          "text": "Report customers and cost",
+          "who": "Clara, Friday 1 January"
+        }
+      ],
+      "proof": [
+        {
+          "label": "Google Ads",
+          "url": "https://ads.example/1",
+          "updatedAt": "2026-12-25T09:40:00+02:00"
+        },
+        {
+          "label": "Stripe",
+          "url": "https://pay.example/1",
+          "updatedAt": "2026-12-25T09:55:00+02:00"
+        }
+      ],
+      "lastTime": "On 3 December you raised it from €300 to €450. It brought 3 customers in three weeks.",
+      "always": {
+        "text": "Let Clara move up to €150 a month between ad channels without asking. You can change this in Memory.",
+        "upToCents": 15000
+      }
     },
     {
       "agent": "John",
       "role": "Manager",
       "about": "Shift swap",
       "question": "Ask buyers for €190 a month?",
-      "why": "They lose about six hours a month on this today."
+      "recommendation": "Quote €190 a month to the next five buyers.",
+      "why": "They lose about six hours a month on this today.",
+      "whyMore": "At their wages that is about €240.",
+      "cost": "Nothing to try. A price that is too high costs talks, not money.",
+      "costCents": 0,
+      "yes": "Use €190",
+      "no": "Change price",
+      "afterYes": {
+        "short": "Shift swap asks €190 a month",
+        "text": "Buyers are asked for €190 a month. John tells the two who are waiting today."
+      },
+      "afterNo": {
+        "short": "Said no to €190 a month",
+        "text": "John keeps talking to buyers without a price."
+      },
+      "ifNoAnswer": "John keeps talking to buyers without a price.",
+      "kind": "Price",
+      "askedAt": "2026-12-24T16:05:00+02:00",
+      "plan": [
+        {
+          "text": "Quote €190 to five buyers",
+          "who": "John"
+        },
+        {
+          "text": "Report who said yes and why not",
+          "who": "John, Wednesday 30 December"
+        }
+      ]
     },
     {
       "agent": "Karin",
       "role": "Judge",
       "about": "Pains and ideas",
       "question": "Start with \"Late supplier orders\"?",
-      "why": "It is the best of 31 pains today. Nine people described it this week."
+      "recommendation": "Start with \"Late supplier orders\".",
+      "why": "It is the best of 31 pains today. Nine people described it this week.",
+      "cost": "About €190 a month until launch.",
+      "costCents": 19000,
+      "yes": "Start it",
+      "no": "Not now",
+      "afterYes": {
+        "short": "Said yes to \"Late supplier orders\"",
+        "text": "\"Late supplier orders\" starts with 15 talks. You can stop it any day."
+      },
+      "afterNo": {
+        "short": "Said not now to \"Late supplier orders\"",
+        "text": "The idea stays scored and nothing starts."
+      },
+      "ifNoAnswer": "the idea stays scored and nothing starts.",
+      "kind": "Start",
+      "askedAt": "2026-12-25T09:10:00+02:00",
+      "expiresAt": "2026-12-28T09:00:00+02:00",
+      "plan": [
+        {
+          "text": "15 talks and 3 strangers who pay, in 28 days",
+          "who": "A manager and one outreach agent"
+        }
+      ]
     },
     {
       "agent": "Diego",
       "role": "Data",
       "about": "Trading",
       "question": "Sign in to the price data again?",
-      "why": "The sign-in expired at 14:10 yesterday. Open trades keep their stops."
+      "recommendation": "Sign in to the price data again.",
+      "why": "The sign-in expired at 14:10 yesterday. Open trades keep their stops.",
+      "cost": "Nothing. These books hold paper money only.",
+      "costCents": 0,
+      "yes": "Sign in",
+      "no": "Pause trading",
+      "afterYes": {
+        "short": "Said yes to signing in again",
+        "text": "You sign in to the price data again. New paper trades start after that."
+      },
+      "afterNo": {
+        "short": "Trading paused",
+        "text": "Trading is paused. Open trades keep their stops."
+      },
+      "ifNoAnswer": "no new trades start. Open ones keep their stops.",
+      "kind": "SignIn",
+      "askedAt": "2026-12-24T14:12:00+02:00",
+      "plan": [
+        {
+          "text": "Sign in to the price data",
+          "who": "You"
+        }
+      ]
     }
   ]
 }
