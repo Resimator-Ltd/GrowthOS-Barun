@@ -15,21 +15,19 @@ if grep --recursive --files-with-matches --extended-regexp "[./]seed/" frontend/
 fi
 
 # And whichever way it came in: every text with two words and a capital letter. Two teams have the
-# name of a page of the app, and the two buttons of a question use words that the app has too ("Sign
-# in"), so those prove nothing.
+# name of a page of the app, and three buttons have words that the app or the design system has too, so
+# those five prove nothing.
 marks=$(mktemp)
 trap 'rm -f "$marks"' EXIT
 node --input-type=module --eval '
   import { readFileSync } from "node:fs";
   const marks = new Set();
   const look = (part) => {
-    if (part && typeof part === "object") {
-      for (const [name, value] of Object.entries(part)) if (name !== "yes" && name !== "no") look(value);
-    }
+    if (part && typeof part === "object") Object.values(part).forEach(look);
     else if (typeof part === "string" && / /.test(part) && /\p{Lu}/u.test(part)) marks.add(part);
   };
   look(JSON.parse(readFileSync("seed/example.json", "utf8")));
-  for (const page of ["Idea factory", "R&D lab"]) marks.delete(page);
+  for (const page of ["Idea factory", "R&D lab", "Sign in", "Start it", "Not now"]) marks.delete(page);
   console.log([...marks].join("\n"));
 ' > "$marks"
 if [[ $(wc -l < "$marks") -lt 20 ]]; then

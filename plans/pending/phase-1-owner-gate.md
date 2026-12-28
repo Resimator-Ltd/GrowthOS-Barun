@@ -204,9 +204,13 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
     With the clock moved past the 10 minutes it has exactly one call with the approved payload,
     and the log has every step. Then stop everything and show
     that the next proposal is refused.
+  - `growthos worker` runs the queue of the gate. Until then nothing in the program carries out a yes or
+    ends a question whose time is over, and the inbox shows the words of a yes as if it had been done.
+    Found in the review of step 1.6. It has no service yet, so whatever is approved is given up, and the
+    inbox says that it did not happen.
   - The accessibility check passes on every screen of the journey.
 - Verification command: `just e2e question`
-- Files likely touched: `e2e/question.spec.ts`.
+- Files likely touched: `e2e/question.spec.ts`, `src/main.rs`.
 - Test seams: the whole stack in a browser.
 - Blocked by: 1.8, 1.9, 1.10.
 
