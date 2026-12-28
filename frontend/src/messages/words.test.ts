@@ -68,7 +68,15 @@ const sources = import.meta.glob<string>(
 );
 
 /** Text with a capital letter or a space in it that no one reads. */
-const unseen = new Set(['en-GB', '2-digit', '(prefers-color-scheme: dark)']);
+const unseen = new Set([
+  'en-GB',
+  'Europe/Helsinki',
+  '2-digit',
+  '(prefers-color-scheme: dark)',
+  '/inbox/$questionId',
+  '"] .go-acts button',
+  '.go-answered button, .go-banner button',
+]);
 
 /** Text that stands in the code itself, where the checks above would miss it. Anything that could be
  * a word on screen counts, so a text for the program alone has to be excused by name. */

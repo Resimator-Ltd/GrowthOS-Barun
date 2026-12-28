@@ -7,7 +7,16 @@ import { useConnection } from './connection';
 const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** One page in the shell: its header, what is wrong with the connection, and what it shows. */
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+export function Page(props: {
+  title: string;
+  note?: string;
+  actions?: ReactNode;
+  busy?: boolean;
+  /** The page says itself that the server is away, so the banner would say it twice. */
+  ownProblem?: boolean;
+  children: ReactNode;
+}) {
+  const { title, note, actions, busy, ownProblem, children } = props;
   const { lostSince, tryAgain } = useConnection();
   const page = useRef<HTMLElement>(null);
 
@@ -20,9 +29,15 @@ export function Page({ title, children }: { title: string; children: ReactNode }
   }, [lost]);
 
   return (
-    <main ref={page} className="go-panel go-screen" tabIndex={-1} aria-label={title}>
-      <PageHeader title={title} />
-      {lostSince && (
+    <main
+      ref={page}
+      className="go-panel go-screen"
+      tabIndex={-1}
+      aria-label={title}
+      aria-busy={busy}
+    >
+      <PageHeader title={title} {...(note !== undefined && { note })} actions={actions} />
+      {lostSince && !ownProblem && (
         <div
           className="go-section"
           onFocus={() => {

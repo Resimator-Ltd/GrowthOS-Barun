@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 
+import { inboxQuery } from '../api/inbox';
 import { isSignedOut, settingsQuery } from '../api/settings';
 import { en } from '../messages/en';
 import { PageHeader, Sidebar, Skeleton } from '../ui';
@@ -22,6 +23,13 @@ export function Shell() {
     refetchInterval: ASK_EVERY,
   });
   const { night, change, failed } = useLook(data);
+  // Nobody is asked for the count before it is known who is here.
+  const { data: inbox } = useQuery({
+    ...inboxQuery,
+    enabled: data !== undefined,
+    refetchInterval: ASK_EVERY,
+  });
+  const waiting = inbox?.open.length ?? 0;
 
   // The last thing that was asked of the server decides, whether it was a question or a change.
   const problem = error ?? (failed && failed.at >= dataUpdatedAt ? failed.error : null);
@@ -47,7 +55,12 @@ export function Shell() {
   return (
     <div className="go shell" data-theme={night ? 'dark' : undefined}>
       <Sidebar
-        items={menu.map(({ id, icon, label }) => ({ id, icon, label }))}
+        items={menu.map(({ id, icon, label }) => ({
+          id,
+          icon,
+          label,
+          ...(id === 'inbox' && waiting > 0 && { count: waiting }),
+        }))}
         foot={[
           night
             ? { id: 'mode', icon: 'day', label: en.menu.day }

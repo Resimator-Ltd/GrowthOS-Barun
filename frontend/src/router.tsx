@@ -13,8 +13,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ask } from './api/ask';
 import { api } from './api/client';
+import type { QuestionFilter } from './api/inbox-contract';
 import { isSignedOut, settingsQuery } from './api/settings';
 import { en } from './messages/en';
+import { filters, Inbox } from './routes/inbox/Inbox';
 import { Card, City } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
 import { forgetLook } from './shell/look';
@@ -133,20 +135,42 @@ const home = createRoute({
   },
 });
 
-const ownerPages = pages.map(({ path, title, icon }) =>
-  createRoute({
-    getParentRoute: () => owner,
-    path,
-    component: () => <NotBuilt title={title} icon={icon} />,
-  }),
-);
+const inbox = createRoute({
+  getParentRoute: () => owner,
+  path: '/inbox',
+  validateSearch: (search: Record<string, unknown>): { filter?: QuestionFilter } => {
+    const filter = filters.find((one) => one === search.filter);
+    return filter && filter !== 'all' ? { filter } : {};
+  },
+  component: function InboxPage() {
+    const search: { filter?: QuestionFilter } = inbox.useSearch();
+    return <Inbox filter={search.filter ?? 'all'} />;
+  },
+});
+
+/** Comes in step 1.8. */
+const question = createRoute({
+  getParentRoute: () => owner,
+  path: '/inbox/$questionId',
+  component: () => <NotBuilt title={en.menu.inbox} icon="inbox" />,
+});
+
+const ownerPages = pages
+  .filter(({ id }) => id !== 'inbox')
+  .map(({ path, title, icon }) =>
+    createRoute({
+      getParentRoute: () => owner,
+      path,
+      component: () => <NotBuilt title={title} icon={icon} />,
+    }),
+  );
 
 export function makeRouter(history?: RouterHistory) {
   const queries = new QueryClient();
   return createRouter({
     routeTree: root.addChildren([
       signIn,
-      shell.addChildren([owner.addChildren([home, ...ownerPages])]),
+      shell.addChildren([owner.addChildren([home, inbox, question, ...ownerPages])]),
     ]),
     context: { queries },
     defaultPendingMs: PATIENCE,

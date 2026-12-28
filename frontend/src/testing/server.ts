@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
+import type { Inbox } from '../api/inbox-contract';
 import type { components } from '../api/schema';
 
 type Problem = components['schemas']['Problem'];
@@ -15,17 +16,23 @@ export function problem(status: number, type: Problem['type']) {
   return HttpResponse.json(body, { status });
 }
 
+const nothing = (): Inbox => ({ open: [], expired: [], answeredToday: [], rules: 0 });
+
 /** Stands in for the server in every test of a file. */
 export function fakeServer() {
   const state = {
     signedIn: true,
     settings: { look: 'day', language: 'en' } as OwnerSettings,
+    inbox: nothing(),
     /** What the server was asked, in order, apart from the settings. */
     asked: [] as { path: string; body: unknown }[],
   };
   const server = setupServer(
     http.get('*/api/v1/settings', () =>
       state.signedIn ? HttpResponse.json(state.settings) : problem(401, 'not-signed-in'),
+    ),
+    http.get('*/api/v1/questions', () =>
+      state.signedIn ? HttpResponse.json(state.inbox) : problem(401, 'not-signed-in'),
     ),
     http.patch('*/api/v1/settings', async ({ request }) => {
       const { look, language } = (await request.json()) as SettingsChange;
@@ -59,6 +66,7 @@ export function fakeServer() {
     );
     state.signedIn = true;
     state.settings = { look: 'day', language: 'en' };
+    state.inbox = nothing();
     state.asked = [];
   });
   afterEach(async () => {

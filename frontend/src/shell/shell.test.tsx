@@ -37,7 +37,6 @@ test('R-40: the menu is the one in the frames, in this order', () => {
 test.each([
   ['Overview', '/overview', 'Overview'],
   ['Map', '/map', 'Map'],
-  ['Inbox', '/inbox', 'Inbox'],
   ['Calendar', '/calendar', 'Calendar'],
   ['Private', '/private', 'Private'],
   ['Ideas', '/ideas', 'Idea factory'],

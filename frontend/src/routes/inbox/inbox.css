@@ -1,0 +1,47 @@
+/* What the frames of the inbox set beside the design system. Sizes are those of R1-Inbox. */
+.inbox-about {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.inbox-soft {
+  color: var(--ink-soft);
+}
+.inbox-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  color: var(--ink-soft);
+}
+.inbox-meta p {
+  flex: 1;
+}
+.shell .inbox-link {
+  margin: 8px 0 0;
+}
+.inbox-lost {
+  margin-bottom: 12px;
+}
+/* It takes the focus while an answer is on its way. It is no control, so it shows no ring. */
+.shell .inbox-row:focus {
+  box-shadow: none;
+}
+.inbox-toast {
+  position: fixed;
+  inset: auto 0 28px;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.inbox-toast > * {
+  pointer-events: auto;
+}
+/* R-39 asks for 44 px, and the small button of the design system has 36. */
+.shell .inbox-row .go-btn,
+.shell .go-row .go-btn {
+  height: auto;
+  min-height: 44px;
+}

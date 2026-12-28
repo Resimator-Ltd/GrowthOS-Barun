@@ -470,3 +470,19 @@ money, accounts, terms, keys, a host, new screens, packages outside the plan, pr
 policy of the owner gate still need his yes.
 
 By this answer the words in F34 are used as recommended.
+
+**F39. Where does the inbox differ from its frames?** Built in step 1.7, filled in by F37.
+
+1. `R1-Inbox-Error` says "Nothing yet." under "Answered today", names six rules, and offers a copy
+   saved at 10:12 on Overview. When nothing loaded, the page knows none of that, so it leaves these
+   parts out.
+2. "See the task" beside an expired question waits for the tasks in phase 2 (F16).
+3. A filter with no question in it is not shown, as in `R1-Inbox-Empty`.
+4. An answer that did not arrive uses the words of `R1-Question-Failed` in the row, without "Nothing
+   was spent", which the page cannot know.
+5. Two notes follow the one about money: "1 of 4 questions is about access." and "1 of 4 questions is
+   about starts and stops."
+6. New words, for an Undo that fails: "Your answer was not taken back" and "It still counts."
+7. Undo shows for ten minutes and not longer (F22), and its button is 44 px high (R-39).
+
+**Answer: used**, by F37.

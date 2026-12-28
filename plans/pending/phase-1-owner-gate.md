@@ -252,7 +252,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.4 Time and once | Not started | | |
 | 1.5 Stop | Not started | | |
 | 1.6 API | Not started | | |
-| 1.7 Inbox | The screen is taken by the session that built phase 0, 28 December. It is built on example data in the shapes of the handoff notes, and joined to the api when 1.6 is merged | | |
+| 1.7 Inbox | The screen is built, 28 December. It waits for 1.6, which sends what `docs/architecture/api.md` lists under "What the inbox needs" | branch `step/1.7-inbox` | `just test-one inbox` exits 0: 23 tests, with each frame of the step among them. |
 | 1.8 One question | Taken like 1.7 | | |
 | 1.9 Settings | Not started | | |
 | 1.10 Overview | The screen is taken like 1.7, not `crates/api/src/overview.rs` | | |
