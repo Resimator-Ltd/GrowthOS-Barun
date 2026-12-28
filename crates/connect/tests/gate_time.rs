@@ -1064,7 +1064,12 @@ mod gate_time {
         let move_ = |cents| Move { budget, cents };
         let first = office.propose(&move_(10_000), "two", &asks).await;
         assert!(matches!(first, Outcome::Approved(_)));
-        office.at(NOW + DAY).await;
+        // The rule is new, so the yes counts from ten minutes later, and for a day.
+        office.at(NOW + TEN + DAY).await;
+        let approvals: i64 = office
+            .one("select count(*) from app.approvals where given_by = 'rule'")
+            .await;
+        assert_eq!(approvals, 2);
         assert_eq!(office.moves.calls(), [move_(10_000)]);
         let second = office.propose(&move_(5_000), "three", &asks).await;
         assert!(matches!(second, Outcome::Approved(_)));
