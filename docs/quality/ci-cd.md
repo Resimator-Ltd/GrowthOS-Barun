@@ -13,7 +13,7 @@ is `secrets`, which runs `scripts/secrets.sh`, what `just secrets` runs.
 | --- | --- | --- |
 | `secrets` | Scans the diff and the history of the branch | Any finding |
 | `backend` | Format check, lint with warnings as errors, all Rust tests against a real Postgres. The check that prepared queries match the migrations comes with the first prepared query | Any step fails |
-| `types` | The compile-fail tests, and a release build without code that is only for tests. The test-only approval feature (D3) joins in step 1.2 | The release binary contains it |
+| `types` | The compile-fail tests, and a release build without code that is only for tests. It finds the test-only approval of D3 by its feature, and a compile-fail test shows that the feature is what guards it | The release binary contains it |
 | `frontend` | Type check, lint, unit and screen tests, production build | Any step fails |
 | `contract` | Regenerates the OpenAPI document and the TypeScript client and compares with what is committed | They differ |
 | `rules` | Lists product rules whose phase has shipped and that have no test | The list is not empty |
