@@ -13,7 +13,6 @@ import { menu } from './menu';
 const { server, state } = fakeServer();
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const away = () => HttpResponse.error();
@@ -47,7 +46,6 @@ test.each([
   ['Finances', '/finances', 'Finances'],
   ['Memory', '/memory', 'Memory'],
   ['World map', '/world', 'World map'],
-  ['Settings', '/settings', 'Settings'],
 ])('%s opens %s, which says that it is not built yet', async (label, path, title) => {
   const { location } = renderAt(label === 'Overview' ? '/map' : '/overview');
   await screen.findByRole('navigation', { name: 'Main' });
@@ -69,12 +67,6 @@ test.each(['/', '/nothing-here', '/inbox/of/someone'])(
     expect(location()).toBe('/overview');
   },
 );
-
-test('F21: there is no way to sign out yet', async () => {
-  renderAt('/settings');
-  await screen.findByRole('heading', { level: 1, name: 'Settings' });
-  expect(screen.queryByText(/sign out/i)).toBeNull();
-});
 
 test('night works at once, is kept by the server, and goes back to day', async () => {
   renderAt('/overview');
@@ -113,20 +105,20 @@ test('the look of the last visit is there from the start', async () => {
   expect(look()).toBe('dark');
 });
 
-test.each([
-  [true, 'dark', 'Day', 'day'],
-  [false, 'light', 'Night', 'night'],
-])('auto follows the device, dark %s', async (dark, shown, button, chosen) => {
-  const list = { matches: dark, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-  vi.stubGlobal('matchMedia', () => list);
+test('"Follow the sun" turns to night when the sun sets, while the page is open', async () => {
+  // The sun sets in Helsinki at 15:15 that day.
+  vi.useFakeTimers({ now: new Date('2026-12-25T15:05:00+02:00'), shouldAdvanceTime: true });
   state.settings = { ...state.settings, look: 'auto' };
   renderAt('/overview');
   await screen.findByRole('heading', { level: 1, name: 'Overview' });
-  expect(look()).toBe(shown);
-  fireEvent.click(menuButton(button));
+  expect(look()).toBe('light');
+  await pass(20 * 60_000);
+  expect(look()).toBe('dark');
+  fireEvent.click(menuButton('Day'));
   await waitFor(() => {
-    expect(state.settings.look).toBe(chosen);
+    expect(state.settings.look).toBe('day');
   });
+  expect(look()).toBe('light');
 });
 
 test('a look that could not be kept goes back, and the page says why', async () => {
@@ -377,25 +369,6 @@ test('a session that ended is noticed at the next change', async () => {
   fireEvent.click(menuButton('Night'));
   expect(await screen.findByLabelText('Email')).toBeTruthy();
   expect(location()).toBe('/sign-in');
-});
-
-test('the page follows a device that goes from day to night', async () => {
-  let changed: () => void = () => undefined;
-  const device = {
-    matches: false,
-    addEventListener: (_: string, listener: () => void) => (changed = listener),
-    removeEventListener: vi.fn(),
-  };
-  vi.stubGlobal('matchMedia', () => device);
-  state.settings = { ...state.settings, look: 'auto' };
-  renderAt('/memory');
-  await screen.findByText('Not built yet');
-  expect(look()).toBe('light');
-  device.matches = true;
-  act(() => {
-    changed();
-  });
-  expect(look()).toBe('dark');
 });
 
 test.each(['/inbox/', '/Inbox'])(

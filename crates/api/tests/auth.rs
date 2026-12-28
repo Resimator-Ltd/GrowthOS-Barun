@@ -231,7 +231,10 @@ async fn auth_lets_the_owner_through() {
     let cookie = app.sign_in().await;
     let answer = app.settings(&cookie).await;
     assert_eq!(answer.status, 200);
-    assert_eq!(answer.body, json!({ "look": "day", "language": "en" }));
+    assert_eq!(
+        answer.body,
+        json!({ "look": "day", "language": "en", "email": "owner@example.com" })
+    );
     // Another cookie in front does not hide it.
     assert_eq!(app.settings(&format!("a=b; {cookie}")).await.status, 200);
 }

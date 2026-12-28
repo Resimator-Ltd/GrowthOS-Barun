@@ -1,25 +1,33 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { changeLook, type Look, type OwnerSettings, settingsQuery } from '../api/settings';
+import { isDark } from './sun';
 
-const outside = '(prefers-color-scheme: dark)';
+/** How often it looks at the sun. */
+const LOOK_EVERY = 60_000;
 
-/** Whether it is night on the page. "auto" follows the device, also while the page is open. */
+/** Whether it is night on the page. "auto" follows the sun, also while the page is open. */
 function useNight(look: Look): boolean {
   const follow = useCallback(
     (changed: () => void) => {
       if (look !== 'auto') return () => undefined;
-      const device = window.matchMedia(outside);
-      device.addEventListener('change', changed);
+      const timer = setInterval(changed, LOOK_EVERY);
       return () => {
-        device.removeEventListener('change', changed);
+        clearInterval(timer);
       };
     },
     [look],
   );
   return useSyncExternalStore(follow, () =>
-    look === 'auto' ? window.matchMedia(outside).matches : look === 'night',
+    look === 'auto' ? isDark(new Date()) : look === 'night',
   );
 }
 
@@ -74,11 +82,26 @@ export function useLook(kept: OwnerSettings | undefined) {
     if (kept) window.localStorage.setItem(memory, kept.look);
   }, [kept]);
 
-  const night = useNight(chosen ?? kept?.look ?? lastLook());
+  const look = chosen ?? kept?.look ?? lastLook();
+  const night = useNight(look);
+  const choose = useCallback(
+    (next: Look) => {
+      setChosen(next);
+      mutate(next);
+    },
+    [mutate],
+  );
   const change = () => {
-    const look = night ? 'day' : 'night';
-    setChosen(look);
-    mutate(look);
+    choose(night ? 'day' : 'night');
   };
-  return { night, change, failed };
+  return { night, look, change, choose, failed };
+}
+
+/** What the owner chose, for the page that shows all the choices. */
+export const LookContext = createContext<{ look: Look; choose: (look: Look) => void } | null>(null);
+
+export function useLookChoice() {
+  const choice = useContext(LookContext);
+  if (!choice) throw new Error('this page is not in the shell');
+  return choice;
 }

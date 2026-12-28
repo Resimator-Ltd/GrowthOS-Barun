@@ -630,3 +630,40 @@ what these questions are about, so a yes to one starts nothing. For ten minutes,
 the inbox shows the words of the yes. After that the worker gives it up, and the inbox says that it did
 not happen.
 **Answer: used as recommended**, by F37.
+
+**F46. What does Settings show where the frames stop?** Found on 28 December 2026 in step 1.9. The
+picture is [step-1.9-settings.jpg](evidence/step-1.9-settings.jpg): each frame, then the screen by day
+and by night.
+
+- **Left out until it works:** the alerts, the morning call and live trading (F16), the line about
+  Ctrl K (F21), the counts in the notes of "The company", and the version in "Signed in as". The words
+  under the title leave out the alerts and the call time. The list of languages has only English
+  (Q15). The five pages of "The company" say "Not built yet".
+- **"Follow the sun"** is worked out for Helsinki, as the words under it say. Before, it followed the
+  device.
+- **Some teams work again, and others do not.** No frame shows that. The banner says "36 of 46 agents
+  are stopped" and "Stopped by you at 10:26. Start teams again one by one." The button "Stop all
+  agents" then works again. A stop of another day has its day: "Stopped by you on Friday 25 December
+  at 10:26."
+- **The stop itself gets no answer within 10 seconds.** The frame for a lost connection says that the
+  stop is in force, and nobody knows that then. So it says "The stop is not confirmed" and "The server
+  did not confirm the stop, so agents may still be working. Check your connection, then try again."
+  That stands on every page, also after signing in again and after a reload, as soon as the server says
+  who is here. It goes when the server says that every team stands still. "Try again" stops again and
+  opens Settings. "Hide this" takes the words away and changes nothing else.
+- **A start gets no answer.** The page no longer says that all agents are stopped, and at that team it
+  says "The server did not confirm the start, so this team may be working. Check your connection, then
+  try again." When the server says that it did not start: "This team did not start. Check your
+  connection, then try again."
+- **Only an answer of now takes the stop button away.** With an older one the page says "Connection
+  lost" and "Showing what we knew at 10:26.", and the button works. The one exception is the frame
+  `R8-Stop-Offline`, where the agents were stopping. There the button says "Stop all agents", not "All
+  agents are stopped" as in the frame: the banner beside it says 43 of 46.
+- **The server never told about the agents:** "Connection lost" and "The server did not say whether
+  agents are stopped. Check your connection, then try again."
+- **Other new words:** "You are still signed in. Check your connection, then try again." when signing
+  out fails. "Stop all agents?" when the page does not know how many there are. "1 agent. Stopped." for a
+  small team. "so the last one stops the moment it reports in" when one agent is left. For a screen
+  reader each button names its team: "Start again: Invoice check".
+- **Every time on a page is the time in Helsinki**, also when the page is opened elsewhere.
+- **Small buttons are 44 pixels high**, not 36 (R-39).

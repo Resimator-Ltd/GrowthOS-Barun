@@ -129,8 +129,8 @@ async fn refuse(work: &mut Work, now: OffsetDateTime) -> Result<(), Error> {
     Ok(())
 }
 
-/// Starts one team again, and no other. It lifts the stop that lasts now, and never one that is
-/// pressed while this waits.
+/// Starts one team again, and no other. It lifts the stop of `stopped_at`, which is the one that the
+/// owner saw. When another was pressed since, nothing happens.
 ///
 /// Nothing starts by itself. What the owner had approved for the team and had not run is asked
 /// again, and so is a question that nobody could say yes to before its deadline. What an agent had
@@ -147,6 +147,7 @@ pub async fn start_team(
     work: &mut Work,
     team: TeamId,
     teams: &[TeamId],
+    stopped_at: OffsetDateTime,
     member: MemberId,
     now: OffsetDateTime,
 ) -> Result<(), Error> {
@@ -155,9 +156,10 @@ pub async fn start_team(
     let lifted: Option<i64> = sqlx::query_scalar(
         "select number from app.stops
           where number = (select max(number) from app.stops) and not over
-            and $1 <> all (started_teams)",
+            and $1 <> all (started_teams) and stopped_at = $2",
     )
     .bind(id)
+    .bind(stopped_at)
     .fetch_optional(work.connection())
     .await?;
     let Some(lifted) = lifted else {

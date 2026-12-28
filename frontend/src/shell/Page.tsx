@@ -1,10 +1,11 @@
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { en } from '../messages/en';
-import { Banner, EmptyState, PageHeader } from '../ui';
+import { Banner, Button, EmptyState, PageHeader } from '../ui';
 import { useConnection } from './connection';
 import type { OldNews } from './page-parts';
+import { useStop } from './stop';
 import { timeOf } from './when';
 
 /** Where each app was opened, until somebody goes on from there. */
@@ -71,6 +72,7 @@ export function Page(props: {
         {...(back && { back: back.label, onBack: back.onBack })}
         actions={actions}
       />
+      <StopNotConfirmed />
       {lost && !ownProblem && (
         <div className="go-section">
           <Banner
@@ -88,6 +90,34 @@ export function Page(props: {
       )}
       {children}
     </main>
+  );
+}
+
+/** The owner pressed the stop, and nobody knows whether it holds. That stands on every page (R-09). */
+function StopNotConfirmed() {
+  const { unsure, press, letBe } = useStop();
+  const navigate = useNavigate();
+  if (!unsure) return null;
+  return (
+    <div className="go-section">
+      <Banner
+        title={en.stop.notConfirmed}
+        tone="act"
+        action={en.errors.tryAgain}
+        onAction={() => {
+          press();
+          // That page tells how far it is.
+          void navigate({ to: '/settings' });
+        }}
+      >
+        {en.stop.unsure}
+      </Banner>
+      <div className="stop-let-be">
+        <Button size="sm" onClick={letBe}>
+          {en.stop.hide}
+        </Button>
+      </div>
+    </div>
   );
 }
 

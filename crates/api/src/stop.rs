@@ -9,7 +9,7 @@ use growthos_gate as gate;
 use growthos_runtime::records;
 use growthos_store::{Store, Work};
 use serde::{Deserialize, Serialize};
-use time::OffsetDateTime;
+use time::{OffsetDateTime, UtcOffset};
 use tokio::sync::Notify;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -30,7 +30,7 @@ pub(crate) struct StopState {
     of: usize,
     /// When the owner pressed it. Nothing when every team works again.
     #[serde(with = "time::serde::rfc3339::option")]
-    #[schema(value_type = Option<String>, format = DateTime)]
+    #[schema(value_type = Option<String>, format = DateTime, required)]
     stopped_at: Option<OffsetDateTime>,
     teams: Vec<TeamState>,
 }
@@ -176,13 +176,28 @@ async fn refuse(store: &Store, now: OffsetDateTime) -> bool {
     refused.is_ok()
 }
 
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct StartTeam {
+    /// The stop that the owner saw. One that was pressed after it still holds.
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    stopped_at: OffsetDateTime,
+}
+
 /// Starts one team again after a stop.
-#[utoipa::path(post, path = "/teams/{id}/start", params(("id" = String, Path)), responses((status = 200, body = StopState)))]
+#[utoipa::path(post, path = "/teams/{id}/start", params(("id" = String, Path)), request_body = StartTeam, responses((status = 200, body = StopState)))]
 pub(crate) async fn start_team(
     Extension(shared): Extension<Shared>,
     Extension(owner): Extension<Owner>,
     Id(id): Id,
+    Body(start): Body<StartTeam>,
 ) -> Result<Json<StopState>, Problem> {
+    // One at the very end of the calendar has no counterpart in the time of the database.
+    let stopped_at = start
+        .stopped_at
+        .checked_to_offset(UtcOffset::UTC)
+        .ok_or_else(Problem::unreadable)?;
     let team = TeamId::from(id);
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let teams = records::teams(&mut work).await?;
@@ -194,6 +209,7 @@ pub(crate) async fn start_team(
         &mut work,
         team,
         &teams,
+        stopped_at,
         owner.member.into(),
         shared.clock.now(),
     )

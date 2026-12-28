@@ -43,7 +43,9 @@ test('the shell by keyboard, by day and by night, with and without the server', 
   await expect(menu).toBeVisible();
   for (const [label, title] of items) {
     await page.keyboard.press('Tab');
-    const item = menu.getByRole('button', { name: label, exact: true });
+    // The inbox also says how many questions wait.
+    const name = label === 'Inbox' ? /^Inbox\s*\d+/ : label;
+    const item = menu.getByRole('button', { name, exact: true });
     await expect(item).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(heading).toHaveText(title);
