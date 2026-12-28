@@ -95,6 +95,18 @@ about = { name, note, health: Good | Watch | Act }
 - `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
   can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).
 
+### What Overview needs in its first slice
+
+Built into the page in step 1.10, from the notes of `R1-Overview`. The questions come from the inbox. The
+rest of `GET /overview` comes with the phases that have the data.
+
+```
+GET /overview → { businesses: how many, agentsWorking: how many, chief: { name, role, face | null } | null }
+```
+
+- The parts of a first day show only while `businesses` is 0.
+- `chief` is the agent that plans the owner's day, and null until there is one.
+
 ### What one question needs
 
 Built into the page in step 1.8, from the notes of `R1-Question`.
