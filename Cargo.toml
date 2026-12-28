@@ -16,6 +16,7 @@ axum = { version = "0.8", default-features = false, features = [
 ] }
 growthos-api = { path = "crates/api" }
 growthos-domain = { path = "crates/domain" }
+growthos-gate = { path = "crates/gate" }
 growthos-store = { path = "crates/store" }
 lettre = { version = "0.11", default-features = false, features = [
     "builder",

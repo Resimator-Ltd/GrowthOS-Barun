@@ -495,6 +495,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "growthos-domain",
+ "growthos-gate",
  "growthos-store",
  "lettre",
  "rand",
@@ -517,6 +518,11 @@ dependencies = [
 [[package]]
 name = "growthos-connect"
 version = "0.0.0"
+dependencies = [
+ "growthos-gate",
+ "tokio",
+ "trybuild",
+]
 
 [[package]]
 name = "growthos-domain"
@@ -529,6 +535,9 @@ dependencies = [
 [[package]]
 name = "growthos-gate"
 version = "0.0.0"
+dependencies = [
+ "trybuild",
+]
 
 [[package]]
 name = "growthos-runtime"
