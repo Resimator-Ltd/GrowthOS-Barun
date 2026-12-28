@@ -26,6 +26,8 @@ another module's tables. A test checks it.
 **Choice:** Jobs are rows taken with `FOR UPDATE SKIP LOCKED`, with a lease, retries with
 backoff and an idempotency key. Events go to an outbox table and reach the browser as
 server-sent events through `LISTEN`/`NOTIFY`.
+**Working choice since 28 December 2026, not confirmed by the owner:** there is no outbox table until
+something needs it (F47).
 **Why:** A job and the data it changes commit in one transaction, so an approval and its
 execution cannot drift apart. One thing to run, back up and reason about.
 **Cost:** Not built for thousands of jobs a second. This product has tens a minute.

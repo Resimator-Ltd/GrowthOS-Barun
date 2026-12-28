@@ -2,6 +2,7 @@
 
 use growthos_domain::{AgentId, MemberId, TeamId};
 use growthos_store::Work;
+use growthos_store::events::{self, Event};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -101,7 +102,8 @@ pub async fn refuse_approved(work: &mut Work, now: OffsetDateTime) -> Result<(),
     .bind(now)
     .execute(work.connection())
     .await?;
-    Ok(())
+    // Told here and not in `stop_all`: nothing beside the stop itself may hold it up.
+    Ok(events::tell(work, Event::StopChanged).await?)
 }
 
 async fn refuse(work: &mut Work, now: OffsetDateTime) -> Result<(), Error> {

@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import type { Facts, Inbox, WholeQuestion } from '../api/questions';
 import type { components } from '../api/schema';
+import { FakeEvents } from './events';
 
 type Problem = components['schemas']['Problem'];
 type OwnerSettings = components['schemas']['OwnerSettings'];
@@ -100,6 +101,7 @@ export function fakeServer() {
     vi.spyOn(window, 'fetch').mockImplementation((request, init) =>
       send(request, { signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }),
     );
+    FakeEvents.install();
     state.signedIn = true;
     state.settings = settings();
     state.stop = everyoneWorks();

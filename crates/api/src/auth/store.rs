@@ -198,6 +198,22 @@ pub(super) async fn visit(
     }))
 }
 
+/// Whether this session has not ended.
+pub(super) async fn lasts(
+    store: &Store,
+    session: Uuid,
+    now: OffsetDateTime,
+) -> Result<bool, Error> {
+    let mut work = store.begin(WorkspaceId::FIRST).await?;
+    Ok(sqlx::query_scalar(
+        "select exists (select from app.sessions where id = $1 and expires_at > $2)",
+    )
+    .bind(session)
+    .bind(now)
+    .fetch_one(work.connection())
+    .await?)
+}
+
 pub(super) async fn end_session(store: &Store, session: Uuid) -> Result<(), Error> {
     let mut work = store.begin(WorkspaceId::FIRST).await?;
     sqlx::query("delete from app.sessions where id = $1")

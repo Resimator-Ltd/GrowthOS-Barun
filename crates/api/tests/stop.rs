@@ -13,7 +13,7 @@ use sqlx::{Connection as _, PgConnection};
 use time::macros::datetime;
 use uuid::Uuid;
 
-use common::{OWNER, Running, ask, start};
+use common::{OWNER, Running, Stream, ask, start};
 
 const CONFIRM: &str = r#"{"confirm":true}"#;
 
@@ -88,6 +88,20 @@ async fn r09_the_owner_stops_everything_and_starts_one_team_at_a_time() {
     assert_eq!(answer.status, 200, "{}", answer.body);
     assert_eq!(answer.body, is(1, &at, &both(false, true)));
     assert_eq!(start(sales).await.body, is(0, &none, &both(false, false)));
+}
+
+#[tokio::test]
+async fn r09_an_open_page_hears_that_a_team_started_again() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    let (ads, _) = team(&app, "Ads").await;
+    let stopped = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
+    let mut stream = Stream::open(app.address, &cookie).await;
+    let path = format!("/api/v1/teams/{}/start", Uuid::from(ads));
+    let body = starts(&stopped.body["stoppedAt"]);
+    let answer = app.ask("POST", &path, &cookie, &body).await;
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert_eq!(stream.event().await.unwrap().0, "stop.changed");
 }
 
 /// The start waited somewhere on its way, and meanwhile the owner stopped everything again.

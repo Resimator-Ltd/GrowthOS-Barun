@@ -1,6 +1,6 @@
 [package]
 name = "growthos-store"
-description = "The connection pool, migrations, the job queue and the event outbox."
+description = "The connection pool, migrations, the job queue and the live events."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,14 +8,14 @@ publish.workspace = true
 
 [features]
 # A fresh database for each test. For tests only.
-testing = ["dep:tokio"]
+testing = []
 
 [dependencies]
 growthos-domain.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 time.workspace = true
-tokio = { workspace = true, optional = true }
+tokio.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

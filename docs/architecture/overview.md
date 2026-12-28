@@ -53,7 +53,7 @@ flowchart LR
   runs. Same code, same database. They scale apart when they need to, and run as one process
   on a laptop.
 - **Postgres is the store, the queue and the event log.** Jobs are rows taken with
-  `FOR UPDATE SKIP LOCKED`. Events are rows announced with `LISTEN`/`NOTIFY` and sent to the
+  `FOR UPDATE SKIP LOCKED`. Events are announced with `LISTEN`/`NOTIFY` (F47) and sent to the
   browser as server-sent events. No message broker and no cache server until a measurement
   says one is needed.
 - **A modular monolith.** Modules are crates with one owner per table. A module reads another
@@ -66,7 +66,7 @@ Start with six crates. Split a module out when it earns it, not before.
 | Crate | Owns | Depends on |
 | --- | --- | --- |
 | `domain` | Pure types and rules: ids, money, permission levels, action classes, the gate policy as a pure function, the clock trait. No input or output. | nothing |
-| `store` | The connection pool, migrations, the transaction helper, the job queue, the event outbox. | `domain` |
+| `store` | The connection pool, migrations, the transaction helper, the job queue, the live events. | `domain` |
 | `gate` | Questions, approvals, standing rules, undo, the emergency stop, the audit log. The only place an action becomes approved. | `domain`, `store` |
 | `runtime` | Agents, tasks, steps, proof, the model router, memory. Agents propose actions to the gate. | `domain`, `store`, `gate` |
 | `connect` | The secret vault, connections, one adapter per third-party service, webhooks. Side effects need an approval from `gate`. | `domain`, `store`, `gate` |

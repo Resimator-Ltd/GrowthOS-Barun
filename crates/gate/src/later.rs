@@ -3,6 +3,7 @@
 use growthos_domain::gate::Permission;
 use growthos_domain::{ActionId, AgentId, QuestionId};
 use growthos_store::Work;
+use growthos_store::events::{self, Event};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -66,6 +67,7 @@ pub async fn expire(
     let then = read.no_answer_action();
     let detail = json!({ "question": Uuid::from(question), "then": then });
     log::write(work, now, Actor::System, "expired", action, &detail).await?;
+    events::tell(work, Event::QuestionAnswered(question)).await?;
     let Some(then) = then else {
         return Ok(Outcome::Refused(asked.action()));
     };
