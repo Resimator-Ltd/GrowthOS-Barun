@@ -61,8 +61,8 @@ stop".
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
 | `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
-| `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, stopped }`. |
-| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). Answers like `GET /stop-all`. |
+| `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, agents, stopped }`. An agent that still finishes something is not counted in `stopped`, and none is until the server is sure that nothing is just being started. |
+| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer. Answers like `GET /stop-all`. |
 | `POST /teams/:id/start` | Start one team again. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
 
@@ -94,6 +94,18 @@ about = { name, note, health: Good | Watch | Act }
   and believes it.
 - `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
   can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).
+
+### What Overview needs in its first slice
+
+Built into the page in step 1.10, from the notes of `R1-Overview`. The questions come from the inbox. The
+rest of `GET /overview` comes with the phases that have the data.
+
+```
+GET /overview → { businesses: how many, agentsWorking: how many, chief: { name, role, face | null } | null }
+```
+
+- The parts of a first day show only while `businesses` is 0.
+- `chief` is the agent that plans the owner's day, and null until there is one.
 
 ### What one question needs
 

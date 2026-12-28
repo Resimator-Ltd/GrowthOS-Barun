@@ -7,14 +7,19 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::action::stored;
+use crate::later::give_up;
 use crate::log::{self, Actor};
+use crate::propose::UNDO;
 use crate::{Error, question};
 
-/// A stop that the owner pressed. It counts for every team that was not started again.
+/// The stop that the owner pressed last. It counts for every team that was not started again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stop {
     pub at: OffsetDateTime,
     pub started: Vec<TeamId>,
+    /// Whether nothing is just being started any more by a look at the table from before the stop.
+    /// Until then nobody can say that an agent stands still.
+    pub settled: bool,
 }
 
 impl Stop {
@@ -25,20 +30,25 @@ impl Stop {
     }
 }
 
-/// The last stop, if there ever was one.
+/// The stop that lasts, if there is one.
 ///
 /// # Errors
 ///
 /// The database refuses or cannot be reached.
 pub async fn last_stop(work: &mut Work) -> Result<Option<Stop>, Error> {
-    let stop: Option<(OffsetDateTime, Vec<Uuid>)> =
-        sqlx::query_as("select stopped_at, started_teams from app.stops order by id desc limit 1")
-            .fetch_optional(work.connection())
-            .await?;
-    Ok(stop.map(|(at, started)| Stop {
-        at,
-        started: started.into_iter().map(TeamId::from).collect(),
-    }))
+    let stop: Option<(OffsetDateTime, Vec<Uuid>, bool, bool)> = sqlx::query_as(
+        "select stopped_at, started_teams, settled_at is not null, over
+           from app.stops order by number desc limit 1",
+    )
+    .fetch_optional(work.connection())
+    .await?;
+    Ok(stop
+        .filter(|(.., over)| !over)
+        .map(|(at, started, settled, _)| Stop {
+            at,
+            started: started.into_iter().map(TeamId::from).collect(),
+            settled,
+        }))
 }
 
 /// The agents that something runs for at this moment. After a stop they finish that and nothing
@@ -62,23 +72,16 @@ pub async fn busy(work: &mut Work) -> Result<Vec<AgentId>, Error> {
 ///
 /// The database refuses or cannot be reached.
 pub async fn stop_all(work: &mut Work, member: MemberId, now: OffsetDateTime) -> Result<(), Error> {
-    // It takes no lock and waits for nobody. Pressing twice is one stop.
-    let stopped = sqlx::query(
-        "insert into app.stops (id, stopped_at, stopped_by)
-         select $1, $2, $3
-          where not coalesce((select started_teams = '{}' from app.stops order by id desc limit 1),
-                             false)",
-    )
-    .bind(Uuid::now_v7())
-    .bind(now)
-    .bind(Uuid::from(member))
-    .execute(work.connection())
-    .await?;
-    if stopped.rows_affected() == 1 {
-        let owner = Actor::Owner(member.into());
-        log::write(work, now, owner, "stopped_all", None, &json!({})).await?;
-    }
-    Ok(())
+    // It takes no lock, waits for nobody and looks at nothing. Every press is a stop of its own, so
+    // that a start from before it cannot lift it.
+    sqlx::query("insert into app.stops (id, stopped_at, stopped_by) values ($1, $2, $3)")
+        .bind(Uuid::now_v7())
+        .bind(now)
+        .bind(Uuid::from(member))
+        .execute(work.connection())
+        .await?;
+    let owner = Actor::Owner(member.into());
+    log::write(work, now, owner, "stopped_all", None, &json!({})).await
 }
 
 /// Refuses what was approved before a stop and has not started. It waits until whatever is just
@@ -90,15 +93,23 @@ pub async fn stop_all(work: &mut Work, member: MemberId, now: OffsetDateTime) ->
 /// The database refuses or cannot be reached.
 pub async fn refuse_approved(work: &mut Work, now: OffsetDateTime) -> Result<(), Error> {
     hold_all(work).await?;
-    refuse(work, now).await
+    refuse(work, now).await?;
+    sqlx::query(
+        "update app.stops set settled_at = $1
+          where number = (select max(number) from app.stops) and settled_at is null",
+    )
+    .bind(now)
+    .execute(work.connection())
+    .await?;
+    Ok(())
 }
 
 async fn refuse(work: &mut Work, now: OffsetDateTime) -> Result<(), Error> {
     // An undo is not refused. It waits for its team.
     let refused: Vec<Uuid> = sqlx::query_scalar(
         "update app.actions a set state = 'refused', refused_by_stop = s.id
-           from (select id, started_teams from app.stops order by id desc limit 1) s
-          where a.state = 'approved' and a.reverses_action_id is null
+           from (select id, started_teams, over from app.stops order by number desc limit 1) s
+          where not s.over and a.state = 'approved' and a.reverses_action_id is null
             and a.team_id <> all (s.started_teams)
          returning a.id",
     )
@@ -118,34 +129,59 @@ async fn refuse(work: &mut Work, now: OffsetDateTime) -> Result<(), Error> {
     Ok(())
 }
 
-/// Starts one team again, and no other. What the owner had approved for it before the stop, and had
-/// not run, is asked again. What an agent had wanted to do alone is not: nothing starts by itself.
+/// Starts one team again, and no other. It lifts the stop that lasts now, and never one that is
+/// pressed while this waits.
 ///
-/// The caller makes sure that there is such a team.
+/// Nothing starts by itself. What the owner had approved for the team and had not run is asked
+/// again, and so is a question that nobody could say yes to before its deadline. What an agent had
+/// wanted to do alone stays refused. Only an undo that waited goes on.
+///
+/// `teams` are all teams there are. `team` is one of them.
 ///
 /// # Errors
 ///
-/// The database refuses or cannot be reached.
+/// The database refuses, cannot be reached, or something else holds this up for too long. Then the
+/// caller must drop `work`, and the team stands still.
 pub async fn start_team(
     work: &mut Work,
     team: TeamId,
+    teams: &[TeamId],
     member: MemberId,
     now: OffsetDateTime,
 ) -> Result<(), Error> {
-    hold_all(work).await?;
     let id = Uuid::from(team);
-    if !is_stopped(work, id).await? {
-        return Ok(());
-    }
-    // Usually this was done at the stop.
-    refuse(work, now).await?;
-    sqlx::query(
-        "update app.stops set started_teams = array_append(started_teams, $1)
-          where id = (select id from app.stops order by id desc limit 1)",
+    // Before it waits for anything.
+    let lifted: Option<i64> = sqlx::query_scalar(
+        "select number from app.stops
+          where number = (select max(number) from app.stops) and not over
+            and $1 <> all (started_teams)",
     )
     .bind(id)
-    .execute(work.connection())
+    .fetch_optional(work.connection())
     .await?;
+    let Some(lifted) = lifted else {
+        return Ok(());
+    };
+    // Usually this was done at the stop.
+    refuse_approved(work, now).await?;
+    let teams: Vec<Uuid> = teams.iter().copied().map(Uuid::from).collect();
+    let stopped_at: Option<OffsetDateTime> = sqlx::query_scalar(
+        "update app.stops
+            set started_teams = array_append(started_teams, $2),
+                over = array_append(started_teams, $2) @> $3
+          where number = $1 and number = (select max(number) from app.stops)
+            and $2 <> all (started_teams)
+         returning stopped_at",
+    )
+    .bind(lifted)
+    .bind(id)
+    .bind(teams)
+    .fetch_optional(work.connection())
+    .await?;
+    let Some(stopped_at) = stopped_at else {
+        // Stopped again meanwhile, or started twice.
+        return Ok(());
+    };
     let owner = Actor::Owner(member.into());
     log::write(
         work,
@@ -156,6 +192,7 @@ pub async fn start_team(
         &json!({ "team": id }),
     )
     .await?;
+    ask_missed(work, id, stopped_at, now).await?;
     let refused: Vec<Uuid> = sqlx::query_scalar(
         "select id from app.actions where team_id = $1 and refused_by_stop is not null order by id",
     )
@@ -165,17 +202,59 @@ pub async fn start_team(
     for action in refused {
         let asked = stored(work, action).await?;
         let read = question::about(work, &asked).await?;
-        let read = read.filter(|read| read.hash == read.asked_hash);
-        let state = if read.is_some() { "waiting" } else { "refused" };
         sqlx::query(
-            "update app.actions set state = $2, run_after = null, refused_by_stop = null
+            "update app.actions set state = 'waiting', run_after = null, refused_by_stop = null
               where id = $1",
         )
         .bind(action)
-        .bind(state)
         .execute(work.connection())
         .await?;
-        if let Some(read) = read {
+        let Some(read) = read.filter(|read| read.hash == read.asked_hash) else {
+            give_up(work, action.into(), "stopped", now).await?;
+            continue;
+        };
+        // The answer can no longer be undone, so a rule that could still be undone with it ends too.
+        let rule = sqlx::query(
+            "update app.standing_rules set revoked_at = $2
+              where made_from_question_id = $1 and revoked_at is null and made_at > $3",
+        )
+        .bind(read.id())
+        .bind(now)
+        .bind(now - UNDO)
+        .execute(work.connection())
+        .await?;
+        if rule.rows_affected() > 0 {
+            log::write(work, now, Actor::System, "rule_ended", action, &json!({})).await?;
+        }
+        question::again(work, &asked, read, now).await?;
+    }
+    Ok(())
+}
+
+/// Asks the open questions again whose deadline passed while the owner could not say yes.
+async fn ask_missed(
+    work: &mut Work,
+    team: Uuid,
+    stopped_at: OffsetDateTime,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    let missed: Vec<Uuid> = sqlx::query_scalar(
+        "select a.id from app.actions a join app.questions q on q.action_id = a.id
+          where a.team_id = $1 and q.state = 'open' and q.replaced_at is null
+            and q.expires_at > $2 and q.expires_at <= $3
+          order by a.id",
+    )
+    .bind(team)
+    .bind(stopped_at)
+    .bind(now)
+    .fetch_all(work.connection())
+    .await?;
+    for action in missed {
+        let asked = stored(work, action).await?;
+        // One that was changed is left to its deadline, which refuses it.
+        if let Some(read) = question::about(work, &asked).await?
+            && read.hash == read.asked_hash
+        {
             question::again(work, &asked, read, now).await?;
         }
     }
@@ -184,8 +263,8 @@ pub async fn start_team(
 
 pub(crate) async fn is_stopped(work: &mut Work, team: Uuid) -> Result<bool, Error> {
     Ok(sqlx::query_scalar(
-        "select coalesce((select $1 <> all (started_teams)
-                            from app.stops order by id desc limit 1), false)",
+        "select coalesce((select not over and $1 <> all (started_teams)
+                            from app.stops order by number desc limit 1), false)",
     )
     .bind(team)
     .fetch_one(work.connection())
@@ -204,7 +283,11 @@ pub(crate) async fn hold_one(work: &mut Work) -> Result<(), Error> {
     Ok(())
 }
 
+/// While this waits, everything new waits behind it, so it gives up after a while.
 async fn hold_all(work: &mut Work) -> Result<(), Error> {
+    sqlx::query("set local lock_timeout = '1s'")
+        .execute(work.connection())
+        .await?;
     sqlx::query(
         "select pg_advisory_xact_lock(hashtextextended('stop ' || app.current_workspace(), 0))",
     )
