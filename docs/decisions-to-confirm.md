@@ -710,3 +710,30 @@ Recommendation: leave it. The owner said yes to that very thing. "Undo" takes it
 minutes. Something approved for a later day runs on that day, also when the agent is paused by then. Only
 the emergency stop holds that up.
 **Answer: as it is now, not confirmed by the owner.**
+
+**F51. Where does the page of one task differ from its frames?** Built in step 2.6, filled in by F37.
+
+1. **Left out until their steps:** "Ask Erik" (2.10), "Do this differently next time" (2.13), the page of
+   an agent (2.7), the call (phase 8), and "See the 3 reports" and "See what customers wrote", which have
+   no data. The page goes back to Overview until a business has its page (2.15).
+2. **The menu is the wide one**, as on every page so far. The frame has the narrow one.
+3. **A picture is not shown, only what it shows in words, with a link.** An agent gives the address, and
+   loading it would tell a stranger's server when the owner looks. It is shown once Growth OS keeps
+   pictures itself.
+4. **A number names its source and time** (R-16, R-17), which the frame does not.
+5. **"Leave it done"** in the dialog, where the frame says "Cancel" (R-38).
+6. **"Checks the work"** in place of "Checks before shipping", because most work is not shipped.
+7. **The dialog says** "Erik starts again in a few seconds. Until then you can undo it." The frame says "at
+   once", and promises that what was shipped stays live, which the page cannot know.
+8. **The time counts only while an agent is at it**, not in the queue, during a stop, or while the task
+   waits for the owner.
+9. **A task that waits for the owner is in no frame:** "Needs your answer.", "Erik needs your answer" and
+   "Open the question".
+10. **Other new words:** "Erik could not finish this", "Erik did not start again", "Maya sent this back",
+    "Erik starts again in a moment.", "Erik is working on it again.", "Say what should change.", "Use at
+    most 2,000 letters.", "It was
+    not sent." with "Check your connection, then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
+    Undo came too late", "Undone. The task stays done.", "This task has moved on. Look at it again, then
+    decide.", "Open in" with the name of the site, and "2 h 55 min".
+
+**Answer: used**, by F37.

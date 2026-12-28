@@ -8,7 +8,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::time::Duration;
 
-use growthos_domain::{QuestionId, WorkspaceId};
+use growthos_domain::{QuestionId, TaskId, WorkspaceId};
 use sqlx::postgres::{PgListener, PgPoolOptions};
 use tokio::time::timeout;
 use uuid::Uuid;
@@ -34,6 +34,8 @@ pub enum Event {
     QuestionCreated(QuestionId),
     /// A question waits no longer: it was answered, or its time is over.
     QuestionAnswered(QuestionId),
+    /// A task is somewhere else, or one of its steps is.
+    TaskStep(TaskId),
     /// Everything was stopped, or a team started again.
     StopChanged,
 }
@@ -45,15 +47,17 @@ impl Event {
         match self {
             Self::QuestionCreated(_) => "question.created",
             Self::QuestionAnswered(_) => "question.answered",
+            Self::TaskStep(_) => "task.step",
             Self::StopChanged => "stop.changed",
         }
     }
 
-    /// Which question it is about.
+    /// Which question or task it is about.
     #[must_use]
-    pub const fn question(self) -> Option<QuestionId> {
+    pub fn about(self) -> Option<Uuid> {
         match self {
-            Self::QuestionCreated(id) | Self::QuestionAnswered(id) => Some(id),
+            Self::QuestionCreated(id) | Self::QuestionAnswered(id) => Some(id.into()),
+            Self::TaskStep(id) => Some(id.into()),
             Self::StopChanged => None,
         }
     }
@@ -74,8 +78,8 @@ impl fmt::Display for Told {
             Uuid::from(self.workspace),
             self.event.name()
         )?;
-        match self.event.question() {
-            Some(id) => write!(formatter, " {}", Uuid::from(id)),
+        match self.event.about() {
+            Some(id) => write!(formatter, " {id}"),
             None => Ok(()),
         }
     }
@@ -98,6 +102,7 @@ impl FromStr for Told {
             [workspace, "question.answered", question] => {
                 (workspace, Event::QuestionAnswered(id(question)?.into()))
             }
+            [workspace, "task.step", task] => (workspace, Event::TaskStep(id(task)?.into())),
             [workspace, "stop.changed"] => (workspace, Event::StopChanged),
             _ => return Err(Unknown),
         };

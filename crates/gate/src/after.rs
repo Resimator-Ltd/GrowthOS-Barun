@@ -1,6 +1,6 @@
 //! What an agent that proposed something may know and do afterwards.
 
-use growthos_domain::{ActionId, TeamId};
+use growthos_domain::{ActionId, QuestionId, TeamId};
 use growthos_store::Work;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
@@ -104,4 +104,27 @@ pub async fn may_begin(work: &mut Work, team: TeamId) -> Result<(), Error> {
         return Err(Error::Stopped);
     }
     Ok(())
+}
+
+/// The question about an action that the owner can answer now. Nothing when there is none, for example
+/// because it was answered, its time is over, or a rule let the action through.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn open_question(
+    work: &mut Work,
+    action: ActionId,
+    now: OffsetDateTime,
+) -> Result<Option<QuestionId>, Error> {
+    let id: Option<Uuid> = sqlx::query_scalar(
+        "select id from app.questions
+          where action_id = $1 and state = 'open' and replaced_at is null
+            and (expires_at is null or expires_at > $2)",
+    )
+    .bind(Uuid::from(action))
+    .bind(now)
+    .fetch_optional(work.connection())
+    .await?;
+    Ok(id.map(QuestionId::from))
 }

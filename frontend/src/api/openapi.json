@@ -82,7 +82,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered` or\n`stop.changed`. The page then asks for what it shows. When the stream ends, something may have been\nmissed, so the page opens it again and asks for everything.",
+        "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered`,\n`task.step` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been\nmissed, so the page opens it again and asks for everything.",
         "operationId": "events",
         "responses": {
           "200": {
@@ -433,6 +433,184 @@
         }
       }
     },
+    "/api/v1/tasks/{id}": {
+      "get": {
+        "summary": "One task.",
+        "operationId": "task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneTask"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{id}/send-back": {
+      "post": {
+        "summary": "Sends finished work back, with what should change. The agent begins again when the time for \"Undo\" is\nover.",
+        "operationId": "send_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatToChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneTask"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{id}/try-again": {
+      "post": {
+        "summary": "Lets the agent try again after it failed.",
+        "operationId": "try_again",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneTask"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{id}/undo-send-back": {
+      "post": {
+        "summary": "Takes the sending back back, as long as the agent did not begin again.",
+        "operationId": "undo_send_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneTask"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/teams/{id}/start": {
       "post": {
         "summary": "Starts one team again after a stop.",
@@ -511,6 +689,23 @@
           }
         }
       },
+      "Amount": {
+        "type": "object",
+        "description": "In whole cents (R-25).",
+        "required": [
+          "cents",
+          "currency"
+        ],
+        "properties": {
+          "cents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
       "AnsweredQuestion": {
         "type": "object",
         "required": [
@@ -581,7 +776,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The question, when the event is about one."
+            "description": "The question or the task, when the event is about one."
           }
         }
       },
@@ -613,6 +808,24 @@
           "yes",
           "no"
         ]
+      },
+      "Cost": {
+        "type": "object",
+        "description": "Counted by Growth OS, never told by an agent.",
+        "required": [
+          "ai",
+          "minutes"
+        ],
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/Amount"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long an agent was at it. Not the time in which it waited or everything was stopped."
+          }
+        }
       },
       "ExpiredQuestion": {
         "type": "object",
@@ -743,6 +956,114 @@
           "night",
           "auto"
         ]
+      },
+      "OneTask": {
+        "type": "object",
+        "description": "A task as its page shows it.",
+        "required": [
+          "id",
+          "title",
+          "why",
+          "state",
+          "question",
+          "round",
+          "about",
+          "agent",
+          "checker",
+          "startedAt",
+          "finishedAt",
+          "failed",
+          "sentBack",
+          "steps",
+          "proof",
+          "cost"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The business, when it is for one."
+          },
+          "agent": {
+            "$ref": "#/components/schemas/Worker"
+          },
+          "checker": {
+            "$ref": "#/components/schemas/Worker",
+            "description": "Who looks at the work before it is done."
+          },
+          "cost": {
+            "$ref": "#/components/schemas/Cost"
+          },
+          "failed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed, in the words of the agent or its checker."
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was done or failed."
+          },
+          "id": {
+            "type": "string"
+          },
+          "proof": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskProof"
+            },
+            "description": "Of this try. A task is never done without (R-15)."
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The question that waits for the owner, when the task does."
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Which try this is. What the owner says goes to the try that the page showed."
+          },
+          "sentBack": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SentBack",
+                "description": "Known until the work is done, so also while the agent works on it again."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskStep"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
       },
       "OpenQuestion": {
         "type": "object",
@@ -948,7 +1269,8 @@
           "agents-stopped",
           "not-answered",
           "undo-over",
-          "cannot-be-taken-back"
+          "cannot-be-taken-back",
+          "task-changed"
         ]
       },
       "ProofLink": {
@@ -978,6 +1300,33 @@
           "start",
           "access"
         ]
+      },
+      "SentBack": {
+        "type": "object",
+        "required": [
+          "text",
+          "at",
+          "byOwner",
+          "canUndo"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byOwner": {
+            "type": "boolean",
+            "description": "The checker does this too."
+          },
+          "canUndo": {
+            "type": "boolean",
+            "description": "Whether it can still be taken back: not when the checker sent it back, and not once the agent\nhas begun."
+          },
+          "text": {
+            "type": "string",
+            "description": "What should change."
+          }
+        }
       },
       "SessionRequest": {
         "type": "object",
@@ -1081,6 +1430,129 @@
           }
         }
       },
+      "TaskProof": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "value",
+              "label",
+              "source",
+              "updatedAt",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "number"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "description": "What it counts."
+              },
+              "source": {
+                "type": "string",
+                "description": "Where it is from (R-16)."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was read there (R-17)."
+              },
+              "value": {
+                "type": "string",
+                "description": "Such as \"40 of 40\"."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "label",
+              "url",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "link"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "description": "What it opens."
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "altText",
+              "url",
+              "kind"
+            ],
+            "properties": {
+              "altText": {
+                "type": "string",
+                "description": "What it shows, for whoever cannot see it."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "picture"
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "TaskState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "waiting",
+          "done",
+          "failed",
+          "sentBack"
+        ]
+      },
+      "TaskStep": {
+        "type": "object",
+        "required": [
+          "text",
+          "who",
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/TaskStepState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string",
+            "description": "In words, such as \"Erik, after Maya checks\"."
+          }
+        }
+      },
+      "TaskStepState": {
+        "type": "string",
+        "enum": [
+          "done",
+          "doing",
+          "next"
+        ]
+      },
       "TeamState": {
         "type": "object",
         "required": [
@@ -1103,6 +1575,37 @@
           },
           "stopped": {
             "type": "boolean"
+          }
+        }
+      },
+      "ThisTry": {
+        "type": "object",
+        "description": "Which try the owner looked at.",
+        "required": [
+          "round"
+        ],
+        "properties": {
+          "round": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "WhatToChange": {
+        "type": "object",
+        "description": "What should change.",
+        "required": [
+          "text",
+          "round"
+        ],
+        "properties": {
+          "round": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The one of the task that the owner looked at."
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -1235,6 +1738,28 @@
             "type": "string"
           },
           "yes": {
+            "type": "string"
+          }
+        }
+      },
+      "Worker": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "face"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
             "type": "string"
           }
         }

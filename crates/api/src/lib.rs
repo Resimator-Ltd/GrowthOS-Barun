@@ -11,6 +11,7 @@ mod questions;
 pub mod routing;
 mod settings;
 mod stop;
+mod tasks;
 mod visitor;
 
 use std::future::Future;
@@ -58,6 +59,10 @@ fn app() -> App {
         .route(Guarded::owner(routes!(questions::question)))
         .route(Guarded::owner(routes!(questions::answer)))
         .route(Guarded::owner(routes!(questions::undo)))
+        .route(Guarded::owner(routes!(tasks::task)))
+        .route(Guarded::owner(routes!(tasks::send_back)))
+        .route(Guarded::owner(routes!(tasks::undo_send_back)))
+        .route(Guarded::owner(routes!(tasks::try_again)))
         .finish()
 }
 

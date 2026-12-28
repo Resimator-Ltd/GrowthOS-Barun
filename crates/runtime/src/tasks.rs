@@ -4,10 +4,12 @@
 //! (`migrations/0007_tasks.sql`). A refusal names the constraint.
 
 use growthos_domain::{ActionId, AgentId, BusinessId, Currency, Money, TaskId};
+use growthos_store::events::{self, Event};
+use growthos_store::jobs::LEASE;
 use growthos_store::{Error, Work};
 use sqlx::Row;
 use sqlx::postgres::PgRow;
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::records::{optional_id, read, unknown};
@@ -181,11 +183,38 @@ pub struct Task {
     /// Known until it is done or failed, so also while the work goes on.
     pub sent_back_at: Option<OffsetDateTime>,
     pub ai_cost: Money,
-    pub minutes: i32,
+    /// How long agents were at it, without the turn that goes on now.
+    pub worked: Duration,
+    /// Since when `at_work` is at it.
+    pub at_work_since: Option<OffsetDateTime>,
     pub steps: Vec<Step>,
     /// Of this try. The proof of an earlier one is kept, and proves nothing now.
     pub proof: Vec<Proof>,
 }
+
+impl Task {
+    /// How long the agents worked on it until `now`, in whole minutes.
+    #[must_use]
+    pub fn minutes(&self, now: OffsetDateTime) -> i64 {
+        let turn = self.at_work_since.map_or(Duration::ZERO, |since| {
+            (now - since).clamp(Duration::ZERO, LEASE)
+        });
+        (self.worked + turn).whole_minutes()
+    }
+}
+
+/// Adds the turn that is over at `$at` to the time that agents worked. Whoever was at it for longer than
+/// anyone has a job is gone, and nobody knows since when.
+macro_rules! turn_is_over {
+    ($at:literal) => {
+        concat!(
+            "worked_ms = worked_ms + (1000 * least(600, greatest(0, extract(epoch from ",
+            $at,
+            " - at_work_since))))::bigint"
+        )
+    };
+}
+const _: () = assert!(LEASE.whole_seconds() == 600);
 
 /// Starts a task. The checker is the one named for the agent.
 ///
@@ -224,7 +253,9 @@ pub async fn start(
         .execute(work.connection())
         .await?;
     }
-    Ok(id.into())
+    let id = id.into();
+    tell(work, id).await?;
+    Ok(id)
 }
 
 /// Holds a task until `work` ends, so that nobody else changes it. Every function that writes does
@@ -242,6 +273,12 @@ pub async fn hold(work: &mut Work, id: TaskId, round: i32) -> Result<(), Error> 
     Ok(())
 }
 
+/// Tells the open pages that they show an older task. Said more than once before `work` is saved, it is
+/// told once.
+async fn tell(work: &mut Work, id: TaskId) -> Result<(), Error> {
+    events::tell(work, Event::TaskStep(id)).await
+}
+
 /// Says that a step is being done, or is to be done.
 ///
 /// # Errors
@@ -256,15 +293,23 @@ pub async fn mark_step(
     state: StepState,
 ) -> Result<(), Error> {
     hold(work, id, round).await?;
-    sqlx::query(
-        "update app.task_steps set state = $3 where task_id = $1 and position = $2 returning id",
+    let is_news: bool = sqlx::query_scalar(
+        "update app.task_steps s set state = $3
+           from app.task_steps before
+          where s.task_id = $1 and s.position = $2 and before.id = s.id
+          returning before.state <> $3",
     )
     .bind(Uuid::from(id))
     .bind(position)
     .bind(state.stored())
     .fetch_one(work.connection())
     .await?;
-    Ok(())
+    // Every look at a task that waits marks its step again.
+    if is_news {
+        tell(work, id).await
+    } else {
+        Ok(())
+    }
 }
 
 /// Says that a step is done, and what it found or did.
@@ -290,7 +335,7 @@ pub async fn finish_step(
     .bind(found)
     .fetch_one(work.connection())
     .await?;
-    Ok(())
+    tell(work, id).await
 }
 
 /// Says what a step asked the gate for. `keep` when what it asked for before was done, or may have
@@ -339,7 +384,7 @@ pub async fn reopen(work: &mut Work, id: TaskId, round: i32, position: i32) -> R
     .bind(position)
     .execute(work.connection())
     .await?;
-    Ok(())
+    tell(work, id).await
 }
 
 /// Says who works on a task now, or that nobody does.
@@ -352,13 +397,22 @@ pub async fn at_work(
     id: TaskId,
     round: i32,
     who: Option<AgentId>,
+    now: OffsetDateTime,
 ) -> Result<(), Error> {
     hold(work, id, round).await?;
-    sqlx::query("update app.tasks set at_work = $2 where id = $1")
-        .bind(Uuid::from(id))
-        .bind(who.map(Uuid::from))
-        .execute(work.connection())
-        .await?;
+    sqlx::query(concat!(
+        "update app.tasks
+            set ",
+        turn_is_over!("$3"),
+        ",
+                at_work = $2, at_work_since = case when $2 is not null then $3 end
+          where id = $1"
+    ))
+    .bind(Uuid::from(id))
+    .bind(who.map(Uuid::from))
+    .bind(now)
+    .execute(work.connection())
+    .await?;
     Ok(())
 }
 
@@ -422,7 +476,7 @@ pub async fn prove(work: &mut Work, id: TaskId, round: i32, proof: &Proof) -> Re
     .bind(alt_text)
     .execute(work.connection())
     .await?;
-    Ok(())
+    tell(work, id).await
 }
 
 /// Changes where a task is.
@@ -458,7 +512,7 @@ pub async fn change(
     };
     let from: Vec<&str> = from.iter().map(|state| state.stored()).collect();
     // Sending back and taking that back leave the time when the work was finished.
-    sqlx::query(
+    sqlx::query(concat!(
         "update app.tasks
             set state = $2,
                 remark = case when $2 = 'done' then null else coalesce($3, remark) end,
@@ -478,11 +532,15 @@ pub async fn change(
                 returned = case when $2 = 'sent_back' and state = 'running' then returned + 1
                                 when $2 in ('running', 'waiting') then returned
                                 else 0 end,
+                ",
+        turn_is_over!("$4"),
+        ",
+                at_work_since = null,
                 at_work = null
           where id = $1 and state = any($5)
             and ($2 <> 'done' or state = 'running' or at_work is null)
-          returning id",
-    )
+          returning id"
+    ))
     .bind(Uuid::from(id))
     .bind(state.stored())
     .bind(remark)
@@ -491,7 +549,23 @@ pub async fn change(
     .bind(by.map(Uuid::from))
     .fetch_one(work.connection())
     .await?;
-    Ok(())
+    tell(work, id).await
+}
+
+/// Whether the database takes this as words. Emoji or signs alone say nothing.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn says_something(work: &mut Work, text: &str) -> Result<bool, Error> {
+    // It keeps no text with a zero in it.
+    if text.contains('\0') {
+        return Ok(false);
+    }
+    Ok(sqlx::query_scalar("select app.says_something($1)")
+        .bind(text)
+        .fetch_one(work.connection())
+        .await?)
 }
 
 /// Finds a task with its steps and its proof. Nothing if there is none with this id in this
@@ -503,7 +577,8 @@ pub async fn change(
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
         "select agent_id, business_id, checker_id, title, why, state, round, remark, started_at,
-                finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, minutes
+                finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
+                at_work_since
            from app.tasks where id = $1",
     )
     .bind(Uuid::from(id))
@@ -550,7 +625,8 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
             currency: Currency::parse(row.try_get("currency")?)
                 .ok_or_else(|| unknown("currency"))?,
         },
-        minutes: row.try_get("minutes")?,
+        worked: Duration::milliseconds(row.try_get("worked_ms")?),
+        at_work_since: row.try_get("at_work_since")?,
         steps: steps.iter().map(read_step).collect::<Result<_, _>>()?,
         proof: proof.iter().map(read_proof).collect::<Result<_, _>>()?,
     }))
