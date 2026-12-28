@@ -425,8 +425,7 @@ Recommendation:
 4. A request it cannot read: "The server could not read this" and "Load the page again, then try
    again."
 
-**Answer: open.** The server already sends these words. No screen may show them before the owner
-says yes.
+**Answer: used as recommended**, by F37.
 
 **F35. Which mail service?** Needed before staging (step 0.8). Q7 asks for EU sending, an API and
 signed webhooks.
@@ -459,3 +458,15 @@ Recommendation:
    "Connection lost" under the button, and the button can be pressed again.
 
 **Answer: yes, as recommended.** Confirmed by the owner on 28 December 2026, after seeing it.
+
+**F37. Which gaps in the design are filled without asking?**
+Asked for by the owner on 28 December 2026, about F36: "It looks already sensible, and there is no
+point to wait for my YES."
+**Answer:** a small gap with a sensible answer is filled, and the owner is told afterwards. That is a
+missing state, or a few plain words that follow R-37 and R-38, made from the components and words
+the design already has. It is written down here, shown in the pull request, and easy to change
+later. This replaces the sentence in F8 that new words wait for the owner. The rest of F8 stays:
+money, accounts, terms, keys, a host, new screens, packages outside the plan, product rules and the
+policy of the owner gate still need his yes.
+
+By this answer the words in F34 are used as recommended.

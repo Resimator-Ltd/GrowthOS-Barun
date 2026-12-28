@@ -42,8 +42,11 @@ Do not pick one silently.
   second path. Read the `growthos-owner-gate` skill before touching it.
 - **Never put a secret anywhere it can be read.** No key, token or password in a response, a
   log, a test fixture, a commit or a prompt. Name the variable, never print the value.
-- **Never build what the design does not show.** A missing screen or state is a question for
-  the owner, written into `docs/decisions-to-confirm.md`, not a guess.
+- **Never build what the design does not show, except to close a small gap.** A missing state, such
+  as an error, waiting or an empty list, is built from the components and words the design already
+  has, and written into `docs/decisions-to-confirm.md` with a picture. It does not wait for a yes
+  (F37). A missing screen, or anything that changes what the product does, is a question for the
+  owner, not a guess.
 - **Never invent copy.** Words come from the frames. New words follow `docs/product/rules.md`
   (R-37, R-38) and are listed in the pull request for the owner to read.
 - **The phone layout, the 3D city and live trading are out of scope** until their phase says
@@ -86,7 +89,7 @@ The coordinator still stops for the owner when a step needs something only the o
 decide:
 
 - money, an account, terms, a real key, or a host
-- a screen, a state or words that the design does not have
+- a screen that the design does not have, or a gap with no sensible answer in the design (F37)
 - a dependency, a service or a table outside the approved plan
 - a change to a product rule or to the owner gate's policy
 - the start of a new phase
