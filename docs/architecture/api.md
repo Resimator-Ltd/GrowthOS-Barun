@@ -61,9 +61,9 @@ stop".
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
 | `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
-| `GET /stop-all` | `{ stopped, of }`. |
-| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). |
-| `POST /teams/:id/start` | Start one team again. |
+| `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, agents, stopped }`. An agent that still finishes something is not counted in `stopped`, and none is until the server is sure that nothing is just being started. |
+| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer. Answers like `GET /stop-all`. |
+| `POST /teams/:id/start` | Start one team again. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
 
 ### What the inbox needs
@@ -104,8 +104,8 @@ rest of `GET /overview` comes with the phases that have the data.
 GET /overview → { businesses: how many, agentsWorking: how many, chief: { name, role, face | null } | null }
 ```
 
-- `businesses` leaves out the dropped ones. `agentsWorking` leaves out paused agents and those of a
-  dropped business. One that waits for its next task counts.
+- `businesses` leaves out the dropped ones. `agentsWorking` leaves out paused agents, those of a
+  dropped business, and after an emergency stop those of every team that was not started again. One that waits for its next task counts.
 - The parts of a first day show only while `businesses` is 0.
 - `chief` is the agent with the role Chief at headquarters, and null until there is one that is not
   paused.

@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::action::{Stored, hash, stored};
 use crate::log::{self, Actor};
 use crate::propose::{UNDO, Yes, approve};
-use crate::{DEADLINE, Error, question};
+use crate::{DEADLINE, Error, question, stop};
 
 /// What taking an answer back did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +53,7 @@ pub async fn undo(
     member: MemberId,
     now: OffsetDateTime,
 ) -> Result<Undone, Error> {
+    stop::hold_one(work).await?;
     let action = question::action_of(work, question).await?;
     let asked = stored(work, action).await?;
     let read = question::about(work, &asked).await?.ok_or(Error::Unknown)?;
@@ -110,10 +111,13 @@ pub async fn undo(
     .bind(Uuid::from(member))
     .execute(work.connection())
     .await?;
-    sqlx::query("update app.actions set state = 'waiting', run_after = null where id = $1")
-        .bind(action)
-        .execute(work.connection())
-        .await?;
+    sqlx::query(
+        "update app.actions set state = 'waiting', run_after = null, refused_by_stop = null
+          where id = $1",
+    )
+    .bind(action)
+    .execute(work.connection())
+    .await?;
     sqlx::query("update app.actions set state = 'proposed' where id = $1")
         .bind(read.no_answer_action())
         .execute(work.connection())

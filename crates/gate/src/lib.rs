@@ -2,7 +2,8 @@
 //!
 //! [`propose`] decides about an action: it may run, or the owner is asked. [`answer`] stores what
 //! the owner said, and [`undo`] takes it back. [`start`] is the only way to an [`Approved`] action,
-//! and gives each one once. [`expire`] and [`ask_again`] are for when time passes.
+//! and gives each one once. [`expire`] and [`ask_again`] are for when time passes. After [`stop_all`] nothing is approved
+//! or started, until [`start_team`].
 
 mod action;
 mod approved;
@@ -11,6 +12,7 @@ mod log;
 mod propose;
 mod question;
 mod start;
+mod stop;
 mod undo;
 
 pub use action::{Action, Prepared};
@@ -21,6 +23,7 @@ pub use question::{
     Always, AlwaysFor, Answer, Deadline, Filter, NewQuestion, NoAnswer, Proof, Step, answer,
 };
 pub use start::{Ended, Look, Reversal, finish, look, lost, start, start_reversal};
+pub use stop::{Stop, busy, last_stop, refuse_approved, start_team, stop_all};
 pub use undo::{Stands, Undone, undo};
 
 /// The kind of job that runs an approved action. It is about the action.
@@ -80,6 +83,9 @@ pub enum Error {
     /// The yes is too old. It is asked again.
     #[error("the approval is no longer valid")]
     TooLate,
+    /// Everything is stopped, or this team is not started again yet (R-09).
+    #[error("the agents are stopped")]
+    Stopped,
     /// It was undone, but taking it back did not work. It must not be done a second time.
     #[error("what was done before is still there")]
     StillThere,

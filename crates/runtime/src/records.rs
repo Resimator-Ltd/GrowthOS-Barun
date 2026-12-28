@@ -253,15 +253,34 @@ pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error>
     .bind(Uuid::from(id))
     .fetch_optional(work.connection())
     .await?;
-    let Some(row) = row else { return Ok(None) };
-    Ok(Some(Agent {
+    row.as_ref().map(read_agent).transpose()
+}
+
+/// All agents, the oldest first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn agents(work: &mut Work) -> Result<Vec<Agent>, Error> {
+    let rows = sqlx::query(
+        "select a.id, a.team_id, t.business_id, a.name, a.role, a.permission
+           from app.agents a join app.teams t on t.id = a.team_id
+          order by a.id",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter().map(read_agent).collect()
+}
+
+fn read_agent(row: &PgRow) -> Result<Agent, Error> {
+    Ok(Agent {
         id: row.try_get::<Uuid, _>("id")?.into(),
         team: row.try_get::<Uuid, _>("team_id")?.into(),
-        business: optional_id(&row, "business_id")?,
+        business: optional_id(row, "business_id")?,
         name: row.try_get("name")?,
         role: row.try_get("role")?,
-        permission: read(&row, "permission", Permission::ALL, stored)?,
-    }))
+        permission: read(row, "permission", Permission::ALL, stored)?,
+    })
 }
 
 /// All businesses, the oldest first.
@@ -323,10 +342,17 @@ pub async fn teams(work: &mut Work) -> Result<Vec<Team>, Error> {
 pub struct Facts {
     /// Without those that were dropped.
     pub businesses: i64,
-    /// Those that do something for a business that is still there, or for headquarters. One that waits
-    /// for its next task is among them, and one that is paused is not.
+    /// Those of a business that is still there, or of headquarters. One that waits for its next task is
+    /// among them. One that is paused, or whose team stands still, is not.
     pub agents_working: i64,
     pub chief: Option<Chief>,
+}
+
+/// Which teams work.
+#[derive(Clone, Copy, Debug)]
+pub enum Working<'a> {
+    Every,
+    Only(&'a [TeamId]),
 }
 
 /// The agent that plans the owner's day.
@@ -338,20 +364,27 @@ pub struct Chief {
     pub face: Option<String>,
 }
 
-/// Counts what is there.
+/// Counts what is there. `working` says which teams work: all of them, or only these, after an
+/// emergency stop.
 ///
 /// # Errors
 ///
 /// Returns an error if the database cannot answer.
-pub async fn facts(work: &mut Work) -> Result<Facts, Error> {
+pub async fn facts(work: &mut Work, working: Working<'_>) -> Result<Facts, Error> {
+    let teams: Option<Vec<Uuid>> = match working {
+        Working::Every => None,
+        Working::Only(teams) => Some(teams.iter().map(|id| Uuid::from(*id)).collect()),
+    };
     let (businesses, agents_working) = sqlx::query_as(
         "select (select count(*) from app.businesses where dropped_at is null),
                 (select count(*)
                    from app.agents a
                    join app.teams t on t.id = a.team_id
                    left join app.businesses b on b.id = t.business_id
-                  where a.state <> 'paused' and b.dropped_at is null)",
+                  where a.state <> 'paused' and b.dropped_at is null
+                    and ($1::uuid[] is null or a.team_id = any($1)))",
     )
+    .bind(teams)
     .fetch_one(work.connection())
     .await?;
     // The Chief of headquarters, which belongs to no business. The first one, if there are more.

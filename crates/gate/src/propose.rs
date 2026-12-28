@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::action::{Action, From, Prepared, Stored, hash};
 use crate::log::{self, Actor};
 use crate::question::{self, AlwaysFor, NewQuestion, rule_for};
-use crate::{Error, RUN};
+use crate::{Error, RUN, stop};
 
 /// How long the owner can take an answer back (R-08).
 pub(crate) const UNDO: Duration = Duration::minutes(10);
@@ -91,6 +91,7 @@ pub async fn propose<A: Action>(
     now: OffsetDateTime,
 ) -> Result<Outcome, Error> {
     let prepared = Prepared::new(action)?;
+    stop::hold_one(work).await?;
     let from = From {
         agent: proposer.agent.into(),
         team: proposer.team.into(),
@@ -263,8 +264,7 @@ async fn decision(
     };
     let policy = Policy {
         permission: proposer.permission,
-        // The emergency stop comes with step 1.5. Until then nothing can be stopped.
-        stopped: false,
+        stopped: stop::is_stopped(work, proposer.team.into()).await?,
         rules,
         moved_this_month,
     };
