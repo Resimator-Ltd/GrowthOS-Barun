@@ -122,8 +122,10 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
   const lastChange = last === null ? undefined : changes.of(last);
   const refused =
     lastChange?.kind === 'answer' &&
-    lastChange.failed?.reason &&
-    !inbox.open.some(({ id }) => id === last)
+    lastChange.failed &&
+    !inbox.open.some(({ id }) => id === last) &&
+    // One that arrived although its word was lost is no refusal.
+    (lastChange.failed.reason !== null || !inbox.answeredToday.some(({ id }) => id === last))
       ? lastChange
       : null;
   const done = inbox.answeredToday.find(({ id }) => id === answered);
@@ -142,6 +144,7 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
                   <NotSaved
                     failed={refused.failed}
                     always={false}
+                    gone
                     onOpen={() => {
                       void navigate({
                         to: '/inbox/$questionId',

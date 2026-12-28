@@ -12,8 +12,10 @@ export function NotSaved(props: {
   /** Nothing when the question can no longer be answered. */
   onSend?: () => void;
   onOpen?: () => void;
+  /** The question is no longer open, and what was chosen went with it. */
+  gone?: boolean;
 }) {
-  const { failed, always, onSend, onOpen } = props;
+  const { failed, always, onSend, onOpen, gone } = props;
   // What the server refused for good is not sent again.
   const send = failed.final || (always && onOpen) ? undefined : onSend;
   const action = send
@@ -21,9 +23,8 @@ export function NotSaved(props: {
     : onOpen && { action: en.inbox.details, onAction: onOpen };
   return (
     <Banner title={en.inbox.notSaved} tone="act" {...action}>
-      {failed.connection
-        ? en.inbox.notSavedText(timeOf(failed.at))
-        : (failed.reason ?? en.inbox.stillHere)}
+      {failed.connection ? en.inbox.dropped(timeOf(failed.at)) : failed.reason}
+      {!gone && !failed.reason && ` ${en.inbox.stillHere}`}
     </Banner>
   );
 }

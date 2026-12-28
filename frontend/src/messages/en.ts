@@ -139,7 +139,7 @@ export const en = {
     backToOverview: 'Back to Overview',
     // R1-Question-Failed, without "Nothing was spent", which the page cannot know.
     notSaved: 'Your answer was not saved',
-    notSavedText: (time: string) => `The connection dropped at ${time}. Your choice is still here.`,
+    dropped: (time: string) => `The connection dropped at ${time}.`,
     stillHere: 'Your choice is still here.',
     sendAgain: 'Send again',
     // New, by F37: no frame shows an Undo that fails.

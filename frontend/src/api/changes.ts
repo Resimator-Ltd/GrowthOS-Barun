@@ -22,6 +22,8 @@ export type Change = Asked & {
     reason: string | null;
     /** The server would refuse it again. */
     final: boolean;
+    /** The server said that the question is no longer open. */
+    closed: boolean;
   } | null;
 };
 
@@ -42,14 +44,24 @@ export function useChanges() {
               at: new Date(state.submittedAt),
               connection: state.error instanceof NoAnswer && state.error.failure === 'no-answer',
               reason: state.error instanceof NoAnswer ? state.error.reason : null,
-              final: state.error instanceof NoAnswer && isFinal(state.error.failure),
+              final: is(state.error, 'already-answered', 'question-expired', 'question-changed'),
+              closed: is(state.error, 'already-answered', 'question-expired'),
             }
           : null,
     }),
   });
   return {
     /** The last change of this question, if there was one. */
-    of: (id: string) => changes.findLast((change) => change.id === id),
+    of: (id: string): Change | undefined => {
+      const last = changes.findLast((change) => change.id === id);
+      const inbox = queries.getQueryState(inboxQuery.queryKey);
+      // It was closed then, and is open now, so what was said about it is no longer true.
+      const openAgain =
+        last?.failed?.closed &&
+        inbox?.data?.open.some((one) => one.id === id) &&
+        inbox.dataUpdatedAt > last.failed.at.getTime();
+      return openAgain ? undefined : last;
+    },
     /** Those that failed, the last one of each question. */
     failed: changes.filter(
       (change, place) =>
@@ -61,8 +73,8 @@ export function useChanges() {
   };
 }
 
-function isFinal(failure: Failure): boolean {
-  return ['already-answered', 'question-expired', 'question-changed'].includes(failure);
+function is(error: unknown, ...failures: Failure[]): boolean {
+  return error instanceof NoAnswer && failures.includes(error.failure);
 }
 
 /** Asks for one change of a question, unless one is under way. Says whether it was made. */

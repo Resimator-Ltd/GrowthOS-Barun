@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { expired, now } from '../../testing/inbox';
+import { answers, expired, now } from '../../testing/inbox';
 import { mouse } from '../../testing/mouse';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
@@ -538,4 +538,37 @@ test('a refusal that is still open says why', async () => {
   await screen.findByText('The time for this question ran out. Load the page again.');
   // Sending it again would be refused again.
   expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+});
+
+test('a lost answer to a question that ran out meanwhile is told as well', async () => {
+  answering(fake);
+  await open();
+  server.use(
+    http.post<{ id: string }>('*/api/v1/questions/:id/answer', ({ params: { id } }) => {
+      state.inbox.open = state.inbox.open.filter((one) => one.id !== id);
+      return HttpResponse.error();
+    }),
+  );
+  press('Pause trading');
+  await screen.findByText('Your answer was not saved');
+  screen.getByText('The connection dropped at 10:15.');
+  // The question is gone, and the choice with it.
+  expect(screen.queryByText(/Your choice is still here/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+});
+
+test('a lost answer that did arrive is not called lost', async () => {
+  answering(fake);
+  await open();
+  server.use(
+    http.post<{ id: string }>('*/api/v1/questions/:id/answer', ({ params: { id } }) => {
+      const answered = answers['price-data no'];
+      state.inbox.open = state.inbox.open.filter((one) => one.id !== id);
+      if (answered) state.inbox.answeredToday = [answered];
+      return HttpResponse.error();
+    }),
+  );
+  press('Pause trading');
+  await screen.findByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
+  expect(screen.queryByText('Your answer was not saved')).toBeNull();
 });

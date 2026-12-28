@@ -765,3 +765,25 @@ test('an Undo makes the rest of the page no newer', async () => {
   expect(questions()).toHaveLength(4);
   screen.getByText('Showing what we knew at 10:15.');
 });
+
+test('"already answered" is not said of a question that is open again', async () => {
+  await open();
+  const before = structuredClone(state.inbox);
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', () => {
+      state.inbox.open = state.inbox.open.filter(({ id }) => id !== 'ad-budget');
+      return problem(409, 'already-answered', [
+        'This question was already answered',
+        'Look again.',
+      ]);
+    }),
+  );
+  press('Raise to €600');
+  await pass(300);
+  expect(questions()).toHaveLength(3);
+  // Somebody took the other answer back.
+  state.inbox = before;
+  await pass(31_000);
+  expect(questions()).toHaveLength(4);
+  expect(screen.queryByText('Your answer was not saved')).toBeNull();
+});
