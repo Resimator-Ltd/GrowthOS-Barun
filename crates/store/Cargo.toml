@@ -20,7 +20,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 growthos-store = { workspace = true, features = ["testing"] }
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
 trybuild.workspace = true
 
 [lints]
