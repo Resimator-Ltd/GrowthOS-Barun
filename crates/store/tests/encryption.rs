@@ -103,6 +103,7 @@ async fn a_socket_is_on_this_machine() {
         format!("postgres:///growthos?host={path}"),
         format!("postgres://name@{encoded}/growthos"),
         format!("postgres://name@localhost/growthos?host={path}"),
+        format!("postgres://name@db.example/growthos?host={path}"),
     ] {
         let socket = folder.join(".s.PGSQL.5432");
         let listener = UnixListener::bind(&socket).expect("a socket");

@@ -1,0 +1,63 @@
+# Growth OS on a server of its own, with its database elsewhere. docs/runbook.md says how to use it.
+name: growthos-server
+
+x-safe: &safe
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  # On the network of the server itself, so that it sees the true address of every visitor.
+  web:
+    <<: *safe
+    image: "${GROWTHOS_WEB_IMAGE:?names the image of the page, by digest}"
+    network_mode: host
+    # DAC_OVERRIDE is for its own certificate: the workers write it for themselves, and the first process
+    # reads it at the next start. Without it, every start would ask for a new one.
+    cap_add: [CHOWN, DAC_OVERRIDE, NET_BIND_SERVICE, SETGID, SETUID]
+    environment:
+      GROWTHOS_HOST: "${GROWTHOS_HOST:?names the address of the page, without https}"
+      GROWTHOS_HTTP_PORT: 80
+      GROWTHOS_HTTPS_PORT: 443
+      GROWTHOS_API: 172.30.41.2:8080
+      GROWTHOS_RESOLVER: "${GROWTHOS_RESOLVER:-127.0.0.53}"
+      GROWTHOS_ACME_TERMS: "${GROWTHOS_ACME_TERMS:?see docs/runbook.md}"
+      GROWTHOS_CERTIFICATE: >-
+        acme_certificate letsencrypt; ssl_certificate $$acme_certificate;
+        ssl_certificate_key $$acme_certificate_key
+    tmpfs: [/tmp, /var/cache/nginx, /etc/nginx/conf.d]
+    volumes:
+      - certificates:/var/lib/certificates
+
+  api:
+    <<: *safe
+    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program, by digest}"
+    command: [api]
+    env_file: ["${GROWTHOS_SETTINGS:-/etc/growthos/settings}"]
+    environment:
+      GROWTHOS_ADDRESS: 0.0.0.0:8080
+      # The front door comes in from the server, which has this address here.
+      GROWTHOS_TRUSTED_PROXIES: 172.30.41.1
+    volumes:
+      - "${GROWTHOS_DATABASE_CA:-/etc/growthos/database-ca.pem}:/database-ca.pem:ro"
+    networks:
+      inside: { ipv4_address: 172.30.41.2 }
+
+  worker:
+    <<: *safe
+    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program, by digest}"
+    command: [worker]
+    networks: [inside]
+
+networks:
+  inside:
+    ipam:
+      # Whoever has no address of its own gets one from the upper half, so never the api's.
+      config: [{ subnet: 172.30.41.0/24, gateway: 172.30.41.1, ip_range: 172.30.41.128/25 }]
+
+volumes:
+  certificates:

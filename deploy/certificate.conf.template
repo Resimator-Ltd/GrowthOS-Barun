@@ -1,0 +1,9 @@
+# The certificate comes from Let's Encrypt and renews itself. Doing so accepts its terms, which is up to
+# the owner: GROWTHOS_ACME_TERMS stays empty until they say yes, and then nothing starts.
+resolver ${GROWTHOS_RESOLVER};
+acme_shared_zone zone=certificates:1M;
+acme_issuer letsencrypt {
+  uri https://acme-v02.api.letsencrypt.org/directory;
+  state_path /var/lib/certificates;
+  ${GROWTHOS_ACME_TERMS};
+}

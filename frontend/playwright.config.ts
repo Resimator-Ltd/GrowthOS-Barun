@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 declare const process: { env: Record<string, string | undefined> };
 
-const { CI, GROWTHOS_CHROMIUM } = process.env;
+// scripts/rehearse.sh names a server that runs already, with a certificate made for the day.
+const { CI, GROWTHOS_CHROMIUM, GROWTHOS_E2E_URL } = process.env;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -14,19 +15,22 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://localhost:24680',
+    baseURL: GROWTHOS_E2E_URL ?? 'http://localhost:24680',
+    ignoreHTTPSErrors: GROWTHOS_E2E_URL !== undefined,
     // The width of the frames.
     viewport: { width: 1440, height: 900 },
     // For a machine that has a browser already.
     ...(GROWTHOS_CHROMIUM && { launchOptions: { executablePath: GROWTHOS_CHROMIUM } }),
   },
-  webServer: {
-    command: '../scripts/e2e-server.sh',
-    // Through the page's own address, so both the page and the api are up.
-    url: 'http://localhost:24680/api/v1/health',
-    // The tests need the empty database that this server has, so never another one.
-    reuseExistingServer: false,
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-    timeout: 120_000,
-  },
+  ...(!GROWTHOS_E2E_URL && {
+    webServer: {
+      command: '../scripts/e2e-server.sh',
+      // Through the page's own address, so both the page and the api are up.
+      url: 'http://localhost:24680/api/v1/health',
+      // The tests need the empty database that this server has, so never another one.
+      reuseExistingServer: false,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+      timeout: 120_000,
+    },
+  }),
 });

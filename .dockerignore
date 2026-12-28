@@ -1,0 +1,18 @@
+# Only what the images are built from. A key that lies around here can then never end up in one.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!migrations
+!src
+!seed
+!frontend
+!deploy/nginx.conf
+!deploy/app.conf.template
+!deploy/certificate.conf.template
+!deploy/headers.conf
+!deploy/without-ipv6.sh
+frontend/node_modules
+frontend/dist
+frontend/test-results
+**/.env*

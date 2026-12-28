@@ -1,6 +1,8 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
-const mailbox = 'http://localhost:24684/api/v1';
+declare const process: { env: Record<string, string | undefined> };
+
+const mailbox = `${process.env.GROWTHOS_E2E_MAIL ?? 'http://localhost:24684'}/api/v1`;
 
 /** Empties the mail catcher that stands in for the owner's inbox. */
 export async function emptyMailbox(request: APIRequestContext) {

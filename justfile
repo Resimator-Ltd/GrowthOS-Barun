@@ -44,6 +44,14 @@ e2e *name: install
     cargo build --locked
     cd frontend && pnpm exec playwright test "$@"
 
+# Build the images and rehearse a whole server with them, on Linux. Add `browser` for the journeys too
+rehearse *with: install
+    scripts/rehearse.sh "$@"
+
+# Look from the outside whether a server answers as it should
+smoke address:
+    scripts/smoke.sh "$1"
+
 # Known faults and licences of the packages we use
 deps: install
     cargo deny --locked check

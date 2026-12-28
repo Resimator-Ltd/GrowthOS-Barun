@@ -227,7 +227,13 @@ mod tests {
     #[test]
     fn a_host_from_the_environment_follows_the_same_rule() {
         let from = |host: &str| PgConnectOptions::new_without_pgpass().host(host);
-        for here in ["/var/run/postgresql", "::1", "127.0.0.1", "localhost"] {
+        for here in [
+            "/var/run/postgresql",
+            "::1",
+            "[::1]",
+            "127.0.0.1",
+            "localhost",
+        ] {
             assert!(is_safe(&from(here)), "{here}");
         }
         for elsewhere in ["", "db.example", "2001:db8::7", "127.0.0.1.example"] {

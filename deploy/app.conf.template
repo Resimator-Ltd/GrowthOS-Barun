@@ -1,0 +1,80 @@
+upstream api {
+  server ${GROWTHOS_API};
+  keepalive 8;
+  # The api closes a connection that is silent for 15 seconds, so this has to be shorter.
+  keepalive_timeout 10s;
+}
+
+server {
+  listen ${GROWTHOS_HTTP_PORT};
+  listen [::]:${GROWTHOS_HTTP_PORT};
+  server_name ${GROWTHOS_HOST};
+  limit_conn connections 32;
+  location / {
+    return 301 https://$host$request_uri;
+  }
+}
+
+# Whoever asks for another name gets nothing, not even a certificate.
+server {
+  listen ${GROWTHOS_HTTP_PORT} default_server;
+  listen [::]:${GROWTHOS_HTTP_PORT} default_server;
+  listen ${GROWTHOS_HTTPS_PORT} ssl default_server;
+  listen [::]:${GROWTHOS_HTTPS_PORT} ssl default_server;
+  ssl_reject_handshake on;
+  return 444;
+}
+
+server {
+  listen ${GROWTHOS_HTTPS_PORT} ssl;
+  listen [::]:${GROWTHOS_HTTPS_PORT} ssl;
+  http2 on;
+  server_name ${GROWTHOS_HOST};
+
+  ${GROWTHOS_CERTIFICATE};
+  ssl_certificate_cache max=2;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_session_cache shared:sessions:1m;
+  ssl_session_tickets off;
+
+  # For each visitor: so many at once, so many a second, and so long without a word.
+  limit_conn connections 32;
+  limit_req zone=requests burst=60 nodelay;
+  client_header_timeout 10s;
+  client_body_timeout 10s;
+  send_timeout 10s;
+  keepalive_timeout 30s;
+  client_max_body_size 64k;
+
+  root /page;
+  include headers.conf;
+
+  location /api/ {
+    proxy_pass http://api;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    # Written anew, so what a visitor says about their address is gone.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    # Live events have to go out as they come.
+    proxy_buffering off;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 20s;
+    # An answer is for the one who asked.
+    add_header Cache-Control "no-store" always;
+    include headers.conf;
+  }
+
+  # Their names change with what is in them.
+  location /assets/ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    include headers.conf;
+  }
+
+  location / {
+    try_files $uri /index.html;
+    add_header Cache-Control "no-cache" always;
+    include headers.conf;
+  }
+}

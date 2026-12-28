@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Starts Growth OS as on a server, from the images of the Dockerfile, and looks at it from the outside.
+# The database wants encryption and gives no administrator rights, like a hosted one. For Linux, where
+# a container can stand on the network of the machine. Leaves nothing behind.
+#
+# With GROWTHOS_WEB_IMAGE and GROWTHOS_PROGRAM_IMAGE set, those are used and nothing is built.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+page=https://localhost:24686
+plain=http://localhost:24685
+here=$(mktemp -d)
+chmod 755 "$here"
+export GROWTHOS_REHEARSAL=$here
+export GROWTHOS_SETTINGS=$here/settings GROWTHOS_DATABASE_CA=$here/authority.pem
+export GROWTHOS_HOST=localhost GROWTHOS_ACME_TERMS="not asked in a rehearsal"
+if [[ -z ${GROWTHOS_WEB_IMAGE:-} || -z ${GROWTHOS_PROGRAM_IMAGE:-} ]]; then
+  export GROWTHOS_WEB_IMAGE=growthos-web GROWTHOS_PROGRAM_IMAGE=growthos-program
+  docker build --quiet --target web --tag "$GROWTHOS_WEB_IMAGE" .
+  docker build --quiet --target program --tag "$GROWTHOS_PROGRAM_IMAGE" .
+fi
+
+server() { docker compose --project-name growthos-rehearsal --file deploy/compose.yml --file deploy/rehearsal.yml "$@"; }
+end() {
+  local code=$?
+  if [[ $code -ne 0 ]]; then server logs --no-color --tail 40 >&2 || true; fi
+  server down --volumes --timeout 3 >/dev/null 2>&1 || true
+  rm -rf "$here"
+  exit "$code"
+}
+trap end EXIT
+
+# An authority for the day, and what it signs.
+key=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes)
+openssl req -x509 "${key[@]}" -days 2 -subj /CN=rehearsal -keyout "$here/authority.key" \
+  -out "$here/authority.pem" 2>/dev/null
+sign() { # name of the files, name of the machine
+  openssl req "${key[@]}" -subj "/CN=$1" -keyout "$here/$1.key" -out "$here/$1.csr" 2>/dev/null
+  openssl x509 -req -days 2 -in "$here/$1.csr" -CA "$here/authority.pem" -CAkey "$here/authority.key" \
+    -CAcreateserial -extfile <(echo "subjectAltName=DNS:$2") -out "$here/$1.pem" 2>/dev/null
+}
+sign server localhost
+sign database database.rehearsal
+
+cat > "$here/database.sh" <<'SCRIPT'
+# The files belong to whoever rehearses, and Postgres wants its key for itself.
+cp /rehearsal/database.pem /rehearsal/database.key /tmp/
+chown postgres /tmp/database.*
+chmod 600 /tmp/database.key
+cat > /docker-entrypoint-initdb.d/host.sql <<'SQL'
+create role host_admin login password 'rehearsal' createrole createdb;
+create database growthos owner host_admin;
+SQL
+exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/database.pem -c ssl_key_file=/tmp/database.key
+SCRIPT
+cat > "$here/settings" <<SETTINGS
+GROWTHOS_DATABASE_URL=postgres://host_admin:rehearsal@database.rehearsal/growthos?sslmode=verify-full&sslrootcert=/database-ca.pem
+GROWTHOS_PUBLIC_URL=$page
+GROWTHOS_OWNER_EMAIL=owner@example.com
+GROWTHOS_SMTP_URL=smtp://127.0.0.1:1025
+GROWTHOS_MAIL_FROM=Growth OS <growthos@example.com>
+SETTINGS
+
+server up --detach --quiet-pull 2>&1 | tail -3
+ask() { curl --silent --max-time 5 --cacert "$here/authority.pem" --output /dev/null --write-out '%{http_code}' "$@" || true; }
+for _ in $(seq 60); do
+  [[ $(ask "$page/api/v1/health") == 200 ]] && break
+  sleep 1
+done
+
+SMOKE_CA=$here/authority.pem scripts/smoke.sh "$page" "$plain"
+
+# The program does not talk to a database whose certificate is for another machine, or signed by someone
+# else. Either would let a stranger on the way listen.
+refused() { # what is wrong, then the address of the database
+  local said
+  said=$(timeout 20 docker run --rm --network growthos-rehearsal_inside --env-file "$here/settings" \
+    --env "GROWTHOS_DATABASE_URL=postgres://host_admin:rehearsal@$2" \
+    --volume "$here/authority.pem:/database-ca.pem:ro" "$GROWTHOS_PROGRAM_IMAGE" api 2>&1 || true)
+  [[ $said == *"invalid peer certificate"* ]] || { echo "Taken for the database: $1. $said" >&2; exit 1; }
+  echo "Not taken for the database: $1"
+}
+refused "a certificate for another machine" \
+  "other.rehearsal/growthos?sslmode=verify-full&sslrootcert=/database-ca.pem"
+refused "a certificate of an unknown authority" "database.rehearsal/growthos?sslmode=verify-full"
+
+# The whole journey in a browser, on the page as it is built, with the headers of the front door.
+if [[ ${1:-} == browser ]]; then
+  (cd frontend && GROWTHOS_E2E_URL=$page GROWTHOS_E2E_MAIL=http://172.30.41.2:8025 pnpm exec playwright test)
+fi
+
+# A visitor who makes up an address for each try is still one visitor, and has ten tries.
+answers=
+for try in $(seq 12); do
+  answers+="$(ask --header "X-Forwarded-For: 198.51.100.$try" --header "Origin: $page" \
+    --json '{"email":"stranger@example.com"}' "$page/api/v1/auth/link") "
+done
+echo "Twelve tries under twelve made-up addresses: $answers"
+[[ $answers == *"204 "* && $answers == *"429 " ]] || { echo "A made-up address is believed." >&2; exit 1; }
+
+# Too many at once are held back, and the page is well again after that.
+many=$(seq 400 | xargs -P 60 -I{} curl --silent --cacert "$here/authority.pem" --output /dev/null \
+  --write-out '%{http_code}\n' "$page/api/v1/health" | sort | uniq -c | tr '\n' ' ')
+echo "Four hundred requests at once: $many"
+[[ $many == *" 429"* ]] || { echo "One visitor may ask without an end." >&2; exit 1; }
+sleep 4
+[[ $(ask "$page/api/v1/health") == 200 ]] || { echo "The page did not recover." >&2; exit 1; }
+
+# It stops when asked, and starts again with what it had.
+server restart --timeout 10 api >/dev/null 2>&1
+for _ in $(seq 30); do [[ $(ask "$page/api/v1/health") == 200 ]] && break; sleep 1; done
+[[ $(ask "$page/api/v1/health") == 200 ]] || { echo "It does not start again." >&2; exit 1; }
+echo "The rehearsal went well."
