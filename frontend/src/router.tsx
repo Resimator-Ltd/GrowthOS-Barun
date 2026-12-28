@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ask } from './api/ask';
 import { api } from './api/client';
-import type { QuestionFilter } from './api/inbox-contract';
+import type { QuestionFilter } from './api/questions';
 import { isSignedOut, settingsQuery } from './api/settings';
 import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';

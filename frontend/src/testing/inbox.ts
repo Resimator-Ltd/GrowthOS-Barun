@@ -1,4 +1,4 @@
-import type { AnsweredQuestion, Inbox, OpenQuestion, WholeQuestion } from '../api/inbox-contract';
+import type { AnsweredQuestion, Inbox, OpenQuestion, WholeQuestion } from '../api/questions';
 
 /** Friday 25 December, 10:15 in Helsinki: the moment of the frames. */
 export const now = new Date('2026-12-25T10:15:00+02:00');

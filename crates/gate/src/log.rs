@@ -20,7 +20,7 @@ pub(crate) async fn write(
     at: OffsetDateTime,
     actor: Actor,
     event: &str,
-    action: Uuid,
+    action: impl Into<Option<Uuid>>,
     detail: &Value,
 ) -> Result<(), Error> {
     let (actor, id) = match actor {
@@ -37,7 +37,7 @@ pub(crate) async fn write(
     .bind(actor)
     .bind(id)
     .bind(event)
-    .bind(action)
+    .bind(action.into())
     .bind(detail.to_string())
     .execute(work.connection())
     .await?;

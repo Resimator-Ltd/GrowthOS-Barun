@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 
-import type { Choice } from '../api/inbox-contract';
+import type { Choice } from '../api/questions';
 import { answers, inbox, whole } from './inbox';
 import { type fakeServer, problem } from './server';
 

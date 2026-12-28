@@ -1,14 +1,14 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { ask, type Failure } from './ask';
-import { makeClient } from './client';
-import type { AnsweredQuestion, Choice, Inbox, InboxPaths, WholeQuestion } from './inbox-contract';
+import { api } from './client';
+import type { AnsweredQuestion, Choice, Inbox, WholeQuestion } from './questions';
 import { NoAnswer } from './settings';
 
-const api = makeClient<InboxPaths>();
-
-function use<Data>(answer: { failure: null; data: Data | undefined } | { failure: Failure }): Data {
-  if (answer.failure !== null) throw new NoAnswer(answer.failure);
+function use<Data>(
+  answer: { failure: null; data: Data | undefined } | { failure: Failure; reason: string | null },
+): Data {
+  if (answer.failure !== null) throw new NoAnswer(answer.failure, answer.reason);
   if (answer.data === undefined) throw new NoAnswer('no-answer');
   return answer.data;
 }

@@ -16,7 +16,9 @@
       "health": "Good",
       "note": "Fully running",
       "inCents": 912000,
-      "customers": 48
+      "customers": 48,
+      "step": "Growing",
+      "running": "Fully"
     },
     {
       "name": "Invoice check",
@@ -25,7 +27,9 @@
       "health": "Good",
       "note": "Fully running, selling",
       "inCents": 406000,
-      "customers": 14
+      "customers": 14,
+      "step": "Selling",
+      "running": "Fully"
     },
     {
       "name": "Clinic reminders",
@@ -34,7 +38,9 @@
       "health": "Good",
       "note": "Fully running",
       "inCents": 308000,
-      "customers": 22
+      "customers": 22,
+      "step": "Growing",
+      "running": "Fully"
     },
     {
       "name": "Quote maker",
@@ -43,7 +49,9 @@
       "health": "Good",
       "note": "Partly running",
       "inCents": 279000,
-      "customers": 31
+      "customers": 31,
+      "step": "Growing",
+      "running": "Partly"
     },
     {
       "name": "Table notes",
@@ -51,36 +59,327 @@
       "stage": "launching",
       "health": "Watch",
       "note": "Launching Tuesday",
-      "costsCents": 64000
+      "costsCents": 64000,
+      "step": "Launching",
+      "running": "No"
     },
     {
       "name": "Route day",
       "stage": "in production",
       "health": "Act",
       "note": "3 talks in 20 days",
-      "costsCents": 29000
+      "costsCents": 29000,
+      "step": "Validating",
+      "running": "No"
     },
     {
       "name": "Shift swap",
       "stage": "in production",
       "note": "Needs a price decision",
-      "suggestedPriceCents": 19000
+      "suggestedPriceCents": 19000,
+      "step": "Validating",
+      "running": "No",
+      "health": "Good"
     },
     {
       "name": "Expense notes",
-      "stage": "in production"
+      "stage": "in production",
+      "step": "Designing",
+      "running": "No",
+      "health": "Good"
     },
     {
       "name": "Stock count",
-      "stage": "in production"
+      "stage": "in production",
+      "step": "Designing",
+      "running": "No",
+      "health": "Good"
     },
     {
       "name": "Job photos",
-      "stage": "in production"
+      "stage": "in production",
+      "step": "Building",
+      "running": "No",
+      "health": "Good"
     },
     {
       "name": "Care rota",
-      "stage": "in production"
+      "stage": "in production",
+      "step": "Brief",
+      "running": "No",
+      "health": "Good"
+    }
+  ],
+  "teams": [
+    {
+      "name": "Headquarters and auditors",
+      "budgetCents": 0,
+      "agents": [
+        {
+          "name": "Victoria",
+          "role": "Chief"
+        },
+        {
+          "name": "Noah",
+          "role": "Wealth manager"
+        },
+        {
+          "name": "Iris",
+          "role": "Guard"
+        },
+        {
+          "name": "Otto",
+          "role": "Checker"
+        },
+        {
+          "name": "Vera",
+          "role": "Security reviewer"
+        }
+      ]
+    },
+    {
+      "name": "Idea factory",
+      "note": "Pains and ideas",
+      "health": "Good",
+      "budgetCents": 0,
+      "reportsTo": "Victoria",
+      "agents": [
+        {
+          "name": "Amina",
+          "role": "Listener"
+        },
+        {
+          "name": "Peter",
+          "role": "Sorter"
+        },
+        {
+          "name": "Karin",
+          "role": "Judge"
+        },
+        {
+          "name": "Ines",
+          "role": "Fit researcher"
+        }
+      ]
+    },
+    {
+      "name": "R&D lab",
+      "budgetCents": 0,
+      "reportsTo": "Victoria",
+      "agents": [
+        {
+          "name": "Elias",
+          "role": "R&D lead"
+        },
+        {
+          "name": "Rahul",
+          "role": "Data scout"
+        },
+        {
+          "name": "Nora",
+          "role": "Platform scout"
+        }
+      ]
+    },
+    {
+      "name": "Trading, on paper",
+      "note": "Paper money",
+      "health": "Act",
+      "budgetCents": 0,
+      "reportsTo": "Noah",
+      "agents": [
+        {
+          "name": "Diego",
+          "role": "Data"
+        },
+        {
+          "name": "Elena",
+          "role": "Risk"
+        },
+        {
+          "name": "Marcus",
+          "role": "Researcher"
+        }
+      ]
+    },
+    {
+      "name": "Memory",
+      "budgetCents": 0,
+      "reportsTo": "Victoria",
+      "agents": [
+        {
+          "name": "Linnea",
+          "role": "Librarian"
+        },
+        {
+          "name": "Henrik",
+          "role": "Teacher"
+        }
+      ]
+    },
+    {
+      "name": "Invoice check",
+      "business": "Invoice check",
+      "budgetCents": 45000,
+      "reportsTo": "Maya",
+      "agents": [
+        {
+          "name": "Maya",
+          "role": "Manager"
+        },
+        {
+          "name": "Erik",
+          "role": "Developer"
+        },
+        {
+          "name": "Clara",
+          "role": "Ads manager"
+        },
+        {
+          "name": "Martin",
+          "role": "Outreach"
+        },
+        {
+          "name": "Sofia",
+          "role": "Support"
+        }
+      ]
+    },
+    {
+      "name": "Late payments",
+      "business": "Late payments",
+      "budgetCents": 90000,
+      "reportsTo": "Oliver",
+      "agents": [
+        {
+          "name": "Oliver",
+          "role": "Manager"
+        }
+      ]
+    },
+    {
+      "name": "Table notes",
+      "business": "Table notes",
+      "budgetCents": 0,
+      "reportsTo": "Paolo",
+      "agents": [
+        {
+          "name": "Paolo",
+          "role": "Manager"
+        },
+        {
+          "name": "Lena",
+          "role": "Developer"
+        },
+        {
+          "name": "Tomas",
+          "role": "Marketing"
+        },
+        {
+          "name": "Mei",
+          "role": "Tester"
+        }
+      ]
+    },
+    {
+      "name": "Quote maker",
+      "business": "Quote maker",
+      "budgetCents": 30000,
+      "reportsTo": "Hanna",
+      "agents": [
+        {
+          "name": "Hanna",
+          "role": "Manager"
+        }
+      ]
+    },
+    {
+      "name": "Clinic reminders",
+      "business": "Clinic reminders",
+      "budgetCents": 0,
+      "reportsTo": "Nadia",
+      "agents": [
+        {
+          "name": "Nadia",
+          "role": "Manager"
+        }
+      ]
+    },
+    {
+      "name": "Route day",
+      "business": "Route day",
+      "budgetCents": 0,
+      "reportsTo": "Rosa",
+      "agents": [
+        {
+          "name": "Rosa",
+          "role": "Manager"
+        },
+        {
+          "name": "Leo",
+          "role": "Outreach"
+        }
+      ]
+    },
+    {
+      "name": "Shift swap",
+      "business": "Shift swap",
+      "budgetCents": 0,
+      "reportsTo": "John",
+      "agents": [
+        {
+          "name": "John",
+          "role": "Manager"
+        }
+      ]
+    },
+    {
+      "name": "Expense notes",
+      "business": "Expense notes",
+      "budgetCents": 0,
+      "reportsTo": "Victoria",
+      "agents": [
+        {
+          "name": "Ruth",
+          "role": "Designer"
+        }
+      ]
+    },
+    {
+      "name": "Stock count",
+      "business": "Stock count",
+      "budgetCents": 0,
+      "reportsTo": "Victoria",
+      "agents": [
+        {
+          "name": "Viktor",
+          "role": "Product lead"
+        }
+      ]
+    },
+    {
+      "name": "Job photos",
+      "business": "Job photos",
+      "budgetCents": 0,
+      "reportsTo": "Victoria",
+      "agents": [
+        {
+          "name": "Samuel",
+          "role": "Developer"
+        }
+      ]
+    },
+    {
+      "name": "Care rota",
+      "business": "Care rota",
+      "budgetCents": 0,
+      "reportsTo": "Victoria",
+      "agents": [
+        {
+          "name": "Alice",
+          "role": "Designer"
+        }
+      ]
     }
   ],
   "month": {

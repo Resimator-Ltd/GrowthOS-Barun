@@ -244,7 +244,10 @@ Recommendation: yes. The question says "No deadline" in those words, and nothing
 R-09 refuses every agent action after a stop. R-07 says a question past its deadline does what its
 "with no answer" line said. No frame shows a deadline that passes during a stop.
 Recommendation: the question stays open and nothing runs. An action that was approved but had not
-run is refused, and is asked again after its team starts. Undo still takes an answer back, but
+run is refused, and is asked again after its team starts. A question whose deadline passed during the
+stop is then asked again too, with as much time as before, because the owner could not say yes to it. A
+rule that came with a yes ends when that yes is asked again within its ten minutes for undo.
+Undo still takes an answer back, but
 reversing something that already ran waits until its team starts.
 **Answer: open.** Working choice: as recommended.
 
@@ -507,3 +510,64 @@ By this answer the words in F34 are used as recommended.
    again". A rule is made only by a box that can be seen and is ticked at that moment (R-05).
 
 **Answer: used**, by F37.
+
+**F43. How many agents and teams does the example have?** Found on 28 December 2026 while loading the
+example data. Nothing waits for it. (F38 to F42 are used on branches that are not merged yet.)
+The frames do not agree with each other:
+
+- Every frame says 46 agents. The cards of `R7-Chart-All` add up to 47: 17 in the shared teams and 30
+  in the businesses.
+- `R8-Stopped` has four teams and "Seven more teams". `R7-Chart-All` shows 16, when headquarters and
+  the auditors are one team as in `R8-Stopped`.
+- Samuel is the one agent of Job photos in `R7-Chart-All`. In `R2-Map-List` he works on Shift swap,
+  and Mei checks old phones for Job photos. `R7-Performance` has Mei in Table notes.
+- Leo calls customers for Route day in `R2-Biz-Act`. `R7-Performance` has him in Order watch, which is
+  not one of the 11 businesses.
+- `R2-Map-List` says that three businesses run "in 4 teams" and Table notes "in 3 teams".
+  `R7-Chart-All` has one team for each business.
+- `R6-Budgets` gives its amounts to "Invoice check, Marketing", "Quote maker, Marketing" and "Late
+  payments, Development". `R7-Chart-All` has no such teams.
+
+Recommendation: leave the frames as they are, because the data is invented. A page counts what is
+really there. The example data follows `R7-Chart-All`: its 16 teams, and the 36 agents whose name and
+team a frame gives, with Samuel in Job photos, Mei in Table notes and Leo in Route day. That makes the
+4 and the 2 agents that it says these last two have. Each amount of `R6-Budgets` is the budget of the
+whole team of that business. The other agents have no name, and none is invented. Only Clara's
+permission is in a frame, Ask, so all have that. All limits are €0, and so is a budget that no frame
+names.
+**Answer: used as recommended**, by F37.
+
+**F44. What does the inbox say when the words written before an answer are not true?** Found on
+28 December 2026 in step 1.6. The agent writes "Ad budget raised to €600. Clara starts at 11:00."
+before the owner answers. The frames show no case where that then does not happen. Saying it anyway
+would call something done that is not. So the server has these new words, and the page shows them in
+the place of the others:
+
+| When | In the list | In full |
+| --- | --- | --- |
+| It was tried and failed | You said yes, and it did not work | You said yes, and it did not work. It is not tried again by itself. |
+| Nobody heard whether it was done | You said yes, and nobody knows if it was done | You said yes, and it was started. Nobody knows if it was done. Check it yourself. |
+| The emergency stop came first | Stopped before it started | Everything was stopped before this started. You are asked again when the team starts. |
+| It changed before it started | You said yes, and it did not happen | You said yes, and it changed before it started. So it did not happen. |
+| An Undo that did not work | It is still done | You said yes before and took it back, but that did not work. It is still done. |
+
+A question that ran out says who asked, and repeats the line the owner was shown: Clara (Ads manager)
+asked: "Raise the ad budget from €450 to €600?" With no answer, Clara keeps €450 and asks again on
+Monday. `R1-Inbox-Expired` tells what was done, which needs the proof that comes with the tasks in
+phase 2.
+
+An answer or an Undo that is refused has a title and an action of its own:
+
+- This question was already answered. Load the page again to see the answer.
+- The time for this question ran out. Load the page again to see what happens now.
+- This question changed after it was asked. It cannot be answered. The agent has to ask again.
+- The agents are stopped. Start the team again in Settings, then answer.
+- This question has no answer to undo. Load the page again to see the question.
+- This can no longer be undone. An answer can be undone for 10 minutes.
+- This is being done right now. Wait a minute, then undo it.
+- Nobody knows if this was done. Check it yourself. Growth OS cannot take it back.
+- This is done and cannot be taken back. If you also said "Always do this", that has ended.
+
+A business shows its industry, or how far it is when it has none, such as "Validating". `R1-Inbox`
+has "In production" for Shift swap, which is in no list of the brief.
+**Answer: used as recommended**, by F37.

@@ -1,7 +1,7 @@
 import { type QueryClient, useMutationState, useQueryClient } from '@tanstack/react-query';
 
 import { answerQuestion, inboxQuery, questionQuery, undoAnswer } from './inbox';
-import type { Choice, Inbox, OpenQuestion } from './inbox-contract';
+import type { Choice, Inbox, OpenQuestion } from './questions';
 import { isSignedOut, NoAnswer, settingsQuery } from './settings';
 
 /** The first part of the key of every answer and every Undo. The id of the question follows. */
@@ -14,7 +14,7 @@ export type Change = Asked & {
   id: string;
   under: boolean;
   /** Why it did not happen, as far as is known. The server may know better. */
-  failed: { at: Date; connection: boolean } | null;
+  failed: { at: Date; connection: boolean; reason: string | null } | null;
 };
 
 /** What the pages say about a question is only ever what the server said, kept in the queries. This
@@ -33,6 +33,7 @@ export function useChanges() {
           ? {
               at: new Date(state.submittedAt),
               connection: state.error instanceof NoAnswer && state.error.failure === 'no-answer',
+              reason: state.error instanceof NoAnswer ? state.error.reason : null,
             }
           : null,
     }),

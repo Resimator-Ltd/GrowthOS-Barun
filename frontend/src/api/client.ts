@@ -13,15 +13,11 @@ function afterAWhile(): AbortSignal {
   return late.signal;
 }
 
-export function makeClient<Paths extends object>() {
-  return createClient<Paths>({
-    baseUrl: window.location.origin,
-    // Looked up at each call, so that a test can stand in for the server.
-    fetch: (request) => window.fetch(request, { signal: afterAWhile() }),
-  });
-}
-
 /** The server. Its addresses and answers are typed from the Rust code: see `just contract`. */
-export const api = makeClient<paths>();
+export const api = createClient<paths>({
+  baseUrl: window.location.origin,
+  // Looked up at each call, so that a test can stand in for the server.
+  fetch: (request) => window.fetch(request, { signal: afterAWhile() }),
+});
 
 export type Problem = components['schemas']['Problem'];

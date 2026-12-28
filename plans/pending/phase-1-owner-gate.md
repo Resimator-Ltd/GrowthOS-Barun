@@ -104,9 +104,10 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 ### Step 1.5: The emergency stop on the server (Size: S)
 
 - Acceptance criteria:
-  - After `POST /stop-all {confirm: true}` every proposed or approved action is refused, and
+  - After `POST /stop-all {confirm: true}` every approved action is refused, and every one
+    that an agent proposes from then on. An open question waits (F15), and
     a running job stops at its next step (R-09). The stop does not depend on the page. Jobs
-    that only read stop too.
+    that only read stop too. There are none yet. Step 2.2 builds that part.
   - While stopped, a question past its deadline stays open and nothing runs. An approved action
     that was refused is asked again after its team starts. Undo still
     takes an answer back. Reversing something that already ran waits for its team too (F15).
@@ -174,6 +175,8 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
   - The stop dialog offers a "keep" button (R-38). The danger button is never the default.
   - With the connection lost while stopping, the screen says so and the server is still
     stopped.
+  - A start says which stop it lifts, by its `stoppedAt`. One that reaches the server late then
+    cannot lift a stop that was pressed after it. Found in the review of step 1.5.
 - Verification command: `just test-one settings`
 - Files likely touched: `frontend/src/routes/settings/*`, `crates/api/src/settings.rs`.
 - Test seams: the rendered route, HTTP.
@@ -234,6 +237,18 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | What an ordinary action that costs money does | Asks, also when an "Always do this" covers its kind (step 1.3) | R-01, and R-05 lets a rule cover money only inside a budget. |
 | "A month" in "up to €150 a month" | The last 32 days, for the whole budget (step 1.3) | It keeps the promise in every calendar month and time zone, also in one with an extra hour when summer time ends. It may ask a little sooner than needed. |
 | What may happen with no answer | Nothing, or what the agent may do by its permission level alone (step 1.3) | Silence is never a yes. |
+| An action that was started when its worker went away, or whose service gave no clear answer | It is `lost`: nobody knows whether it was done, so it never starts again by itself (step 1.4) | Trying again could pay twice. |
+| An undo after the action ran | The question is open at once. A new yes waits until the first run is really taken back, and does not run if that failed. An undo of that yes, or of a no, then says that it is still there (step 1.4) | `R1-Question-Undone` shows the question open. |
+| How long an undo may take to reverse something | As long as it needs (step 1.4) | The 24 hours of F13 are for a yes. The owner was already told that it is undone. |
+| A question that is asked again | The same words, with as long to answer it as the first time (step 1.4) | Nobody but the agent may write new words, and there is no agent in phase 1. |
+| What an "Always do this" let through and has not run when the rule ends | Is decided again (step 1.4) | A rule that was taken back lets nothing through. |
+| An undo when the action runs now, cannot be reversed, or nobody knows whether it was done | The answer stands and the owner is told why, but an "Always do this" that came with it ends all the same (step 1.4) | The owner took it back, so no more money may move by it. |
+| When the first action that a new "Always do this" covers runs | After the 10 minutes in which the answer that made the rule can be undone (step 1.4) | F12 says so for the yes itself. This is the same yes. |
+| What an action that says it can be taken back needs | A service that takes it back, or the program does not compile (step 1.4) | An undo must not promise what nobody does. |
+| A yes while everything is stopped | Is refused. A no and an undo are taken (step 1.5) | Nothing may be approved that the stop then has to refuse. |
+| What an agent wanted to do alone when the stop came | Is refused and does not come back by itself (step 1.5) | F15 brings back what the owner said yes to. The agent proposes the rest again. |
+| A team that is made during a stop | Stands still too, until the owner starts it (step 1.5). Once every team works again the stop is over | A stop is for all work. |
+| A start and a stop pressed at almost the same time | The stop wins (step 1.5) | Standing still for a moment too long does no harm. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 
 ## Not yet specified
@@ -245,15 +260,15 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
-| 1.0 Records | Tables and functions merged, 28 December. The example data waits for step 0.7, which adds `seed/example.json`. That file has no teams, permissions or limits yet, and its stages are other words, so they must be worked out too | #15 | `just test-one runtime_records` exits 0. Words, money, keys and checks were each broken once, and it failed each time. For the guards `d7_every_table_is_closed_to_other_workspaces` failed. |
+| 1.0 Records | Merged, 28 December. The example questions come with step 1.6 | #15, #28 | `just test-one runtime_records` exits 0. Words, money, keys and checks were each broken once, and it failed each time. For the guards `d7_every_table_is_closed_to_other_workspaces` failed. `cargo test -p growthos-runtime` holds the example data to the frames. Six faults put in one at a time, each caught by a test. |
 | 1.1 Policy | Merged, 28 December | #13 | `just test-one gate_policy` exits 0. Twenty-one faults put in one at a time, each caught by a test. |
 | 1.2 Types | Merged, 28 December | #14 | `just test-one gate_types` exits 0. An open field, a copy, an approval that can be spent twice, the test-only way without its feature, and a service that takes the bare action each made it fail. `just types` failed with the test-only feature in the release. |
-| 1.3 Store | Being reviewed, 28 December | branch `step/1.3-gate-store` | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
-| 1.4 Time and once | Not started | | |
-| 1.5 Stop | Not started | | |
-| 1.6 API | Not started | | |
-| 1.7 Inbox | The screen is built, 28 December. It waits for 1.6, which sends what `docs/architecture/api.md` lists under "What the inbox needs" | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one inbox` exits 0, with each frame of the step among the tests. |
-| 1.8 One question | The screen is built, 28 December. It waits for 1.6 like 1.7 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
+| 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
+| 1.4 Time and once | Merged, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
+| 1.5 Stop | Merged, 28 December | #24 | `just test-one r09` exits 0: 23 tests, through the worker and over HTTP, against a real Postgres. Forty-two faults put in one at a time, among them each lock: all caught. |
+| 1.6 API | Three parts: the questions, their answers and Undo are being reviewed. The live events and the example questions come after | #29 | `just test-one questions_api` exits 0: 10 tests over HTTP against a real Postgres. Thirty-two faults put in one at a time: 31 caught by a test. The last one takes away a filter in a query that a second one stands behind. |
+| 1.7 Inbox | The screen is built, 28 December. It is joined to the api of 1.6 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one inbox` exits 0, with each frame of the step among the tests. |
+| 1.8 One question | The screen is built, 28 December. It is joined to the api of 1.6 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
 | 1.9 Settings | Not started | | |
 | 1.10 Overview | The screen is taken like 1.7, not `crates/api/src/overview.rs` | | |
 | 1.11 Journey | Not started | | |

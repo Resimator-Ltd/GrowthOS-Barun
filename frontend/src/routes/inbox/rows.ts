@@ -1,4 +1,4 @@
-import type { AnsweredQuestion, Inbox, OpenQuestion } from '../../api/inbox-contract';
+import type { AnsweredQuestion, Inbox, OpenQuestion } from '../../api/questions';
 
 /** A question that was answered on this page, until it is left. */
 export interface Kept {

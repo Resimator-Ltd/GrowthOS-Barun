@@ -12,7 +12,7 @@ import type {
   Inbox as Questions,
   OpenQuestion,
   QuestionFilter,
-} from '../../api/inbox-contract';
+} from '../../api/questions';
 import { en } from '../../messages/en';
 import { Page } from '../../shell/Page';
 import {
@@ -184,7 +184,7 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
     >
       <div ref={page} className="go-withside">
         <div>
-          {notUndone.map(({ id }) => (
+          {notUndone.map(({ id, failed }) => (
             <Section key={id}>
               <Banner
                 title={en.inbox.notUndone}
@@ -194,7 +194,7 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
                   void undo(id);
                 }}
               >
-                {en.inbox.notUndoneText}
+                {failed?.reason ?? en.inbox.notUndoneText}
               </Banner>
             </Section>
           ))}
@@ -351,7 +351,7 @@ function QuestionRow(props: {
             >
               {given.failed.connection
                 ? en.inbox.notSavedText(timeOf(given.failed.at))
-                : en.inbox.stillHere}
+                : (given.failed.reason ?? en.inbox.stillHere)}
             </Banner>
           </div>
         )}
@@ -361,7 +361,7 @@ function QuestionRow(props: {
           why={question.why}
           name={question.agent.name}
           role={question.agent.role}
-          {...(question.agent.face !== null && { face: question.agent.face })}
+          {...(question.agent.face && { face: question.agent.face })}
           yes={question.yes}
           no={question.no}
           onYes={() => {
@@ -377,7 +377,7 @@ function QuestionRow(props: {
             {en.inbox.asked(
               dayName(question.askedAt, now),
               timeOf(question.askedAt),
-              question.expiresAt === null ? null : deadline(question.expiresAt, now),
+              question.expiresAt ? deadline(question.expiresAt, now) : null,
               question.ifNoAnswer,
             )}
           </p>
@@ -423,9 +423,10 @@ function Expired({ question, now }: { question: ExpiredQuestion; now: Date }) {
 function AboutLine({ about }: { about: About }) {
   return (
     <div className="inbox-about">
-      <Health state={about.health} mark />
+      {/* Nothing until something measured it. */}
+      {about.health && <Health state={about.health} mark />}
       <p className="ty-ui-strong">{about.name}</p>
-      <p className="ty-small inbox-soft">{about.note}</p>
+      {about.note !== '' && <p className="ty-small inbox-soft">{about.note}</p>}
     </div>
   );
 }

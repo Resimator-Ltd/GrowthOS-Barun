@@ -25,6 +25,20 @@ pub enum ProblemType {
     LinkNoLongerWorks,
     /// Too many tries to sign in from one place.
     TooManyTries,
+    /// The question has an answer already.
+    AlreadyAnswered,
+    /// The time to answer the question is over.
+    QuestionExpired,
+    /// The question is no longer what was asked.
+    QuestionChanged,
+    /// Everything is stopped, so nothing can be approved.
+    AgentsStopped,
+    /// The question has no answer that could be undone.
+    NotAnswered,
+    /// The time to undo the answer is over.
+    UndoOver,
+    /// What was approved cannot be taken back, or not at this moment.
+    CannotBeTakenBack,
 }
 
 /// An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret.
@@ -115,6 +129,105 @@ impl Problem {
         }
     }
 
+    /// The question has an answer already.
+    #[must_use]
+    pub fn already_answered() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::AlreadyAnswered,
+            title: "This question was already answered",
+            action: "Load the page again to see the answer.",
+        }
+    }
+
+    /// The deadline of the question has passed (R-07).
+    #[must_use]
+    pub fn question_expired() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::QuestionExpired,
+            title: "The time for this question ran out",
+            action: "Load the page again to see what happens now.",
+        }
+    }
+
+    /// The question is no longer what the owner was shown (R-04).
+    #[must_use]
+    pub fn question_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::QuestionChanged,
+            title: "This question changed after it was asked",
+            action: "It cannot be answered. The agent has to ask again.",
+        }
+    }
+
+    /// A yes while everything is stopped (R-09).
+    #[must_use]
+    pub fn agents_stopped() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::AgentsStopped,
+            title: "The agents are stopped",
+            action: "Start the team again in Settings, then answer.",
+        }
+    }
+
+    /// There is no answer to take back.
+    #[must_use]
+    pub fn not_answered() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::NotAnswered,
+            title: "This question has no answer to undo",
+            action: "Load the page again to see the question.",
+        }
+    }
+
+    /// The 10 minutes are over (R-08).
+    #[must_use]
+    pub fn undo_over() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::UndoOver,
+            title: "This can no longer be undone",
+            action: "An answer can be undone for 10 minutes.",
+        }
+    }
+
+    /// What was approved runs at this moment.
+    #[must_use]
+    pub fn being_done() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::CannotBeTakenBack,
+            title: "This is being done right now",
+            action: "Wait a minute, then undo it.",
+        }
+    }
+
+    /// Nobody heard whether it was done.
+    #[must_use]
+    pub fn perhaps_done() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::CannotBeTakenBack,
+            title: "Nobody knows if this was done",
+            action: "Check it yourself. Growth OS cannot take it back.",
+        }
+    }
+
+    /// It is done, and there is no way back.
+    #[must_use]
+    pub fn done_for_good() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::CannotBeTakenBack,
+            title: "This is done and cannot be taken back",
+            action: "If you also said \"Always do this\", that has ended.",
+        }
+    }
+
     /// The server failed.
     #[must_use]
     pub fn server_error() -> Self {
@@ -145,5 +258,27 @@ impl From<growthos_store::Error> for Problem {
 impl From<sqlx::Error> for Problem {
     fn from(error: sqlx::Error) -> Self {
         growthos_store::Error::from(error).into()
+    }
+}
+
+/// A refusal of the gate. One without words of its own goes to the log.
+impl From<growthos_gate::Error> for Problem {
+    fn from(error: growthos_gate::Error) -> Self {
+        use growthos_gate::Error;
+
+        match error {
+            Error::Unknown => Self::not_found(),
+            Error::NotOpen => Self::already_answered(),
+            Error::Expired => Self::question_expired(),
+            Error::Changed => Self::question_changed(),
+            Error::Stopped => Self::agents_stopped(),
+            Error::NotOffered => Self::unreadable(),
+            Error::NotAnswered => Self::not_answered(),
+            Error::UndoOver => Self::undo_over(),
+            error => {
+                tracing::error!("{error}");
+                Self::server_error()
+            }
+        }
     }
 }

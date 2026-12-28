@@ -470,3 +470,19 @@ test('R-05: a tick counts for the words that were ticked, and for no others', as
   await screen.findByText('This answer counts once.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
 });
+
+test('a refusal says why here too (F44)', async () => {
+  await open();
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', () =>
+      problem(409, 'question-changed', [
+        'This question changed after it was asked',
+        'It cannot be answered. The agent has to ask again.',
+      ]),
+    ),
+  );
+  press('Raise to €600');
+  await screen.findByText(
+    'This question changed after it was asked. It cannot be answered. The agent has to ask again.',
+  );
+});
