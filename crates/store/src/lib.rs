@@ -222,11 +222,6 @@ mod tests {
             held.push(connection);
         }
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
 
     /// What `PGHOST` can say, which no address can.
     #[test]
@@ -239,5 +234,7 @@ mod tests {
             assert!(!is_safe(&from(elsewhere)), "{elsewhere}");
         }
         assert!(!is_safe(&from("::1").hostaddr([203, 0, 113, 7])));
+        // A name that would break an address made from it.
+        assert!(is_safe(&from("localhost").username("name:99999/")));
     }
 }
