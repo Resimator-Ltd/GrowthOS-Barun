@@ -107,6 +107,33 @@
         }
       }
     },
+    "/api/v1/overview": {
+      "get": {
+        "summary": "How much there is.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/settings": {
       "get": {
         "summary": "The settings of the signed in owner.",
@@ -271,6 +298,28 @@
   },
   "components": {
     "schemas": {
+      "Chief": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "face"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -313,6 +362,37 @@
           "night",
           "auto"
         ]
+      },
+      "Overview": {
+        "type": "object",
+        "required": [
+          "businesses",
+          "agentsWorking",
+          "chief"
+        ],
+        "properties": {
+          "agentsWorking": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Without those that are paused, those of a dropped business, and after an emergency stop those of\nevery team that was not started again."
+          },
+          "businesses": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Without those that were dropped."
+          },
+          "chief": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Chief",
+                "description": "The agent that plans the owner's day, once there is one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "OwnerSettings": {
         "type": "object",

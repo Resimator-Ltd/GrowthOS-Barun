@@ -59,6 +59,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/overview": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** How much there is. */
+        readonly get: operations["overview"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/settings": {
         readonly parameters: {
             readonly query?: never;
@@ -119,6 +136,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        readonly Chief: {
+            readonly face: string | null;
+            readonly name: string;
+            readonly role: string;
+        };
         readonly Health: {
             readonly status: components["schemas"]["HealthStatus"];
         };
@@ -134,6 +156,20 @@ export interface components {
          * @enum {string}
          */
         readonly Look: "day" | "night" | "auto";
+        readonly Overview: {
+            /**
+             * Format: int64
+             * @description Without those that are paused, those of a dropped business, and after an emergency stop those of
+             *     every team that was not started again.
+             */
+            readonly agentsWorking: number;
+            /**
+             * Format: int64
+             * @description Without those that were dropped.
+             */
+            readonly businesses: number;
+            readonly chief: components["schemas"]["Chief"] | null;
+        };
         readonly OwnerSettings: {
             readonly language: components["schemas"]["Language"];
             readonly look: components["schemas"]["Look"];
@@ -297,6 +333,34 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly overview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Overview"];
                 };
             };
             /** @description What went wrong, and what to do about it. */
