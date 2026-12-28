@@ -361,13 +361,16 @@ mod gate_time {
         }
 
         /// Runs a command as the owner of the database.
-        async fn tamper(&self, command: &str) {
-            let mut connection = PgConnection::connect(&self.database.url()).await.unwrap();
+        async fn try_tamper(&self, command: &str) -> Result<u64, sqlx::Error> {
+            let mut connection = PgConnection::connect(&self.database.url()).await?;
             let done = sqlx::raw_sql(AssertSqlSafe(command.to_owned()))
                 .execute(&mut connection)
-                .await
-                .unwrap();
-            assert!(done.rows_affected() > 0, "{command}");
+                .await?;
+            Ok(done.rows_affected())
+        }
+
+        async fn tamper(&self, command: &str) {
+            assert!(self.try_tamper(command).await.unwrap() > 0, "{command}");
         }
     }
 
@@ -598,6 +601,10 @@ mod gate_time {
         office.at(NOW).await;
         assert!(office.moves.calls().is_empty());
         assert_eq!(office.action(moved).await, "refused");
+        let again = office
+            .try_tamper("update app.standing_rules set revoked_at = null")
+            .await;
+        assert!(again.unwrap_err().to_string().contains("stays taken back"));
     }
 
     #[tokio::test]
@@ -611,6 +618,11 @@ mod gate_time {
             office.at(end - MOMENT).await;
             assert_eq!(office.question(question).await, "open");
             assert!(office.notes.calls().is_empty());
+            // Not even when someone asks for it.
+            let mut work = office.begin().await;
+            let early = gate::expire(&mut work, question, Permission::Act, end - MOMENT).await;
+            assert!(matches!(early, Err(Error::TooEarly)));
+            drop(work);
             office.at(end).await;
             assert_eq!(office.question(question).await, "expired");
             assert_eq!(office.action(action).await, "refused");
@@ -797,7 +809,15 @@ mod gate_time {
             )
             .await;
         assert!(same);
-        // The first one is over.
+        // The first one is over, and there are never two that count.
+        let two = office
+            .try_tamper("update app.questions set replaced_at = null")
+            .await;
+        assert!(
+            two.unwrap_err()
+                .to_string()
+                .contains("questions_one_counts")
+        );
         assert!(matches!(
             office.answer(first, YES).await,
             Err(Error::NotOpen)
@@ -886,6 +906,34 @@ mod gate_time {
             let state = if runs { "done" } else { "refused" };
             assert_eq!(office.action(action).await, state);
         }
+    }
+
+    /// Decided twice, but moved once.
+    #[tokio::test]
+    async fn r05_a_move_that_is_decided_again_counts_once() {
+        let office = office().await;
+        let budget = Uuid::now_v7();
+        let mut asks = question();
+        asks.deadline = Deadline::None;
+        asks.always = Some(Always {
+            text: "Move up to €150 a month.",
+            scope: AlwaysFor::Agent,
+            moves: Some((budget.into(), eur(15_000))),
+        });
+        let (_, question) = office.asked(&Raise { budget, ..raise() }, &asks).await;
+        office
+            .answer(question, Answer::Yes { always: true })
+            .await
+            .unwrap();
+        let move_ = |cents| Move { budget, cents };
+        let first = office.propose(&move_(10_000), "two", &asks).await;
+        assert!(matches!(first, Outcome::Approved(_)));
+        office.at(NOW + DAY).await;
+        assert_eq!(office.moves.calls(), [move_(10_000)]);
+        let second = office.propose(&move_(5_000), "three", &asks).await;
+        assert!(matches!(second, Outcome::Approved(_)));
+        let third = office.propose(&move_(1), "four", &asks).await;
+        assert!(matches!(third, Outcome::Asked(..)));
     }
 
     /// A yes that is not too old is not asked again.
