@@ -432,7 +432,7 @@
           },
           "stopped": {
             "type": "integer",
-            "description": "How many agents stand still because of the stop.",
+            "description": "How many agents stand still because of the stop. An agent that still finishes something is\nnot counted, and none is until the server is sure of it.",
             "minimum": 0
           },
           "stoppedAt": {
@@ -456,9 +456,15 @@
         "required": [
           "id",
           "name",
+          "agents",
           "stopped"
         ],
         "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents it has.",
+            "minimum": 0
+          },
           "id": {
             "type": "string"
           },

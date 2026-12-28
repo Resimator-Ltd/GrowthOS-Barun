@@ -244,7 +244,9 @@ Recommendation: yes. The question says "No deadline" in those words, and nothing
 R-09 refuses every agent action after a stop. R-07 says a question past its deadline does what its
 "with no answer" line said. No frame shows a deadline that passes during a stop.
 Recommendation: the question stays open and nothing runs. An action that was approved but had not
-run is refused, and is asked again after its team starts. Undo still takes an answer back, but
+run is refused, and is asked again after its team starts. A question whose deadline passed during the
+stop is then asked again too, with as much time as before, because the owner could not say yes to it.
+Undo still takes an answer back, but
 reversing something that already ran waits until its team starts.
 **Answer: open.** Working choice: as recommended.
 

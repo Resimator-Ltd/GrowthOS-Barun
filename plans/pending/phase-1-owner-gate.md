@@ -104,9 +104,10 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 ### Step 1.5: The emergency stop on the server (Size: S)
 
 - Acceptance criteria:
-  - After `POST /stop-all {confirm: true}` every proposed or approved action is refused, and
+  - After `POST /stop-all {confirm: true}` every approved action is refused, and every one
+    that an agent proposes from then on. An open question waits (F15), and
     a running job stops at its next step (R-09). The stop does not depend on the page. Jobs
-    that only read stop too.
+    that only read stop too. There are none yet. Step 2.2 builds that part.
   - While stopped, a question past its deadline stays open and nothing runs. An approved action
     that was refused is asked again after its team starts. Undo still
     takes an answer back. Reversing something that already ran waits for its team too (F15).
@@ -244,7 +245,8 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | What an action that says it can be taken back needs | A service that takes it back, or the program does not compile (step 1.4) | An undo must not promise what nobody does. |
 | A yes while everything is stopped | Is refused. A no and an undo are taken (step 1.5) | Nothing may be approved that the stop then has to refuse. |
 | What an agent wanted to do alone when the stop came | Is refused and does not come back by itself (step 1.5) | F15 brings back what the owner said yes to. The agent proposes the rest again. |
-| A team that is made during a stop | Stands still too, until the owner starts it (step 1.5) | A stop is for all work. |
+| A team that is made during a stop | Stands still too, until the owner starts it (step 1.5). Once every team works again the stop is over | A stop is for all work. |
+| A start and a stop pressed at almost the same time | The stop wins (step 1.5) | Standing still for a moment too long does no harm. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 
 ## Not yet specified

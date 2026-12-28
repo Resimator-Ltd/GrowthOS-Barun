@@ -168,7 +168,10 @@ export interface components {
         readonly StopState: {
             /** @description How many agents there are. */
             readonly of: number;
-            /** @description How many agents stand still because of the stop. */
+            /**
+             * @description How many agents stand still because of the stop. An agent that still finishes something is
+             *     not counted, and none is until the server is sure of it.
+             */
             readonly stopped: number;
             /**
              * Format: date-time
@@ -178,6 +181,8 @@ export interface components {
             readonly teams: readonly components["schemas"]["TeamState"][];
         };
         readonly TeamState: {
+            /** @description How many agents it has. */
+            readonly agents: number;
             readonly id: string;
             readonly name: string;
             readonly stopped: boolean;

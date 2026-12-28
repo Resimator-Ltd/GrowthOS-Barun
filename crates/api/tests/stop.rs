@@ -1,12 +1,15 @@
 //! The emergency stop over HTTP.
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 mod common;
+
+use std::time::Duration;
 
 use growthos_domain::gate::Permission;
 use growthos_domain::{AgentId, Currency, Money, TeamId, WorkspaceId};
 use growthos_runtime::records::{self, NewAgent, NewTeam};
 use serde_json::{Value, json};
+use sqlx::{Connection as _, PgConnection};
 use time::macros::datetime;
 use uuid::Uuid;
 
@@ -45,7 +48,9 @@ async fn team(app: &Running, name: &str) -> (TeamId, AgentId) {
 fn is(stopped: u32, at: &Value, teams: &[(TeamId, &str, bool)]) -> Value {
     let teams: Vec<_> = teams
         .iter()
-        .map(|(id, name, stopped)| json!({ "id": Uuid::from(*id), "name": name, "stopped": stopped }))
+        .map(|(id, name, stopped)| {
+            json!({ "id": Uuid::from(*id), "name": name, "agents": 1, "stopped": stopped })
+        })
         .collect();
     json!({ "stopped": stopped, "of": 2, "stoppedAt": at, "teams": teams })
 }
@@ -140,4 +145,56 @@ async fn r09_only_the_owner_stops_and_starts() {
         let path = format!("/api/v1/teams/{team}/start");
         assert_eq!(app.ask("POST", &path, &cookie, "").await.status, 404);
     }
+}
+
+/// Nobody can say yet whether an agent is just starting something, so the page is not told that
+/// anything stands still.
+#[tokio::test]
+async fn r09_no_agent_is_said_to_stand_still_before_that_is_sure() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    team(&app, "Ads").await;
+    let store = app.database.store();
+    let mut slow = store.begin(WorkspaceId::FIRST).await.unwrap();
+    sqlx::query(
+        "select pg_advisory_xact_lock_shared(
+                  hashtextextended('stop ' || app.current_workspace(), 0))",
+    )
+    .execute(slow.connection())
+    .await
+    .unwrap();
+    let answer = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert_eq!(answer.body["stopped"], 0);
+    assert_eq!(answer.body["teams"][0]["stopped"], true);
+    assert_eq!(answer.body["stoppedAt"], "2026-12-25T10:15:00Z");
+    drop(slow);
+    let answer = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
+    assert_eq!(answer.body["stopped"], 1);
+}
+
+/// The owner presses it and closes the page.
+#[tokio::test]
+async fn r09_the_stop_does_not_need_the_page() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    team(&app, "Ads").await;
+    // Something holds the table, so the stop cannot be saved yet.
+    let mut other = PgConnection::connect(&app.database.url()).await.unwrap();
+    sqlx::raw_sql("begin; lock table app.stops in exclusive mode")
+        .execute(&mut other)
+        .await
+        .unwrap();
+    let ask = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM);
+    let gone = tokio::time::timeout(Duration::from_millis(300), ask).await;
+    assert!(gone.is_err(), "it was answered before the page was closed");
+    sqlx::raw_sql("commit").execute(&mut other).await.unwrap();
+    for _ in 0..50 {
+        let answer = app.ask("GET", "/api/v1/stop-all", &cookie, "").await;
+        if answer.body["stopped"] == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("nothing was stopped");
 }

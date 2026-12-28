@@ -20,7 +20,8 @@ use crate::problem::Problem;
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StopState {
-    /// How many agents stand still because of the stop.
+    /// How many agents stand still because of the stop. An agent that still finishes something is
+    /// not counted, and none is until the server is sure of it.
     stopped: usize,
     /// How many agents there are.
     of: usize,
@@ -36,10 +37,13 @@ pub(crate) struct TeamState {
     #[schema(value_type = String)]
     id: Uuid,
     name: String,
+    /// How many agents it has.
+    agents: usize,
     stopped: bool,
 }
 
 async fn state(work: &mut Work) -> Result<StopState, Problem> {
+    // The stop first. Once it is settled, whatever still started before it is seen as busy.
     let stop = gate::last_stop(work).await?;
     let holds = |team: TeamId| stop.as_ref().is_some_and(|stop| stop.holds(team));
     let busy = gate::busy(work).await?;
@@ -50,17 +54,18 @@ async fn state(work: &mut Work) -> Result<StopState, Problem> {
         .map(|team| TeamState {
             id: team.id.into(),
             name: team.name,
+            agents: agents.iter().filter(|agent| agent.team == team.id).count(),
             stopped: holds(team.id),
         })
         .collect();
-    let any = teams.is_empty() || teams.iter().any(|team| team.stopped);
+    let settled = stop.as_ref().is_some_and(|stop| stop.settled);
     Ok(StopState {
         stopped: agents
             .iter()
-            .filter(|agent| holds(agent.team) && !busy.contains(&agent.id))
+            .filter(|agent| settled && holds(agent.team) && !busy.contains(&agent.id))
             .count(),
         of: agents.len(),
-        stopped_at: stop.as_ref().filter(|_| any).map(|stop| stop.at),
+        stopped_at: stop.as_ref().map(|stop| stop.at),
         teams,
     })
 }
@@ -92,21 +97,38 @@ pub(crate) async fn stop_all(
     if !ask.confirm {
         return Err(Problem::unreadable());
     }
+    // In a task of its own: it goes on when the page is closed at this moment.
+    let stopping = tokio::spawn(stop(shared.clone(), owner));
+    stopping.await.map_err(|_| Problem::server_error())??;
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    Ok(Json(state(&mut work).await?))
+}
+
+/// How often it tries to refuse what was approved, before it leaves that to the next press.
+const TRIES: u8 = 3;
+
+async fn stop(shared: Shared, owner: Owner) -> Result<(), Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     gate::stop_all(&mut work, owner.member.into(), now).await?;
     work.commit().await?;
-    // From here on the stop holds, whatever happens to the rest.
-    let refused = async {
-        let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-        gate::refuse_approved(&mut work, now).await?;
-        Ok::<_, gate::Error>(work.commit().await?)
-    };
-    if let Err(error) = refused.await {
-        tracing::error!("everything is stopped, but the approved actions wait: {error}");
+    // From here on the stop holds, whatever happens to the rest. Until the rest is done, no agent is
+    // said to stand still.
+    for _ in 0..TRIES {
+        match refuse(&shared, now).await {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                tracing::error!("everything is stopped, but the approved actions wait: {error}");
+            }
+        }
     }
+    Ok(())
+}
+
+async fn refuse(shared: &Shared, now: OffsetDateTime) -> Result<(), gate::Error> {
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    Ok(Json(state(&mut work).await?))
+    gate::refuse_approved(&mut work, now).await?;
+    Ok(work.commit().await?)
 }
 
 /// Starts one team again after a stop.
@@ -119,14 +141,19 @@ pub(crate) async fn start_team(
     let team = Uuid::parse_str(&id).map_err(|_| Problem::not_found())?;
     let team = TeamId::from(team);
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    if !records::teams(&mut work)
-        .await?
-        .iter()
-        .any(|known| known.id == team)
-    {
+    let teams = records::teams(&mut work).await?;
+    let teams: Vec<_> = teams.iter().map(|team| team.id).collect();
+    if !teams.contains(&team) {
         return Err(Problem::not_found());
     }
-    gate::start_team(&mut work, team, owner.member.into(), shared.clock.now()).await?;
+    gate::start_team(
+        &mut work,
+        team,
+        &teams,
+        owner.member.into(),
+        shared.clock.now(),
+    )
+    .await?;
     work.commit().await?;
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     Ok(Json(state(&mut work).await?))
