@@ -1,3 +1,5 @@
+use std::fmt::{self, Write as _};
+
 /// The three letters of a currency, such as EUR.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Currency([u8; 3]);
@@ -12,6 +14,14 @@ impl Currency {
         code.iter()
             .all(u8::is_ascii_uppercase)
             .then_some(Self(code))
+    }
+}
+
+impl fmt::Display for Currency {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|letter| formatter.write_char(char::from(*letter)))
     }
 }
 
@@ -45,6 +55,14 @@ mod tests {
             cents,
             currency: Currency::EUR,
         }
+    }
+
+    #[test]
+    fn a_currency_is_written_as_it_was_read() {
+        assert_eq!(
+            Currency::parse("USD").map(|code| code.to_string()),
+            Some("USD".to_owned())
+        );
     }
 
     #[test]

@@ -66,6 +66,14 @@ id!(
     BusinessId
 );
 id!(
+    /// One industry.
+    IndustryId
+);
+id!(
+    /// One team.
+    TeamId
+);
+id!(
     /// One budget that the owner approved.
     BudgetId
 );
