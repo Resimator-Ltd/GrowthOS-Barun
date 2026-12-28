@@ -93,3 +93,7 @@ id!(
     /// One "Always do this" of the owner.
     RuleId
 );
+id!(
+    /// One piece of work of an agent.
+    TaskId
+);

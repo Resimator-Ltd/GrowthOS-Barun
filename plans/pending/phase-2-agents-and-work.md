@@ -72,6 +72,10 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - Finished work goes to the checker named for the agent, who accepts it or sends it back. A task
     is done only with proof and the checker's yes. An agent never checks its own work, and
     a run does not start for an agent with no checker.
+  - After the owner sends work back, the next try waits until the message with "Undo" is gone (F48).
+  - Whatever an earlier try still says after the next one began is refused: a step, "done" and "failed"
+    too, not only proof. Two workers on one task do not block each other. What the owner asked for when
+    sending it back is still known when the next try fails. All found in the review of step 2.1.
 - Verification command: `just test-one run_loop`
 - Files likely touched: `crates/runtime/src/run/*`.
 - Test seams: the worker with a scripted provider and an injected clock.
@@ -381,7 +385,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
 | 2.0 Try the provider | Not started | | |
-| 2.1 Tasks and proof | Not started | | |
+| 2.1 Tasks and proof | In review | | `just test-one r15` exits 0: 21 tests against a real Postgres. Sixty faults put in one at a time, among them each check of the tables: 59 caught by these tests, and the last one, an open table, by the guard test of the store. A review found that a late "done" of an agent took back what the owner sent back, and that late proof counted for the next try. Both are refused now. A late "done" that comes when the agent works on it again is for step 2.2. |
 | 2.2 Run loop | Not started | | |
 | 2.3 Model router | Not started | | |
 | 2.4 Tools | Not started | | |
