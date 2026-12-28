@@ -4,6 +4,8 @@
   position: relative;
   min-height: 100vh;
   display: grid;
+  /* Lets the card become narrower than its own width on a small screen. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   background: var(--air);
 }
@@ -25,6 +27,10 @@
 .sign-in h1 {
   margin-top: 20px;
 }
+/* The focus goes there for a screen reader. It is no control, so it shows no ring. */
+.sign-in h1:focus {
+  box-shadow: none;
+}
 .sign-in .sign-in-text {
   margin-top: 8px;
   color: var(--ink-soft);
@@ -41,6 +47,12 @@
 }
 .sign-in .sign-in-another {
   margin-top: 20px;
+}
+/* 44 px high to press (R-39), without moving what is around it. */
+.sign-in .sign-in-another .go-link {
+  display: inline-block;
+  padding: 11px 0;
+  margin: -11px 0;
 }
 .sign-in .sign-in-error {
   margin-top: 8px;

@@ -27,5 +27,6 @@ export const en = {
     linkNotSent: 'The link was not sent. Check your connection, then try again.',
     // R1-Overview-Offline
     connectionLost: 'Connection lost',
+    tryAgain: 'Try again',
   },
 } as const;

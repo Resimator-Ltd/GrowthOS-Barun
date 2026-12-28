@@ -191,3 +191,74 @@ test('the page always has the look of day', async () => {
   expect(document.querySelector('[data-theme]')).toBeNull();
   expect(document.querySelector('.go')).toBeTruthy();
 });
+
+test('a screen reader hears each new card, and the browser tab names it', async () => {
+  renderAt('/sign-in');
+  await screen.findByLabelText('Email');
+  expect(document.title).toBe('Sign in | Growth OS');
+  // Arriving takes the focus from nobody.
+  expect(document.activeElement).toBe(document.body);
+
+  await askFor('owner@example.com');
+  const sent = await screen.findByRole('heading', { name: 'Check your email' });
+  expect(document.activeElement).toBe(sent);
+  expect(document.title).toBe('Check your email | Growth OS');
+
+  fireEvent.click(screen.getByText('Use another address'));
+  expect(document.activeElement).toBe(await screen.findByRole('heading', { name: 'Sign in' }));
+});
+
+test('a screen reader hears that the link no longer works', async () => {
+  server.use(http.post('*/api/v1/auth/session', () => problem(410, 'link-no-longer-works')));
+  renderAt(`/sign-in#${token}`);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open the city' }));
+  const old = await screen.findByRole('heading', { name: 'This link no longer works' });
+  expect(document.activeElement).toBe(old);
+});
+
+test('after "Open the city" fails, the button has the focus again', async () => {
+  server.use(http.post('*/api/v1/auth/session', () => HttpResponse.error()));
+  renderAt(`/sign-in#${token}`);
+  const open = await screen.findByRole('button', { name: 'Open the city' });
+  open.focus();
+  fireEvent.click(open);
+  await screen.findByRole('alert');
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open the city' }));
+  });
+});
+
+test.each(['/', '/sign-in'])(
+  '%s says when the server is away, and tries again',
+  async (address) => {
+    server.use(http.get('*/api/v1/settings', () => HttpResponse.error(), { once: true }));
+    renderAt(address);
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Connection lost' });
+    expect(heading.closest('.go')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('Email')).toBeTruthy();
+  },
+);
+
+test('pressing twice asks once', async () => {
+  renderAt('/sign-in');
+  const field = await screen.findByLabelText('Email');
+  fireEvent.change(field, { target: { value: 'owner@example.com' } });
+  const form = field.closest('form');
+  if (!form) throw new Error('no form');
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  await screen.findByText('Check your email');
+  expect(asked).toHaveLength(1);
+});
+
+test('the used link does not stay in the way back', async () => {
+  const { steps } = renderAt(`/sign-in#${token}`);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open the city' }));
+  await waitFor(() => {
+    expect(asked).toHaveLength(1);
+  });
+  await waitFor(() => {
+    expect(steps()).toEqual({ address: '/', behind: false });
+  });
+});

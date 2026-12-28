@@ -51,11 +51,23 @@ test('the owner signs in by keyboard, with the link from a real mail', async ({
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expectNoAccessibilityProblem(page);
 
+  // The size of the frame, and large enough to press (R-39).
+  expect((await page.getByRole('main').boundingBox())?.width).toBe(420);
+  const another = await page.getByText('Use another address').boundingBox();
+  expect(another?.height).toBeGreaterThanOrEqual(44);
+
   const link = await linkFromMail(request);
+  // Pressing while the server is away says so, and the button keeps the focus.
   await page.goto(link);
-  await expect(page.getByRole('button', { name: 'Open the city' })).toBeVisible();
+  const open = page.getByRole('button', { name: 'Open the city' });
+  await expect(open).toBeVisible();
+  await page.route('**/api/v1/auth/session', (route) => route.abort());
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Connection lost');
+  await expect(open).toBeFocused();
   await expectNoAccessibilityProblem(page);
-  await page.keyboard.press('Tab');
+  await page.unroute('**/api/v1/auth/session');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/');
 

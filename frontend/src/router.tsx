@@ -5,13 +5,16 @@ import {
   redirect,
   type RouterHistory,
   useLocation,
+  useRouter,
 } from '@tanstack/react-router';
 
 import { ask } from './api/ask';
 import { api } from './api/client';
 import { App } from './App';
 import { en } from './messages/en';
+import { Card } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
+import { Button } from './ui';
 
 async function isSignedIn(): Promise<boolean> {
   const answer = await ask(api.GET('/api/v1/settings'));
@@ -20,13 +23,27 @@ async function isSignedIn(): Promise<boolean> {
   throw new Error(`the server did not say who is here: ${answer.failure}`);
 }
 
-const root = createRootRoute({
-  errorComponent: () => (
-    <main className="go">
-      <p role="alert">{en.errors.connectionLost}</p>
-    </main>
-  ),
-});
+const root = createRootRoute({ errorComponent: ServerAway });
+
+/** The page could not find out who is here. No frame shows this: see F36. */
+function ServerAway() {
+  const router = useRouter();
+  return (
+    <Card title={en.errors.connectionLost}>
+      <div className="sign-in-button">
+        <Button
+          variant="brand"
+          block
+          onClick={() => {
+            void router.invalidate();
+          }}
+        >
+          {en.errors.tryAgain}
+        </Button>
+      </div>
+    </Card>
+  );
+}
 
 const signIn = createRoute({
   getParentRoute: () => root,

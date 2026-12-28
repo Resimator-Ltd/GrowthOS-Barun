@@ -1,38 +1,44 @@
 import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
+import { type SyntheticEvent, useEffect, useRef, useState } from 'react';
 
 import { ask, type Failure } from '../../api/ask';
 import { api } from '../../api/client';
 import { en } from '../../messages/en';
-import { Button, Field, Wordmark } from '../../ui';
-import city from './city.jpg';
-import './sign-in.css';
+import { Button, Field } from '../../ui';
+import { Card } from './Card';
 
 type Step = 'ask' | 'sent' | 'open' | 'old-link';
 
 /** Signing in with a link by email. `token` is the part of the link after the #, if there is one. */
 export function SignIn({ token }: { token: string }) {
   const [step, setStep] = useState<Step>(token === '' ? 'ask' : 'open');
+  const [replaced, setReplaced] = useState(false);
+
+  function goTo(next: Step) {
+    setStep(next);
+    setReplaced(true);
+  }
+
   switch (step) {
     case 'open':
       return (
         <OpenTheCity
           token={token}
           onOldLink={() => {
-            setStep('old-link');
+            goTo('old-link');
           }}
         />
       );
     case 'sent':
       return (
-        <Card title={en.signIn.sentTitle} text={en.signIn.sentText}>
+        <Card title={en.signIn.sentTitle} text={en.signIn.sentText} replaced={replaced}>
           <div className="sign-in-another">
             <a
               className="go-link"
               href="/sign-in"
               onClick={(event) => {
                 event.preventDefault();
-                setStep('ask');
+                goTo('ask');
               }}
             >
               {en.signIn.another}
@@ -47,10 +53,11 @@ export function SignIn({ token }: { token: string }) {
         <Card
           title={old ? en.signIn.oldLinkTitle : en.signIn.title}
           text={old ? en.signIn.oldLinkText : en.signIn.intro}
+          replaced={replaced}
         >
           <AskForLink
             onSent={() => {
-              setStep('sent');
+              goTo('sent');
             }}
           />
           {!old && <p className="ty-small sign-in-footnote">{en.signIn.footnote}</p>}
@@ -58,22 +65,6 @@ export function SignIn({ token }: { token: string }) {
       );
     }
   }
-}
-
-function Card({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
-  return (
-    <div className="go sign-in">
-      <img className="sign-in-city" src={city} alt="" />
-      <main className="go-panel">
-        <div className="go-section">
-          <Wordmark size={20} symbol />
-          <h1 className="ty-title-lg">{title}</h1>
-          {text !== undefined && <p className="ty-ui sign-in-text">{text}</p>}
-          {children}
-        </div>
-      </main>
-    </div>
-  );
 }
 
 function AskForLink({ onSent }: { onSent: () => void }) {
@@ -146,6 +137,12 @@ function OpenTheCity({ token, onOldLink }: { token: string; onOldLink: () => voi
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const button = useRef<HTMLDivElement>(null);
+
+  // A button that waits is switched off, and the browser then takes the focus from it.
+  useEffect(() => {
+    if (error !== '') button.current?.querySelector('button')?.focus();
+  }, [error]);
 
   async function open() {
     setBusy(true);
@@ -166,7 +163,7 @@ function OpenTheCity({ token, onOldLink }: { token: string; onOldLink: () => voi
 
   return (
     <Card title={en.signIn.title}>
-      <div className="sign-in-button">
+      <div ref={button} className="sign-in-button">
         <Button
           variant="brand"
           block
