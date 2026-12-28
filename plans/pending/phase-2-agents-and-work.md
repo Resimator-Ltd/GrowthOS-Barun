@@ -396,7 +396,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.4 Tools | Not started | | |
 | 2.5 Public pages | Not started | | |
 | 2.6 One task | Not started | | |
-| 2.7 One agent | Not started | | |
+| 2.7 One agent | Taken by the session that built the screens, server and screen, 28 December. Built with F30 as recommended | branch `step/2.7-one-agent` | |
 | 2.8 First provider | Not started | | |
 | 2.9 First real task | Not started | | |
 | 2.10 Ask | Not started | | |
