@@ -26,6 +26,7 @@ fn proposal(act: Act) -> Proposal {
         role: "Marketing".to_owned(),
         business: Some(id(BUSINESS)),
         act,
+        cost: eur(0),
     }
 }
 
@@ -109,7 +110,10 @@ fn decide_after(
             permission,
             stopped: false,
             rules,
-            moved_this_month,
+            moved_this_month: moved_this_month.map(|amount| MovedThisMonth {
+                budget: id(ADS),
+                amount,
+            }),
         },
         proposal,
     )
@@ -277,6 +281,46 @@ fn r05_a_rule_does_not_cover_an_amount_that_makes_no_sense() {
     }
 }
 
+/// The amount that was moved in another budget says nothing about this one.
+#[test]
+fn r05_what_was_moved_in_another_budget_does_not_count_as_known() {
+    let rules = [money_rule(Scope::Agent(id(AGENT)))];
+    for (budget, expected) in [(ADS, BY_RULE()), (OTHER, Decision::Ask)] {
+        let policy = Policy {
+            permission: Permission::Act,
+            stopped: false,
+            rules: &rules,
+            moved_this_month: Some(MovedThisMonth {
+                budget: id(budget),
+                amount: eur(0),
+            }),
+        };
+        assert_eq!(decide(&policy, &proposal(moves(1))), expected);
+    }
+}
+
+/// Whatever it is called, and whatever rule there is.
+#[test]
+fn r01_what_costs_money_waits_at_every_level() {
+    for scope in scopes() {
+        let rules = [ordinary_rule(scope.clone()), money_rule(scope)];
+        for permission in Permission::ALL {
+            for act in [ordinary(), moves(1)] {
+                for (cost, expected) in [(0, true), (1, false), (-1, false)] {
+                    let proposal = Proposal {
+                        cost: eur(cost),
+                        ..proposal(act.clone())
+                    };
+                    let decision = decide_with(permission, &rules, &proposal);
+                    assert_eq!(decision != Decision::Ask, expected, "{act:?} for {cost}");
+                    let decision = decide_with(permission, &[], &proposal);
+                    assert!(cost == 0 || decision == Decision::Ask, "{act:?} for {cost}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn r05_a_rule_counts_only_for_whom_and_what_it_was_given() {
     let other_agent = Proposal {
@@ -390,7 +434,7 @@ fn r09_after_the_stop_everything_is_refused() {
                 permission,
                 stopped: true,
                 rules: &rules,
-                moved_this_month: Some(eur(0)),
+                moved_this_month: None,
             };
             assert_eq!(
                 decide(&policy, &proposal(act.clone())),

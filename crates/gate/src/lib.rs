@@ -1,5 +1,78 @@
 //! The owner gate: the only place an action becomes approved.
+//!
+//! [`propose`] decides about an action: it may run, or the owner is asked. [`answer`] stores what
+//! the owner said. [`start`] is the only way to an [`Approved`] action, and gives each one once.
 
+mod action;
 mod approved;
+mod log;
+mod propose;
+mod question;
+mod start;
 
+pub use action::{Action, Prepared};
 pub use approved::Approved;
+pub use propose::{Outcome, Proposer, propose};
+pub use question::{
+    Always, AlwaysFor, Answer, Deadline, Filter, NewQuestion, NoAnswer, Proof, Step, answer,
+};
+pub use start::start;
+
+/// Why the gate did not do what was asked of it. Nothing ran, and nothing was approved.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// The database refused or could not be reached. It also refuses a question with an empty part.
+    #[error(transparent)]
+    Store(#[from] growthos_store::Error),
+    /// The action cannot be written down, or can no longer be read.
+    #[error("the action cannot be written or read: {0}")]
+    Payload(#[from] serde_json::Error),
+    /// The kind of an ordinary action must be the kind that it is stored as.
+    #[error("the action names two different kinds")]
+    KindDiffers,
+    /// One action is about one currency.
+    #[error("the action is about two currencies")]
+    MixedCurrencies,
+    /// The key was used for another action.
+    #[error("the key of this action belongs to another one")]
+    KeyReused,
+    /// The owner must be asked, and there is no question to ask.
+    #[error("this needs the owner's yes, and no question came with it")]
+    NoQuestion,
+    /// What happens with no answer would itself need the owner's yes.
+    #[error("what happens with no answer needs a yes of its own")]
+    DefaultNeedsYes,
+    /// "Always do this" does not exist for this action (R-05).
+    #[error("\"Always do this\" cannot be offered for this")]
+    NeverARule,
+    /// "Always do this" was not offered with this question.
+    #[error("\"Always do this\" was not offered")]
+    NotOffered,
+    /// There is none with this id in this workspace.
+    #[error("there is no such question or action")]
+    Unknown,
+    /// The question is no longer open.
+    #[error("the question was already answered")]
+    NotOpen,
+    /// The deadline has passed.
+    #[error("the question has expired")]
+    Expired,
+    /// It is no longer what was approved or shown. It needs a new question.
+    #[error("this is not what was approved")]
+    Changed,
+    /// There is no approval that can be used, or it was used already.
+    #[error("the action is not approved")]
+    NotApproved,
+    /// Its time has not come.
+    #[error("the action may not run yet")]
+    TooEarly,
+    /// The yes is too old. It is asked again.
+    #[error("the approval is no longer valid")]
+    TooLate,
+}
+
+impl From<sqlx::Error> for Error {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Store(error.into())
+    }
+}

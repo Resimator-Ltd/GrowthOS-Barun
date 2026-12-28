@@ -78,6 +78,18 @@ id!(
     BudgetId
 );
 id!(
+    /// One member, such as the owner.
+    MemberId
+);
+id!(
+    /// One action that was proposed to the gate.
+    ActionId
+);
+id!(
+    /// One question to the owner.
+    QuestionId
+);
+id!(
     /// One "Always do this" of the owner.
     RuleId
 );

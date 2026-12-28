@@ -17,6 +17,7 @@ axum = { version = "0.8", default-features = false, features = [
 growthos-api = { path = "crates/api" }
 growthos-domain = { path = "crates/domain" }
 growthos-gate = { path = "crates/gate" }
+growthos-runtime = { path = "crates/runtime" }
 growthos-store = { path = "crates/store" }
 lettre = { version = "0.11", default-features = false, features = [
     "builder",
@@ -46,7 +47,7 @@ tracing = "0.1"
 trybuild = "1"
 utoipa = { version = "6", default-features = false, features = ["macros"] }
 utoipa-axum = "0.3"
-uuid = { version = "1", features = ["v7"] }
+uuid = { version = "1", features = ["serde", "v7"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "fmt"] }
 
 [workspace.lints.rust]
