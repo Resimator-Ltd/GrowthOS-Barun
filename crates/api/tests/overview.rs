@@ -132,10 +132,11 @@ async fn r09_overview_nobody_works_after_a_stop_until_a_team_starts() {
     let stop = r#"{"confirm":true}"#;
     let answer = app.ask("POST", "/api/v1/stop-all", &cookie, stop).await;
     assert_eq!(answer.status, 200);
+    let start = json!({ "stoppedAt": answer.body["stoppedAt"] }).to_string();
     assert_eq!(working().await, 0);
     for (team, count) in teams.iter().zip([1, 2]) {
         let path = format!("/api/v1/teams/{team}/start");
-        let answer = app.ask("POST", &path, &cookie, "").await;
+        let answer = app.ask("POST", &path, &cookie, &start).await;
         assert_eq!(answer.status, 200, "{}", answer.body);
         assert_eq!(working().await, count);
     }

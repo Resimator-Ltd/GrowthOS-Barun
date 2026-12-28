@@ -73,7 +73,6 @@ const unseen = new Set([
   'en-GB',
   'Europe/Helsinki',
   '2-digit',
-  '(prefers-color-scheme: dark)',
   '/inbox/$questionId',
   'https://',
 ]);

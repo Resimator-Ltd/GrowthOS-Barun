@@ -96,9 +96,14 @@ refused "a certificate for another machine" \
   "other.rehearsal/growthos?sslmode=verify-full&sslrootcert=/database-ca.pem"
 refused "a certificate of an unknown authority" "database.rehearsal/growthos?sslmode=verify-full"
 
-# The whole journey in a browser, on the page as it is built, with the headers of the front door.
+# In a browser, on the page as it is built, with the headers of the front door, and with the example data
+# that staging has too. The journey of a question is not among them: its agent works only on the database
+# of `just e2e`.
 if [[ ${1:-} == browser ]]; then
-  (cd frontend && GROWTHOS_E2E_URL=$page GROWTHOS_E2E_MAIL=http://172.30.41.2:8025 pnpm exec playwright test)
+  docker run --rm --network growthos-rehearsal_inside --env-file "$here/settings" \
+    --env GROWTHOS_EXAMPLE_DATA=yes --volume "$here/authority.pem:/database-ca.pem:ro" \
+    --volume "$PWD/seed/example.json:/example.json:ro" "$GROWTHOS_PROGRAM_IMAGE" example /example.json
+  (cd frontend && GROWTHOS_E2E_URL=$page GROWTHOS_E2E_MAIL=http://172.30.41.2:8025 pnpm exec playwright test api settings shell sign-in)
 fi
 
 # A visitor who makes up an address for each try is still one visitor, and has ten tries.

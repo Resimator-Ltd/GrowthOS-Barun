@@ -47,6 +47,11 @@ async fn team(app: &Running, name: &str) -> (TeamId, AgentId) {
     (team, agent)
 }
 
+/// Starts what the stop of that moment holds.
+fn starts(stopped_at: &Value) -> String {
+    json!({ "stoppedAt": stopped_at }).to_string()
+}
+
 fn is(stopped: u32, at: &Value, teams: &[(TeamId, &str, bool)]) -> Value {
     let teams: Vec<_> = teams
         .iter()
@@ -77,12 +82,43 @@ async fn r09_the_owner_stops_everything_and_starts_one_team_at_a_time() {
 
     let start = async |team: TeamId| {
         let path = format!("/api/v1/teams/{}/start", Uuid::from(team));
-        app.ask("POST", &path, &cookie, "").await
+        app.ask("POST", &path, &cookie, &starts(&at)).await
     };
     let answer = start(ads).await;
     assert_eq!(answer.status, 200, "{}", answer.body);
     assert_eq!(answer.body, is(1, &at, &both(false, true)));
     assert_eq!(start(sales).await.body, is(0, &none, &both(false, false)));
+}
+
+/// The start waited somewhere on its way, and meanwhile the owner stopped everything again.
+#[tokio::test]
+async fn r09_a_late_start_does_not_lift_a_newer_stop() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    let (ads, _) = team(&app, "Ads").await;
+    let path = format!("/api/v1/teams/{}/start", Uuid::from(ads));
+    let stop = async || app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
+    // A real clock never stands on a whole second, and the smallest step that is stored counts.
+    app.clock.pass(time::Duration::microseconds(123_456));
+    let old = stop().await.body["stoppedAt"].clone();
+    app.clock.pass(time::Duration::MICROSECOND);
+    let new = stop().await.body;
+    for other in [&old, &json!("2999-01-01T00:00:00Z")] {
+        let answer = app.ask("POST", &path, &cookie, &starts(other)).await;
+        assert_eq!((answer.status, &answer.body), (200, &new));
+    }
+    assert_eq!(new["stopped"], 1);
+    let answer = app
+        .ask("POST", &path, &cookie, &starts(&new["stoppedAt"]))
+        .await;
+    assert_eq!(answer.body["stoppedAt"], Value::Null);
+    // It has to say which stop it means.
+    let no_time = r#"{"stoppedAt":"now"}"#;
+    // It can be read, and it is no moment that a computer knows.
+    let too_late = r#"{"stoppedAt":"9999-12-31T23:59:59-23:59"}"#;
+    for body in ["", "{}", no_time, too_late] {
+        assert_eq!(app.ask("POST", &path, &cookie, body).await.status, 400);
+    }
 }
 
 /// An agent that is still at something has not stopped yet, and the page says so.
@@ -145,7 +181,8 @@ async fn r09_only_the_owner_stops_and_starts() {
     assert_eq!(answer.body["stoppedAt"], Value::Null);
     for team in [Uuid::now_v7().to_string(), "ads".to_owned()] {
         let path = format!("/api/v1/teams/{team}/start");
-        assert_eq!(app.ask("POST", &path, &cookie, "").await.status, 404);
+        let body = starts(&json!("2026-12-25T10:15:00Z"));
+        assert_eq!(app.ask("POST", &path, &cookie, &body).await.status, 404);
     }
 }
 

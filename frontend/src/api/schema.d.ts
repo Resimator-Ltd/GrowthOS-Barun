@@ -330,6 +330,8 @@ export interface components {
             choice: components["schemas"]["Choice"];
         };
         OwnerSettings: {
+            /** @description Who is signed in. */
+            email: string;
             language: components["schemas"]["Language"];
             look: components["schemas"]["Look"];
         };
@@ -370,6 +372,13 @@ export interface components {
             language?: components["schemas"]["Language"] | null;
             look?: components["schemas"]["Look"] | null;
         };
+        StartTeam: {
+            /**
+             * Format: date-time
+             * @description The stop that the owner saw. One that was pressed after it still holds.
+             */
+            stoppedAt: string;
+        };
         StopAll: {
             /** @description Must be true, so that no stray request stops everything. */
             confirm: boolean;
@@ -387,7 +396,7 @@ export interface components {
              * Format: date-time
              * @description When the owner pressed it. Nothing when every team works again.
              */
-            stoppedAt?: string | null;
+            stoppedAt: string | null;
             teams: components["schemas"]["TeamState"][];
         };
         TeamState: {
@@ -831,7 +840,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTeam"];
+            };
+        };
         responses: {
             200: {
                 headers: {

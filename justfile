@@ -42,6 +42,7 @@ rules: install
 # The journeys in a browser, against everything running. Give a name to run one of them
 e2e *name: install
     cargo build --locked
+    cargo build --locked --package growthos-connect --example scripted_agent
     cd frontend && pnpm exec playwright test "$@"
 
 # Build the images and rehearse a whole server with them, on Linux. Add `browser` for the journeys too

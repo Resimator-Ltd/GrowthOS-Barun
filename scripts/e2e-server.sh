@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts everything for the browser tests, with an empty database of its own.
+# Starts everything for the browser tests, with a new database of its own that holds the example data.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

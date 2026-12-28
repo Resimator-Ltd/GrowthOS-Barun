@@ -27,7 +27,7 @@ export default defineConfig({
       command: '../scripts/e2e-server.sh',
       // Through the page's own address, so both the page and the api are up.
       url: 'http://localhost:24680/api/v1/health',
-      // The tests need the empty database that this server has, so never another one.
+      // The tests need the new database that this server has, so never another one.
       reuseExistingServer: false,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
       timeout: 120_000,

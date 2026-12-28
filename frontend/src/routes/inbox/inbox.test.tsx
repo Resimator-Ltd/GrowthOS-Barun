@@ -787,3 +787,14 @@ test('"already answered" is not said of a question that is open again', async ()
   expect(questions()).toHaveLength(4);
   expect(screen.queryByText('Your answer was not saved')).toBeNull();
 });
+
+test('no level of heading is left out, for those who go from one to the next', async () => {
+  await open();
+  const levels = () =>
+    screen.getAllByRole('heading').map(({ tagName }) => Number(tagName.replace('H', '')));
+  expect(levels().every((level, at) => level <= (levels()[at - 1] ?? 0) + 1)).toBe(true);
+  state.inbox.open = [];
+  await pass(31_000);
+  screen.getByText('Nothing waits for you');
+  expect(levels().every((level, at) => level <= (levels()[at - 1] ?? 0) + 1)).toBe(true);
+});

@@ -82,6 +82,16 @@ The program brings the tables up to date before it answers. From another machine
 `docker compose up --detach` also takes a changed setting. `docker compose restart` does not: it starts
 again with the old ones. Every `docker compose` command on the server is given in `/srv/growthos`.
 
+## Example data, on staging only
+
+Once, after the first start, from `/srv/growthos` with `seed/example.json` beside `compose.yml`. It is
+added only to a database without any business, and never to the one of production:
+
+```bash
+docker compose run --rm --env GROWTHOS_EXAMPLE_DATA=yes \
+  --volume ./example.json:/example.json:ro worker example /example.json
+```
+
 ## Check once on a new host
 
 - The database user may make a role. The first start does, and it says so if it may not.

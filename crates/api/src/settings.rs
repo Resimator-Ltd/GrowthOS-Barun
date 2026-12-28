@@ -1,4 +1,4 @@
-//! The owner's own settings. The rest of the screen comes with step 1.9.
+//! The owner's own settings.
 
 use axum::{Extension, Json};
 use growthos_domain::WorkspaceId;
@@ -32,6 +32,8 @@ pub(crate) enum Language {
 pub(crate) struct OwnerSettings {
     look: Look,
     language: Language,
+    /// Who is signed in.
+    email: String,
 }
 
 /// The settings of the signed in owner.
@@ -41,11 +43,16 @@ pub(crate) async fn settings(
     Extension(owner): Extension<Owner>,
 ) -> Result<Json<OwnerSettings>, Problem> {
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    let (look, language) = sqlx::query_as("select look, language from app.members where id = $1")
-        .bind(owner.member)
-        .fetch_one(work.connection())
-        .await?;
-    Ok(Json(OwnerSettings { look, language }))
+    let (look, language, email) =
+        sqlx::query_as("select look, language, email::text from app.members where id = $1")
+            .bind(owner.member)
+            .fetch_one(work.connection())
+            .await?;
+    Ok(Json(OwnerSettings {
+        look,
+        language,
+        email,
+    }))
 }
 
 /// What should change. What is not named stays as it is.
@@ -64,9 +71,9 @@ pub(crate) async fn change_settings(
     Body(change): Body<SettingsChange>,
 ) -> Result<Json<OwnerSettings>, Problem> {
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    let (look, language) = sqlx::query_as(
+    let (look, language, email) = sqlx::query_as(
         "update app.members set look = coalesce($2, look), language = coalesce($3, language)
-          where id = $1 returning look, language",
+          where id = $1 returning look, language, email::text",
     )
     .bind(owner.member)
     .bind(change.look)
@@ -74,5 +81,9 @@ pub(crate) async fn change_settings(
     .fetch_one(work.connection())
     .await?;
     work.commit().await?;
-    Ok(Json(OwnerSettings { look, language }))
+    Ok(Json(OwnerSettings {
+        look,
+        language,
+        email,
+    }))
 }

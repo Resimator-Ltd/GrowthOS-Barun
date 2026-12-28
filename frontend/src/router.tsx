@@ -20,9 +20,10 @@ import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
 import { Card, City } from './routes/sign-in/Card';
+import { Settings } from './routes/settings/Settings';
 import { SignIn } from './routes/sign-in/SignIn';
 import { forgetLook } from './shell/look';
-import { pages } from './shell/menu';
+import { beyondSettings, pages } from './shell/menu';
 import { NotBuilt } from './shell/Page';
 import { PageLoading, Shell } from './shell/Shell';
 import { Button } from './ui';
@@ -166,8 +167,15 @@ const question = createRoute({
   },
 });
 
-const ownerPages = pages
-  .filter(({ id }) => id !== 'inbox' && id !== 'overview')
+const settings = createRoute({
+  getParentRoute: () => owner,
+  path: '/settings',
+  component: Settings,
+});
+
+const built: string[] = ['/overview', '/inbox', '/settings'];
+const ownerPages = [...pages, ...beyondSettings]
+  .filter(({ path }) => !built.includes(path))
   .map(({ path, title, icon }) =>
     createRoute({
       getParentRoute: () => owner,
@@ -181,7 +189,9 @@ export function makeRouter(history?: RouterHistory) {
   return createRouter({
     routeTree: root.addChildren([
       signIn,
-      shell.addChildren([owner.addChildren([home, overview, inbox, question, ...ownerPages])]),
+      shell.addChildren([
+        owner.addChildren([home, overview, inbox, question, settings, ...ownerPages]),
+      ]),
     ]),
     context: { queries },
     defaultPendingMs: PATIENCE,
