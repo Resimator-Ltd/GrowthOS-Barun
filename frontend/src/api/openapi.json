@@ -168,6 +168,105 @@
           }
         }
       }
+    },
+    "/api/v1/stop-all": {
+      "get": {
+        "summary": "How far the stop is.",
+        "operationId": "stop_state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Stops every agent in every business. From this moment the server refuses everything that they\nwant to do.",
+        "operationId": "stop_all",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopAll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teams/{id}/start": {
+      "post": {
+        "summary": "Starts one team again after a stop.",
+        "operationId": "start_team",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -303,6 +402,79 @@
           }
         },
         "additionalProperties": false
+      },
+      "StopAll": {
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true, so that no stray request stops everything."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StopState": {
+        "type": "object",
+        "description": "How far the stop is.",
+        "required": [
+          "stopped",
+          "of",
+          "teams"
+        ],
+        "properties": {
+          "of": {
+            "type": "integer",
+            "description": "How many agents there are.",
+            "minimum": 0
+          },
+          "stopped": {
+            "type": "integer",
+            "description": "How many agents stand still because of the stop. An agent that still finishes something is\nnot counted, and none is until the server is sure of it.",
+            "minimum": 0
+          },
+          "stoppedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the owner pressed it. Nothing when every team works again."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamState"
+            }
+          }
+        }
+      },
+      "TeamState": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "agents",
+          "stopped"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents it has.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stopped": {
+            "type": "boolean"
+          }
+        }
       }
     }
   }

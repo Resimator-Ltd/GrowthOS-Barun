@@ -147,3 +147,11 @@ impl From<sqlx::Error> for Problem {
         growthos_store::Error::from(error).into()
     }
 }
+
+/// A refusal of the gate that has no words of its own. What it was goes to the log.
+impl From<growthos_gate::Error> for Problem {
+    fn from(error: growthos_gate::Error) -> Self {
+        tracing::error!("{error}");
+        Self::server_error()
+    }
+}

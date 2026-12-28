@@ -177,7 +177,7 @@ impl Worker {
         };
         match done {
             Ok(()) => Ok(()),
-            Err(Error::TooEarly) => self.later(job, SOON).await,
+            Err(Error::TooEarly | Error::Stopped) => self.later(job, SOON).await,
             Err(error) => {
                 let doubled = 1_i64 << job.attempts.clamp(0, 10);
                 // If this fails too, the lease runs out and the job comes back.

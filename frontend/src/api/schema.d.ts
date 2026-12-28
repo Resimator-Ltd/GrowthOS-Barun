@@ -77,6 +77,44 @@ export interface paths {
         readonly patch: operations["change_settings"];
         readonly trace?: never;
     };
+    readonly "/api/v1/stop-all": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** How far the stop is. */
+        readonly get: operations["stop_state"];
+        readonly put?: never;
+        /**
+         * Stops every agent in every business. From this moment the server refuses everything that they
+         *     want to do.
+         */
+        readonly post: operations["stop_all"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/teams/{id}/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /** Starts one team again after a stop. */
+        readonly post: operations["start_team"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -121,6 +159,33 @@ export interface components {
         readonly SettingsChange: {
             readonly language?: components["schemas"]["Language"] | null;
             readonly look?: components["schemas"]["Look"] | null;
+        };
+        readonly StopAll: {
+            /** @description Must be true, so that no stray request stops everything. */
+            readonly confirm: boolean;
+        };
+        /** @description How far the stop is. */
+        readonly StopState: {
+            /** @description How many agents there are. */
+            readonly of: number;
+            /**
+             * @description How many agents stand still because of the stop. An agent that still finishes something is
+             *     not counted, and none is until the server is sure of it.
+             */
+            readonly stopped: number;
+            /**
+             * Format: date-time
+             * @description When the owner pressed it. Nothing when every team works again.
+             */
+            readonly stoppedAt?: string | null;
+            readonly teams: readonly components["schemas"]["TeamState"][];
+        };
+        readonly TeamState: {
+            /** @description How many agents it has. */
+            readonly agents: number;
+            readonly id: string;
+            readonly name: string;
+            readonly stopped: boolean;
         };
     };
     responses: never;
@@ -292,6 +357,96 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["OwnerSettings"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stop_state: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StopState"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stop_all: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["StopAll"];
+            };
+        };
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StopState"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_team: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StopState"];
                 };
             };
             /** @description What went wrong, and what to do about it. */
