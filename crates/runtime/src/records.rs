@@ -317,6 +317,35 @@ pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
         .collect()
 }
 
+/// Whether there is no industry, business, team or agent at all.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn is_empty(work: &mut Work) -> Result<bool, Error> {
+    // An agent always has a team.
+    Ok(sqlx::query_scalar(
+        "select not exists (select from app.industries)
+            and not exists (select from app.businesses)
+            and not exists (select from app.teams)",
+    )
+    .fetch_one(work.connection())
+    .await?)
+}
+
+/// Lets nobody else add an industry, a business or a team until this work ends. Waits for work that
+/// is adding one.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub(crate) async fn keep_others_out(work: &mut Work) -> Result<(), Error> {
+    sqlx::query("lock table app.industries, app.businesses, app.teams in share row exclusive mode")
+        .execute(work.connection())
+        .await?;
+    Ok(())
+}
+
 /// All teams, the oldest first.
 ///
 /// # Errors
