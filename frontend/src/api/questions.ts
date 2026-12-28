@@ -11,3 +11,5 @@ export type ExpiredQuestion = Schemas['ExpiredQuestion'];
 export type AnsweredQuestion = Schemas['AnsweredQuestion'];
 export type WholeQuestion = Schemas['WholeQuestion'];
 export type Inbox = Schemas['Inbox'];
+/** What Overview says beside the inbox. */
+export type Facts = Schemas['Overview'];

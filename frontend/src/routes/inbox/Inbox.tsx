@@ -29,15 +29,27 @@ import {
   Toast,
 } from '../../ui';
 import './inbox.css';
-import { goOnAt, useFocusAfterFailure, useNow, useToast, waitsForUs } from './page';
+import {
+  goOnAt,
+  useFocusAfterFailure,
+  useNow,
+  useToast,
+  waitsForUs,
+  oldNews,
+  type OldNews,
+  useStoodStill,
+} from '../../shell/page-parts';
+import { NotSaved } from './NotSaved';
+import { NotUndone } from './NotUndone';
 import { type Kept, type Row, rowsOf } from './rows';
-import { dayName, deadline, timeOf } from './when';
+import { dayName, deadline, timeOf } from '../../shell/when';
 
 export type Filter = 'all' | QuestionFilter;
 export const filters: Filter[] = ['all', 'money', 'start', 'access'];
 
 export function Inbox({ filter }: { filter: Filter }) {
-  const { data, errorUpdateCount, refetch } = useQuery(inboxQuery);
+  const known = useQuery(inboxQuery);
+  const { data, errorUpdateCount, refetch } = known;
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = !data && errorUpdateCount > 0;
   useFocusAfterFailure(failed);
@@ -50,7 +62,7 @@ export function Inbox({ filter }: { filter: Filter }) {
       />
     );
   }
-  return data ? <Loaded questions={data} filter={filter} /> : <Loading />;
+  return data ? <Loaded questions={data} filter={filter} old={oldNews(known)} /> : <Loading />;
 }
 
 function Loading() {
@@ -99,7 +111,8 @@ function NotLoaded({ onAgain }: { onAgain: () => void }) {
   );
 }
 
-function Loaded({ questions, filter }: { questions: Questions; filter: Filter }) {
+function Loaded(props: { questions: Questions; filter: Filter; old: OldNews | null }) {
+  const { questions, filter, old } = props;
   const navigate = useNavigate();
   const now = useNow();
   const changes = useChanges();
@@ -128,8 +141,13 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
   const rows = all.filter((row) => isIn(shown, row));
   const waits = ({ question, answered }: Row) => !answered && !sending(question.id);
   const waiting = rows.filter(waits).length;
+  const rowsStoodStill = useStoodStill(
+    [...questions.expired, ...rows.map(({ question }) => question)].map(({ id }) => id).join(' '),
+  );
+  const sideStoodStill = useStoodStill(questions.answeredToday.map(({ id }) => id).join(' '));
 
   async function answer(question: OpenQuestion, choice: Choice) {
+    if (!rowsStoodStill()) return;
     const places = all.map((row) => row.question.id);
     const mine = { question, before: places.slice(0, places.indexOf(question.id)) };
     // The button that was pressed goes. Not to the next button: a key that is held down would press it.
@@ -152,16 +170,12 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
   const canUndo = (one: AnsweredQuestion) => undoable(one) && !changes.of(one.id)?.under;
 
   const answeredHere = questions.answeredToday.find(({ id }) => id === toast);
-  // A failed Undo matters only while the answer still counts and could be taken back.
-  const notUndone = changes.failed.filter(
-    ({ id, kind }) =>
-      kind === 'undo' && questions.answeredToday.some((one) => one.id === id && undoable(one)),
-  );
   const expired = shown === 'all' ? questions.expired : [];
   const nothing = rows.length === 0 && expired.length === 0;
 
   return (
     <Page
+      old={old}
       title={en.menu.inbox}
       note={noteOf({ shown, rows, waiting, waitingInAll: all.filter(waits).length, expired })}
       actions={
@@ -184,20 +198,13 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
     >
       <div ref={page} className="go-withside">
         <div>
-          {notUndone.map(({ id, failed }) => (
-            <Section key={id}>
-              <Banner
-                title={en.inbox.notUndone}
-                tone="act"
-                action={en.errors.tryAgain}
-                onAction={() => {
-                  void undo(id);
-                }}
-              >
-                {failed?.reason ?? en.inbox.notUndoneText}
-              </Banner>
-            </Section>
-          ))}
+          <NotUndone
+            inbox={questions}
+            now={now}
+            onUndo={(id) => {
+              void undo(id);
+            }}
+          />
           {expired.map((one) => (
             <Expired key={one.id} question={one} now={now} />
           ))}
@@ -252,7 +259,7 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
                     <Button
                       size="sm"
                       onClick={() => {
-                        void undo(one.id);
+                        if (sideStoodStill()) void undo(one.id);
                       }}
                     >
                       {en.inbox.undo}
@@ -339,20 +346,14 @@ function QuestionRow(props: {
       <>
         {given?.failed && (
           <div className="inbox-lost">
-            <Banner
-              title={en.inbox.notSaved}
-              tone="act"
-              // An answer with a rule goes out only where the box for it can be seen (R-05).
-              action={given.always ? en.inbox.details : en.inbox.sendAgain}
-              onAction={() => {
-                if (given.always) onOpen();
-                else onAnswer(given.choice);
+            <NotSaved
+              failed={given.failed}
+              always={given.always}
+              onSend={() => {
+                onAnswer(given.choice);
               }}
-            >
-              {given.failed.connection
-                ? en.inbox.notSavedText(timeOf(given.failed.at))
-                : (given.failed.reason ?? en.inbox.stillHere)}
-            </Banner>
+              onOpen={onOpen}
+            />
           </div>
         )}
         <Question

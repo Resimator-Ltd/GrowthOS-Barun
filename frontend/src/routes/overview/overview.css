@@ -1,0 +1,18 @@
+/* What the frames of Overview set beside the design system. */
+.overview-loader {
+  display: flex;
+  justify-content: center;
+}
+/* Its place under the words, as if the empty state had it. */
+.overview-calendar {
+  padding-bottom: 20px;
+}
+/* The line that stands between two sections, which are not side by side here. */
+.overview-lined {
+  border-top: 1px solid var(--seam);
+}
+/* R-39: the small button of the design system has 36 px. */
+.shell .go-shead .go-btn {
+  height: auto;
+  min-height: 44px;
+}

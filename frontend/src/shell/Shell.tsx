@@ -9,6 +9,7 @@ import { PageHeader, Sidebar, Skeleton } from '../ui';
 import { ASK_EVERY, type Connection, ConnectionContext } from './connection';
 import { useLook } from './look';
 import { menu, pageAt, pages, settings } from './menu';
+import { useSinglePresses } from './page-parts';
 import './shell.css';
 
 /** The menu, and the page beside it. It stays the same one while pages load and change. */
@@ -27,6 +28,7 @@ export function Shell() {
     refetchInterval: ASK_EVERY,
   });
   const waiting = inbox?.open.length ?? 0;
+  const onlyOnce = useSinglePresses();
 
   // The last thing that was asked of the server decides, whether it was a question or a change.
   const problem = error ?? (failed && failed.at >= dataUpdatedAt ? failed.error : null);
@@ -50,7 +52,7 @@ export function Shell() {
   }, [page]);
 
   return (
-    <div className="go shell" data-theme={night ? 'dark' : undefined}>
+    <div className="go shell" data-theme={night ? 'dark' : undefined} onClickCapture={onlyOnce}>
       <Sidebar
         items={menu.map(({ id, icon, label }) => ({
           id,

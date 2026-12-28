@@ -21,21 +21,31 @@ import {
   Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
-import { goOnAt, useFocusAfterFailure, useNow, useToast } from '../inbox/page';
-import { dayName, deadline, howLong, timeOf } from '../inbox/when';
+import { NotSaved } from '../inbox/NotSaved';
+import {
+  goOnAt,
+  useFocusAfterFailure,
+  useNow,
+  useToast,
+  oldNews,
+  type OldNews,
+  useStoodStill,
+} from '../../shell/page-parts';
+import { dayName, deadline, howLong, timeOf } from '../../shell/when';
 import './question.css';
 
 export function OneQuestion({ id }: { id: string }) {
-  const { data, errorUpdateCount, refetch } = useQuery({
+  const known = useQuery({
     ...questionQuery(id),
     refetchInterval: ASK_EVERY,
   });
+  const { data, errorUpdateCount, refetch } = known;
   const navigate = useNavigate();
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = data === undefined && errorUpdateCount > 0;
   useFocusAfterFailure(failed);
 
-  if (data) return <Loaded question={data} />;
+  if (data) return <Loaded question={data} old={oldNews(known)} />;
   // An old link, or a question of someone else.
   if (data === null) return <Navigate to="/inbox" replace />;
   const back = {
@@ -64,7 +74,7 @@ export function OneQuestion({ id }: { id: string }) {
   );
 }
 
-function Loaded({ question }: { question: WholeQuestion }) {
+function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | null }) {
   const { id, agent, about, expired } = question;
   const answered = question.answered ?? null;
   const navigate = useNavigate();
@@ -73,6 +83,7 @@ function Loaded({ question }: { question: WholeQuestion }) {
   const changes = useChanges();
   const [toast, setToast] = useToast<'answered' | 'undone'>();
   const top = useRef<HTMLDivElement>(null);
+  const stoodStill = useStoodStill(id);
 
   const change = changes.of(id);
   const given = change?.kind === 'answer' ? change : null;
@@ -86,6 +97,7 @@ function Loaded({ question }: { question: WholeQuestion }) {
 
   // What is pressed goes. Not to the next button: a key that is held down would press it.
   async function answer(choice: Choice, asRule: boolean) {
+    if (!stoodStill()) return;
     goOnAt(top.current);
     setToast(null);
     if (!(await changes.answer(id, choice, asRule))) return;
@@ -166,18 +178,13 @@ function Loaded({ question }: { question: WholeQuestion }) {
       <>
         {given?.failed && (
           <Section>
-            <Banner
-              title={en.inbox.notSaved}
-              tone="act"
-              action={en.inbox.sendAgain}
-              onAction={() => {
+            <NotSaved
+              failed={given.failed}
+              always={given.always}
+              onSend={() => {
                 void answer(given.choice, given.choice === 'yes' && always);
               }}
-            >
-              {given.failed.connection
-                ? en.inbox.notSavedText(timeOf(given.failed.at))
-                : (given.failed.reason ?? en.inbox.stillHere)}
-            </Banner>
+            />
           </Section>
         )}
         <Section title={en.question.suggestsYes(agent.name)}>
@@ -237,6 +244,7 @@ function Loaded({ question }: { question: WholeQuestion }) {
 
   return (
     <Page
+      old={old}
       title={question.question}
       note={en.question.asked(
         agent.name,

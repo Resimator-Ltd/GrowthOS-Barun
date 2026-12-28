@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { answers, now, whole } from '../../testing/inbox';
+import { mouse } from '../../testing/mouse';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
@@ -38,6 +39,8 @@ const decision = () => screen.getByRole('group', { name: /^Raise the ad budget/ 
 async function open(id = 'ad-budget') {
   const page = renderAt(`/inbox/${id}`);
   await screen.findByRole('heading', { level: 1, name: whole[id]?.question ?? '' });
+  // Nobody presses anything in the first moment.
+  await pass(600);
   return page;
 }
 
@@ -155,6 +158,7 @@ test.each(['.go-answered button', '.go-toast button'])(
     const undo = document.querySelector<HTMLElement>(which);
     if (!undo) throw new Error('nothing to press');
     undo.focus();
+    await pass(600);
     fireEvent.click(undo);
     await screen.findByText('Undone. The question is open again.');
     screen.getByRole('heading', { name: 'Clara suggests yes' });
@@ -191,6 +195,7 @@ test('R1-Question-Failed: the choice is still there, and goes out only when aske
   await pass(61_000);
   expect(state.asked).toHaveLength(1);
   answering(fake);
+  await pass(600);
   press('Send again');
   await screen.findByText('You said yes');
   expect(state.asked.at(-1)).toEqual({ path: 'answer ad-budget', body: 'yes, always' });
@@ -315,6 +320,7 @@ test('R-05: "Send again" makes a rule only when the box is ticked now', async ()
   await loseOne('Raise to €600');
   expect(always().checked).toBe(true);
   fireEvent.click(always());
+  await pass(600);
   press('Send again');
   await screen.findByText('This answer counts once.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
@@ -323,6 +329,7 @@ test('R-05: "Send again" makes a rule only when the box is ticked now', async ()
 test('"Send again" sends a no as a no', async () => {
   await open();
   await loseOne('Keep €450');
+  await pass(600);
   press('Send again');
   await screen.findByText('You said no');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'no' }]);
@@ -349,6 +356,7 @@ test('R-05: an unticked box stays unticked after leaving and coming back', async
   follow('/inbox/ad-budget');
   await screen.findByText('What you are deciding');
   expect(always().checked).toBe(false);
+  await pass(600);
   press('Send again');
   await screen.findByText('This answer counts once.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
@@ -389,6 +397,7 @@ test('after Undo the box is empty again, as in the frame', async () => {
   fireEvent.click(always());
   press('Raise to €600');
   await screen.findByText('You said yes');
+  await pass(600);
   fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
   await screen.findByText('Undone. The question is open again.');
   expect(always().checked).toBe(false);
@@ -418,6 +427,7 @@ test('an Undo that fails says so, and stops saying it when its time is over', as
   await screen.findByText('You said yes');
   await pass(8 * 60_000);
   server.use(http.post('*/api/v1/questions/:id/undo', away));
+  await pass(600);
   fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
   await screen.findByText('Your answer was not taken back');
   screen.getByText('It still counts.');
@@ -471,6 +481,45 @@ test('R-05: a tick counts for the words that were ticked, and for no others', as
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
 });
 
+test('a double click on "Next question" does not answer that one', async () => {
+  await open();
+  state.inbox.open = state.inbox.open.filter(({ id }) => id !== 'price-data');
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await screen.findByText('You said yes');
+  await pass(700);
+  mouse(screen.getByRole('button', { name: 'Next question' }));
+  await screen.findByRole('heading', { level: 1, name: 'Ask buyers for €190 a month?' });
+  mouse(screen.getByRole('button', { name: 'Use €190' }));
+  await pass(600);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('a double click on an answer shows what became of it', async () => {
+  const { location } = await open();
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await pass(150);
+  mouse(screen.getByRole('button', { name: 'Next question' }));
+  await pass(600);
+  expect(location()).toBe('/inbox/ad-budget');
+  screen.getByText('You said yes');
+});
+
+test('a quick Undo in the toast counts here too', async () => {
+  await open();
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await pass(350);
+  mouse(document.querySelector('.go-toast button'), [700, 850]);
+  await screen.findByText('Undone. The question is open again.');
+});
+
+test('a question that is old says so, although the server answers', async () => {
+  await open();
+  server.use(http.get('*/api/v1/questions/:id', () => problem(500, 'server-error')));
+  await pass(61_000);
+  screen.getByText('Connection lost');
+  screen.getByText('Showing what we knew at 10:15.');
+});
+
 test('a refusal says why here too (F44)', async () => {
   await open();
   server.use(
@@ -485,4 +534,51 @@ test('a refusal says why here too (F44)', async () => {
   await screen.findByText(
     'This question changed after it was asked. It cannot be answered. The agent has to ask again.',
   );
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+});
+
+test('a question that has just come takes no press here either', async () => {
+  renderAt('/inbox/ad-budget');
+  mouse(await screen.findByRole('button', { name: 'Raise to €600' }));
+  await pass(300);
+  expect(state.asked).toEqual([]);
+  await pass(400);
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await pass(300);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('the box can be ticked and unticked as quickly as anyone likes', async () => {
+  await open();
+  for (const ticked of [true, false, true]) {
+    mouse(always(), [230, 370]);
+    expect(always().checked).toBe(ticked);
+    await pass(80);
+  }
+});
+
+test('an Undo that is refused says why here too', async () => {
+  await open();
+  press('Raise to €600');
+  await screen.findByText('You said yes');
+  await pass(600);
+  server.use(
+    http.post('*/api/v1/questions/:id/undo', () =>
+      problem(409, 'undo-over', [
+        'This can no longer be undone',
+        'An answer can be undone for 10 minutes.',
+      ]),
+    ),
+  );
+  fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
+  await screen.findByText('This can no longer be undone. An answer can be undone for 10 minutes.');
+});
+
+test('a yes right after the box counts, although it stands close by', async () => {
+  await open();
+  mouse(screen.getByText('Always do this'), [300, 370]);
+  await pass(150);
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }), [300, 348]);
+  await pass(300);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes, always' }]);
 });

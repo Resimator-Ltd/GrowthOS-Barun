@@ -511,6 +511,27 @@ By this answer the words in F34 are used as recommended.
 
 **Answer: used**, by F37.
 
+**F41. Where does Overview differ from its frames in the first slice?** Built in step 1.10, filled in by
+F37.
+
+1. The parts of `R1-Overview-FirstDay` show only while there is no business. After that only "Waiting for
+   you" is there, until the phases that bring the numbers, the calendar and the agents at work.
+2. "Your first day" becomes the date and the time, as in `R1-Overview`, as soon as a question was asked.
+3. "Open the calendar" is quiet (F7), and "Ask Victoria" waits for phase 2 (F16).
+4. After an answer the next question takes its place, and Undo stands in the toast and in the inbox.
+   On every page a second click within half a second and 40 pixels is part of the first one, apart from
+   the menu. After the server has moved the questions, an answer counts only half a second later. A double click would otherwise
+   answer a question that nobody has read, or take the answer back.
+5. "Agents carry on with today's plan" is left out on a first day, when there is no plan. "You answered 5
+   questions today" is left out when it was none.
+6. While it loads, the page shows the shape of its first slice, and not of the parts that come later.
+7. When a part of a page is old or never came, the page says "Connection lost" too, with the time of the
+   oldest part, although the server answers other questions.
+8. With one question the line is "1 decision, since yesterday". A question of today has its time: "since
+   08:40".
+
+**Answer: used**, by F37.
+
 **F43. How many agents and teams does the example have?** Found on 28 December 2026 while loading the
 example data. Nothing waits for it. (F38 to F42 are used on branches that are not merged yet.)
 The frames do not agree with each other:

@@ -1,5 +1,6 @@
 import { type QueryClient, useMutationState, useQueryClient } from '@tanstack/react-query';
 
+import type { Failure } from './ask';
 import { answerQuestion, inboxQuery, questionQuery, undoAnswer } from './inbox';
 import type { Choice, Inbox, OpenQuestion } from './questions';
 import { isSignedOut, NoAnswer, settingsQuery } from './settings';
@@ -14,7 +15,16 @@ export type Change = Asked & {
   id: string;
   under: boolean;
   /** Why it did not happen, as far as is known. The server may know better. */
-  failed: { at: Date; connection: boolean; reason: string | null } | null;
+  failed: {
+    at: Date;
+    connection: boolean;
+    /** What the server said about it, when it refused. */
+    reason: string | null;
+    /** The server would refuse it again. */
+    final: boolean;
+    /** The server said that the question is no longer open. */
+    closed: boolean;
+  } | null;
 };
 
 /** What the pages say about a question is only ever what the server said, kept in the queries. This
@@ -34,13 +44,24 @@ export function useChanges() {
               at: new Date(state.submittedAt),
               connection: state.error instanceof NoAnswer && state.error.failure === 'no-answer',
               reason: state.error instanceof NoAnswer ? state.error.reason : null,
+              final: is(state.error, 'already-answered', 'question-expired', 'question-changed'),
+              closed: is(state.error, 'already-answered', 'question-expired'),
             }
           : null,
     }),
   });
   return {
     /** The last change of this question, if there was one. */
-    of: (id: string) => changes.findLast((change) => change.id === id),
+    of: (id: string): Change | undefined => {
+      const last = changes.findLast((change) => change.id === id);
+      const inbox = queries.getQueryState(inboxQuery.queryKey);
+      // It was closed then, and is open now, so what was said about it is no longer true.
+      const openAgain =
+        last?.failed?.closed &&
+        inbox?.data?.open.some((one) => one.id === id) &&
+        inbox.dataUpdatedAt > last.failed.at.getTime();
+      return openAgain ? undefined : last;
+    },
     /** Those that failed, the last one of each question. */
     failed: changes.filter(
       (change, place) =>
@@ -50,6 +71,10 @@ export function useChanges() {
       ask(queries, id, { kind: 'answer', choice, always }),
     undo: (id: string) => ask(queries, id, { kind: 'undo' }),
   };
+}
+
+function is(error: unknown, ...failures: Failure[]): boolean {
+  return error instanceof NoAnswer && failures.includes(error.failure);
 }
 
 /** Asks for one change of a question, unless one is under way. Says whether it was made. */
@@ -64,6 +89,10 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
     gcTime: Infinity,
     mutationFn: async () => {
       const [inbox, question] = [inboxQuery.queryKey, questionQuery(id).queryKey];
+      // One change makes the rest of what is known no newer.
+      const [inboxTime, questionTime] = [inbox, question].map((key) => ({
+        updatedAt: queries.getQueryState(key)?.dataUpdatedAt ?? Date.now(),
+      }));
       if (asked.kind === 'undo') {
         const now = await undoAnswer(id);
         queries.setQueryData(
@@ -74,8 +103,9 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
               open: withOne(old.open, id, now.open),
               answeredToday: old.answeredToday.filter((one) => one.id !== id),
             },
+          inboxTime,
         );
-        queries.setQueryData(question, (old) => old && { ...old, answered: null });
+        queries.setQueryData(question, (old) => old && { ...old, answered: null }, questionTime);
         return null;
       }
       const { choice, always } = asked;
@@ -88,10 +118,12 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
             open: old.open.filter((one) => one.id !== id),
             answeredToday: [answered, ...old.answeredToday.filter((one) => one.id !== id)],
           },
+        inboxTime,
       );
       queries.setQueryData(
         question,
         (old) => old && { ...old, answered: { ...answered, choice, always } },
+        questionTime,
       );
       return null;
     },

@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { ask, type Failure } from './ask';
 import { api } from './client';
-import type { AnsweredQuestion, Choice, Inbox, WholeQuestion } from './questions';
+import type { AnsweredQuestion, Choice, Facts, Inbox, WholeQuestion } from './questions';
 import { NoAnswer } from './settings';
 
 function use<Data>(
@@ -18,6 +18,14 @@ export const inboxQuery = queryOptions({
   queryKey: ['inbox'],
   queryFn: async (): Promise<Inbox> => use(await ask(api.GET('/api/v1/questions'))),
   // As for the settings: the page says at once when there is no answer.
+  retry: false,
+  networkMode: 'always',
+});
+
+/** What Overview says beside the inbox. */
+export const factsQuery = queryOptions({
+  queryKey: ['facts'],
+  queryFn: async (): Promise<Facts> => use(await ask(api.GET('/api/v1/overview'))),
   retry: false,
   networkMode: 'always',
 });

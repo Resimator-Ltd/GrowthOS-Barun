@@ -1,4 +1,4 @@
-import { en } from '../../messages/en';
+import { en } from '../messages/en';
 
 /** The owner's own time, wherever the page is opened (docs/architecture/overview.md). */
 const timeZone = 'Europe/Helsinki';
@@ -22,6 +22,11 @@ const parts = new Intl.DateTimeFormat('en-GB', {
 function dayOf(time: Date): number {
   const of = Object.fromEntries(parts.formatToParts(time).map(({ type, value }) => [type, value]));
   return Date.UTC(Number(of.year), Number(of.month) - 1, Number(of.day)) / 86_400_000;
+}
+
+/** Friday 25 December. */
+export function fullDate(time: Date): string {
+  return date.format(time);
 }
 
 export function timeOf(time: string | Date): string {
