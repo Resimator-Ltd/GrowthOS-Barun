@@ -1385,7 +1385,7 @@ mod gate_store {
         for text in [error.to_string(), format!("{error:?} {prepared:?}")] {
             assert!(!text.contains("Printer"), "{text}");
         }
-        // Postgres repeats the whole row when it refuses one.
+        // Postgres does not repeat a refused row either, because the tables have row security.
         let less = Pay { cents: -1, ..pay() };
         let refused = office
             .try_propose(&less, "two", Some(&question()), NOW)

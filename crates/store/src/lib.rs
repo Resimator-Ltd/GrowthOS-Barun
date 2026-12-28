@@ -3,7 +3,6 @@
 #[cfg(feature = "testing")]
 pub mod testing;
 
-use std::fmt;
 use std::time::Duration;
 
 use growthos_domain::WorkspaceId;
@@ -14,7 +13,7 @@ use uuid::Uuid;
 static MIGRATIONS: Migrator = sqlx::migrate!("../../migrations");
 
 /// What can go wrong between the program and its database.
-#[derive(thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// A query or the connection failed.
     #[error("the database refused or could not be reached: {0}")]
@@ -25,13 +24,6 @@ pub enum Error {
     /// A query had ended the transaction by itself, so the commit had nothing left to save.
     #[error("the work was over before it was committed")]
     AlreadyOver,
-}
-
-/// Only the message. The rest that Postgres sends can repeat the whole row, secrets too (R-19).
-impl fmt::Debug for Error {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{self}")
-    }
 }
 
 /// The database. The only way to its tables is [`Store::begin`], for one workspace at a time.
