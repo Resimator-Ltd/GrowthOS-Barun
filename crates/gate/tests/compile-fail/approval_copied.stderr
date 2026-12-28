@@ -1,0 +1,5 @@
+error[E0599]: no method named `clone` found for struct `Approved<A>` in the current scope
+ --> tests/compile-fail/approval_copied.rs:9:18
+  |
+9 |     pay(approved.clone());
+  |                  ^^^^^ method not found in `Approved<&'static str>`
