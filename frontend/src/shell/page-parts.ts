@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 
 /** How long a toast stays. The same Undo stands on the page itself. */
 const TOAST_FOR = 10_000;
@@ -79,4 +79,39 @@ export function oldNews(...known: Known[]): OldNews | null {
       for (const one of old) void one.refetch();
     },
   };
+}
+
+/** In this time, in milliseconds, nobody has read what is new on the page. */
+const UNREAD = 500;
+/** How far a hand moves within a double click, in pixels. */
+const SAME_PLACE = 10;
+
+/** Takes away the second half of a double click, and what comes after it. By then something else can
+ * stand in that place, such as the next question, or the Undo of an answer. */
+export function useSinglePresses() {
+  const last = useRef({ time: -Infinity, x: 0, y: 0 });
+  return (event: MouseEvent) => {
+    // A press by keyboard has no place. A box is pressed by its label, which was looked at already.
+    if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
+    const { time, x, y } = last.current;
+    const now = performance.now();
+    last.current = { time: now, x: event.clientX, y: event.clientY };
+    const near = Math.hypot(event.clientX - x, event.clientY - y) < SAME_PLACE;
+    if (now - time < UNREAD && near) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  };
+}
+
+/** Whether a part of the page has stood still long enough to be read. `order` names what stands there.
+ * The server can put a question under a finger that is already on its way. */
+export function useStoodStill(order: string): () => boolean {
+  const last = useRef({ order: '', time: Infinity });
+  useEffect(() => {
+    if (last.current.order !== order || last.current.time === Infinity) {
+      last.current = { order, time: performance.now() };
+    }
+  }, [order]);
+  return () => performance.now() - last.current.time > UNREAD;
 }

@@ -51,20 +51,10 @@ export function useChanges() {
   };
 }
 
-/** The second half of a double click comes when the page has changed already, and Undo can stand where
- * the answer was. So soon after a change nobody has read what is there now. */
-export const SAME_PRESS = 500;
-
-/** When the last change of each question was over. */
-const settled = new WeakMap<QueryClient, Map<string, number>>();
-
 /** Asks for one change of a question, unless one is under way. Says whether it was made. */
 async function ask(queries: QueryClient, id: string, asked: Asked): Promise<boolean> {
   const mutationKey = [CHANGES, id];
   if (queries.isMutating({ mutationKey }) > 0) return false;
-  const over = settled.get(queries) ?? new Map<string, number>();
-  settled.set(queries, over);
-  if (performance.now() - (over.get(id) ?? -Infinity) < SAME_PRESS) return false;
   const change = queries.getMutationCache().build<null, Error, Asked, unknown>(queries, {
     mutationKey,
     networkMode: 'always',
@@ -73,6 +63,10 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
     gcTime: Infinity,
     mutationFn: async () => {
       const [inbox, question] = [inboxQuery.queryKey, questionQuery(id).queryKey];
+      // One change makes the rest of what is known no newer.
+      const [inboxTime, questionTime] = [inbox, question].map((key) => ({
+        updatedAt: queries.getQueryState(key)?.dataUpdatedAt ?? Date.now(),
+      }));
       if (asked.kind === 'undo') {
         const now = await undoAnswer(id);
         queries.setQueryData(
@@ -83,8 +77,9 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
               open: withOne(old.open, id, now.open),
               answeredToday: old.answeredToday.filter((one) => one.id !== id),
             },
+          inboxTime,
         );
-        queries.setQueryData(question, (old) => old && { ...old, answered: null });
+        queries.setQueryData(question, (old) => old && { ...old, answered: null }, questionTime);
         return null;
       }
       const { choice, always } = asked;
@@ -97,10 +92,12 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
             open: old.open.filter((one) => one.id !== id),
             answeredToday: [answered, ...old.answeredToday.filter((one) => one.id !== id)],
           },
+        inboxTime,
       );
       queries.setQueryData(
         question,
         (old) => old && { ...old, answered: { ...answered, choice, always } },
+        questionTime,
       );
       return null;
     },
@@ -120,8 +117,6 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
   } catch {
     // Told by `failed` above.
     return false;
-  } finally {
-    over.set(id, performance.now());
   }
 }
 

@@ -39,10 +39,9 @@ export function Page(props: {
   const { lostSince, tryAgain } = useConnection();
   const page = useRef<HTMLElement>(null);
   const lost = lostSince !== null || (old ?? null) !== null;
-  // Without a time when a part never came. Otherwise the oldest part speaks for the page.
+  // The oldest part speaks for the page. One that never came has no time.
   const times = [lostSince, old?.since].filter((time) => time instanceof Date);
-  const since =
-    old?.since === null || times.length === 0 ? null : new Date(Math.min(...times.map(Number)));
+  const since = times.length === 0 ? null : new Date(Math.min(...times.map(Number)));
 
   // What had the focus can go: a banner when the server is back, or a row that the server no longer
   // sends. Whoever was on it goes on in the page. So does whoever came here by a link in another page.

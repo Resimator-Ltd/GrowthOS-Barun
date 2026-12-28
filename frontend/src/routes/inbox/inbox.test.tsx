@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { answers, expired, inbox, now } from '../../testing/inbox';
+import { mouse } from '../../testing/mouse';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
@@ -34,6 +35,8 @@ const today = () => {
 async function open(address = '/inbox') {
   const page = renderAt(address);
   await screen.findByText('Ask buyers for €190 a month?');
+  // Nobody presses anything in the first moment.
+  await pass(600);
   return page;
 }
 
@@ -620,15 +623,69 @@ test('two Undos at once both open their question', async () => {
 
 test('a double click answers, and does not take the answer back', async () => {
   await open();
-  await pass(1000);
-  const place = screen.getByRole('button', { name: 'Raise to €600' }).closest('.inbox-row');
-  press('Raise to €600');
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
   await pass(120);
-  for (const button of place?.querySelectorAll('button') ?? []) fireEvent.click(button);
+  mouse(undoHere());
   await pass(1000);
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
-  await pass(600);
-  fireEvent.click(undoHere());
+  mouse(undoHere());
   await pass(300);
   expect(state.asked).toHaveLength(2);
+});
+
+test('a double click on Undo at the side takes back one answer', async () => {
+  await open();
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await today().findByText('Ad budget raised to €600');
+  await pass(600);
+  const first = () => today().getAllByRole('button', { name: /^Undo/ })[0];
+  mouse(first(), [1300, 200]);
+  await pass(120);
+  mouse(first(), [1302, 201]);
+  await pass(600);
+  expect(state.asked.filter(({ path }) => path.startsWith('undo'))).toEqual([
+    { path: 'undo ad-budget', body: null },
+  ]);
+});
+
+test('questions that have just moved take no press', async () => {
+  const [first, ...others] = inbox.open;
+  if (!first) throw new Error('no question');
+  state.inbox.open = others;
+  await open();
+  state.inbox.open = [first, ...others];
+  await pass(29_000);
+  for (let step = 0; step < 40 && questions().length < 4; step += 1) await pass(50);
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  mouse(screen.getByRole('button', { name: 'Sign in' }), [700, 100]);
+  await pass(300);
+  expect(state.asked).toEqual([]);
+  await pass(600);
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await pass(300);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('quick presses at different places all count, and so does a quick Undo in the toast', async () => {
+  await open();
+  mouse(screen.getByRole('button', { name: 'Use €190' }), [700, 350]);
+  await pass(100);
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }), [700, 530]);
+  await pass(250);
+  const toast = document.querySelector('.go-toast button');
+  mouse(toast, [700, 700]);
+  await pass(300);
+  expect(state.asked).toEqual([
+    { path: 'answer price', body: 'yes' },
+    { path: 'answer ad-budget', body: 'yes' },
+    { path: 'undo ad-budget', body: null },
+  ]);
+});
+
+test('questions that are old say so, although the server answers', async () => {
+  await open();
+  server.use(http.get('*/api/v1/questions', () => problem(500, 'server-error')));
+  await pass(61_000);
+  screen.getByText('Connection lost');
+  screen.getByText('Showing what we knew at 10:15.');
 });

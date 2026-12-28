@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { expired, now } from '../../testing/inbox';
+import { mouse } from '../../testing/mouse';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
@@ -193,6 +194,7 @@ test('R-05: an answer with a rule is sent again only where its box can be seen',
   state.inbox.open = state.inbox.open.filter(({ id }) => id === 'ad-budget');
   const { location } = renderAt('/inbox/ad-budget');
   fireEvent.click(await screen.findByRole('checkbox', { name: /^Always do this/ }));
+  await pass(600);
   server.use(http.post('*/api/v1/questions/:id/answer', away, { once: true }));
   press('Raise to €600');
   await screen.findByText('Your answer was not saved');
@@ -218,19 +220,116 @@ test('a first business is noticed without a new visit', async () => {
 test('a double click answers one question, and not the one that comes after it', async () => {
   answering(fake);
   await open();
-  await pass(1000);
-  press('Pause trading');
+  const place = () => document.querySelector('.go-acts .go-btn:last-child');
+  mouse(place());
   await pass(120);
-  // The next question has its buttons in the same place now.
-  for (const button of document.querySelectorAll('.go-acts button')) fireEvent.click(button);
-  await pass(100);
-  for (const button of document.querySelectorAll('.go-toast button')) fireEvent.click(button);
+  screen.getByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
+  mouse(place());
+  await pass(200);
+  mouse(place());
   await pass(1000);
   expect(state.asked).toEqual([{ path: 'answer price-data', body: 'no' }]);
-  screen.getByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
-  press('Use €190');
+  // Later it is a press of its own.
+  mouse(screen.getByRole('button', { name: 'Use €190' }));
   await pass(300);
   expect(state.asked).toHaveLength(2);
+});
+
+test('a question that has just come takes no press', async () => {
+  answering(fake);
+  await open();
+  state.inbox.open = state.inbox.open.slice(1);
+  await pass(29_000);
+  for (let step = 0; step < 40; step += 1) {
+    await pass(50);
+    const button = screen.queryByRole('button', { name: 'Use €190' });
+    if (!button) continue;
+    mouse(button);
+    break;
+  }
+  await pass(300);
+  expect(state.asked).toEqual([]);
+  await pass(600);
+  mouse(screen.getByRole('button', { name: 'Use €190' }));
+  await pass(300);
+  expect(state.asked).toEqual([{ path: 'answer price', body: 'yes' }]);
+});
+
+test('a quick Undo in the toast counts', async () => {
+  answering(fake);
+  await open();
+  mouse(screen.getByRole('button', { name: 'Pause trading' }));
+  await pass(350);
+  mouse(screen.getByRole('button', { name: 'Undo' }), [600, 850]);
+  await pass(300);
+  expect(state.asked.at(-1)).toEqual({ path: 'undo price-data', body: null });
+});
+
+test('while a lost answer is sent again its question stays where it is', async () => {
+  answering(fake);
+  const [first, ...others] = state.inbox.open;
+  if (!first) throw new Error('no question');
+  state.inbox.open = others;
+  await open();
+  server.use(http.post('*/api/v1/questions/:id/answer', away, { once: true }));
+  press('Use €190');
+  await screen.findByText('Your answer was not saved');
+  state.inbox.open = [first, ...others];
+  await pass(31_000);
+  state.slow = 1000;
+  press('Send again');
+  await pass(500);
+  expect(document.querySelector('.go-answered')?.textContent).toBe('Use €190');
+  expect(screen.queryByText('Sign in to the price data again?')).toBeNull();
+  await pass(1500);
+});
+
+test('the oldest part of the page tells from when it is', async () => {
+  answering(fake);
+  await open();
+  server.use(http.get('*/api/v1/questions', away));
+  await pass(120_000);
+  server.use(http.get('*/api/v1/overview', away));
+  await pass(61_000);
+  // The facts are from 10:17 or later, and the questions from 10:15.
+  screen.getByText('Showing what we knew at 10:15.');
+});
+
+test('an answer makes the rest of the page no newer', async () => {
+  answering(fake);
+  await open();
+  server.use(http.get('*/api/v1/questions', away));
+  await pass(120_000);
+  screen.getByText('Showing what we knew at 10:15.');
+  press('Pause trading');
+  await screen.findByText('Trading is paused.');
+  await pass(31_000);
+  screen.getByText('Showing what we knew at 10:15.');
+});
+
+test('a part that never came has no time', async () => {
+  answering(fake);
+  server.use(http.get('*/api/v1/overview', away));
+  await open();
+  screen.getByText('Connection lost');
+  expect(screen.queryByText(/Showing what we knew/)).toBeNull();
+  // Whether there is a plan is not known either.
+  state.inbox.open = [];
+  await pass(31_000);
+  screen.getByText(/^Nothing waits for you\./);
+  expect(screen.queryByText("Agents carry on with today's plan.")).toBeNull();
+});
+
+test('the oldest question is the one that waits longest, wherever it stands', async () => {
+  answering(fake);
+  state.inbox.open = [...state.inbox.open].reverse();
+  await open();
+  screen.getByText('4 decisions, the oldest since yesterday');
+  state.inbox.open = state.inbox.open.filter(
+    ({ id }) => id === 'ad-budget' || id === 'late-orders',
+  );
+  await pass(31_000);
+  screen.getByText('2 decisions, the oldest since 08:40');
 });
 
 test('the keyboard does not slide from one question to the next', async () => {

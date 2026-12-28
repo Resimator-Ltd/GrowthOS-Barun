@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { answers, now, whole } from '../../testing/inbox';
+import { mouse } from '../../testing/mouse';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
@@ -38,6 +39,8 @@ const decision = () => screen.getByRole('group', { name: /^Raise the ad budget/ 
 async function open(id = 'ad-budget') {
   const page = renderAt(`/inbox/${id}`);
   await screen.findByRole('heading', { level: 1, name: whole[id]?.question ?? '' });
+  // Nobody presses anything in the first moment.
+  await pass(600);
   return page;
 }
 
@@ -476,4 +479,43 @@ test('R-05: a tick counts for the words that were ticked, and for no others', as
   press('Raise to €600');
   await screen.findByText('This answer counts once.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('a double click on "Next question" does not answer that one', async () => {
+  await open();
+  state.inbox.open = state.inbox.open.filter(({ id }) => id !== 'price-data');
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await screen.findByText('You said yes');
+  await pass(700);
+  mouse(screen.getByRole('button', { name: 'Next question' }));
+  await screen.findByRole('heading', { level: 1, name: 'Ask buyers for €190 a month?' });
+  mouse(screen.getByRole('button', { name: 'Use €190' }));
+  await pass(600);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('a double click on an answer shows what became of it', async () => {
+  const { location } = await open();
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await pass(150);
+  mouse(screen.getByRole('button', { name: 'Next question' }));
+  await pass(600);
+  expect(location()).toBe('/inbox/ad-budget');
+  screen.getByText('You said yes');
+});
+
+test('a quick Undo in the toast counts here too', async () => {
+  await open();
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await pass(350);
+  mouse(document.querySelector('.go-toast button'), [700, 850]);
+  await screen.findByText('Undone. The question is open again.');
+});
+
+test('a question that is old says so, although the server answers', async () => {
+  await open();
+  server.use(http.get('*/api/v1/questions/:id', () => problem(500, 'server-error')));
+  await pass(61_000);
+  screen.getByText('Connection lost');
+  screen.getByText('Showing what we knew at 10:15.');
 });

@@ -37,6 +37,7 @@ import {
   waitsForUs,
   oldNews,
   type OldNews,
+  useStoodStill,
 } from '../../shell/page-parts';
 import { NotUndone } from './NotUndone';
 import { type Kept, type Row, rowsOf } from './rows';
@@ -139,8 +140,13 @@ function Loaded(props: { questions: Questions; filter: Filter; old: OldNews | nu
   const rows = all.filter((row) => isIn(shown, row));
   const waits = ({ question, answered }: Row) => !answered && !sending(question.id);
   const waiting = rows.filter(waits).length;
+  const rowsStoodStill = useStoodStill(
+    [...questions.expired, ...rows.map(({ question }) => question)].map(({ id }) => id).join(' '),
+  );
+  const sideStoodStill = useStoodStill(questions.answeredToday.map(({ id }) => id).join(' '));
 
   async function answer(question: OpenQuestion, choice: Choice) {
+    if (!rowsStoodStill()) return;
     const places = all.map((row) => row.question.id);
     const mine = { question, before: places.slice(0, places.indexOf(question.id)) };
     // The button that was pressed goes. Not to the next button: a key that is held down would press it.
@@ -252,7 +258,7 @@ function Loaded(props: { questions: Questions; filter: Filter; old: OldNews | nu
                     <Button
                       size="sm"
                       onClick={() => {
-                        void undo(one.id);
+                        if (sideStoodStill()) void undo(one.id);
                       }}
                     >
                       {en.inbox.undo}

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
-import { SAME_PRESS, useChanges } from '../../api/changes';
+import { useChanges } from '../../api/changes';
 import { factsQuery, inboxQuery } from '../../api/inbox';
 import type { Choice, Facts, Inbox, OpenQuestion } from '../../api/inbox-contract';
 import { en } from '../../messages/en';
@@ -14,6 +14,7 @@ import {
   type OldNews,
   useFocusAfterFailure,
   useNow,
+  useStoodStill,
   useToast,
 } from '../../shell/page-parts';
 import { dayName, fullDate, timeOf } from '../../shell/when';
@@ -133,7 +134,7 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
               <Waiting
                 inbox={inbox}
                 now={now}
-                planned={first === null}
+                planned={facts !== null && first === null}
                 onAnswer={(id, choice) => {
                   void answer(id, choice);
                 }}
@@ -183,8 +184,12 @@ function Waiting(props: {
       {label}
     </Button>
   );
-  // One whose answer did not arrive comes first, or a newer question would hide that.
-  const next = inbox.open.find(({ id }) => changes.of(id)?.failed) ?? inbox.open[0];
+  // One whose answer is under way or did not arrive comes first, or a newer question would hide that.
+  const next =
+    inbox.open.find(({ id }) => {
+      const change = changes.of(id);
+      return change?.kind === 'answer' && (change.under || change.failed);
+    }) ?? inbox.open[0];
   if (!next) {
     return (
       <Section
@@ -246,16 +251,16 @@ function Waiting(props: {
 }
 
 /** The question that can be answered here. When another one takes its place, it is a part of its own, so
- * that neither the keyboard nor the second half of a double click slides from one to the other. */
+ * that the keyboard does not slide from one to the other. */
 function NextQuestion(props: {
   question: OpenQuestion;
   onAnswer: (id: string, choice: Choice) => void;
 }) {
   const { question, onAnswer } = props;
   const { id, agent, why, yes, no } = question;
-  const [appeared] = useState(() => performance.now());
+  const stoodStill = useStoodStill(id);
   const answer = (choice: Choice) => {
-    if (performance.now() - appeared > SAME_PRESS) onAnswer(id, choice);
+    if (stoodStill()) onAnswer(id, choice);
   };
   return (
     <Question

@@ -28,6 +28,7 @@ import {
   useToast,
   oldNews,
   type OldNews,
+  useStoodStill,
 } from '../../shell/page-parts';
 import { dayName, deadline, howLong, timeOf } from '../../shell/when';
 import './question.css';
@@ -80,6 +81,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
   const changes = useChanges();
   const [toast, setToast] = useToast<'answered' | 'undone'>();
   const top = useRef<HTMLDivElement>(null);
+  const stoodStill = useStoodStill(id);
 
   const change = changes.of(id);
   const given = change?.kind === 'answer' ? change : null;
@@ -93,6 +95,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
 
   // What is pressed goes. Not to the next button: a key that is held down would press it.
   async function answer(choice: Choice, asRule: boolean) {
+    if (!stoodStill()) return;
     goOnAt(top.current);
     setToast(null);
     if (!(await changes.answer(id, choice, asRule))) return;
