@@ -579,6 +579,13 @@
           "about": {
             "$ref": "#/components/schemas/About"
           },
+          "earlier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As for an open question."
+          },
           "expiredAt": {
             "type": "string",
             "format": "date-time"
@@ -588,7 +595,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Who asked what, and what happens with no answer."
+            "description": "Who asked what, and what happens with no answer. When something is left of an earlier yes, it\nsays that instead."
           }
         }
       },
@@ -713,6 +720,13 @@
           "askedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "earlier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is not taken back of an earlier yes that was undone, in whole sentences. Null when\nnothing is left of it. Only then is an Undo finished."
           },
           "expiresAt": {
             "type": [

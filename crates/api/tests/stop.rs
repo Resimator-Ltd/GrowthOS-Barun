@@ -13,7 +13,7 @@ use sqlx::{Connection as _, PgConnection};
 use time::macros::datetime;
 use uuid::Uuid;
 
-use common::Running;
+use common::{OWNER, Running, ask, start};
 
 const CONFIRM: &str = r#"{"confirm":true}"#;
 
@@ -182,6 +182,39 @@ async fn r09_no_agent_is_said_to_stand_still_before_that_is_sure() {
     panic!("it never became sure");
 }
 
+/// The program before this one ended in the middle of a stop.
+#[tokio::test]
+async fn r09_a_new_start_of_the_program_finishes_the_stop() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    team(&app, "Ads").await;
+    app.stop().await;
+    let mut work = app
+        .database
+        .store()
+        .begin(WorkspaceId::FIRST)
+        .await
+        .unwrap();
+    let owner: Uuid = sqlx::query_scalar("select id from app.members")
+        .fetch_one(work.connection())
+        .await
+        .unwrap();
+    let now = datetime!(2026-12-25 10:15 UTC);
+    growthos_gate::stop_all(&mut work, owner.into(), now)
+        .await
+        .unwrap();
+    work.commit().await.unwrap();
+    let address = start(&app.database, &app.clock, &app.outbox, OWNER).await;
+    for _ in 0..100 {
+        let answer = ask(address, "GET", "/api/v1/stop-all", &cookie, "").await;
+        if answer.body["stopped"] == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("it never became sure");
+}
+
 /// The owner presses it and closes the page.
 #[tokio::test]
 async fn r09_the_stop_does_not_need_the_page() {
@@ -206,4 +239,35 @@ async fn r09_the_stop_does_not_need_the_page() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("nothing was stopped");
+}
+
+/// The page is closed while the server is not sure yet.
+#[tokio::test]
+async fn r09_a_stop_becomes_sure_without_the_page() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    team(&app, "Ads").await;
+    let store = app.database.store();
+    let mut slow = store.begin(WorkspaceId::FIRST).await.unwrap();
+    sqlx::query(
+        "select pg_advisory_xact_lock_shared(
+                  hashtextextended('stop ' || app.current_workspace(), 0))",
+    )
+    .execute(slow.connection())
+    .await
+    .unwrap();
+    let ask = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM);
+    let gone = tokio::time::timeout(Duration::from_millis(500), ask).await;
+    assert!(gone.is_err(), "it was answered before the page was closed");
+    // Longer than all its first tries.
+    tokio::time::sleep(Duration::from_millis(3500)).await;
+    drop(slow);
+    for _ in 0..100 {
+        let answer = app.ask("GET", "/api/v1/stop-all", &cookie, "").await;
+        if answer.body["stopped"] == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("it never became sure");
 }

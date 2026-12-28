@@ -239,10 +239,15 @@ export interface components {
         Choice: "yes" | "no";
         ExpiredQuestion: {
             about: components["schemas"]["About"];
+            /** @description As for an open question. */
+            earlier?: string | null;
             /** Format: date-time */
             expiredAt: string;
             id: string;
-            /** @description Who asked what, and what happens with no answer. */
+            /**
+             * @description Who asked what, and what happens with no answer. When something is left of an earlier yes, it
+             *     says that instead.
+             */
             text: string;
         };
         /** @description When the time of a question ran out, and what happens then. */
@@ -285,6 +290,11 @@ export interface components {
             agent: components["schemas"]["AskingAgent"];
             /** Format: date-time */
             askedAt: string;
+            /**
+             * @description What is not taken back of an earlier yes that was undone, in whole sentences. Null when
+             *     nothing is left of it. Only then is an Undo finished.
+             */
+            earlier?: string | null;
             /**
              * Format: date-time
              * @description Null when it waits as long as it takes.

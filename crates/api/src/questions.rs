@@ -2,11 +2,10 @@
 
 use std::collections::HashMap;
 
-use axum::extract::Path;
 use axum::{Extension, Json};
-use growthos_domain::{AgentId, BusinessId, TeamId, WorkspaceId};
+use growthos_domain::{AgentId, BusinessId, QuestionId, TeamId, WorkspaceId};
 use growthos_gate as gate;
-use growthos_gate::{Became, Progress, Stands, State, Undone};
+use growthos_gate::{Became, Earlier, Progress, Stands, State, Undone};
 use growthos_runtime::records;
 use growthos_store::Work;
 use serde::{Deserialize, Serialize};
@@ -16,7 +15,7 @@ use uuid::Uuid;
 
 use crate::Shared;
 use crate::auth::Owner;
-use crate::body::Body;
+use crate::body::{Body, Id};
 use crate::problem::Problem;
 
 /// Everything that the inbox shows.
@@ -86,6 +85,9 @@ pub(crate) struct OpenQuestion {
     expires_at: Option<OffsetDateTime>,
     /// Goes on after "With no answer,".
     if_no_answer: String,
+    /// What is not taken back of an earlier yes that was undone, in whole sentences. Null when
+    /// nothing is left of it. Only then is an Undo finished.
+    earlier: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -97,8 +99,11 @@ pub(crate) struct ExpiredQuestion {
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
     expired_at: OffsetDateTime,
-    /// Who asked what, and what happens with no answer.
+    /// Who asked what, and what happens with no answer. When something is left of an earlier yes, it
+    /// says that instead.
     text: String,
+    /// As for an open question.
+    earlier: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -270,14 +275,71 @@ impl Names {
 
 /// What happened with no answer, in the words that the owner was shown before (R-07).
 fn expiry(shown: &gate::Shown, agent: &AskingAgent) -> String {
-    format!(
-        "{} ({}) asked: \"{}\" With no answer, {}",
-        agent.name, agent.role, shown.question, shown.if_no_answer
-    )
+    let asked = format!(
+        "{} ({}) asked: \"{}\"",
+        agent.name, agent.role, shown.question
+    );
+    match shown.earlier {
+        // What was shown before the first yes is not how things are now.
+        Some(earlier) => format!("{asked} {}", left(earlier).1),
+        None => format!("{asked} With no answer, {}", shown.if_no_answer),
+    }
 }
 
-/// The words that were written before the answer, unless they are no longer true.
-fn answered(shown: &gate::Shown, about: About, answer: &gate::Answered) -> AnsweredQuestion {
+/// What an undo left behind, in a few words and in whole sentences.
+const fn left(earlier: Earlier) -> (&'static str, &'static str) {
+    match earlier {
+        Earlier::BeingTakenBack => (
+            "It is not taken back yet",
+            "You said yes before and took it back. It is not taken back yet.",
+        ),
+        Earlier::Unsure => (
+            "Nobody knows if it was taken back",
+            "You said yes before and took it back. Nobody knows if that worked. Check it yourself.",
+        ),
+        Earlier::StillThere => (
+            "It is still done",
+            "You said yes before and took it back, but that did not work. It is still done.",
+        ),
+    }
+}
+
+/// When the actions of these questions start, such as "at 11:00" or "on Monday 28 December at 09:00".
+async fn starts<'a>(
+    work: &mut Work,
+    shown: impl Iterator<Item = &'a gate::Shown>,
+    now: OffsetDateTime,
+) -> Result<HashMap<QuestionId, String>, Problem> {
+    let (ids, times): (Vec<_>, Vec<_>) = shown
+        .filter_map(|one| match &one.state {
+            State::Answered(answer) => Some((one.id, answer.starts_at?)),
+            State::Open | State::Expired(_) => None,
+        })
+        .unzip();
+    let words: Vec<String> = sqlx::query_scalar(
+        "select to_char(local, case when local::date = ($2 at time zone 'Europe/Helsinki')::date
+                                    then '\"at\" HH24:MI'
+                                    else '\"on\" FMDay FMDD FMMonth \"at\" HH24:MI' end)
+           from unnest($1::timestamptz[]) with ordinality as given (at, place),
+                lateral (select given.at at time zone 'Europe/Helsinki' as local) as there
+          order by place",
+    )
+    .bind(times)
+    .bind(now)
+    .fetch_all(work.connection())
+    .await?;
+    Ok(ids.into_iter().zip(words).collect())
+}
+
+/// The words that were written before the answer, unless they are no longer true. `starts` is when the
+/// action starts.
+fn answered(
+    shown: &gate::Shown,
+    about: About,
+    agent: &AskingAgent,
+    answer: &gate::Answered,
+    starts: Option<&String>,
+) -> AnsweredQuestion {
     let (short, text) = match answer.became {
         Became::Counts(_) => (answer.short.as_str(), answer.text.as_str()),
         Became::NotDone => (
@@ -294,18 +356,19 @@ fn answered(shown: &gate::Shown, about: About, answer: &gate::Answered) -> Answe
         ),
         Became::GivenUp => (
             "You said yes, and it did not happen",
-            "You said yes, and it changed before it started. So it did not happen.",
+            "You said yes, and it was given up before it started. So it did not happen.",
         ),
-        Became::StillThere => (
-            "It is still done",
-            "You said yes before and took it back, but that did not work. It is still done.",
-        ),
+        Became::Earlier(earlier) => left(earlier),
     };
+    let mut text = text.to_owned();
+    if let Some(starts) = starts {
+        text = format!("{text} {} starts {starts}.", agent.name);
+    }
     AnsweredQuestion {
         id: shown.id.into(),
         about,
         short: short.to_owned(),
-        text: text.to_owned(),
+        text,
         answered_at: answer.at,
         undo_until: answer.undo_until,
     }
@@ -322,12 +385,15 @@ async fn start_of_day(work: &mut Work, now: OffsetDateTime) -> Result<OffsetDate
 }
 
 async fn read_inbox(work: &mut Work, now: OffsetDateTime) -> Result<Inbox, Problem> {
-    let names = Names::read(work).await?;
     let since = start_of_day(work, now).await?;
+    let all = gate::inbox(work, since, now).await?;
+    let starts = starts(work, all.iter(), now).await?;
+    // After the questions, so that whoever asked one is known.
+    let names = Names::read(work).await?;
     let mut waiting = Vec::new();
     let mut expired = Vec::new();
     let mut answers = Vec::new();
-    for shown in gate::inbox(work, since, now).await? {
+    for shown in all {
         let about = names.about(&shown)?;
         match &shown.state {
             State::Open => waiting.push((shown, about)),
@@ -335,9 +401,16 @@ async fn read_inbox(work: &mut Work, now: OffsetDateTime) -> Result<Inbox, Probl
                 id: shown.id.into(),
                 expired_at: *at,
                 text: expiry(&shown, &names.agent(&shown)?),
+                earlier: shown.earlier.map(|earlier| left(earlier).1.to_owned()),
                 about,
             }),
-            State::Answered(answer) => answers.push(answered(&shown, about, answer)),
+            State::Answered(answer) => answers.push(answered(
+                &shown,
+                about,
+                &names.agent(&shown)?,
+                answer,
+                starts.get(&shown.id),
+            )),
         }
     }
     // Without a deadline first, because `None` comes before any time.
@@ -380,6 +453,7 @@ async fn read_inbox(work: &mut Work, now: OffsetDateTime) -> Result<Inbox, Probl
                 asked_at: shown.asked_at,
                 expires_at: shown.expires_at,
                 if_no_answer: shown.if_no_answer,
+                earlier: shown.earlier.map(|earlier| left(earlier).1.to_owned()),
             })
         })
         .collect::<Result<_, Problem>>()?;
@@ -402,7 +476,7 @@ pub(crate) async fn inbox(Extension(shared): Extension<Shared>) -> Result<Json<I
 #[utoipa::path(get, path = "/questions/{id}", params(("id" = String, Path)), responses((status = 200, body = WholeQuestion)))]
 pub(crate) async fn question(
     Extension(shared): Extension<Shared>,
-    Path(id): Path<Uuid>,
+    Id(id): Id,
 ) -> Result<Json<WholeQuestion>, Problem> {
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     Ok(Json(read_one(&mut work, id, shared.clock.now()).await?))
@@ -415,6 +489,7 @@ async fn read_one(
 ) -> Result<WholeQuestion, Problem> {
     let found = gate::question(work, id.into(), now).await?;
     let (shown, sources) = found.ok_or_else(Problem::not_found)?;
+    let starts = starts(work, std::iter::once(&shown), now).await?;
     let names = Names::read(work).await?;
     let about = names.about(&shown)?;
     let agent = names.agent(&shown)?;
@@ -431,24 +506,28 @@ async fn read_one(
         }
         State::Answered(given) => {
             first = match given.became {
-                Became::Counts(Progress::Done) => PlanState::Done,
+                Became::Counts(Progress::Done) | Became::Earlier(Earlier::StillThere) => {
+                    PlanState::Done
+                }
                 Became::Counts(Progress::Doing) => PlanState::Doing,
-                _ => PlanState::Next,
+                Became::Counts(Progress::Next)
+                | Became::NotDone
+                | Became::Unsure
+                | Became::Stopped
+                | Became::GivenUp
+                | Became::Earlier(Earlier::BeingTakenBack | Earlier::Unsure) => PlanState::Next,
             };
             answer = Some(WholeAnswer {
-                answered: answered(&shown, about.clone(), given),
+                answered: answered(&shown, about.clone(), &agent, given, starts.get(&shown.id)),
                 choice: if given.yes { Choice::Yes } else { Choice::No },
                 always: given.always,
             });
         }
     }
     let states = std::iter::once(first).chain(std::iter::repeat(PlanState::Next));
-    let last_time = if shown.still_there {
-        let words =
-            "You said yes before and took it back, but that did not work. It is still done.";
-        Some(words.to_owned())
-    } else {
-        shown.last_time
+    let last_time = match shown.earlier {
+        Some(earlier) => Some(left(earlier).1.to_owned()),
+        None => shown.last_time,
     };
     Ok(WholeQuestion {
         id,
@@ -503,7 +582,7 @@ pub(crate) struct OwnerAnswer {
 pub(crate) async fn answer(
     Extension(shared): Extension<Shared>,
     Extension(owner): Extension<Owner>,
-    Path(id): Path<Uuid>,
+    Id(id): Id,
     Body(said): Body<OwnerAnswer>,
 ) -> Result<Json<AnsweredQuestion>, Problem> {
     let said = match said.choice {
@@ -527,7 +606,7 @@ pub(crate) async fn answer(
 pub(crate) async fn undo(
     Extension(shared): Extension<Shared>,
     Extension(owner): Extension<Owner>,
-    Path(id): Path<Uuid>,
+    Id(id): Id,
 ) -> Result<Json<Inbox>, Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;

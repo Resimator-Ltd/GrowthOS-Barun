@@ -15,8 +15,9 @@ mod gate_time {
         ActionId, AgentId, Clock, Currency, MemberId, Money, QuestionId, TeamId,
     };
     use growthos_gate::{
-        self as gate, Action, Always, AlwaysFor, Answer, Became, Deadline, Decided, Ended, Error,
-        NewQuestion, NoAnswer, Outcome, Prepared, Proposer, Shown, Stands, State, Undone,
+        self as gate, Action, Always, AlwaysFor, Answer, Became, Deadline, Decided, Earlier, Ended,
+        Error, NewQuestion, NoAnswer, Outcome, Prepared, Progress, Proposer, Shown, Stands, State,
+        Undone,
     };
     use growthos_runtime::records::{self, NewAgent, NewTeam};
     use growthos_store::testing::TestDatabase;
@@ -322,6 +323,14 @@ mod gate_time {
             found.unwrap().0
         }
 
+        async fn became(&self, question: QuestionId) -> Became {
+            let became = match self.shown(question).await.state {
+                State::Answered(answer) => Some(answer.became),
+                State::Open | State::Expired(_) => None,
+            };
+            became.unwrap()
+        }
+
         async fn undo(&self, question: QuestionId) -> Result<Undone, Error> {
             let now = self.clock.now();
             let mut work = self.begin().await;
@@ -527,7 +536,10 @@ mod gate_time {
 
     #[tokio::test]
     async fn r08_what_could_not_be_reversed_is_not_done_twice_nor_called_undone() {
-        for trouble in [Trouble::NotDone(()), Trouble::Unsure(())] {
+        for (trouble, left) in [
+            (Trouble::NotDone(()), Earlier::StillThere),
+            (Trouble::Unsure(()), Earlier::Unsure),
+        ] {
             let office = office().await;
             let (action, question) = office.asked(&raise(), &question()).await;
             office.answer(question, YES).await.unwrap();
@@ -543,7 +555,7 @@ mod gate_time {
                 office.answer(question, said).await.unwrap();
                 assert_eq!(office.undo(question).await.unwrap(), Undone::StillThere);
                 assert_eq!(office.question(question).await, "open");
-                assert!(office.shown(question).await.still_there);
+                assert_eq!(office.shown(question).await.earlier, Some(left));
             }
             // The words from before the answer would not be true for any of them.
             for said in [Answer::No, YES] {
@@ -551,7 +563,7 @@ mod gate_time {
                 let State::Answered(answer) = office.shown(question).await.state else {
                     panic!("it was answered")
                 };
-                assert_eq!(answer.became, Became::StillThere);
+                assert_eq!(answer.became, Became::Earlier(left));
                 office.undo(question).await.unwrap();
             }
             office.answer(question, YES).await.unwrap();
@@ -565,6 +577,74 @@ mod gate_time {
             );
             assert_eq!(office.undo(question).await.unwrap(), Undone::StillThere);
         }
+    }
+
+    #[tokio::test]
+    async fn r08_an_undo_that_no_service_can_do_is_not_called_undone() {
+        let mut office = office().await;
+        let (_, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        office.undo(question).await.unwrap();
+        // A new version of the program came without this service.
+        office.worker.services = Services::default();
+        office.at(NOW + Duration::minutes(1)).await;
+        assert_eq!(
+            office.shown(question).await.earlier,
+            Some(Earlier::StillThere)
+        );
+        for said in [Answer::No, YES] {
+            office.answer(question, said).await.unwrap();
+            assert_eq!(
+                office.became(question).await,
+                Became::Earlier(Earlier::StillThere)
+            );
+            assert_eq!(office.undo(question).await.unwrap(), Undone::StillThere);
+        }
+        assert!(office.raises.reversed().is_empty());
+    }
+
+    #[tokio::test]
+    async fn r08_an_undo_that_waits_for_its_team_is_not_called_done() {
+        let office = office().await;
+        let (_, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        office.stop().await;
+        office.undo(question).await.unwrap();
+        let waits = Earlier::BeingTakenBack;
+        assert_eq!(office.shown(question).await.earlier, Some(waits));
+        office.answer(question, Answer::No).await.unwrap();
+        office.at(NOW + Duration::hours(1)).await;
+        assert_eq!(office.became(question).await, Became::Earlier(waits));
+        office.start_again().await;
+        office.at(NOW + Duration::hours(2)).await;
+        assert_eq!(office.raises.reversed().len(), 1);
+        assert_eq!(office.shown(question).await.earlier, None);
+        assert_eq!(
+            office.became(question).await,
+            Became::Counts(Progress::Next)
+        );
+    }
+
+    #[tokio::test]
+    async fn r08_a_second_yes_counts_while_the_first_is_taken_back() {
+        let office = office().await;
+        let (_, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        office.undo(question).await.unwrap();
+        office.answer(question, YES).await.unwrap();
+        assert_eq!(
+            office.became(question).await,
+            Became::Counts(Progress::Next)
+        );
+        office.at(NOW + Duration::minutes(5)).await;
+        assert_eq!(
+            office.became(question).await,
+            Became::Counts(Progress::Done)
+        );
+        assert_eq!(office.raises.calls().len(), 2);
     }
 
     /// A service that did not answer in time may have done it.
@@ -1051,16 +1131,16 @@ mod gate_time {
         );
         assert!(matches!(
             office.answer(first, YES).await,
-            Err(Error::NotOpen)
+            Err(Error::Unknown)
         ));
-        assert!(matches!(office.undo(first).await, Err(Error::NotAnswered)));
+        assert!(matches!(office.undo(first).await, Err(Error::Unknown)));
         // Proposing it again finds the new question.
         assert_eq!(
             office.propose(&pay(), "one", &asks).await,
             Outcome::Asked(action, second)
         );
         office.answer(second, YES).await.unwrap();
-        assert!(matches!(office.undo(first).await, Err(Error::NotAnswered)));
+        assert!(matches!(office.undo(first).await, Err(Error::Unknown)));
         office.at(late + TEN).await;
         assert_eq!(office.pays.calls(), [pay()]);
         assert!(office.notes.calls().is_empty());
@@ -1408,6 +1488,32 @@ mod gate_time {
         office.at(NOW + Duration::minutes(1)).await;
         assert!(office.raises.calls().is_empty());
         assert_ne!(office.open_question().await, first);
+    }
+
+    #[tokio::test]
+    async fn r09_a_stop_that_is_not_sure_yet_does_not_say_that_a_yes_goes_on() {
+        let office = office().await;
+        let mut asks = question();
+        asks.starts_at = Some(NOW + Duration::hours(1));
+        let (_, question) = office.asked(&pay(), &asks).await;
+        office.answer(question, YES).await.unwrap();
+        let State::Answered(answer) = office.shown(question).await.state else {
+            panic!("it was answered")
+        };
+        assert_eq!(answer.starts_at, asks.starts_at);
+        let mut work = office.begin().await;
+        gate::stop_all(&mut work, office.owner, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(office.became(question).await, Became::Stopped);
+        // Asked again, it starts when it can, and no longer names the time that is over.
+        office.start_again().await;
+        let again = office.open_question().await;
+        office.answer(again, YES).await.unwrap();
+        let State::Answered(answer) = office.shown(again).await.state else {
+            panic!("it was answered")
+        };
+        assert_eq!(answer.became, Became::Counts(Progress::Next));
+        assert_eq!(answer.starts_at, None);
     }
 
     #[tokio::test]

@@ -73,8 +73,8 @@ Built into the page in step 1.7, from the notes of `R1-Inbox`. Step 1.6 makes th
 ```
 GET /questions → {
   open:          [{ id, filter: money | start | access | null, about, agent: { name, role, face | null },
-                    question, why, yes, no, askedAt, expiresAt | null, ifNoAnswer }],
-  expired:       [{ id, about, expiredAt, text }],
+                    question, why, yes, no, askedAt, expiresAt | null, ifNoAnswer, earlier | null }],
+  expired:       [{ id, about, expiredAt, text, earlier | null }],
   answeredToday: [{ id, about, short, text, answeredAt, undoUntil }],
   rules:         how many answers are kept as rules
 }
@@ -89,12 +89,17 @@ about = { name, note, health: Good | Watch | Act }
 - `health` is null until something measured it, and `note` is empty when nothing is known.
 - `text` says what was decided and what happens now: "Ad budget raised to €600. Clara starts at 11:00."
   `short` is the same in a few words, without a full stop, for the toast and "Answered today". The agent
-  writes both before the answer. When they turned out to be untrue, for example because the action
+  writes both before the answer. It names no time: the server adds "Clara starts at 11:00." when the
+  question said when it starts, with the time at which it really does. When they turned out to be untrue, for example because the action
   failed, the server says that instead.
 - `POST /questions/:id/answer` returns one of `answeredToday`. `POST /questions/:id/undo` returns the
   whole inbox as it is then.
+- `earlier` is null, except when a yes was carried out and then undone, and it is not certain that it is
+  gone. Then it says so in whole sentences: it is not taken back yet, nobody knows if that worked, or it
+  is still done. So a page may say "Undone. The ad budget is €450 again" only when `earlier` is null in
+  the answer to the Undo, for the question in `open`, or in `expired` when its time ran out. The page of the question has the same words in `lastTime`.
 - An answer or an Undo that comes too late, or twice, gets a problem. The page then asks for the inbox
-  and believes it. Its `type` says why: `already-answered`, `question-expired`, `question-changed`,
+  and believes it. Its `type` says why: `not-found` (the agent asked again since), `already-answered`, `question-expired`, `question-changed`,
   `agents-stopped`, `not-answered`, `undo-over` or `cannot-be-taken-back`.
 - `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
   can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).

@@ -572,6 +572,15 @@ the place of the others:
 | It changed before it started | You said yes, and it did not happen | You said yes, and it changed before it started. So it did not happen. |
 | An Undo that did not work | It is still done | You said yes before and took it back, but that did not work. It is still done. |
 
+| It was given up before it started | You said yes, and it did not happen | You said yes, and it was given up before it started. So it did not happen. |
+| An Undo that is not carried out yet | It is not taken back yet | You said yes before and took it back. It is not taken back yet. |
+| An Undo of which nobody heard whether it worked | Nobody knows if it was taken back | You said yes before and took it back. Nobody knows if that worked. Check it yourself. |
+| An Undo that did not work | It is still done | You said yes before and took it back, but that did not work. It is still done. |
+
+The last three also stand with the question itself, open or run out, for as long as they are true. And no agent writes
+down when something starts: the server says "Clara starts at 11:00.", or "Clara starts on Monday
+28 December at 09:00." for another day, with the time at which it really does. After a stop or a late answer, that
+is not the time the agent had in mind.
 A question that ran out says who asked, and repeats the line the owner was shown: Clara (Ads manager)
 asked: "Raise the ad budget from €450 to €600?" With no answer, Clara keeps €450 and asks again on
 Monday. `R1-Inbox-Expired` tells what was done, which needs the proof that comes with the tasks in
@@ -587,6 +596,11 @@ An answer or an Undo that is refused has a title and an action of its own:
 - This can no longer be undone. An answer can be undone for 10 minutes.
 - This is being done right now. Wait a minute, then undo it.
 - Nobody knows if this was done. Check it yourself. Growth OS cannot take it back.
+
+- This is being done right now. Wait a minute, then undo it. If you also said "Always do this", that
+  has ended.
+- Nobody knows if this was done. Check it yourself. Growth OS cannot take it back. If you also said
+  "Always do this", that has ended.
 - This is done and cannot be taken back. If you also said "Always do this", that has ended.
 
 A business shows its industry, or how far it is when it has none, such as "Validating". `R1-Inbox`
