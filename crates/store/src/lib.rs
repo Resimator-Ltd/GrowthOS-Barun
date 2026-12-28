@@ -3,11 +3,14 @@
 #[cfg(feature = "testing")]
 pub mod testing;
 
+use std::net::IpAddr;
+use std::str::FromStr;
 use std::time::Duration;
 
 use growthos_domain::WorkspaceId;
+use sqlx::ConnectOptions;
 use sqlx::migrate::{MigrateError, Migrator};
-use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgConnection, PgPool, PgPoolOptions, PgSslMode};
 use uuid::Uuid;
 
 static MIGRATIONS: Migrator = sqlx::migrate!("../../migrations");
@@ -18,6 +21,9 @@ pub enum Error {
     /// A query or the connection failed.
     #[error("the database refused or could not be reached: {0}")]
     Database(#[from] sqlx::Error),
+    /// The database is on another machine, and the way there would not be safe.
+    #[error("a database on another machine needs sslmode=verify-full in its address")]
+    Unprotected,
     /// The tables could not be brought up to date.
     #[error("the database could not be brought up to date: {0}")]
     Migration(#[from] MigrateError),
@@ -33,13 +39,20 @@ pub struct Store {
 }
 
 impl Store {
-    /// Connects to the Postgres at `url`.
+    /// Connects to the Postgres at `url`. One on another machine needs `sslmode=verify-full`: the way
+    /// there is encrypted, and the certificate has to name that machine. `sslrootcert` names the file
+    /// with the host's own authority, when it has one.
     ///
     /// # Errors
     ///
-    /// Returns an error if `url` makes no sense or the database cannot be reached.
+    /// Returns an error if `url` makes no sense, would send the password and the data unprotected, or
+    /// if the database cannot be reached.
     pub async fn connect(url: &str) -> Result<Self, Error> {
-        let pool = pool_options().connect(url).await?;
+        let options = PgConnectOptions::from_str(url)?;
+        if !is_safe(&options) {
+            return Err(Error::Unprotected);
+        }
+        let pool = pool_options().connect_with(options).await?;
         Ok(Self { pool })
     }
 
@@ -90,6 +103,20 @@ impl Store {
             workspace,
         })
     }
+}
+
+/// Whether nobody on the way can read what is said, or pretend to be the database.
+fn is_safe(options: &PgConnectOptions) -> bool {
+    if matches!(options.get_ssl_mode(), PgSslMode::VerifyFull) || options.get_socket().is_some() {
+        return true;
+    }
+    // Goes before the name of the host, and the options do not tell it in another way.
+    let elsewhere = options.to_url_lossy();
+    if elsewhere.query_pairs().any(|(name, _)| name == "hostaddr") {
+        return false;
+    }
+    let host = options.get_host().trim_matches(['[', ']']);
+    host == "localhost" || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 /// The settings of every pool. A few things outlive a transaction in Postgres, such as a temporary

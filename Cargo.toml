@@ -35,6 +35,8 @@ sqlx = { version = "0.9", default-features = false, features = [
     "postgres",
     "runtime-tokio",
     "time",
+    # The same encryption and the same list of trusted authorities that mail uses.
+    "tls-rustls-ring-webpki",
     "uuid",
 ] }
 thiserror = "2"
