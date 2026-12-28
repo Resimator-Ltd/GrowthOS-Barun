@@ -684,3 +684,29 @@ done that is being changed.
 Recommendation: until the agent starts again. After that the page does not offer it. The run loop
 (step 2.2) leaves a moment for it, as long as the message with "Undo" is shown.
 **Answer: used as recommended, not confirmed by the owner.** It can change without losing anything.
+
+**F49. How often may an agent try before the owner sees it?** Found on 28 December 2026 in step 2.2.
+The journey "One task" shows a task that failed and one that the owner sent back. It does not say how
+often an agent and its checker may go back and forth, or how often one step may ask for something that
+the owner refuses.
+Recommendation: three times. Then the task is "Failed", with the last words of the checker, or with
+"One step asked three times for something that was not done." The owner decides what comes next. Two
+more reasons to fail have words of their own: "This try gave no proof that the work was done." and "The
+agent gave an answer that cannot be used."
+A new try needs new proof, also for work that was sent back in part. So the sentence speaks of this try.
+A step does one thing, until the owner sends the work back or lets the agent try again. The checker alone
+does not change that. If the step wants more, the task fails with "One step wanted to do more after
+something had already been done." or, when the service gave no clear answer, "Nobody knows whether
+something was done, and the agent wanted to do it again." So nothing happens twice without the owner.
+An agent also hears the owner's answer only eleven minutes later, when it can no longer be undone, so that
+it never goes on from an answer that changes.
+**Answer: used as recommended, not confirmed by the owner.** The number is one line in the program.
+
+**F50. Does an action that the owner already approved still run when its agent is paused?** Found on 28
+December 2026 in the review of step 2.2. A paused agent begins no step. But something the owner said yes
+to runs when its ten minutes are over, also when the agent was paused in between. The emergency stop is
+different: it takes the yes back.
+Recommendation: leave it. The owner said yes to that very thing. "Undo" takes it back, but only for ten
+minutes. Something approved for a later day runs on that day, also when the agent is paused by then. Only
+the emergency stop holds that up.
+**Answer: as it is now, not confirmed by the owner.**

@@ -76,6 +76,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - Whatever an earlier try still says after the next one began is refused: a step, "done" and "failed"
     too, not only proof. Two workers on one task do not block each other. What the owner asked for when
     sending it back is still known when the next try fails. All found in the review of step 2.1.
+  - Found in the review: an agent hears that something was done, may have been done, or is still there, and
+    then the step asks for nothing more until the owner wants a new try.
 - Verification command: `just test-one run_loop`
 - Files likely touched: `crates/runtime/src/run/*`.
 - Test seams: the worker with a scripted provider and an injected clock.
@@ -92,6 +94,9 @@ They need the owner's yes (F31), and each passes the intake checklist in
     `connect` fulfils, never from its tables.
   - Every call is stored with its tokens, cost, time and region. The call that would pass the
     agent's monthly limit is not made, and the agent stops and asks (R-26).
+  - Found in the review of step 2.2: a task whose agent gets no answer for long does not stay "Running"
+    without a word to the owner. What a model answers has a limit in size, and a number is not from the
+    future. The program has one place that hands out jobs, to the run loop and to the worker of the gate.
 - Verification command: `just test-one router`
 - Files likely touched: `crates/runtime/src/router/*`, `crates/connect/src/models/*`,
   `crates/domain/src/*` (the traits), `migrations/*` (`agent_models` and `model_calls` in `runtime`,
@@ -385,8 +390,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
 | 2.0 Try the provider | Not started | | |
-| 2.1 Tasks and proof | In review | | `just test-one r15` exits 0: 21 tests against a real Postgres. Sixty faults put in one at a time, among them each check of the tables: 59 caught by these tests, and the last one, an open table, by the guard test of the store. A review found that a late "done" of an agent took back what the owner sent back, and that late proof counted for the next try. Both are refused now. A late "done" that comes when the agent works on it again is for step 2.2. |
-| 2.2 Run loop | Not started | | |
+| 2.1 Tasks and proof | Merged | #37 | `just test-one r15` exits 0: 21 tests against a real Postgres. Sixty faults put in one at a time, among them each check of the tables: 59 caught by these tests, and the last one, an open table, by the guard test of the store. A review found that a late "done" of an agent took back what the owner sent back, and that late proof counted for the next try. Both are refused now. A late "done" that comes when the agent works on it again is for step 2.2. |
+| 2.2 Run loop | In review | #38 | `just test-one run_loop` exits 0: 42 tests with a real Postgres, an agent that says what the test tells it and a clock that the test moves. `just test-one r15` exits 0 with 28. One hundred and one faults put in one at a time and caught, 14 of them only after tests were added. One is not caught: the second look at the task before it is given up, directly after the same look when saving. Two reviews found that an agent could be told that nothing was done when something was, and that a new try forgot what an earlier one had done. Both are fixed. No task runs in the program yet, because no agent can think before step 2.3. |
 | 2.3 Model router | Not started | | |
 | 2.4 Tools | Not started | | |
 | 2.5 Public pages | Not started | | |

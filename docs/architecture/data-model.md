@@ -67,8 +67,8 @@ question names an agent and a business, and the stop starts one team at a time.
 | `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `currency`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` |
 | `agent_models` | runtime | `agent_id`, `task_kind`, `model_id`, `backup_model_id`, `personal_data boolean`, `decision jsonb null` (researches, decides, sure_enough, when_less_sure, fallback) |
 | `agent_services` | runtime | `agent_id`, `connection_id`, `right` |
-| `tasks` | runtime | `agent_id`, `business_id null`, `title`, `why`, `state` (running, done, failed, sent_back, waiting), `round`, `checker_id`, `remark null` (what was wrong), `started_at`, `finished_at`, `sent_back_at`, `ai_cost_cents`, `currency`, `minutes` |
-| `task_steps` | runtime | `task_id`, `position`, `text`, `who`, `state` (done, doing, next), `action_id null` |
+| `tasks` | runtime | `agent_id`, `business_id null`, `title`, `why`, `state` (running, done, failed, sent_back, waiting), `round`, `checker_id`, `remark null` (what was wrong), `owner_said null`, `started_at`, `finished_at`, `sent_back_at`, `sent_back_by null` (the checker, empty when it was the owner), `returned` (how often in a row the checker sent it back), `checked_by null`, `at_work null` (the agent that is thinking about it now), `ai_cost_cents`, `currency`, `minutes` |
+| `task_steps` | runtime | `task_id`, `position`, `text`, `who`, `state` (done, doing, next), `found null` (what it found or did), `action_id null`, `earlier_action_id null` (one that was done before that, or may have been), `proposals` (how often it asked the gate, in this try) |
 | `task_proof` | runtime | `task_id`, `round`, `kind` (number, link, picture), `value`, `label`, `source`, `fetched_at`, `url`, `alt_text` |
 | `model_calls` | runtime | `agent_id`, `task_id`, `model_id`, `input_tokens`, `output_tokens`, `cost_cents`, `ms`, `region`, `at` |
 | `memory` | runtime | `kind` (you, fact, event, method, lesson), `text`, `source_label`, `source_url`, `source_date`, `by`, `scope` (agent, business, role, all), `scope_id`, `deleted_at`, `undo_until` |
@@ -76,7 +76,7 @@ question names an agent and a business, and the stop starts one team at a time.
 
 A trigger on `tasks` and a test both refuse `state = 'done'` with no row in `task_proof` (R-15). It
 is a trigger because a check constraint cannot look at another table. It also refuses `done`
-while a step is open, and any change of state beside those of the journey "One task" and waiting for
+while a step is open or without the yes of the checker, who alone can also send running work back, and any change of state beside those of the journey "One task" and waiting for
 the owner. A task that failed or was sent back starts a new
 round, which needs new proof. Proof names its round, is only added, while
 the task runs, and is never changed or deleted. Steps change only while the task runs. A number carries what it counts, its source and when it was read (R-16, R-17).

@@ -6,6 +6,7 @@
 //! or started, until [`start_team`].
 
 mod action;
+mod after;
 mod approved;
 mod inbox;
 mod later;
@@ -17,6 +18,7 @@ mod stop;
 mod undo;
 
 pub use action::{Action, Prepared};
+pub use after::{End, end_of, may_begin};
 pub use approved::Approved;
 pub use inbox::{
     Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox, question,

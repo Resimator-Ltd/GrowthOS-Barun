@@ -67,6 +67,29 @@ mod r15 {
         }
     }
 
+    /// By the checker of the task.
+    fn finish() -> Change<'static> {
+        Change::Finish {
+            by: Uuid::nil().into(),
+        }
+    }
+
+    async fn go(
+        work: &mut Work,
+        id: TaskId,
+        round: i32,
+        change: Change<'_>,
+        now: OffsetDateTime,
+    ) -> Result<(), Error> {
+        let checker = tasks::task(work, id).await?.map(|task| task.checker);
+        let change = match (change, checker) {
+            (Change::Finish { .. }, Some(by)) => Change::Finish { by },
+            (Change::Return { text, .. }, Some(by)) => Change::Return { by, text },
+            (change, _) => change,
+        };
+        tasks::change(work, id, round, change, now).await
+    }
+
     async fn agent(work: &mut Work, name: &str, checker: Option<AgentId>) -> AgentId {
         let team = NewTeam {
             business: None,
@@ -119,21 +142,21 @@ mod r15 {
         let changes: &[Change<'_>] = match state {
             State::Running => &[],
             State::Waiting => &[Change::Wait],
-            State::Done => &[Change::Finish],
+            State::Done => &[finish()],
             State::Failed => &[failed()],
-            State::SentBack => &[Change::Finish, sent_back()],
+            State::SentBack => &[finish(), sent_back()],
         };
         tasks::prove(work, id, 1, &number()).await.unwrap();
         every_step(work, id).await;
         for change in changes {
-            tasks::change(work, id, *change, LATER).await.unwrap();
+            go(work, id, 1, *change, LATER).await.unwrap();
         }
         id
     }
 
     async fn every_step(work: &mut Work, id: TaskId) {
         for position in [1, 2] {
-            tasks::mark_step(work, id, position, StepState::Done)
+            tasks::finish_step(work, id, 1, position, "It works")
                 .await
                 .unwrap();
         }
@@ -193,7 +216,7 @@ mod r15 {
 
         let mut work = store.begin(workspace).await.unwrap();
         assert_eq!(
-            refused_by(tasks::change(&mut work, id, Change::Finish, LATER).await),
+            refused_by(go(&mut work, id, 1, finish(), LATER).await),
             "done_needs_proof"
         );
         drop(work);
@@ -356,9 +379,7 @@ mod r15 {
             tasks::prove(&mut work, id, 1, &proof).await.unwrap();
         }
         every_step(&mut work, id).await;
-        tasks::change(&mut work, id, Change::Finish, LATER)
-            .await
-            .unwrap();
+        go(&mut work, id, 1, finish(), LATER).await.unwrap();
         work.commit().await.unwrap();
 
         let mut work = store.begin(workspace).await.unwrap();
@@ -388,12 +409,20 @@ mod r15 {
                     text: "Read the 3 customer reports".to_owned(),
                     who: "Erik".to_owned(),
                     state: StepState::Done,
+                    found: Some("It works".to_owned()),
+                    action: None,
+                    earlier: None,
+                    proposals: 0,
                 },
                 Step {
                     position: 2,
                     text: "Ship to customers".to_owned(),
                     who: "Erik, after Maya checks".to_owned(),
                     state: StepState::Done,
+                    found: Some("It works".to_owned()),
+                    action: None,
+                    earlier: None,
+                    proposals: 0,
                 },
             ]
         );
@@ -406,11 +435,12 @@ mod r15 {
     /// Every state against every other one, written past the program.
     #[tokio::test]
     async fn r15_a_task_only_goes_the_way_of_its_journey() {
-        const WAYS: [(State, State); 8] = [
+        const WAYS: [(State, State); 9] = [
             (State::Running, State::Waiting),
             (State::Running, State::Done),
             (State::Running, State::Failed),
             (State::Waiting, State::Running),
+            (State::Running, State::SentBack),
             (State::Done, State::SentBack),
             (State::SentBack, State::Done),
             (State::SentBack, State::Running),
@@ -432,7 +462,11 @@ mod r15 {
                 };
                 let statement = format!(
                     "update app.tasks set state = '{word}', finished_at = {finished},
-                            sent_back_at = {back}, remark = 'A word' where id = $1"
+                            sent_back_at = {back}, remark = 'A word',
+                            checked_by = case when '{word}' = 'done' then checker_id end,
+                            sent_back_by = case when '{word}' = 'sent_back' and state = 'running'
+                                             then checker_id end
+                      where id = $1"
                 );
                 let expected = if WAYS.contains(&(from, to)) {
                     "changed 1"
@@ -456,9 +490,7 @@ mod r15 {
         for before in [State::SentBack, State::Failed] {
             let mut work = store.begin(workspace).await.unwrap();
             let id = in_state(&mut work, before).await;
-            tasks::change(&mut work, id, Change::GoOn, LAST)
-                .await
-                .unwrap();
+            go(&mut work, id, 1, Change::GoOn, LAST).await.unwrap();
             let task = tasks::task(&mut work, id).await.unwrap().unwrap();
             assert_eq!(task.state, State::Running);
             assert_eq!(task.proof, []);
@@ -472,23 +504,29 @@ mod r15 {
 
             let mut work = store.begin(workspace).await.unwrap();
             assert_eq!(
-                refused_by(tasks::change(&mut work, id, Change::Finish, LAST).await),
+                refused_by(go(&mut work, id, 2, finish(), LAST).await),
                 "done_needs_proof",
                 "{before:?}"
             );
             drop(work);
             // What the earlier try comes with too late counts for nothing.
             let mut work = store.begin(workspace).await.unwrap();
+            assert!(matches!(
+                tasks::prove(&mut work, id, 1, &link()).await,
+                Err(Error::Database(sqlx::Error::RowNotFound))
+            ));
+            drop(work);
+            let mut work = store.begin(workspace).await.unwrap();
+            let late = "insert into app.task_proof (id, task_id, round, kind, label, url)
+                        values (gen_random_uuid(), $1, 1, 'link', 'A', 'https://example.com')";
             assert_eq!(
-                refused_by(tasks::prove(&mut work, id, 1, &link()).await),
+                past_the_program(&mut work, late, id).await,
                 "proof_is_for_running_work"
             );
             drop(work);
             let mut work = store.begin(workspace).await.unwrap();
             tasks::prove(&mut work, id, 2, &link()).await.unwrap();
-            tasks::change(&mut work, id, Change::Finish, LAST)
-                .await
-                .unwrap();
+            go(&mut work, id, 2, finish(), LAST).await.unwrap();
             let task = tasks::task(&mut work, id).await.unwrap().unwrap();
             assert_eq!((task.state, task.remark), (State::Done, None));
             assert_eq!(task.sent_back_at, None);
@@ -504,8 +542,8 @@ mod r15 {
         let workspace = store.create_workspace("One").await.unwrap();
         let mut work = store.begin(workspace).await.unwrap();
         let id = in_state(&mut work, State::Waiting).await;
-        for change in [Change::GoOn, Change::Finish] {
-            tasks::change(&mut work, id, change, LATER).await.unwrap();
+        for change in [Change::GoOn, finish()] {
+            go(&mut work, id, 1, change, LATER).await.unwrap();
         }
         assert_eq!(state(&mut work, id).await, State::Done);
     }
@@ -534,7 +572,11 @@ mod r15 {
         let workspace = store.create_workspace("One").await.unwrap();
         let mut work = store.begin(workspace).await.unwrap();
         for (from, values, by) in [
-            (State::Running, "state = 'done'", "over_has_a_time"),
+            (
+                State::Running,
+                "state = 'done', checked_by = checker_id",
+                "over_has_a_time",
+            ),
             (
                 State::Running,
                 "state = 'waiting', finished_at = now()",
@@ -615,15 +657,23 @@ mod r15 {
                 &[State::Waiting, State::Failed, State::SentBack],
                 State::Running,
             ),
-            (Change::Finish, &[State::Running], State::Done),
+            (finish(), &[State::Running], State::Done),
             (failed(), &[State::Running], State::Failed),
+            (
+                Change::Return {
+                    by: Uuid::nil().into(),
+                    text: "The numbers do not add up",
+                },
+                &[State::Running],
+                State::SentBack,
+            ),
             (sent_back(), &[State::Done], State::SentBack),
             (Change::TakeBack, &[State::SentBack], State::Done),
         ] {
             for start in EVERY_STATE {
                 let id = in_state(&mut work, start).await;
                 let before = tasks::task(&mut work, id).await.unwrap().unwrap();
-                let changed = tasks::change(&mut work, id, change, LAST).await;
+                let changed = go(&mut work, id, 1, change, LAST).await;
                 let after = tasks::task(&mut work, id).await.unwrap().unwrap();
                 if from.contains(&start) {
                     changed.unwrap();
@@ -639,6 +689,278 @@ mod r15 {
         }
     }
 
+    /// Written past the program too: nobody but the checker says that work is good, or sends it back
+    /// before it is done.
+    #[tokio::test]
+    async fn r15_only_the_checker_says_that_it_is_done() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let id = in_state(&mut work, State::Running).await;
+        let done = "state = 'done', finished_at = now()";
+        let back = "state = 'sent_back', remark = 'No', finished_at = now(), sent_back_at = now()";
+        for (from, values, by) in [
+            (State::Running, done.to_owned(), "done_is_checked"),
+            (
+                State::Running,
+                format!("{done}, checked_by = agent_id"),
+                "done_is_checked",
+            ),
+            (State::Running, back.to_owned(), "a_task_goes_its_way"),
+            (
+                State::Running,
+                format!("{back}, sent_back_by = agent_id"),
+                "only_the_checker_sends_back",
+            ),
+            (
+                State::Done,
+                format!("{back}, sent_back_by = checker_id"),
+                "a_task_goes_its_way",
+            ),
+            (
+                State::Running,
+                "checked_by = checker_id".to_owned(),
+                "what_happened_stays",
+            ),
+            (
+                State::Running,
+                "state = 'failed', remark = 'No', finished_at = now(), checked_by = agent_id"
+                    .to_owned(),
+                "only_the_checker_checks",
+            ),
+        ] {
+            let id = in_state(&mut work, from).await;
+            let statement = format!("update app.tasks set {values} where id = $1");
+            assert_eq!(
+                past_the_program(&mut work, &statement, id).await,
+                by,
+                "{values}"
+            );
+        }
+        let agent = tasks::task(&mut work, id).await.unwrap().unwrap().agent;
+        let own = tasks::change(&mut work, id, 1, Change::Finish { by: agent }, LATER).await;
+        let refused = refused_by(own);
+        assert!(refused.contains("check"), "{refused}");
+    }
+
+    /// The owner undoes only what the owner did.
+    #[tokio::test]
+    async fn r15_what_the_checker_sent_back_is_not_taken_back() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let id = in_state(&mut work, State::Running).await;
+        let checker = tasks::task(&mut work, id).await.unwrap().unwrap().checker;
+        let text = "The numbers do not add up";
+        let back = Change::Return { by: checker, text };
+        tasks::change(&mut work, id, 1, back, LATER).await.unwrap();
+        let task = tasks::task(&mut work, id).await.unwrap().unwrap();
+        assert_eq!(task.remark.as_deref(), Some(text));
+        assert_eq!((task.sent_back_by, task.returned), (Some(checker), 1));
+        assert_eq!(task.owner_said, None);
+        let mut running = in_state(&mut work, State::Running).await;
+        let back = Change::Return { by: checker, text };
+        assert!(
+            tasks::change(&mut work, running, 1, back, LATER)
+                .await
+                .is_err(),
+            "the checker of another task"
+        );
+        drop(work);
+        let mut work = store.begin(workspace).await.unwrap();
+        running = in_state(&mut work, State::Running).await;
+        for next in [Change::Return { by: checker, text }, Change::GoOn] {
+            go(&mut work, running, 1, next, LATER).await.unwrap();
+        }
+        for (values, by) in [
+            ("sent_back_by = null", "what_happened_stays"),
+            ("owner_said = 'More'", "what_happened_stays"),
+            (
+                "state = 'waiting', sent_back_at = null",
+                "only_the_checker_sends_back",
+            ),
+        ] {
+            let statement = format!("update app.tasks set {values} where id = $1");
+            assert_eq!(
+                past_the_program(&mut work, &statement, running).await,
+                by,
+                "{values}"
+            );
+        }
+        tasks::prove(&mut work, running, 2, &link()).await.unwrap();
+        go(&mut work, running, 2, finish(), LAST).await.unwrap();
+        let task = tasks::task(&mut work, running).await.unwrap().unwrap();
+        assert_eq!((task.returned, task.sent_back_by), (0, None));
+        let id = in_state(&mut work, State::Running).await;
+        go(
+            &mut work,
+            id,
+            1,
+            Change::Return { by: checker, text },
+            LATER,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            past_the_program(
+                &mut work,
+                "update app.tasks set state = 'done', checked_by = checker_id, sent_back_at = null,
+                        sent_back_by = null where id = $1",
+                id
+            )
+            .await,
+            "a_task_goes_its_way"
+        );
+        assert_eq!(
+            refused_by(go(&mut work, id, 1, Change::TakeBack, LAST).await),
+            "a_task_goes_its_way"
+        );
+    }
+
+    /// What an earlier try still says after the next one began is refused.
+    #[tokio::test]
+    async fn r15_an_earlier_try_changes_nothing_any_more() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let id = in_state(&mut work, State::SentBack).await;
+        go(&mut work, id, 1, Change::GoOn, LAST).await.unwrap();
+        tasks::prove(&mut work, id, 2, &link()).await.unwrap();
+        let before = tasks::task(&mut work, id).await.unwrap().unwrap();
+        let late = [
+            go(&mut work, id, 1, finish(), LAST).await,
+            go(&mut work, id, 1, failed(), LAST).await,
+            go(&mut work, id, 1, Change::Wait, LAST).await,
+            tasks::prove(&mut work, id, 1, &link()).await,
+            tasks::mark_step(&mut work, id, 1, 1, StepState::Next).await,
+            tasks::finish_step(&mut work, id, 1, 1, "Late").await,
+            tasks::reopen(&mut work, id, 1, 1).await,
+            tasks::at_work(&mut work, id, 1, None).await,
+            tasks::asked(&mut work, id, 1, 1, Uuid::now_v7().into(), false).await,
+        ];
+        for late in late {
+            assert!(
+                matches!(late, Err(Error::Database(sqlx::Error::RowNotFound))),
+                "{late:?}"
+            );
+        }
+        assert_eq!(tasks::task(&mut work, id).await.unwrap().unwrap(), before);
+    }
+
+    /// What a function reads after this stays true until it is saved.
+    #[tokio::test]
+    async fn r15_nobody_else_changes_a_task_that_is_held() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let id = running(&mut work).await;
+        work.commit().await.unwrap();
+        let mut holds = store.begin(workspace).await.unwrap();
+        tasks::hold(&mut holds, id, 1).await.unwrap();
+        let mut other = store.begin(workspace).await.unwrap();
+        sqlx::query("set local lock_timeout = '200ms'")
+            .execute(other.connection())
+            .await
+            .unwrap();
+        let error = tasks::hold(&mut other, id, 1).await.unwrap_err();
+        assert!(error.to_string().contains("lock timeout"), "{error}");
+    }
+
+    /// Nobody works on what is over, and a step that is done says what it found.
+    #[tokio::test]
+    async fn r15_what_is_over_is_not_worked_on() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        for state in State::ALL {
+            let id = in_state(&mut work, state).await;
+            let statement = "update app.tasks set at_work = agent_id where id = $1";
+            let expected = if matches!(state, State::Running | State::SentBack) {
+                "changed 1"
+            } else {
+                "only_open_work_is_worked_on"
+            };
+            assert_eq!(
+                past_the_program(&mut work, statement, id).await,
+                expected,
+                "{state:?}"
+            );
+        }
+        let id = running(&mut work).await;
+        let done = "update app.task_steps set state = 'done' where task_id = $1";
+        assert_eq!(
+            past_the_program(&mut work, done, id).await,
+            "a_done_step_found_something"
+        );
+    }
+
+    /// The steps before it keep what they found. What it asked for may have been done, so that stays.
+    #[tokio::test]
+    async fn r15_a_step_that_is_done_again_forgets_what_it_found() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let id = running(&mut work).await;
+        let task = tasks::task(&mut work, id).await.unwrap().unwrap();
+        let (agent, action) = (Uuid::from(task.agent), Uuid::now_v7());
+        sqlx::query(
+            "insert into app.actions (id, agent_id, team_id, role, class, kind, payload, cost_cents,
+                                      currency, reversible, idempotency_key, state)
+             select $1, id, team_id, role, 'other', 'note', '{}', 0, 'EUR', true, 'a', 'waiting'
+               from app.agents where id = $2",
+        )
+        .bind(action)
+        .bind(agent)
+        .execute(work.connection())
+        .await
+        .unwrap();
+        for position in 1..=2 {
+            tasks::asked(&mut work, id, 1, position, action.into(), false)
+                .await
+                .unwrap();
+        }
+        every_step(&mut work, id).await;
+        let before = tasks::task(&mut work, id).await.unwrap().unwrap().steps;
+        assert_eq!(before[1].action, Some(action.into()));
+        assert_eq!(before[1].proposals, 1);
+        tasks::reopen(&mut work, id, 1, 2).await.unwrap();
+        let after = tasks::task(&mut work, id).await.unwrap().unwrap().steps;
+        assert_eq!(after[0], before[0]);
+        let next = Step {
+            state: StepState::Next,
+            found: None,
+            proposals: 0,
+            ..before[1].clone()
+        };
+        assert_eq!(after[1], next);
+    }
+
+    /// The next try has to know it, also when the one between failed.
+    #[tokio::test]
+    async fn r15_what_the_owner_asked_for_is_known_until_it_is_done() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let id = in_state(&mut work, State::SentBack).await;
+        let said = Some("Test with Swedish invoices too.".to_owned());
+        for (round, next) in [(1, Change::GoOn), (2, failed()), (2, Change::GoOn)] {
+            go(&mut work, id, round, next, LAST).await.unwrap();
+            let task = tasks::task(&mut work, id).await.unwrap().unwrap();
+            assert_eq!(task.owner_said, said, "{next:?}");
+        }
+        tasks::prove(&mut work, id, 3, &link()).await.unwrap();
+        go(&mut work, id, 3, finish(), LAST).await.unwrap();
+        let task = tasks::task(&mut work, id).await.unwrap().unwrap();
+        assert_eq!(task.owner_said, None);
+    }
+
     #[tokio::test]
     async fn r15_a_task_with_an_open_step_is_not_done() {
         let database = TestDatabase::new().await;
@@ -647,9 +969,9 @@ mod r15 {
         for open in [StepState::Doing, StepState::Next] {
             let mut work = store.begin(workspace).await.unwrap();
             let id = in_state(&mut work, State::Running).await;
-            tasks::mark_step(&mut work, id, 2, open).await.unwrap();
+            tasks::mark_step(&mut work, id, 1, 2, open).await.unwrap();
             assert_eq!(
-                refused_by(tasks::change(&mut work, id, Change::Finish, LATER).await),
+                refused_by(go(&mut work, id, 1, finish(), LATER).await),
                 "done_needs_every_step"
             );
         }
@@ -666,7 +988,7 @@ mod r15 {
             let add = "insert into app.task_steps (id, task_id, position, text, who)
                        values (gen_random_uuid(), $1, 3, 'One more', 'Erik')";
             let added = past_the_program(&mut work, add, id).await;
-            let marked = tasks::mark_step(&mut work, id, 1, StepState::Doing).await;
+            let marked = tasks::mark_step(&mut work, id, 1, 1, StepState::Doing).await;
             if state == State::Running {
                 assert_eq!(added, "changed 1");
                 marked.unwrap();
@@ -695,7 +1017,7 @@ mod r15 {
 
             let mut doing = store.begin(workspace).await.unwrap();
             if step {
-                tasks::mark_step(&mut doing, id, 1, StepState::Doing)
+                tasks::mark_step(&mut doing, id, 1, 1, StepState::Doing)
                     .await
                     .unwrap();
             } else {
@@ -706,8 +1028,7 @@ mod r15 {
                 .execute(ending.connection())
                 .await
                 .unwrap();
-            let Err(Error::Database(error)) = tasks::change(&mut ending, id, failed(), LATER).await
-            else {
+            let Err(Error::Database(error)) = go(&mut ending, id, 1, failed(), LATER).await else {
                 panic!("it did not wait, step: {step}");
             };
             assert!(error.to_string().contains("lock timeout"), "{error}");
@@ -726,15 +1047,13 @@ mod r15 {
         let mut work = store.begin(workspace).await.unwrap();
         let empty = Change::SendBack { text: " " };
         assert_eq!(
-            refused_by(tasks::change(&mut work, id, empty, LAST).await),
-            "tasks_remark_check"
+            refused_by(go(&mut work, id, 1, empty, LAST).await),
+            "tasks_owner_said_check"
         );
         drop(work);
 
         let mut work = store.begin(workspace).await.unwrap();
-        tasks::change(&mut work, id, sent_back(), LAST)
-            .await
-            .unwrap();
+        go(&mut work, id, 1, sent_back(), LAST).await.unwrap();
         let task = tasks::task(&mut work, id).await.unwrap().unwrap();
         assert_eq!(task.state, State::SentBack);
         assert_eq!(
@@ -742,9 +1061,7 @@ mod r15 {
             Some("Test with Swedish invoices too.")
         );
         assert_eq!(task.sent_back_at, Some(LAST));
-        tasks::change(&mut work, id, Change::TakeBack, LAST)
-            .await
-            .unwrap();
+        go(&mut work, id, 1, Change::TakeBack, LAST).await.unwrap();
         let task = tasks::task(&mut work, id).await.unwrap().unwrap();
         assert_eq!((task.state, task.remark), (State::Done, None));
         assert_eq!((task.finished_at, task.sent_back_at), (Some(LATER), None));
@@ -758,7 +1075,7 @@ mod r15 {
         let workspace = store.create_workspace("One").await.unwrap();
         let mut work = store.begin(workspace).await.unwrap();
         let id = in_state(&mut work, State::Done).await;
-        let again = tasks::change(&mut work, id, Change::Finish, LAST).await;
+        let again = go(&mut work, id, 1, finish(), LAST).await;
         assert!(matches!(
             again,
             Err(Error::Database(sqlx::Error::RowNotFound))
@@ -821,17 +1138,17 @@ mod r15 {
         let workspace = store.create_workspace("One").await.unwrap();
         let mut work = store.begin(workspace).await.unwrap();
         let id = running(&mut work).await;
-        tasks::mark_step(&mut work, id, 1, StepState::Doing)
+        tasks::mark_step(&mut work, id, 1, 1, StepState::Doing)
             .await
             .unwrap();
         assert_eq!(
-            refused_by(tasks::mark_step(&mut work, id, 2, StepState::Doing).await),
+            refused_by(tasks::mark_step(&mut work, id, 1, 2, StepState::Doing).await),
             "one_step_at_a_time"
         );
         drop(work);
         let mut work = store.begin(workspace).await.unwrap();
         let id = running(&mut work).await;
-        let missing = tasks::mark_step(&mut work, id, 3, StepState::Done).await;
+        let missing = tasks::mark_step(&mut work, id, 1, 3, StepState::Doing).await;
         assert!(matches!(
             missing,
             Err(Error::Database(sqlx::Error::RowNotFound))
@@ -851,17 +1168,14 @@ mod r15 {
 
         let mut work = store.begin(two).await.unwrap();
         assert_eq!(tasks::task(&mut work, id).await.unwrap(), None);
-        let changed = tasks::change(&mut work, id, Change::Finish, LATER).await;
-        let marked = tasks::mark_step(&mut work, id, 1, StepState::Done).await;
-        for refused in [changed, marked] {
+        let changed = go(&mut work, id, 1, finish(), LATER).await;
+        let marked = tasks::mark_step(&mut work, id, 1, 1, StepState::Next).await;
+        let proved = tasks::prove(&mut work, id, 1, &link()).await;
+        for refused in [changed, marked, proved] {
             assert!(matches!(
                 refused,
                 Err(Error::Database(sqlx::Error::RowNotFound))
             ));
         }
-        assert_eq!(
-            refused_by(tasks::prove(&mut work, id, 1, &link()).await),
-            "proof_is_for_running_work"
-        );
     }
 }

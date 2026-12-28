@@ -8,6 +8,7 @@ use std::time::Duration;
 use growthos_domain::gate::Permission;
 use growthos_domain::{AgentId, Currency, Money, TeamId, WorkspaceId};
 use growthos_runtime::records::{self, NewAgent, NewTeam};
+use growthos_runtime::tasks::{self, NewTask};
 use serde_json::{Value, json};
 use sqlx::{Connection as _, PgConnection};
 use time::macros::datetime;
@@ -171,6 +172,44 @@ async fn r09_an_agent_that_still_runs_something_is_not_counted_as_stopped() {
         .await
         .unwrap();
     assert_eq!(states, ["running", "refused"]);
+}
+
+/// Neither has an agent that is in the middle of a step, until that step is saved.
+#[tokio::test]
+async fn r09_an_agent_that_works_on_a_step_is_not_counted_as_stopped() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    let (_, ada) = team(&app, "Ads").await;
+    let (_, bruno) = team(&app, "Sales").await;
+    let store = app.database.store();
+    let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+    sqlx::query("update app.agents set checker_id = $2 where id = $1")
+        .bind(Uuid::from(bruno))
+        .bind(Uuid::from(ada))
+        .execute(work.connection())
+        .await
+        .unwrap();
+    let new = NewTask {
+        agent: bruno,
+        business: None,
+        title: "Fix the PDF import",
+        why: "Three customers reported it.",
+        steps: &[],
+    };
+    let now = datetime!(2026-12-25 10:15 UTC);
+    let task = tasks::start(&mut work, new, now).await.unwrap();
+    tasks::at_work(&mut work, task, 1, Some(bruno))
+        .await
+        .unwrap();
+    work.commit().await.unwrap();
+    let answer = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
+    assert_eq!(answer.body["stopped"], 1);
+
+    let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+    tasks::at_work(&mut work, task, 1, None).await.unwrap();
+    work.commit().await.unwrap();
+    let answer = app.ask("GET", "/api/v1/stop-all", &cookie, "").await;
+    assert_eq!(answer.body["stopped"], 2);
 }
 
 #[tokio::test]
