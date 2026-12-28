@@ -15,7 +15,7 @@ use crate::{MIGRATIONS, Store, pool_options};
 
 /// Names the Postgres to use. Without it: the one `just postgres` starts.
 const URL: &str = "GROWTHOS_TEST_DATABASE_URL";
-const DEFAULT_URL: &str = "postgres://growthos@127.0.0.1:5432/growthos";
+const DEFAULT_URL: &str = "postgres://growthos@127.0.0.1:24682/growthos";
 
 /// Held while the database that the others are copied from is made.
 const LOCK: i64 = 0x0067_726F_7774_686F;

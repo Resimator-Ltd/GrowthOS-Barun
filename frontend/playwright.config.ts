@@ -14,7 +14,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:24680',
     // The width of the frames.
     viewport: { width: 1440, height: 900 },
     // For a machine that has a browser already.
@@ -23,7 +23,7 @@ export default defineConfig({
   webServer: {
     command: '../scripts/e2e-server.sh',
     // Through the page's own address, so both the page and the api are up.
-    url: 'http://localhost:5173/api/v1/health',
+    url: 'http://localhost:24680/api/v1/health',
     // The tests need the empty database that this server has, so never another one.
     reuseExistingServer: false,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },

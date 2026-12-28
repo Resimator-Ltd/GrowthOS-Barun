@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
-const mailbox = 'http://localhost:8025/api/v1';
+const mailbox = 'http://localhost:24684/api/v1';
 
 /** Empties the mail catcher that stands in for the owner's inbox. */
 export async function emptyMailbox(request: APIRequestContext) {

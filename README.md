@@ -55,13 +55,13 @@ You need [Rust](https://rustup.rs), Node 22.22.2 or newer, [pnpm](https://pnpm.i
 just dev
 ```
 
-This starts Postgres, the api, the worker and the web page at http://localhost:5173. Sign in there as
-`owner@example.com`: every mail that the program sends on this machine is at http://localhost:8025.
+This starts Postgres, the api, the worker and the web page at http://localhost:24680. Sign in there as
+`owner@example.com`: every mail that the program sends on this machine is at http://localhost:24684.
 After that you see the menu, and pages that say they are not built yet.
 
 Ctrl-C stops the program and the page. Postgres and the mail catcher keep running until
 `docker compose down`. Four components of the design system are at
-http://localhost:5173/design-system.html, a page for developers only.
+http://localhost:24680/design-system.html, a page for developers only.
 
 ```bash
 just check

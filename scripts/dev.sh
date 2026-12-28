@@ -20,11 +20,13 @@ trap 'exit 143' TERM
 
 docker compose up --detach --wait --quiet-pull
 
-# Settings for this machine only. One that is set already stays.
-export GROWTHOS_DATABASE_URL=${GROWTHOS_DATABASE_URL:-postgres://growthos@127.0.0.1:5432/growthos}
-export GROWTHOS_PUBLIC_URL=${GROWTHOS_PUBLIC_URL:-http://localhost:5173}
+# Settings for this machine only. One that is set already stays. The ports are unusual ones, 24680
+# to 24684, so that other projects on the same machine are not in the way.
+export GROWTHOS_ADDRESS=${GROWTHOS_ADDRESS:-127.0.0.1:24681}
+export GROWTHOS_DATABASE_URL=${GROWTHOS_DATABASE_URL:-postgres://growthos@127.0.0.1:24682/growthos}
+export GROWTHOS_PUBLIC_URL=${GROWTHOS_PUBLIC_URL:-http://localhost:24680}
 export GROWTHOS_OWNER_EMAIL=${GROWTHOS_OWNER_EMAIL:-owner@example.com}
-export GROWTHOS_SMTP_URL=${GROWTHOS_SMTP_URL:-smtp://127.0.0.1:1025}
+export GROWTHOS_SMTP_URL=${GROWTHOS_SMTP_URL:-smtp://127.0.0.1:24683}
 export GROWTHOS_MAIL_FROM=${GROWTHOS_MAIL_FROM:-Growth OS <growthos@example.com>}
 
 cargo build --locked
