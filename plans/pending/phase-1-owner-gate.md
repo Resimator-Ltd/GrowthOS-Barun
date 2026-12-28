@@ -256,7 +256,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
-| 1.0 Records | Tables and functions merged, 28 December. The example data waits for step 0.7, which adds `seed/example.json`. That file has no teams, permissions or limits yet, and its stages are other words, so they must be worked out too | #15 | `just test-one runtime_records` exits 0. Words, money, keys and checks were each broken once, and it failed each time. For the guards `d7_every_table_is_closed_to_other_workspaces` failed. |
+| 1.0 Records | Tables and functions merged, 28 December. The example data is being reviewed. Its questions come with step 1.6 | #15, #NN | `just test-one runtime_records` exits 0. Words, money, keys and checks were each broken once, and it failed each time. For the guards `d7_every_table_is_closed_to_other_workspaces` failed. `cargo test -p growthos-runtime` holds the example data to the frames. |
 | 1.1 Policy | Merged, 28 December | #13 | `just test-one gate_policy` exits 0. Twenty-one faults put in one at a time, each caught by a test. |
 | 1.2 Types | Merged, 28 December | #14 | `just test-one gate_types` exits 0. An open field, a copy, an approval that can be spent twice, the test-only way without its feature, and a service that takes the bare action each made it fail. `just types` failed with the test-only feature in the release. |
 | 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |

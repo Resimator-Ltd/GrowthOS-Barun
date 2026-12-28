@@ -131,8 +131,9 @@ async fn add_example(file: &Path) -> Result<(), Box<dyn Error>> {
     }
     let example = fs::read_to_string(file)
         .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+    // It has the same settings as the api, and makes the tables and the owner if need be.
+    server().await?;
     let store = Store::connect(&setting(DATABASE_URL)?).await?;
-    store.migrate().await?;
     let mut work = store.begin(WorkspaceId::FIRST).await?;
     if example::add(&mut work, &example, SystemClock.now()).await? {
         work.commit().await?;

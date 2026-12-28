@@ -470,3 +470,21 @@ money, accounts, terms, keys, a host, new screens, packages outside the plan, pr
 policy of the owner gate still need his yes.
 
 By this answer the words in F34 are used as recommended.
+
+**F43. How many agents and teams does the example have?** Found on 28 December 2026 while loading the
+example data. Nothing waits for it. (F38 to F42 are used on branches that are not merged yet.)
+The frames do not agree with each other:
+
+- Every frame says 46 agents. The cards of `R7-Chart-All` add up to 47: 17 in the shared teams and 30
+  in the businesses.
+- `R8-Stopped` has four teams and "Seven more teams". `R7-Chart-All` shows 16, when headquarters and
+  the auditors are one team as in `R8-Stopped`.
+- Samuel is the one agent of Job photos in `R7-Chart-All`. In `R2-Map-List` that is Mei, and Samuel
+  works on Shift swap.
+
+Recommendation: leave the frames as they are, because the data is invented. A page counts what is
+really there. The example data has the 16 teams and the 34 agents whose name and team a frame gives,
+with Samuel in Job photos. Mei is left out. The other agents have no name, and none is invented. Only
+Clara's permission is in a frame, Ask, so all have that. All limits are €0, and so is a budget that no
+frame names.
+**Answer: used as recommended**, by F37.

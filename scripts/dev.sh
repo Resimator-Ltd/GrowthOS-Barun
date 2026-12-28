@@ -30,6 +30,7 @@ export GROWTHOS_SMTP_URL=${GROWTHOS_SMTP_URL:-smtp://127.0.0.1:24683}
 export GROWTHOS_MAIL_FROM=${GROWTHOS_MAIL_FROM:-Growth OS <growthos@example.com>}
 
 cargo build --locked
+GROWTHOS_EXAMPLE_DATA=yes target/debug/growthos example seed/example.json
 
 target/debug/growthos api &
 pids+=($!)
