@@ -473,3 +473,29 @@ money, accounts, terms, keys, a host, new screens, packages outside the plan, pr
 policy of the owner gate still need his yes.
 
 By this answer the words in F34 are used as recommended.
+
+**F43. How many agents and teams does the example have?** Found on 28 December 2026 while loading the
+example data. Nothing waits for it. (F38 to F42 are used on branches that are not merged yet.)
+The frames do not agree with each other:
+
+- Every frame says 46 agents. The cards of `R7-Chart-All` add up to 47: 17 in the shared teams and 30
+  in the businesses.
+- `R8-Stopped` has four teams and "Seven more teams". `R7-Chart-All` shows 16, when headquarters and
+  the auditors are one team as in `R8-Stopped`.
+- Samuel is the one agent of Job photos in `R7-Chart-All`. In `R2-Map-List` he works on Shift swap,
+  and Mei checks old phones for Job photos. `R7-Performance` has Mei in Table notes.
+- Leo calls customers for Route day in `R2-Biz-Act`. `R7-Performance` has him in Order watch, which is
+  not one of the 11 businesses.
+- `R2-Map-List` says that three businesses run "in 4 teams" and Table notes "in 3 teams".
+  `R7-Chart-All` has one team for each business.
+- `R6-Budgets` gives its amounts to "Invoice check, Marketing", "Quote maker, Marketing" and "Late
+  payments, Development". `R7-Chart-All` has no such teams.
+
+Recommendation: leave the frames as they are, because the data is invented. A page counts what is
+really there. The example data follows `R7-Chart-All`: its 16 teams, and the 36 agents whose name and
+team a frame gives, with Samuel in Job photos, Mei in Table notes and Leo in Route day. That makes the
+4 and the 2 agents that it says these last two have. Each amount of `R6-Budgets` is the budget of the
+whole team of that business. The other agents have no name, and none is invented. Only Clara's
+permission is in a frame, Ask, so all have that. All limits are €0, and so is a budget that no frame
+names.
+**Answer: used as recommended**, by F37.

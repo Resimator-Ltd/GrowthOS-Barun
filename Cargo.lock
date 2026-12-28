@@ -485,6 +485,7 @@ version = "0.0.0"
 dependencies = [
  "growthos-api",
  "growthos-domain",
+ "growthos-runtime",
  "growthos-store",
  "time",
  "tokio",
@@ -568,7 +569,10 @@ version = "0.0.0"
 dependencies = [
  "growthos-domain",
  "growthos-store",
+ "serde",
+ "serde_json",
  "sqlx",
+ "thiserror",
  "time",
  "tokio",
  "uuid",
