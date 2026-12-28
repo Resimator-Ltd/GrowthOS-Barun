@@ -15,8 +15,8 @@ use crate::problem::Problem;
 pub(crate) struct Overview {
     /// Without those that were dropped.
     businesses: i64,
-    /// Without those that are paused, that stand still after an emergency stop, or whose business was
-    /// dropped.
+    /// Without those that are paused, those of a dropped business, and after an emergency stop those of
+    /// every team that was not started again.
     agents_working: i64,
     /// The agent that plans the owner's day, once there is one.
     #[schema(required)]

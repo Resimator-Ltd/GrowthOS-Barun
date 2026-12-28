@@ -159,8 +159,8 @@ export interface components {
         readonly Overview: {
             /**
              * Format: int64
-             * @description Without those that are paused, that stand still after an emergency stop, or whose business was
-             *     dropped.
+             * @description Without those that are paused, those of a dropped business, and after an emergency stop those of
+             *     every team that was not started again.
              */
             readonly agentsWorking: number;
             /**

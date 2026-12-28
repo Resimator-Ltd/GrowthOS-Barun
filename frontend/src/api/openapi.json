@@ -374,7 +374,7 @@
           "agentsWorking": {
             "type": "integer",
             "format": "int64",
-            "description": "Without those that are paused, that stand still after an emergency stop, or whose business was\ndropped."
+            "description": "Without those that are paused, those of a dropped business, and after an emergency stop those of\nevery team that was not started again."
           },
           "businesses": {
             "type": "integer",
