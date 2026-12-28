@@ -100,6 +100,7 @@ pub struct NewBusiness<'a> {
 pub struct Business {
     pub id: BusinessId,
     pub industry: Option<IndustryId>,
+    pub industry_name: Option<String>,
     pub name: String,
     pub stage: Stage,
     pub running: Running,
@@ -112,6 +113,10 @@ pub struct NewTeam<'a> {
     /// Nothing for a shared team and for headquarters.
     pub business: Option<BusinessId>,
     pub name: &'a str,
+    /// What it is about, in a few words.
+    pub note: Option<&'a str>,
+    /// Nothing until something measured it.
+    pub health: Option<Health>,
     pub budget: Money,
 }
 
@@ -121,6 +126,8 @@ pub struct Team {
     pub id: TeamId,
     pub business: Option<BusinessId>,
     pub name: String,
+    pub note: Option<String>,
+    pub health: Option<Health>,
 }
 
 /// An agent to add.
@@ -146,6 +153,8 @@ pub struct Agent {
     pub business: Option<BusinessId>,
     pub name: String,
     pub role: String,
+    /// Where the picture of its face is, when it has one.
+    pub face: Option<String>,
     pub permission: Permission,
 }
 
@@ -194,14 +203,16 @@ pub async fn add_business(work: &mut Work, new: NewBusiness<'_>) -> Result<Busin
 pub async fn add_team(work: &mut Work, new: NewTeam<'_>) -> Result<TeamId, Error> {
     let id = Uuid::now_v7();
     sqlx::query(
-        "insert into app.teams (id, business_id, name, budget_cents, currency)
-         values ($1, $2, $3, $4, $5)",
+        "insert into app.teams (id, business_id, name, budget_cents, currency, note, health)
+         values ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(id)
     .bind(new.business.map(Uuid::from))
     .bind(new.name)
     .bind(new.budget.cents)
     .bind(new.budget.currency.to_string())
+    .bind(new.note)
+    .bind(new.health.map(Health::stored))
     .execute(work.connection())
     .await?;
     Ok(id.into())
@@ -246,22 +257,42 @@ pub async fn add_agent(
 /// Returns an error if the database cannot answer.
 pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error> {
     let row = sqlx::query(
-        "select a.id, a.team_id, t.business_id, a.name, a.role, a.permission
+        "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission
            from app.agents a join app.teams t on t.id = a.team_id
           where a.id = $1",
     )
     .bind(Uuid::from(id))
     .fetch_optional(work.connection())
     .await?;
-    let Some(row) = row else { return Ok(None) };
-    Ok(Some(Agent {
+    row.as_ref().map(read_agent).transpose()
+}
+
+/// All agents, the oldest first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn agents(work: &mut Work) -> Result<Vec<Agent>, Error> {
+    let rows = sqlx::query(
+        "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission
+           from app.agents a join app.teams t on t.id = a.team_id
+          order by a.id",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter().map(read_agent).collect()
+}
+
+fn read_agent(row: &PgRow) -> Result<Agent, Error> {
+    Ok(Agent {
         id: row.try_get::<Uuid, _>("id")?.into(),
         team: row.try_get::<Uuid, _>("team_id")?.into(),
-        business: optional_id(&row, "business_id")?,
+        business: optional_id(row, "business_id")?,
         name: row.try_get("name")?,
         role: row.try_get("role")?,
-        permission: read(&row, "permission", Permission::ALL, stored)?,
-    }))
+        face: Some(row.try_get("face")?).filter(|face: &String| !face.is_empty()),
+        permission: read(row, "permission", Permission::ALL, stored)?,
+    })
 }
 
 /// All businesses, the oldest first.
@@ -271,31 +302,57 @@ pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error>
 /// Returns an error if the database cannot answer.
 pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
     let rows = sqlx::query(
-        "select id, industry_id, name, stage, running, health
-           from app.businesses order by id",
+        "select b.id, b.industry_id, i.name as industry_name, b.name, b.stage, b.running, b.health
+           from app.businesses b left join app.industries i on i.id = b.industry_id order by b.id",
     )
     .fetch_all(work.connection())
     .await?;
     rows.iter()
         .map(|row| {
             let stage: i16 = row.try_get("stage")?;
-            let health: Option<&str> = row.try_get("health")?;
             Ok(Business {
                 id: row.try_get::<Uuid, _>("id")?.into(),
                 industry: optional_id(row, "industry_id")?,
+                industry_name: row.try_get("industry_name")?,
                 name: row.try_get("name")?,
                 stage: Stage::ALL
                     .into_iter()
                     .find(|known| *known as i16 == stage)
                     .ok_or_else(|| unknown("stage"))?,
                 running: read(row, "running", Running::ALL, Running::stored)?,
-                health: match health {
-                    Some(_) => Some(read(row, "health", Health::ALL, Health::stored)?),
-                    None => None,
-                },
+                health: health(row)?,
             })
         })
         .collect()
+}
+
+/// Whether there is no industry, business, team or agent at all.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn is_empty(work: &mut Work) -> Result<bool, Error> {
+    // An agent always has a team.
+    Ok(sqlx::query_scalar(
+        "select not exists (select from app.industries)
+            and not exists (select from app.businesses)
+            and not exists (select from app.teams)",
+    )
+    .fetch_one(work.connection())
+    .await?)
+}
+
+/// Lets nobody else add an industry, a business or a team until this work ends. Waits for work that
+/// is adding one.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub(crate) async fn keep_others_out(work: &mut Work) -> Result<(), Error> {
+    sqlx::query("lock table app.industries, app.businesses, app.teams in share row exclusive mode")
+        .execute(work.connection())
+        .await?;
+    Ok(())
 }
 
 /// All teams, the oldest first.
@@ -304,7 +361,7 @@ pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
 ///
 /// Returns an error if the database cannot answer.
 pub async fn teams(work: &mut Work) -> Result<Vec<Team>, Error> {
-    let rows = sqlx::query("select id, business_id, name from app.teams order by id")
+    let rows = sqlx::query("select id, business_id, name, note, health from app.teams order by id")
         .fetch_all(work.connection())
         .await?;
     rows.iter()
@@ -313,9 +370,85 @@ pub async fn teams(work: &mut Work) -> Result<Vec<Team>, Error> {
                 id: row.try_get::<Uuid, _>("id")?.into(),
                 business: optional_id(row, "business_id")?,
                 name: row.try_get("name")?,
+                note: row.try_get("note")?,
+                health: health(row)?,
             })
         })
         .collect()
+}
+
+fn health(row: &PgRow) -> Result<Option<Health>, Error> {
+    let known: Option<&str> = row.try_get("health")?;
+    known
+        .map(|_| read(row, "health", Health::ALL, Health::stored))
+        .transpose()
+}
+
+/// How much there is, for Overview.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Facts {
+    /// Without those that were dropped.
+    pub businesses: i64,
+    /// Those of a business that is still there, or of headquarters. One that waits for its next task is
+    /// among them. One that is paused, or whose team stands still, is not.
+    pub agents_working: i64,
+    pub chief: Option<Chief>,
+}
+
+/// Which teams work.
+#[derive(Clone, Copy, Debug)]
+pub enum Working<'a> {
+    Every,
+    Only(&'a [TeamId]),
+}
+
+/// The agent that plans the owner's day.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chief {
+    pub name: String,
+    pub role: String,
+    /// Where its picture is, if it has one.
+    pub face: Option<String>,
+}
+
+/// Counts what is there. `working` says which teams work: all of them, or only these, after an
+/// emergency stop.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn facts(work: &mut Work, working: Working<'_>) -> Result<Facts, Error> {
+    let teams: Option<Vec<Uuid>> = match working {
+        Working::Every => None,
+        Working::Only(teams) => Some(teams.iter().map(|id| Uuid::from(*id)).collect()),
+    };
+    let (businesses, agents_working) = sqlx::query_as(
+        "select (select count(*) from app.businesses where dropped_at is null),
+                (select count(*)
+                   from app.agents a
+                   join app.teams t on t.id = a.team_id
+                   left join app.businesses b on b.id = t.business_id
+                  where a.state <> 'paused' and b.dropped_at is null
+                    and ($1::uuid[] is null or a.team_id = any($1)))",
+    )
+    .bind(teams)
+    .fetch_one(work.connection())
+    .await?;
+    // The Chief of headquarters, which belongs to no business. The first one, if there are more.
+    let chief = sqlx::query_as(
+        "select a.name, a.role, nullif(a.face, '')
+           from app.agents a join app.teams t on t.id = a.team_id
+          where a.role = 'Chief' and a.state <> 'paused' and t.business_id is null
+          order by a.id limit 1",
+    )
+    .fetch_optional(work.connection())
+    .await?
+    .map(|(name, role, face)| Chief { name, role, face });
+    Ok(Facts {
+        businesses,
+        agents_working,
+        chief,
+    })
 }
 
 fn optional_id<Id: From<Uuid>>(row: &PgRow, column: &str) -> Result<Option<Id>, Error> {

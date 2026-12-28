@@ -107,6 +107,181 @@
         }
       }
     },
+    "/api/v1/overview": {
+      "get": {
+        "summary": "How much there is.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions": {
+      "get": {
+        "summary": "Everything that the inbox shows.",
+        "operationId": "inbox",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions/{id}": {
+      "get": {
+        "summary": "One question with everything there is to decide it.",
+        "operationId": "question",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WholeQuestion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions/{id}/answer": {
+      "post": {
+        "summary": "Answers a question. A yes approves exactly what was shown, and nothing else.",
+        "operationId": "answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredQuestion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions/{id}/undo": {
+      "post": {
+        "summary": "Takes an answer back within 10 minutes (R-08), and answers with the inbox as it is then.",
+        "operationId": "undo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inbox"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/settings": {
       "get": {
         "summary": "The settings of the signed in owner.",
@@ -168,10 +343,279 @@
           }
         }
       }
+    },
+    "/api/v1/stop-all": {
+      "get": {
+        "summary": "How far the stop is.",
+        "operationId": "stop_state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Stops every agent in every business. From this moment the server refuses everything that they\nwant to do.",
+        "operationId": "stop_all",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopAll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teams/{id}/start": {
+      "post": {
+        "summary": "Starts one team again after a stop.",
+        "operationId": "start_team",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "About": {
+        "type": "object",
+        "description": "What a question is about: a business, or a team without one, such as the idea factory.",
+        "required": [
+          "name",
+          "note"
+        ],
+        "properties": {
+          "health": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessHealth",
+                "description": "Null until something measured it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "description": "Its industry or how far it is, in words. Empty when nothing is known."
+          }
+        }
+      },
+      "AnsweredQuestion": {
+        "type": "object",
+        "required": [
+          "id",
+          "about",
+          "short",
+          "text",
+          "answeredAt",
+          "undoUntil"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About"
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "short": {
+            "type": "string",
+            "description": "What was decided, in a few words and without a full stop."
+          },
+          "text": {
+            "type": "string",
+            "description": "What was decided and what happens now, in whole sentences."
+          },
+          "undoUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AskingAgent": {
+        "type": "object",
+        "required": [
+          "name",
+          "role"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "BusinessHealth": {
+        "type": "string",
+        "enum": [
+          "Good",
+          "Watch",
+          "Act"
+        ]
+      },
+      "Chief": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "face"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "Choice": {
+        "type": "string",
+        "enum": [
+          "yes",
+          "no"
+        ]
+      },
+      "ExpiredQuestion": {
+        "type": "object",
+        "required": [
+          "id",
+          "about",
+          "expiredAt",
+          "text"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About"
+          },
+          "earlier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As for an open question."
+          },
+          "expiredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Who asked what, and what happens with no answer. When something is left of an earlier yes, it\nsays that instead."
+          }
+        }
+      },
+      "Expiry": {
+        "type": "object",
+        "description": "When the time of a question ran out, and what happens then.",
+        "required": [
+          "at",
+          "text"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -188,6 +632,44 @@
         "enum": [
           "ok"
         ]
+      },
+      "Inbox": {
+        "type": "object",
+        "description": "Everything that the inbox shows.",
+        "required": [
+          "open",
+          "expired",
+          "answeredToday",
+          "rules"
+        ],
+        "properties": {
+          "answeredToday": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnsweredQuestion"
+            },
+            "description": "Newest first. Also what is older than today and can still be undone."
+          },
+          "expired": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpiredQuestion"
+            },
+            "description": "Those of the last day."
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenQuestion"
+            },
+            "description": "In the order of the page."
+          },
+          "rules": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many answers are kept as rules."
+          }
+        }
       },
       "Language": {
         "type": "string",
@@ -215,6 +697,124 @@
           "auto"
         ]
       },
+      "OpenQuestion": {
+        "type": "object",
+        "required": [
+          "id",
+          "about",
+          "agent",
+          "question",
+          "why",
+          "yes",
+          "no",
+          "askedAt",
+          "ifNoAnswer"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AskingAgent"
+          },
+          "askedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "earlier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is not taken back of an earlier yes that was undone, in whole sentences. Null when\nnothing is left of it. Only then is an Undo finished."
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Null when it waits as long as it takes."
+          },
+          "filter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuestionFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "ifNoAnswer": {
+            "type": "string",
+            "description": "Goes on after \"With no answer,\"."
+          },
+          "no": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "yes": {
+            "type": "string"
+          }
+        }
+      },
+      "Overview": {
+        "type": "object",
+        "required": [
+          "businesses",
+          "agentsWorking",
+          "chief"
+        ],
+        "properties": {
+          "agentsWorking": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Without those that are paused, those of a dropped business, and after an emergency stop those of\nevery team that was not started again."
+          },
+          "businesses": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Without those that were dropped."
+          },
+          "chief": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Chief",
+                "description": "The agent that plans the owner's day, once there is one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "OwnerAnswer": {
+        "type": "object",
+        "description": "What the owner says to a question.",
+        "required": [
+          "choice"
+        ],
+        "properties": {
+          "always": {
+            "type": "boolean",
+            "description": "\"Always do this\". Only with a yes, and only when it was offered (R-05)."
+          },
+          "choice": {
+            "$ref": "#/components/schemas/Choice"
+          }
+        },
+        "additionalProperties": false
+      },
       "OwnerSettings": {
         "type": "object",
         "required": [
@@ -229,6 +829,33 @@
             "$ref": "#/components/schemas/Look"
           }
         }
+      },
+      "PlanLine": {
+        "type": "object",
+        "required": [
+          "text",
+          "who",
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/PlanState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          }
+        }
+      },
+      "PlanState": {
+        "type": "string",
+        "enum": [
+          "done",
+          "doing",
+          "next"
+        ]
       },
       "Problem": {
         "type": "object",
@@ -262,7 +889,42 @@
           "unreadable-request",
           "not-an-email-address",
           "link-no-longer-works",
-          "too-many-tries"
+          "too-many-tries",
+          "already-answered",
+          "question-expired",
+          "question-changed",
+          "agents-stopped",
+          "not-answered",
+          "undo-over",
+          "cannot-be-taken-back"
+        ]
+      },
+      "ProofLink": {
+        "type": "object",
+        "required": [
+          "label",
+          "url",
+          "updatedAt"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "QuestionFilter": {
+        "type": "string",
+        "enum": [
+          "money",
+          "start",
+          "access"
         ]
       },
       "SessionRequest": {
@@ -303,6 +965,212 @@
           }
         },
         "additionalProperties": false
+      },
+      "StopAll": {
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true, so that no stray request stops everything."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StopState": {
+        "type": "object",
+        "description": "How far the stop is.",
+        "required": [
+          "stopped",
+          "of",
+          "teams"
+        ],
+        "properties": {
+          "of": {
+            "type": "integer",
+            "description": "How many agents there are.",
+            "minimum": 0
+          },
+          "stopped": {
+            "type": "integer",
+            "description": "How many agents stand still because of the stop. An agent that still finishes something is\nnot counted, and none is until the server is sure of it.",
+            "minimum": 0
+          },
+          "stoppedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the owner pressed it. Nothing when every team works again."
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamState"
+            }
+          }
+        }
+      },
+      "TeamState": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "agents",
+          "stopped"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents it has.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stopped": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WholeAnswer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AnsweredQuestion"
+          },
+          {
+            "type": "object",
+            "required": [
+              "choice",
+              "always"
+            ],
+            "properties": {
+              "always": {
+                "type": "boolean",
+                "description": "It is kept as a rule."
+              },
+              "choice": {
+                "$ref": "#/components/schemas/Choice"
+              }
+            }
+          }
+        ],
+        "description": "The answer to one question."
+      },
+      "WholeQuestion": {
+        "type": "object",
+        "description": "One question with everything there is to decide it, whatever became of it.",
+        "required": [
+          "id",
+          "about",
+          "agent",
+          "question",
+          "recommendation",
+          "yes",
+          "no",
+          "why",
+          "cost",
+          "ifNoAnswer",
+          "askedAt",
+          "proof",
+          "plan"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/About"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AskingAgent"
+          },
+          "always": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What \"Always do this\" would allow. Null when it may not be offered (R-05)."
+          },
+          "answered": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WholeAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "askedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cost": {
+            "type": "string"
+          },
+          "expired": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Expiry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ifNoAnswer": {
+            "type": "string"
+          },
+          "lastTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What came of the same question before, if it was ever asked."
+          },
+          "no": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanLine"
+            }
+          },
+          "proof": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProofLink"
+            }
+          },
+          "question": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string",
+            "description": "What a yes does, in one whole sentence."
+          },
+          "why": {
+            "type": "string"
+          },
+          "yes": {
+            "type": "string"
+          }
+        }
       }
     }
   }

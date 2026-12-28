@@ -1,0 +1,118 @@
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
+
+/** How long a toast stays. The same Undo stands on the page itself. */
+const TOAST_FOR = 10_000;
+
+/** The time, for "today" and for how long an answer can be undone. */
+export function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 5000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  return now;
+}
+
+/** Something that is said for a moment. */
+export function useToast<What>() {
+  const [toast, setToast] = useState<What | null>(null);
+  useEffect(() => {
+    if (toast === null) return;
+    const timer = setTimeout(() => {
+      setToast(null);
+    }, TOAST_FOR);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [toast]);
+  return [toast, setToast] as const;
+}
+
+/** Where whoever works by keyboard goes on when what they pressed is gone: there, or at the page. */
+export function goOnAt(part: HTMLElement | null | undefined) {
+  (part ?? document.querySelector('main'))?.focus();
+}
+
+/** Whether nobody has gone on to something else while the server was asked. */
+export function waitsForUs(): boolean {
+  const { activeElement } = document;
+  return activeElement === document.body || activeElement === document.querySelector('main');
+}
+
+/** "Try again" goes when the page has loaded after all, by a press or by itself. */
+export function useFocusAfterFailure(failed: boolean) {
+  const before = useRef(false);
+  useEffect(() => {
+    if (before.current && !failed && document.activeElement === document.body) goOnAt(null);
+    before.current = failed;
+  }, [failed]);
+}
+
+/** What a page knows from one question to the server. */
+interface Known {
+  data: unknown;
+  dataUpdatedAt: number;
+  error: unknown;
+  errorUpdateCount: number;
+  refetch: () => unknown;
+}
+
+/** Whether something on the page is older than it should be. */
+export interface OldNews {
+  /** From when it is, or null when a part never came. */
+  since: Date | null;
+  tryAgain: () => void;
+}
+
+export function oldNews(...known: Known[]): OldNews | null {
+  // The library forgets the error of a part that never came while it asks for it again.
+  const old = known.filter((one) => (one.data ? one.error !== null : one.errorUpdateCount > 0));
+  if (old.length === 0) return null;
+  const times = old.map((one) => (one.data ? one.dataUpdatedAt : null));
+  return {
+    since: times.includes(null) ? null : new Date(Math.min(...times.map(Number))),
+    tryAgain: () => {
+      for (const one of old) void one.refetch();
+    },
+  };
+}
+
+/** In this time, in milliseconds, nobody has read what is new on the page. */
+const UNREAD = 500;
+/** How far apart two taps of one finger land, in pixels. Two buttons are further apart. */
+const SAME_PLACE = 40;
+
+/** Takes away the second half of a double click, and what comes after it. By then something else can
+ * stand in that place, such as the next question, or the Undo of an answer. */
+export function useSinglePresses() {
+  const last = useRef({ time: -Infinity, x: 0, y: 0 });
+  return (event: MouseEvent) => {
+    // A press by keyboard has no place. A box and its label stay what they are, and so does the menu.
+    if (event.detail === 0 || !(event.target instanceof Element)) return;
+    if (event.target.closest('input, label, nav')) return;
+    const { time, x, y } = last.current;
+    const now = performance.now();
+    last.current = { time: now, x: event.clientX, y: event.clientY };
+    const near = Math.hypot(event.clientX - x, event.clientY - y) < SAME_PLACE;
+    if (now - time < UNREAD && near) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  };
+}
+
+/** Whether a part of the page has stood still long enough to be read. `order` names what stands there.
+ * The server can put a question under a finger that is already on its way. */
+export function useStoodStill(order: string): () => boolean {
+  const last = useRef({ order: '', time: Infinity });
+  useEffect(() => {
+    if (last.current.order !== order || last.current.time === Infinity) {
+      last.current = { order, time: performance.now() };
+    }
+  }, [order]);
+  return () => performance.now() - last.current.time > UNREAD;
+}

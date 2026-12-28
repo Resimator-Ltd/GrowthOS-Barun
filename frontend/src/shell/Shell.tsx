@@ -2,16 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 
+import { inboxQuery } from '../api/inbox';
 import { isSignedOut, settingsQuery } from '../api/settings';
 import { en } from '../messages/en';
 import { PageHeader, Sidebar, Skeleton } from '../ui';
-import { type Connection, ConnectionContext } from './connection';
+import { ASK_EVERY, type Connection, ConnectionContext } from './connection';
 import { useLook } from './look';
 import { menu, pageAt, pages, settings } from './menu';
+import { useSinglePresses } from './page-parts';
 import './shell.css';
-
-/** How often the page asks whether the server is still there. */
-const ASK_EVERY = 30_000;
 
 /** The menu, and the page beside it. It stays the same one while pages load and change. */
 export function Shell() {
@@ -22,6 +21,14 @@ export function Shell() {
     refetchInterval: ASK_EVERY,
   });
   const { night, change, failed } = useLook(data);
+  // Nobody is asked for the count before it is known who is here.
+  const { data: inbox } = useQuery({
+    ...inboxQuery,
+    enabled: data !== undefined,
+    refetchInterval: ASK_EVERY,
+  });
+  const waiting = inbox?.open.length ?? 0;
+  const onlyOnce = useSinglePresses();
 
   // The last thing that was asked of the server decides, whether it was a question or a change.
   const problem = error ?? (failed && failed.at >= dataUpdatedAt ? failed.error : null);
@@ -45,9 +52,14 @@ export function Shell() {
   }, [page]);
 
   return (
-    <div className="go shell" data-theme={night ? 'dark' : undefined}>
+    <div className="go shell" data-theme={night ? 'dark' : undefined} onClickCapture={onlyOnce}>
       <Sidebar
-        items={menu.map(({ id, icon, label }) => ({ id, icon, label }))}
+        items={menu.map(({ id, icon, label }) => ({
+          id,
+          icon,
+          label,
+          ...(id === 'inbox' && waiting > 0 && { count: waiting }),
+        }))}
         foot={[
           night
             ? { id: 'mode', icon: 'day', label: en.menu.day }

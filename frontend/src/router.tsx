@@ -13,8 +13,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ask } from './api/ask';
 import { api } from './api/client';
+import type { QuestionFilter } from './api/questions';
 import { isSignedOut, settingsQuery } from './api/settings';
 import { en } from './messages/en';
+import { filters, Inbox } from './routes/inbox/Inbox';
+import { Overview } from './routes/overview/Overview';
+import { OneQuestion } from './routes/question/OneQuestion';
 import { Card, City } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
 import { forgetLook } from './shell/look';
@@ -133,20 +137,51 @@ const home = createRoute({
   },
 });
 
-const ownerPages = pages.map(({ path, title, icon }) =>
-  createRoute({
-    getParentRoute: () => owner,
-    path,
-    component: () => <NotBuilt title={title} icon={icon} />,
-  }),
-);
+const overview = createRoute({
+  getParentRoute: () => owner,
+  path: '/overview',
+  component: Overview,
+});
+
+const inbox = createRoute({
+  getParentRoute: () => owner,
+  path: '/inbox',
+  validateSearch: (search: Record<string, unknown>): { filter?: QuestionFilter } => {
+    const filter = filters.find((one) => one === search.filter);
+    return filter && filter !== 'all' ? { filter } : {};
+  },
+  component: function InboxPage() {
+    const search: { filter?: QuestionFilter } = inbox.useSearch();
+    return <Inbox filter={search.filter ?? 'all'} />;
+  },
+});
+
+const question = createRoute({
+  getParentRoute: () => owner,
+  path: '/inbox/$questionId',
+  component: function QuestionPage() {
+    const { questionId } = question.useParams();
+    // Another question is another page, with nothing left of the one before.
+    return <OneQuestion key={questionId} id={questionId} />;
+  },
+});
+
+const ownerPages = pages
+  .filter(({ id }) => id !== 'inbox' && id !== 'overview')
+  .map(({ path, title, icon }) =>
+    createRoute({
+      getParentRoute: () => owner,
+      path,
+      component: () => <NotBuilt title={title} icon={icon} />,
+    }),
+  );
 
 export function makeRouter(history?: RouterHistory) {
   const queries = new QueryClient();
   return createRouter({
     routeTree: root.addChildren([
       signIn,
-      shell.addChildren([owner.addChildren([home, ...ownerPages])]),
+      shell.addChildren([owner.addChildren([home, overview, inbox, question, ...ownerPages])]),
     ]),
     context: { queries },
     defaultPendingMs: PATIENCE,

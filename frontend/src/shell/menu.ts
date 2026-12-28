@@ -60,5 +60,6 @@ export type Page = (typeof pages)[number];
 export function pageAt(path: string): Page {
   // The router opens a page however its address is written, so the menu has to follow.
   const plain = path.toLowerCase().replace(/\/+$/, '');
-  return pages.find((page) => page.path === plain) ?? menu[0];
+  // A page inside, such as one question, belongs to the entry that it hangs under.
+  return pages.find((page) => plain === page.path || plain.startsWith(`${page.path}/`)) ?? menu[0];
 }

@@ -2,18 +2,18 @@
 
 use growthos_domain::gate::{Act, MoneyAct, NeverARule, Scope, StandingRule};
 use growthos_domain::{BudgetId, MemberId, Money, QuestionId};
-use growthos_store::Work;
-use serde::Serialize;
+use growthos_store::{Work, jobs};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::Row;
 use sqlx::postgres::PgRow;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::action::{Prepared, Stored, hash};
+use crate::action::{Prepared, Stored, hash, stored};
 use crate::log::{self, Actor};
 use crate::propose::{Yes, approve};
-use crate::{Error, Outcome};
+use crate::{DEADLINE, Error, Outcome, stop};
 
 /// Everything that the owner reads before an answer (R-06). Every part is needed.
 #[derive(Clone, Debug)]
@@ -26,6 +26,9 @@ pub struct NewQuestion<'a> {
     /// The words on the two buttons.
     pub yes: &'a str,
     pub no: &'a str,
+    /// What the owner reads after each of them.
+    pub after_yes: Decided<'a>,
+    pub after_no: Decided<'a>,
     pub no_answer: NoAnswer<'a>,
     pub deadline: Deadline,
     /// When it starts after a yes. Nothing when at once.
@@ -34,8 +37,19 @@ pub struct NewQuestion<'a> {
     /// What happens after a yes, step by step.
     pub plan: &'a [Step<'a>],
     pub proof: &'a [Proof<'a>],
+    /// What came of the same question before, when it was ever asked.
+    pub last_time: Option<&'a str>,
     /// "Always do this", when it is offered.
     pub always: Option<Always<'a>>,
+}
+
+/// What an answer decides, such as "Ad budget raised to €600." The short words are for a list,
+/// without a full stop. Neither says when the action starts, because an answer can come later than
+/// that. The owner is told the real time beside them.
+#[derive(Clone, Copy, Debug)]
+pub struct Decided<'a> {
+    pub short: &'a str,
+    pub text: &'a str,
 }
 
 /// What happens when nobody answers in time.
@@ -59,6 +73,29 @@ pub enum Filter {
     Money,
     Start,
     Access,
+}
+
+impl Filter {
+    const ALL: [Self; 3] = [Self::Money, Self::Start, Self::Access];
+
+    const fn stored(self) -> &'static str {
+        match self {
+            Self::Money => "money",
+            Self::Start => "start",
+            Self::Access => "access",
+        }
+    }
+
+    pub(crate) fn read(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|known| known.stored() == word)
+    }
+}
+
+/// A [`Step`] that was read back.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct PlanStep {
+    pub text: String,
+    pub who: String,
 }
 
 /// One line of the plan, such as "Move €150 to search ads" and "Clara, next".
@@ -153,6 +190,9 @@ pub(crate) struct Shown {
     cost: String,
     yes: String,
     no: String,
+    after_yes: (String, String),
+    after_no: (String, String),
+    last_time: Option<String>,
     if_no_answer: String,
     no_answer_action: Option<Uuid>,
     /// Times are in microseconds, which is what Postgres keeps.
@@ -176,6 +216,10 @@ const fn micros(at: OffsetDateTime) -> i128 {
     at.unix_timestamp_nanos() / 1_000
 }
 
+fn at(micros: i128) -> Result<OffsetDateTime, Error> {
+    OffsetDateTime::from_unix_timestamp_nanos(micros * 1_000).map_err(|_| Error::TooLate)
+}
+
 impl Shown {
     fn new(id: Uuid, new: &NewQuestion<'_>, no_answer_action: Option<Uuid>) -> Result<Self, Error> {
         Ok(Self {
@@ -186,6 +230,12 @@ impl Shown {
             cost: new.cost.to_owned(),
             yes: new.yes.to_owned(),
             no: new.no.to_owned(),
+            after_yes: (
+                new.after_yes.short.to_owned(),
+                new.after_yes.text.to_owned(),
+            ),
+            after_no: (new.after_no.short.to_owned(), new.after_no.text.to_owned()),
+            last_time: new.last_time.map(str::to_owned),
             if_no_answer: new.no_answer.text.to_owned(),
             no_answer_action,
             expires_at: match new.deadline {
@@ -193,14 +243,7 @@ impl Shown {
                 Deadline::None => None,
             },
             starts_at: new.starts_at.map(micros),
-            filter: new.filter.map(|filter| {
-                match filter {
-                    Filter::Money => "money",
-                    Filter::Start => "start",
-                    Filter::Access => "access",
-                }
-                .to_owned()
-            }),
+            filter: new.filter.map(|filter| filter.stored().to_owned()),
             plan: serde_json::to_string(new.plan)?,
             always: new.always.map(|always| Offer {
                 text: always.text.to_owned(),
@@ -226,7 +269,9 @@ impl Shown {
     const COLUMNS: &'static str = "q.id as question_id, q.question, q.recommendation, q.why,
         q.cost_text, q.yes_label, q.no_label, q.if_no_answer, q.no_answer_action_id, q.expires_at,
         q.starts_at, q.filter, q.plan::text as plan, q.always_text, q.always_scope,
-        q.always_budget_id, q.always_up_to_cents, q.shown_hash, q.state as question_state";
+        q.yes_short, q.yes_text, q.no_short, q.no_text, q.last_time,
+        q.always_budget_id, q.always_up_to_cents, q.shown_hash, q.asked_at,
+        q.answered_at, q.state as question_state";
 
     fn read(row: &PgRow, proof: Vec<(String, String, OffsetDateTime)>) -> Result<Self, Error> {
         let time = |column| -> Result<_, sqlx::Error> {
@@ -242,6 +287,9 @@ impl Shown {
             cost: row.try_get("cost_text")?,
             yes: row.try_get("yes_label")?,
             no: row.try_get("no_label")?,
+            after_yes: (row.try_get("yes_short")?, row.try_get("yes_text")?),
+            after_no: (row.try_get("no_short")?, row.try_get("no_text")?),
+            last_time: row.try_get("last_time")?,
             if_no_answer: row.try_get("if_no_answer")?,
             no_answer_action: row.try_get("no_answer_action_id")?,
             expires_at: time("expires_at")?,
@@ -273,20 +321,59 @@ pub(crate) async fn ask(
     then: Option<&Stored>,
     now: OffsetDateTime,
 ) -> Result<QuestionId, Error> {
-    let id = Uuid::now_v7();
-    let shown = Shown::new(id, new, then.map(|then| then.id))?;
-    let expires_at = match new.deadline {
-        Deadline::At(at) => Some(at),
-        Deadline::None => None,
+    let shown = Shown::new(Uuid::now_v7(), new, then.map(|then| then.id))?;
+    insert(work, asked, then, &shown, now).await
+}
+
+/// Asks the same question a second time. It has as long for an answer as the first had, and the
+/// time it named to start is over.
+pub(crate) async fn again(
+    work: &mut Work,
+    asked: &Stored,
+    before: Read,
+    now: OffsetDateTime,
+) -> Result<QuestionId, Error> {
+    sqlx::query("update app.questions set replaced_at = $2 where id = $1")
+        .bind(before.shown.id)
+        .bind(now)
+        .execute(work.connection())
+        .await?;
+    let then = match before.shown.no_answer_action {
+        Some(then) => {
+            sqlx::query("update app.actions set state = 'proposed' where id = $1")
+                .bind(then)
+                .execute(work.connection())
+                .await?;
+            Some(stored(work, then).await?)
+        }
+        None => None,
     };
+    let mut shown = before.shown;
+    shown.id = Uuid::now_v7();
+    shown.starts_at = None;
+    shown.expires_at = shown
+        .expires_at
+        .map(|at| micros(now) + at - micros(before.asked_at));
+    insert(work, asked, then.as_ref(), &shown, now).await
+}
+
+async fn insert(
+    work: &mut Work,
+    asked: &Stored,
+    then: Option<&Stored>,
+    shown: &Shown,
+    now: OffsetDateTime,
+) -> Result<QuestionId, Error> {
+    let id = shown.id;
+    let expires_at = shown.expires_at.map(at).transpose()?;
     sqlx::query(
         "insert into app.questions (id, action_id, question, recommendation, why, cost_text,
                                     yes_label, no_label, if_no_answer, no_answer_action_id,
                                     no_deadline, expires_at, starts_at, filter, plan, always_text,
                                     always_scope, always_budget_id, always_up_to_cents, shown_hash,
-                                    asked_at)
+                                    asked_at, yes_short, yes_text, no_short, no_text, last_time)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::text::json, $16,
-                 $17, $18, $19, $20, $21)",
+                 $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)",
     )
     .bind(id)
     .bind(asked.id)
@@ -298,31 +385,39 @@ pub(crate) async fn ask(
     .bind(&shown.no)
     .bind(&shown.if_no_answer)
     .bind(shown.no_answer_action)
-    .bind(new.deadline == Deadline::None)
+    .bind(expires_at.is_none())
     .bind(expires_at)
-    .bind(new.starts_at)
+    .bind(shown.starts_at.map(at).transpose()?)
     .bind(&shown.filter)
     .bind(&shown.plan)
     .bind(shown.always.as_ref().map(|offer| &offer.text))
     .bind(shown.always.as_ref().map(|offer| &offer.scope))
     .bind(shown.always.as_ref().and_then(|offer| offer.budget))
     .bind(shown.always.as_ref().and_then(|offer| offer.up_to_cents))
-    .bind(hash(&(asked, then, &shown))?)
+    .bind(hash(&(asked, then, shown))?)
     .bind(now)
+    .bind(&shown.after_yes.0)
+    .bind(&shown.after_yes.1)
+    .bind(&shown.after_no.0)
+    .bind(&shown.after_no.1)
+    .bind(&shown.last_time)
     .execute(work.connection())
     .await?;
-    for proof in new.proof {
+    for (label, url, fetched_at) in &shown.proof {
         sqlx::query(
             "insert into app.question_proof (id, question_id, label, url, fetched_at)
              values ($1, $2, $3, $4, $5)",
         )
         .bind(Uuid::now_v7())
         .bind(id)
-        .bind(proof.label)
-        .bind(proof.url)
-        .bind(proof.fetched_at)
+        .bind(label)
+        .bind(url)
+        .bind(at(*fetched_at)?)
         .execute(work.connection())
         .await?;
+    }
+    if let Some(at) = expires_at {
+        jobs::add(work, DEADLINE, &format!("deadline {id}"), id, at).await?;
     }
     log::write(
         work,
@@ -340,18 +435,40 @@ pub(crate) async fn ask(
 pub(crate) struct Read {
     shown: Shown,
     starts_at: Option<OffsetDateTime>,
-    expires_at: Option<OffsetDateTime>,
-    state: String,
+    asked_at: OffsetDateTime,
+    pub expires_at: Option<OffsetDateTime>,
+    pub answered_at: Option<OffsetDateTime>,
+    pub state: String,
     /// The hash of what the owner was shown when it was asked.
-    asked_hash: Vec<u8>,
+    pub asked_hash: Vec<u8>,
     /// The hash of what the rows say now.
     pub hash: Vec<u8>,
 }
 
-/// Reads the question about an action, if there is one.
+impl Read {
+    pub const fn id(&self) -> Uuid {
+        self.shown.id
+    }
+
+    pub const fn no_answer_action(&self) -> Option<Uuid> {
+        self.shown.no_answer_action
+    }
+}
+
+/// The action that a question is about.
+pub(crate) async fn action_of(work: &mut Work, question: QuestionId) -> Result<Uuid, Error> {
+    sqlx::query_scalar("select action_id from app.questions where id = $1")
+        .bind(Uuid::from(question))
+        .fetch_optional(work.connection())
+        .await?
+        .ok_or(Error::Unknown)
+}
+
+/// Reads the last question about an action, if there is one, and holds it until the work ends.
 pub(crate) async fn about(work: &mut Work, asked: &Stored) -> Result<Option<Read>, Error> {
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select {} from app.questions q where q.action_id = $1 for update",
+        "select {} from app.questions q where q.action_id = $1 and q.replaced_at is null
+            for update",
         Shown::COLUMNS
     )))
     .bind(asked.id)
@@ -372,31 +489,22 @@ pub(crate) async fn about(work: &mut Work, asked: &Stored) -> Result<Option<Read
     Ok(Some(Read {
         hash: hash(&(asked, then.as_ref(), &shown))?,
         starts_at: row.try_get("starts_at")?,
+        asked_at: row.try_get("asked_at")?,
         expires_at: row.try_get("expires_at")?,
+        answered_at: row.try_get("answered_at")?,
         state: row.try_get("question_state")?,
         asked_hash: row.try_get("shown_hash")?,
         shown,
     }))
 }
 
-async fn stored(work: &mut Work, id: Uuid) -> Result<Stored, Error> {
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select {} from app.actions a where a.id = $1 for update",
-        Stored::COLUMNS
-    )))
-    .bind(id)
-    .fetch_optional(work.connection())
-    .await?
-    .ok_or(Error::Unknown)?;
-    Ok(Stored::read(&row)?)
-}
-
 /// Stores the owner's answer. A yes approves exactly what was shown, and nothing else.
 ///
 /// # Errors
 ///
-/// The question is unknown, answered or expired, it is no longer what was shown, or "Always do
-/// this" was not offered. Then the caller must drop `work` without saving it.
+/// The question is unknown, asked again since, answered or expired, it is no longer what was shown, or "Always do
+/// this" was not offered. While the team is stopped only a no is taken, because a yes could not do
+/// what it says. Then the caller must drop `work` without saving it.
 pub async fn answer(
     work: &mut Work,
     question: QuestionId,
@@ -404,23 +512,31 @@ pub async fn answer(
     answer: Answer,
     now: OffsetDateTime,
 ) -> Result<Outcome, Error> {
-    let action: Uuid = sqlx::query_scalar("select action_id from app.questions where id = $1")
-        .bind(Uuid::from(question))
-        .fetch_optional(work.connection())
-        .await?
-        .ok_or(Error::Unknown)?;
+    stop::hold_one(work).await?;
+    let action = action_of(work, question).await?;
     // The action first and then its question, as everywhere here. In another order two could each
     // wait for the other.
     let asked = stored(work, action).await?;
     let read = about(work, &asked).await?.ok_or(Error::Unknown)?;
-    if read.state != "open" {
-        return Err(Error::NotOpen);
+    if read.id() != Uuid::from(question) {
+        // It was asked again since, and that one counts.
+        return Err(Error::Unknown);
     }
-    if read.expires_at.is_some_and(|at| at <= now) {
+    match read.state.as_str() {
+        "open" => {}
+        "expired" => return Err(Error::Expired),
+        _ => return Err(Error::NotOpen),
+    }
+    // Its deadline does not count while its team stands still.
+    let stopped = stop::is_stopped(work, asked.from.team).await?;
+    if !stopped && read.expires_at.is_some_and(|at| at <= now) {
         return Err(Error::Expired);
     }
     if read.hash != read.asked_hash {
         return Err(Error::Changed);
+    }
+    if stopped && answer != Answer::No {
+        return Err(Error::Stopped);
     }
     sqlx::query(
         "update app.questions

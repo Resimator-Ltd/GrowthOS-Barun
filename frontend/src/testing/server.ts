@@ -3,23 +3,39 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
+import type { Facts, Inbox, WholeQuestion } from '../api/questions';
 import type { components } from '../api/schema';
 
 type Problem = components['schemas']['Problem'];
 type OwnerSettings = components['schemas']['OwnerSettings'];
 type SettingsChange = components['schemas']['SettingsChange'];
 
-export function problem(status: number, type: Problem['type']) {
-  // The words are not used: the page has its own. A test would show it if they were.
-  const body: Problem = { type, title: 'The server said', action: 'something else' };
+export function problem(status: number, type: Problem['type'], says?: [string, string]) {
+  // These words are not used: the page has its own, apart from refusals that the server explains. A test
+  // would show it if they were.
+  const [title, action] = says ?? ['The server said', 'something else'];
+  const body: Problem = { type, title, action };
   return HttpResponse.json(body, { status });
 }
+
+/** R1-Overview-FirstDay. */
+const firstDay = (): Facts => ({
+  businesses: 0,
+  agentsWorking: 1,
+  chief: { name: 'Victoria', role: 'Chief', face: null },
+});
+const nothing = (): Inbox => ({ open: [], expired: [], answeredToday: [], rules: 0 });
 
 /** Stands in for the server in every test of a file. */
 export function fakeServer() {
   const state = {
     signedIn: true,
     settings: { look: 'day', language: 'en' } as OwnerSettings,
+    inbox: nothing(),
+    facts: firstDay(),
+    whole: {} as Record<string, WholeQuestion>,
+    /** How long an answer to a question takes. */
+    slow: 0,
     /** What the server was asked, in order, apart from the settings. */
     asked: [] as { path: string; body: unknown }[],
   };
@@ -27,6 +43,17 @@ export function fakeServer() {
     http.get('*/api/v1/settings', () =>
       state.signedIn ? HttpResponse.json(state.settings) : problem(401, 'not-signed-in'),
     ),
+    http.get('*/api/v1/questions', () =>
+      state.signedIn ? HttpResponse.json(state.inbox) : problem(401, 'not-signed-in'),
+    ),
+    http.get('*/api/v1/overview', () =>
+      state.signedIn ? HttpResponse.json(state.facts) : problem(401, 'not-signed-in'),
+    ),
+    http.get<{ id: string }>('*/api/v1/questions/:id', ({ params: { id } }) => {
+      if (!state.signedIn) return problem(401, 'not-signed-in');
+      const question = state.whole[id];
+      return question ? HttpResponse.json(question) : problem(404, 'not-found');
+    }),
     http.patch('*/api/v1/settings', async ({ request }) => {
       const { look, language } = (await request.json()) as SettingsChange;
       state.settings = {
@@ -59,6 +86,10 @@ export function fakeServer() {
     );
     state.signedIn = true;
     state.settings = { look: 'day', language: 'en' };
+    state.inbox = nothing();
+    state.facts = firstDay();
+    state.whole = {};
+    state.slow = 0;
     state.asked = [];
   });
   afterEach(async () => {

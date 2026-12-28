@@ -1,8 +1,11 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { makeRouter } from '../router';
+import { mouse } from '../testing/mouse';
 import { renderAt } from '../testing/render';
 import { fakeServer, problem } from '../testing/server';
 import { menu } from './menu';
@@ -35,9 +38,7 @@ test('R-40: the menu is the one in the frames, in this order', () => {
 });
 
 test.each([
-  ['Overview', '/overview', 'Overview'],
   ['Map', '/map', 'Map'],
-  ['Inbox', '/inbox', 'Inbox'],
   ['Calendar', '/calendar', 'Calendar'],
   ['Private', '/private', 'Private'],
   ['Ideas', '/ideas', 'Idea factory'],
@@ -140,7 +141,7 @@ test('a look that could not be kept goes back, and the page says why', async () 
 });
 
 test('R1-Overview-Offline: a lost connection shows by itself, with the time of what is there', async () => {
-  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:12:00+02:00'), shouldAdvanceTime: true });
   renderAt('/inbox');
   await screen.findByRole('heading', { level: 1, name: 'Inbox' });
   expect(screen.queryByRole('status')).toBeNull();
@@ -164,7 +165,7 @@ test('R1-Overview-Offline: a lost connection shows by itself, with the time of w
 });
 
 test('a session that ended sends the owner to sign in', async () => {
-  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:12:00+02:00'), shouldAdvanceTime: true });
   const { location } = renderAt('/inbox');
   await screen.findByRole('heading', { level: 1, name: 'Inbox' });
   state.signedIn = false;
@@ -196,7 +197,7 @@ function slowly(method: 'get' | 'patch', ...times: number[]) {
 }
 
 async function openInbox() {
-  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:12:00+02:00'), shouldAdvanceTime: true });
   const app = renderAt('/inbox');
   await screen.findByRole('heading', { level: 1, name: 'Inbox' });
   return app;
@@ -205,7 +206,7 @@ const pass = (time: number) => act(() => vi.advanceTimersByTimeAsync(time));
 
 /** Opens a page of a server that takes three seconds, and looks at it after half a second. */
 async function openSlowly(address: string) {
-  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:12:00+02:00'), shouldAdvanceTime: true });
   slowly('get', 3000);
   renderAt(address);
   await pass(500);
@@ -231,10 +232,10 @@ test('R1-Overview-Loading: a slow server leaves no empty page, and the menu work
 
 test('someone who had the night sees no day while the page loads', async () => {
   state.settings = { ...state.settings, look: 'night' };
-  renderAt('/overview');
+  renderAt('/memory');
   await screen.findByText('Not built yet');
   cleanup();
-  await openSlowly('/overview');
+  await openSlowly('/memory');
   expect(look()).toBe('dark');
 });
 
@@ -360,10 +361,11 @@ test('whoever signs in next gets nothing of the one before', async () => {
   // The page waits for an answer to this one, and shows nothing that it knew before.
   await pass(500);
   expect(document.querySelector('.go-skel')).toBeTruthy();
-  expect(screen.queryByText('Not built yet')).toBeNull();
+  expect(screen.queryByText('Your city is empty')).toBeNull();
   expect(look()).toBe('light');
   await pass(3000);
-  expect(screen.getByText('Not built yet')).toBeTruthy();
+  // The page asks its own questions once it is known who is here.
+  await screen.findByText('Your city is empty');
   expect(look()).toBe('light');
 });
 
@@ -386,7 +388,7 @@ test('the page follows a device that goes from day to night', async () => {
   };
   vi.stubGlobal('matchMedia', () => device);
   state.settings = { ...state.settings, look: 'auto' };
-  renderAt('/overview');
+  renderAt('/memory');
   await screen.findByText('Not built yet');
   expect(look()).toBe('light');
   device.matches = true;
@@ -407,7 +409,7 @@ test.each(['/inbox/', '/Inbox'])(
 );
 
 test('opening a page asks the server once, and going to another one not at all', async () => {
-  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:12:00+02:00'), shouldAdvanceTime: true });
   let asked = 0;
   server.use(
     http.get('*/api/v1/settings', () => {
@@ -415,7 +417,7 @@ test('opening a page asks the server once, and going to another one not at all',
       return HttpResponse.json(state.settings);
     }),
   );
-  renderAt('/overview');
+  renderAt('/map');
   await pass(5000);
   expect(screen.getByText('Not built yet')).toBeTruthy();
   expect(asked).toBe(1);
@@ -431,7 +433,7 @@ test('opening a page asks the server once, and going to another one not at all',
 test.each([0, 200, 290, 299, 300, 301, 310, 500])(
   'a server that fails after %i ms is asked once',
   async (time) => {
-    vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+    vi.useFakeTimers({ now: new Date('2026-12-25T10:12:00+02:00'), shouldAdvanceTime: true });
     let asked = 0;
     server.use(
       http.get('*/api/v1/settings', async () => {
@@ -464,4 +466,29 @@ test('a server that fails at the start is no lost page', async () => {
   renderAt('/overview');
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
+});
+
+test('a page that is loaded again begins at the menu, and a link inside leads into the page', async () => {
+  const history = createMemoryHistory({ initialEntries: ['/map', '/overview'], initialIndex: 1 });
+  render(<RouterProvider router={makeRouter(history)} />);
+  await screen.findByText('Your city is empty');
+  // The browser can go back from here, but nobody pressed anything on this page yet.
+  expect(document.activeElement).toBe(document.body);
+  act(() => {
+    history.push('/memory');
+  });
+  await screen.findByRole('heading', { level: 1, name: 'Memory' });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+});
+
+test('the switch in the menu takes every press', async () => {
+  await openInbox();
+  mouse(menuButton('Night'), [100, 880]);
+  await pass(100);
+  expect(look()).toBe('dark');
+  mouse(menuButton('Day'), [100, 880]);
+  await pass(100);
+  expect(look()).toBe('light');
 });

@@ -38,13 +38,14 @@ columns for the key and the counter may not fit.
 
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
-| `actions` | gate | `class` (money, publish, message, live_trade, sign_up_or_pay, accept_terms, secret_change, destructive, other), `kind`, `payload json`, `agent_id`, `team_id`, `role`, `business_id null`, `budget_id null` (the budget that is raised or moved in) and `moved_cents null` (a move inside a budget), `cost_cents`, `currency`, `reversible`, `run_after`, `ran_at`, `state` (proposed, waiting, approved, running, done, failed, refused, undone), `idempotency_key unique` |
-| `questions` | gate | `action_id unique`, `question`, `recommendation`, `why`, `cost_text`, `yes_label`, `no_label`, `if_no_answer`, `no_answer_action_id null`, `no_deadline`, `expires_at null`, `starts_at null`, `filter` (money, start, access), `plan json`, `always_text`, `always_scope`, `always_budget_id` and `always_up_to_cents` (all null when "Always do this" is not offered), `shown_hash`, `asked_at`, `state` (open, answered, expired, undone), `answer`, `answered_at`, `answered_by` |
+| `actions` | gate | `class` (money, publish, message, live_trade, sign_up_or_pay, accept_terms, secret_change, destructive, other), `kind`, `payload json`, `agent_id`, `team_id`, `role`, `business_id null`, `budget_id null` (the budget that is raised or moved in) and `moved_cents null` (a move inside a budget), `cost_cents`, `currency`, `reversible`, `run_after`, `ran_at`, `finished_at`, `state` (proposed, waiting, approved, running, done, failed, lost, refused), `reverses_action_id null` and `reverses_approval_id null` (an undo of what was done), `refused_by_stop null` (it was approved when everything stopped, and is asked again when its team starts), `idempotency_key unique` |
+| `questions` | gate | `action_id` (one that counts for each action), `question`, `recommendation`, `why`, `cost_text`, `yes_label`, `no_label`, `yes_short`, `yes_text`, `no_short`, `no_text` (what the owner reads after an answer), `last_time null`, `if_no_answer`, `no_answer_action_id null`, `no_deadline`, `expires_at null`, `starts_at null`, `filter` (money, start, access), `plan json`, `always_text`, `always_scope`, `always_budget_id` and `always_up_to_cents` (all null when "Always do this" is not offered), `shown_hash`, `asked_at`, `state` (open, answered, expired), `answer`, `answered_at`, `answered_by`, `undone_at null`, `undone_by null`, `replaced_at null` (it was asked again) |
 | `question_proof` | gate | `question_id`, `label`, `url`, `fetched_at` |
 | `question_talk` | gate | `question_id`, `from` (owner, agent), `text`, `step boolean`, `at`. Made in phase 2, with "Ask back". |
 | `approvals` | gate | `action_id` (one that counts for each action), `given_by` (owner, rule, permission), `member_id null`, `standing_rule_id null`, `payload_hash`, `approved_at`, `valid_until`, `taken_back_at null` (the owner undid the answer) |
 | `standing_rules` | gate | `scope` (agent, business, role) with `agent_id`, `business_id` or `role`, then `kind`, or `budget_id`, `up_to_cents` and `currency`, `text`, `made_from_question_id`, `made_at`, `revoked_at` |
-| `stops` | gate | `stopped_at`, `stopped_by`, `scope` (all, team), `team_id null`, `lifted_at`. Made in step 1.5. |
+| `jobs` | store | `kind`, `subject_id`, `key unique`, `run_at`, `leased_until null`, `attempts`, `done_at null` |
+| `stops` | gate | `stopped_at`, `stopped_by`, `number` (counted by the database, because a clock can go back), `started_teams` (the teams that the owner started again), `settled_at` (from then on nothing is just being started any more), `over` (every team works again). Each press is a row. It is for every team, and the highest number counts. |
 | `audit_log` | gate | `at`, `actor` (owner, agent, system), `actor_id`, `event`, `action_id null`, `detail json`. Append-only: no update, no delete, enforced by a trigger. |
 
 The agent and the business of a question are those of its action. The hash of an approval is made
@@ -62,7 +63,7 @@ question names an agent and a business, and the stop starts one team at a time.
 | --- | --- | --- |
 | `industries` | runtime | `name`, `icon` |
 | `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (none, partly, fully), `health null` (good, watch, act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until` |
-| `teams` | runtime | `business_id null` (null for shared teams and headquarters), `name`, `budget_cents`, `spent_cents`, `currency` |
+| `teams` | runtime | `business_id null` (null for shared teams and headquarters), `name`, `note null`, `health null`, `budget_cents`, `spent_cents`, `currency` |
 | `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `currency`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` |
 | `agent_models` | runtime | `agent_id`, `task_kind`, `model_id`, `backup_model_id`, `personal_data boolean`, `decision jsonb null` (researches, decides, sure_enough, when_less_sure, fallback) |
 | `agent_services` | runtime | `agent_id`, `connection_id`, `right` |
@@ -108,3 +109,9 @@ The frames all use the same invented numbers, from the brief: seven named busine
 agents, €19,050 in and €8,120 out this month, four questions in the inbox, on Friday
 25 December at 10:15. Phase 0 turns that into one seed file so that a screen test and its
 frame show the same thing. Example data never ships to production.
+
+`growthos example seed/example.json` puts it into an empty database, and `just dev` does that by itself
+for its own database, never for one that was set outside.
+The program holds none of it: it reads the file, and only where `GROWTHOS_EXAMPLE_DATA` is `yes`. A
+database that has any business, team or industry stays as it is.
+Its questions go through the gate like any other, and no service does what they are about.

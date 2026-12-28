@@ -277,6 +277,36 @@ fn r19_a_setting_that_makes_no_sense_is_not_repeated() {
     }
 }
 
+/// Only where it is allowed, and only once.
+#[test]
+fn example_data_is_added_only_where_it_is_allowed() {
+    let ready = Ready::new();
+    let example = |allowed: Option<&str>, file: &str| {
+        let mut command = ready.api();
+        command.env("GROWTHOS_EXAMPLE_DATA", allowed.unwrap_or_default());
+        let mut again = growthos();
+        again.args(["example", file]);
+        for (name, value) in command.get_envs() {
+            again.env(name, value.unwrap_or_default());
+        }
+        again.output().expect("the program runs")
+    };
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/seed/example.json");
+    for refused in [None, Some("no")] {
+        let output = example(refused, file);
+        assert_eq!(output.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("GROWTHOS_EXAMPLE_DATA"));
+    }
+    assert_eq!(example(Some("yes"), "nothing.json").status.code(), Some(1));
+    // The refused ones above added nothing, or this would find data already.
+    for said in ["example data added", "no example data was added"] {
+        let output = example(Some("yes"), file);
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        assert!(String::from_utf8_lossy(&output.stdout).contains(said));
+    }
+    assert_eq!(run(&["example"]).status.code(), Some(2));
+}
+
 #[test]
 fn an_address_in_use_is_named() {
     let taken = TcpListener::bind("127.0.0.1:0").expect("a free port");

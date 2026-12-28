@@ -1,0 +1,204 @@
+//! The emergency stop, and starting one team at a time (R-09).
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::{Extension, Json};
+use growthos_domain::{Clock, TeamId, WorkspaceId};
+use growthos_gate as gate;
+use growthos_runtime::records;
+use growthos_store::{Store, Work};
+use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
+use tokio::sync::Notify;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::Shared;
+use crate::auth::Owner;
+use crate::body::{Body, Id};
+use crate::problem::Problem;
+
+/// How far the stop is.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct StopState {
+    /// How many agents stand still because of the stop. An agent that still finishes something is
+    /// not counted, and none is until the server is sure of it.
+    stopped: usize,
+    /// How many agents there are.
+    of: usize,
+    /// When the owner pressed it. Nothing when every team works again.
+    #[serde(with = "time::serde::rfc3339::option")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    stopped_at: Option<OffsetDateTime>,
+    teams: Vec<TeamState>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct TeamState {
+    #[schema(value_type = String)]
+    id: Uuid,
+    name: String,
+    /// How many agents it has.
+    agents: usize,
+    stopped: bool,
+}
+
+async fn state(work: &mut Work) -> Result<StopState, Problem> {
+    // The stop first. Once it is settled, whatever still started before it is seen as busy.
+    let stop = gate::last_stop(work).await?;
+    let holds = |team: TeamId| stop.as_ref().is_some_and(|stop| stop.holds(team));
+    let busy = gate::busy(work).await?;
+    let agents = records::agents(work).await?;
+    let teams: Vec<_> = records::teams(work)
+        .await?
+        .into_iter()
+        .map(|team| TeamState {
+            id: team.id.into(),
+            name: team.name,
+            agents: agents.iter().filter(|agent| agent.team == team.id).count(),
+            stopped: holds(team.id),
+        })
+        .collect();
+    let settled = stop.as_ref().is_some_and(|stop| stop.settled);
+    Ok(StopState {
+        stopped: agents
+            .iter()
+            .filter(|agent| settled && holds(agent.team) && !busy.contains(&agent.id))
+            .count(),
+        of: agents.len(),
+        stopped_at: stop.as_ref().map(|stop| stop.at),
+        teams,
+    })
+}
+
+/// How far the stop is.
+#[utoipa::path(get, path = "/stop-all", responses((status = 200, body = StopState)))]
+pub(crate) async fn stop_state(
+    Extension(shared): Extension<Shared>,
+) -> Result<Json<StopState>, Problem> {
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    Ok(Json(state(&mut work).await?))
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StopAll {
+    /// Must be true, so that no stray request stops everything.
+    confirm: bool,
+}
+
+/// Stops every agent in every business. From this moment the server refuses everything that they
+/// want to do.
+#[utoipa::path(post, path = "/stop-all", request_body = StopAll, responses((status = 200, body = StopState)))]
+pub(crate) async fn stop_all(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Body(ask): Body<StopAll>,
+) -> Result<Json<StopState>, Problem> {
+    if !ask.confirm {
+        return Err(Problem::unreadable());
+    }
+    // In a task of its own: it goes on when the page is closed at this moment.
+    let stopping = tokio::spawn(stop(shared.clone(), owner));
+    stopping.await.map_err(|_| Problem::server_error())??;
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    Ok(Json(state(&mut work).await?))
+}
+
+/// How often it tries to refuse what was approved, before the owner gets an answer.
+const TRIES: u8 = 3;
+/// How long it waits between the tries after that: twice as long each time, up to the longest.
+const PAUSE: Duration = Duration::from_secs(1);
+const LONGEST_PAUSE: Duration = Duration::from_secs(30);
+
+/// Stops everything, and refuses what was approved. When that does not work now, it goes on in the
+/// background.
+async fn stop(shared: Shared, owner: Owner) -> Result<(), Problem> {
+    let now = shared.clock.now();
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    gate::stop_all(&mut work, owner.member.into(), now).await?;
+    work.commit().await?;
+    // From here on the stop holds, whatever happens to the rest. Until the rest is done, no agent is
+    // said to stand still.
+    for _ in 0..TRIES {
+        if refuse(&shared.store, now).await {
+            return Ok(());
+        }
+    }
+    shared.unsure.notify_one();
+    Ok(())
+}
+
+/// Goes on refusing what a stop left approved, for as long as it takes, so that the page does not say
+/// "Stopping" for ever. It looks when the program starts, because the one before it may have ended in
+/// the middle of a stop, and then whenever `unsure` says so.
+pub(crate) async fn settle(store: Store, clock: Arc<dyn Clock>, unsure: Arc<Notify>) {
+    loop {
+        let mut pause = PAUSE;
+        while !settled(&store, clock.now()).await {
+            tokio::time::sleep(pause).await;
+            pause = (pause * 2).min(LONGEST_PAUSE);
+        }
+        unsure.notified().await;
+    }
+}
+
+/// Makes the last stop sure, if there is one that is not. Says whether nothing is left to do.
+async fn settled(store: &Store, now: OffsetDateTime) -> bool {
+    let unsure = async {
+        let mut work = store.begin(WorkspaceId::FIRST).await?;
+        let stop = gate::last_stop(&mut work).await?;
+        Ok::<_, gate::Error>(stop.is_some_and(|stop| !stop.settled))
+    };
+    match unsure.await {
+        Ok(false) => true,
+        Ok(true) => refuse(store, now).await,
+        Err(error) => {
+            tracing::error!("cannot see whether everything is stopped: {error}");
+            false
+        }
+    }
+}
+
+/// Says whether it worked.
+async fn refuse(store: &Store, now: OffsetDateTime) -> bool {
+    let refused = async {
+        let mut work = store.begin(WorkspaceId::FIRST).await?;
+        gate::refuse_approved(&mut work, now).await?;
+        Ok::<_, gate::Error>(work.commit().await?)
+    };
+    let refused = refused.await;
+    if let Err(error) = &refused {
+        tracing::error!("everything is stopped, but the approved actions wait: {error}");
+    }
+    refused.is_ok()
+}
+
+/// Starts one team again after a stop.
+#[utoipa::path(post, path = "/teams/{id}/start", params(("id" = String, Path)), responses((status = 200, body = StopState)))]
+pub(crate) async fn start_team(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Id(id): Id,
+) -> Result<Json<StopState>, Problem> {
+    let team = TeamId::from(id);
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let teams = records::teams(&mut work).await?;
+    let teams: Vec<_> = teams.iter().map(|team| team.id).collect();
+    if !teams.contains(&team) {
+        return Err(Problem::not_found());
+    }
+    gate::start_team(
+        &mut work,
+        team,
+        &teams,
+        owner.member.into(),
+        shared.clock.now(),
+    )
+    .await?;
+    work.commit().await?;
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    Ok(Json(state(&mut work).await?))
+}

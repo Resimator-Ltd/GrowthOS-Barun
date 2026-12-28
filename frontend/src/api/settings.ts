@@ -10,9 +10,12 @@ export type Look = OwnerSettings['look'];
 /** The server gave no answer that can be used. */
 export class NoAnswer extends Error {
   readonly failure: Failure;
-  constructor(failure: Failure) {
+  /** What the server said about it, for a refusal that it explains. */
+  readonly reason: string | null;
+  constructor(failure: Failure, reason: string | null = null) {
     super(`the server did not answer as it should: ${failure}`);
     this.failure = failure;
+    this.reason = reason;
   }
 }
 
