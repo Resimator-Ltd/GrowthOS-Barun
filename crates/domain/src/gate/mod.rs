@@ -66,7 +66,7 @@ pub enum MoneyAct {
     /// belong to this budget.
     MoveInside { budget: BudgetId, amount: Money },
     /// Makes a budget larger.
-    RaiseBudget,
+    RaiseBudget { budget: BudgetId },
     /// Pays someone.
     Pay,
 }
@@ -80,6 +80,8 @@ pub struct Proposal {
     /// None for an agent that all businesses share.
     pub business: Option<BusinessId>,
     pub act: Act,
+    /// What running it costs. Zero when it is free, so that nobody can leave it out.
+    pub cost: Money,
 }
 
 /// For whom an "Always do this" counts.
@@ -117,6 +119,15 @@ pub struct RuleInUse {
     pub rule: StandingRule,
 }
 
+/// What rules let through this month in one budget, for every agent, by rules taken back as well,
+/// and also what is still to run. It is one amount for all rules together, because the owner was
+/// promised a limit for the month and not for each rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MovedThisMonth {
+    pub budget: BudgetId,
+    pub amount: Money,
+}
+
 /// What the owner has set, for the agent that proposes.
 #[derive(Clone, Copy, Debug)]
 pub struct Policy<'a> {
@@ -124,11 +135,8 @@ pub struct Policy<'a> {
     /// The emergency stop, or the agent's team has not started again after it (R-09).
     pub stopped: bool,
     pub rules: &'a [RuleInUse],
-    /// For a move inside a budget: all that rules let through in that budget this month, for every
-    /// agent, by rules taken back as well, and also what is still to run. It is one amount for all
-    /// rules together, because the owner was promised a limit for the month and not for each rule.
-    /// Nothing when it is not known, and then the owner is asked.
-    pub moved_this_month: Option<Money>,
+    /// For a move inside a budget. Nothing when it is not known, and then the owner is asked.
+    pub moved_this_month: Option<MovedThisMonth>,
 }
 
 /// What the gate does with a proposal.
@@ -167,7 +175,9 @@ impl StandingRule {
             }
             (Act::Ordinary(kind), None) => Covers::Ordinary(kind.clone()),
             (
-                Act::Money(MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget | MoneyAct::Pay)
+                Act::Money(
+                    MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget { .. } | MoneyAct::Pay,
+                )
                 | Act::Publish
                 | Act::Message
                 | Act::LiveTrade
@@ -195,8 +205,9 @@ impl Scope {
 
 impl RuleInUse {
     /// Whether the owner's "Always do this" is a yes to this proposal too.
-    fn covers(&self, proposal: &Proposal, moved_this_month: Option<Money>) -> bool {
+    fn covers(&self, proposal: &Proposal, moved_this_month: Option<MovedThisMonth>) -> bool {
         self.rule.scope.includes(proposal)
+            && proposal.cost.cents == 0
             && match (&self.rule.covers, &proposal.act) {
                 (
                     Covers::MovesInside {
@@ -211,8 +222,8 @@ impl RuleInUse {
                     budget == from
                         && amount.cents > 0
                         && moved_this_month
-                            .filter(|moved| moved.cents >= 0)
-                            .and_then(|moved| moved.plus(*amount))
+                            .filter(|moved| moved.budget == *from && moved.amount.cents >= 0)
+                            .and_then(|moved| moved.amount.plus(*amount))
                             .is_some_and(|total| {
                                 total.currency == up_to_a_month.currency
                                     && total.cents <= up_to_a_month.cents
@@ -240,12 +251,15 @@ pub fn decide(policy: &Policy<'_>, proposal: &Proposal) -> Decision {
         };
     }
     match (&proposal.act, policy.permission) {
-        (Act::Ordinary(_), Permission::ActAndReport | Permission::Act) => {
+        (Act::Ordinary(_), Permission::ActAndReport | Permission::Act)
+            if proposal.cost.cents == 0 =>
+        {
             Decision::Run { rule: None }
         }
-        (Act::Ordinary(_), Permission::Suggest | Permission::Ask)
-        | (
-            Act::Money(MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget | MoneyAct::Pay)
+        // What costs money waits, whatever it is called (R-01).
+        (
+            Act::Ordinary(_)
+            | Act::Money(MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget { .. } | MoneyAct::Pay)
             | Act::Publish
             | Act::Message
             | Act::LiveTrade

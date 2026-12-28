@@ -1,5 +1,5 @@
-error[E0599]: no associated function or constant named `without_the_owner` found for struct `Approved<A>` in the current scope
+error[E0599]: no associated function or constant named `without_the_owner` found for struct `growthos_gate::Approved<A>` in the current scope
  --> tests/compile-fail/approval_without_the_owner.rs:5:23
   |
 5 |     let _ = Approved::without_the_owner("pay");
-  |                       ^^^^^^^^^^^^^^^^^ associated function or constant not found in `Approved<_>`
+  |                       ^^^^^^^^^^^^^^^^^ associated function or constant not found in `growthos_gate::Approved<_>`

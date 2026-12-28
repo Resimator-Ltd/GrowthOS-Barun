@@ -11,8 +11,20 @@ publish.workspace = true
 testing = []
 
 [dependencies]
+growthos-domain.workspace = true
+growthos-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+time.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
+growthos-runtime.workspace = true
+growthos-store = { workspace = true, features = ["testing"] }
+tokio.workspace = true
 trybuild.workspace = true
 
 [lints]
