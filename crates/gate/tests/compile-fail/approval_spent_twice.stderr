@@ -2,7 +2,7 @@ error[E0382]: use of moved value: `approved`
  --> tests/compile-fail/approval_spent_twice.rs:6:5
   |
 4 | fn twice(approved: Approved<&'static str>) {
-  |          -------- move occurs because `approved` has type `Approved<&str>`, which does not implement the `Copy` trait
+  |          -------- move occurs because `approved` has type `growthos_gate::Approved<&str>`, which does not implement the `Copy` trait
 5 |     approved.into_action();
   |              ------------- `approved` moved due to this method call
 6 |     approved.into_action();

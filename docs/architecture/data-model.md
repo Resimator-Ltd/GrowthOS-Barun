@@ -38,14 +38,20 @@ columns for the key and the counter may not fit.
 
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
-| `actions` | gate | `class` (money, publish, message, live_trade, sign_up_or_pay, accept_terms, secret_change, destructive, other), `kind`, `payload jsonb`, `payload_hash`, `agent_id`, `team_id`, `business_id`, `cost_cents`, `currency`, `reversible`, `run_after`, `state` (proposed, waiting, approved, running, done, failed, refused, undone), `undo_until`, `idempotency_key unique` |
-| `questions` | gate | `action_id`, `agent_id`, `business_id`, `question`, `recommendation`, `why`, `yes_label`, `no_label`, `later_label`, `cost_text`, `if_no_answer`, `filter` (money, start, access), `plan jsonb`, `asked_at`, `expires_at null`, `state` (open, answered, expired, undone), `answer`, `answered_at`, `undo_until` |
+| `actions` | gate | `class` (money, publish, message, live_trade, sign_up_or_pay, accept_terms, secret_change, destructive, other), `kind`, `payload json`, `agent_id`, `team_id`, `role`, `business_id null`, `budget_id null` (the budget that is raised or moved in) and `moved_cents null` (a move inside a budget), `cost_cents`, `currency`, `reversible`, `run_after`, `ran_at`, `state` (proposed, waiting, approved, running, done, failed, refused, undone), `idempotency_key unique` |
+| `questions` | gate | `action_id unique`, `question`, `recommendation`, `why`, `cost_text`, `yes_label`, `no_label`, `if_no_answer`, `no_answer_action_id null`, `no_deadline`, `expires_at null`, `starts_at null`, `filter` (money, start, access), `plan json`, `always_text`, `always_scope`, `always_budget_id` and `always_up_to_cents` (all null when "Always do this" is not offered), `shown_hash`, `asked_at`, `state` (open, answered, expired, undone), `answer`, `answered_at`, `answered_by` |
 | `question_proof` | gate | `question_id`, `label`, `url`, `fetched_at` |
-| `question_talk` | gate | `question_id`, `from` (owner, agent), `text`, `step boolean`, `at` |
-| `approvals` | gate | `action_id`, `member_id`, `payload_hash`, `approved_at`, `valid_until`, `standing_rule_id null` |
-| `standing_rules` | gate | `scope` (agent, business, role), `kind`, `condition jsonb`, `made_from_question_id`, `revoked_at` |
-| `stops` | gate | `stopped_at`, `stopped_by`, `scope` (all, team), `team_id null`, `lifted_at` |
-| `audit_log` | gate | `at`, `actor` (owner, agent, system), `actor_id`, `event`, `action_id null`, `detail jsonb`. Append-only: no update, no delete, enforced by a trigger. |
+| `question_talk` | gate | `question_id`, `from` (owner, agent), `text`, `step boolean`, `at`. Made in phase 2, with "Ask back". |
+| `approvals` | gate | `action_id` (one that counts for each action), `given_by` (owner, rule, permission), `member_id null`, `standing_rule_id null`, `payload_hash`, `approved_at`, `valid_until`, `taken_back_at null` (the owner undid the answer) |
+| `standing_rules` | gate | `scope` (agent, business, role) with `agent_id`, `business_id` or `role`, then `kind`, or `budget_id`, `up_to_cents` and `currency`, `text`, `made_from_question_id`, `made_at`, `revoked_at` |
+| `stops` | gate | `stopped_at`, `stopped_by`, `scope` (all, team), `team_id null`, `lifted_at`. Made in step 1.5. |
+| `audit_log` | gate | `at`, `actor` (owner, agent, system), `actor_id`, `event`, `action_id null`, `detail json`. Append-only: no update, no delete, enforced by a trigger. |
+
+The agent and the business of a question are those of its action. The hash of an approval is made
+from the action, the question, its proof and what happens with no answer, so `payload` and `plan`
+are `json`, which keeps the text exactly, and not `jsonb`. The program has no right to change what
+the owner was shown, only how far an action or a question is. Tables whose rows never change have no
+`updated_at`.
 
 ## Phase 2: businesses, agents and tasks
 
