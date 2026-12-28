@@ -1,0 +1,53 @@
+import { type QueryKey, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+
+import { en } from '../messages/en';
+import type { Failure } from './ask';
+import { NoAnswer } from './settings';
+
+/** Why something was not done. */
+export interface NotDone {
+  /** The words of the server when it refused, or else ours. */
+  text: string;
+  /** Whether the server said no. Otherwise nobody knows whether it was done. */
+  refused: boolean;
+  failure: Failure;
+}
+
+function reasonOf(error: unknown): NotDone {
+  if (!(error instanceof NoAnswer)) throw error;
+  const { failure, reason } = error;
+  if (reason !== null) return { text: reason, refused: true, failure };
+  const text = failure === 'no-answer' ? en.errors.checkConnection : en.errors.tryLater;
+  return { text, refused: false, failure };
+}
+
+/** Lets the owner change what a page shows under `queryKey`. Only what the server says is shown. */
+export function useTell<Shown>(queryKey: QueryKey) {
+  const queries = useQueryClient();
+  const [busy, setBusy] = useState(false);
+
+  /** Gives why it was not done, or null. When no answer came, the page asks how things are now, and
+   * `arrived` tells whether it was done all the same. */
+  async function tell(
+    asked: Promise<Shown>,
+    arrived: (after: Shown) => boolean,
+  ): Promise<NotDone | null> {
+    setBusy(true);
+    try {
+      const changed = await asked;
+      await queries.cancelQueries({ queryKey });
+      queries.setQueryData(queryKey, changed);
+      return null;
+    } catch (error) {
+      const why = reasonOf(error);
+      await queries.refetchQueries({ queryKey });
+      const after = queries.getQueryData<Shown | null>(queryKey);
+      return !why.refused && after && arrived(after) ? null : why;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { busy, tell };
+}

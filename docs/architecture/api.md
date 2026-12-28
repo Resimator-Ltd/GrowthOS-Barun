@@ -48,7 +48,8 @@ Built so far: `question.created` when a question opens, with its `id`: a new one
 is asked again under a new id, or one that is open again after Undo. `question.answered` when it was
 answered or its time is over, with its `id`. `stop.changed`
 after a stop or when a team starts again, with nothing in it. `task.step` when a task or one of its
-steps is somewhere else, with the `id` of the task. The others come with what they are
+steps is somewhere else, with the `id` of the task. `agent.state` when an agent is
+paused, goes on or may do something else, with its `id`. The others come with what they are
 about. An event is not kept (F47). So the stream ends when one may have been missed, and the page
 opens it again and asks for everything. The server finds out within 12 seconds when it no longer hears
 the database. The stream also ends within 5 seconds after the session does. Only a
@@ -71,6 +72,9 @@ stop".
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
+| `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
+| `PATCH /agents/:id` | `{ permission }`: suggest, ask, report or act. It counts from the next step, and is in the log. |
+| `POST /agents/:id/pause`, `POST /agents/:id/resume` | No new step begins, or the agent goes on. A second time changes nothing. |
 | `GET /tasks/:id` | One task: why, its steps, its proof, who works on it and who checks, what it cost, see below. |
 | `POST /tasks/:id/send-back` | `{ text, round }`: finished work goes back, with what should change. The agent begins again when the Undo is over. |
 | `POST /tasks/:id/undo-send-back` | `{ round }`: takes that back, until the agent begins. |
@@ -80,6 +84,17 @@ stop".
 | `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer, once the server knows who asks. Answers like `GET /stop-all`. |
 | `POST /teams/:id/start` | `{ stoppedAt }`: start one team again. It lifts only that stop, so a start that comes late cannot lift a newer one. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
+
+### What one agent needs
+
+Built in step 2.7, from the notes of `R2-Agent`. Models, lessons and costs come with their steps.
+
+- `state` is the first of these that is true: `paused` (by the owner, this agent), `stopped` (by the emergency
+  stop), `waiting` (there is a `question` that the owner can answer now), `stuck` (its last task failed and
+  nothing came after it), `working`, `idle`.
+- `task` is what it does or checks at this moment, or else the last one that it has not finished. It is there
+  also while the agent is paused or waits.
+- `tasksWithProof` counts the tasks done since the month began in Helsinki.
 
 ### What one task needs
 

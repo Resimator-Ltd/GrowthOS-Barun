@@ -4,6 +4,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import type { Facts, Inbox, WholeQuestion } from '../api/questions';
+import type { OneAgent } from '../api/agents';
 import type { components } from '../api/schema';
 import type { OneTask } from '../api/tasks';
 import { FakeEvents } from './events';
@@ -46,6 +47,8 @@ export function fakeServer() {
     whole: {} as Record<string, WholeQuestion>,
     /** The only task there is. */
     task: null as OneTask | null,
+    /** The only agent there is. */
+    agent: null as OneAgent | null,
     /** How long an answer to a question takes. */
     slow: 0,
     /** What the server was asked, in order, apart from the settings. */
@@ -69,6 +72,10 @@ export function fakeServer() {
     http.get<{ id: string }>('*/api/v1/tasks/:id', ({ params: { id } }) => {
       if (!state.signedIn) return problem(401, 'not-signed-in');
       return state.task?.id === id ? HttpResponse.json(state.task) : problem(404, 'not-found');
+    }),
+    http.get<{ id: string }>('*/api/v1/agents/:id', ({ params: { id } }) => {
+      if (!state.signedIn) return problem(401, 'not-signed-in');
+      return state.agent?.id === id ? HttpResponse.json(state.agent) : problem(404, 'not-found');
     }),
     http.patch('*/api/v1/settings', async ({ request }) => {
       const { look, language } = (await request.json()) as SettingsChange;
@@ -116,6 +123,7 @@ export function fakeServer() {
     state.facts = firstDay();
     state.whole = {};
     state.task = null;
+    state.agent = null;
     state.slow = 0;
     state.asked = [];
   });

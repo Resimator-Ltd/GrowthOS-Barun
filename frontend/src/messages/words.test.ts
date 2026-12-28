@@ -75,7 +75,7 @@ const unseen = new Set([
   '2-digit',
   '/inbox/$questionId',
   '/task/$taskId',
-  '/task/',
+  '/agent/$agentId',
   'https:',
   'sentBack',
   'https://',

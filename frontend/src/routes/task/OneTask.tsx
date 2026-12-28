@@ -1,8 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useRef, useState } from 'react';
 
-import { NoAnswer } from '../../api/settings';
 import {
   type OneTask as Task,
   sendBack,
@@ -11,6 +10,7 @@ import {
   tryAgain,
   undoSendBack,
 } from '../../api/tasks';
+import { useTell } from '../../api/tell';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
@@ -79,7 +79,7 @@ function useBack() {
 }
 
 /** Something that the owner asked for and that was not done. */
-interface NotDone {
+interface Refusal {
   title: string;
   text: string;
   /** Where the task was. Without a word from the server nobody knows whether it was done, so this is no
@@ -94,47 +94,21 @@ const isUndone = ({ state, round }: Task, undoOf: number) => state === 'done' &&
 
 const placeOf = ({ state, round }: Task) => `${state} ${String(round)}`;
 
-/** Why it was not done: the words of the server when it refused, or else ours. */
-function reasonOf(error: unknown): { text: string; refused: boolean } {
-  if (!(error instanceof NoAnswer)) throw error;
-  if (error.reason !== null) return { text: error.reason, refused: true };
-  if (error.failure === 'no-answer') return { text: en.task.checkConnection, refused: false };
-  if (error.failure === 'unreadable-request') return { text: en.task.sayWhat, refused: false };
-  return { text: en.task.tryLater, refused: false };
-}
-
 function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
   const { agent, checker, about, state } = task;
-  const queries = useQueryClient();
   const navigate = useNavigate();
   const back = useBack();
   const now = useNow();
   const top = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notDone, setNotDone] = useState<NotDone | null>(null);
+  const { busy, tell } = useTell<Task>(taskQuery(task.id).queryKey);
+  const [notDone, setNotDone] = useState<Refusal | null>(null);
   const [toast, setToast] = useToast<'sent' | 'undone'>();
 
-  /** Only what the server says is shown. When it did not answer, the page asks how things are now, and
-   * `arrived` tells whether it was done all the same. */
-  async function change(asked: Promise<Task>, arrived: (after: Task) => boolean) {
-    setBusy(true);
+  function change(asked: Promise<Task>, arrived: (after: Task) => boolean) {
     setNotDone(null);
     setToast(null);
-    const { queryKey } = taskQuery(task.id);
-    try {
-      const changed = await asked;
-      await queries.cancelQueries({ queryKey });
-      queries.setQueryData(queryKey, changed);
-      return null;
-    } catch (error) {
-      const why = reasonOf(error);
-      await queries.refetchQueries({ queryKey });
-      const after = queries.getQueryData<Task | null>(queryKey);
-      return !why.refused && after && arrived(after) ? null : why;
-    } finally {
-      setBusy(false);
-    }
+    return tell(asked, arrived);
   }
 
   /** Gives what is wrong, while what was written stays in the dialog. */
@@ -144,7 +118,8 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
       (after) => after.sentBack?.byOwner === true && after.sentBack.text === text.trim(),
     );
     if (why && !why.refused) {
-      return why.text === en.task.sayWhat ? why.text : en.task.notSent(why.text);
+      const isAboutWords = why.failure === 'unreadable-request';
+      return isAboutWords ? en.task.sayWhat : en.task.notSent(why.text);
     }
     setAsking(false);
     goOnAt(top.current);
@@ -301,8 +276,19 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
           </Section>
           <Section title={en.task.who}>
             <div className="task-who">
-              <AgentRow {...named(agent)} task={en.task.did} />
-              <AgentRow {...named(checker)} task={en.task.checks} />
+              {[
+                { who: agent, task: en.task.did },
+                { who: checker, task: en.task.checks },
+              ].map(({ who, task: does }) => (
+                <AgentRow
+                  key={who.id}
+                  {...named(who)}
+                  task={does}
+                  onSelect={() => {
+                    void navigate({ to: '/agent/$agentId', params: { agentId: who.id } });
+                  }}
+                />
+              ))}
             </div>
           </Section>
           <Section title={en.task.cost}>
