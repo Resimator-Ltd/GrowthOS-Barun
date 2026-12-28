@@ -93,6 +93,7 @@ mod task_screen {
         app: Running,
         cookie: String,
         maya: AgentId,
+        erik: AgentId,
         task: TaskId,
     }
 
@@ -160,6 +161,7 @@ mod task_screen {
                 app,
                 cookie,
                 maya,
+                erik,
                 task,
             }
         }
@@ -253,8 +255,12 @@ mod task_screen {
                 "question": null,
                 "round": 1,
                 "about": "Invoice check",
-                "agent": { "name": "Erik", "role": "Developer", "face": null },
-                "checker": { "name": "Maya", "role": "Manager", "face": null },
+                "agent": {
+                    "id": Uuid::from(desk.erik), "name": "Erik", "role": "Developer", "face": null,
+                },
+                "checker": {
+                    "id": Uuid::from(desk.maya), "name": "Maya", "role": "Manager", "face": null,
+                },
                 "startedAt": "2026-12-25T07:20:00Z",
                 "finishedAt": null,
                 "failed": null,
@@ -524,6 +530,11 @@ mod task_screen {
         assert_eq!(desk.read().await["state"], "waiting");
         desk.app.clock.pass(Duration::hours(1));
         assert_eq!(desk.read().await["state"], "running");
+        // While everything is stopped no question ends (F15), so a no still counts.
+        let stop = r#"{"confirm":true}"#;
+        let answer = desk.app.ask("POST", "/api/v1/stop-all", &desk.cookie, stop);
+        assert_eq!(answer.await.status, 200);
+        assert_eq!(desk.read().await["state"], "waiting");
     }
 
     #[tokio::test]

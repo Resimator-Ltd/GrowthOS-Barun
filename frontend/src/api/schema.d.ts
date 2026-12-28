@@ -4,6 +4,58 @@
  */
 
 export interface paths {
+    "/api/v1/agents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One agent. */
+        get: operations["agent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes what an agent may do alone. It counts from its next step. */
+        patch: operations["change_agent"];
+        trace?: never;
+    };
+    "/api/v1/agents/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pauses an agent. It finishes the step that it is at, and begins no other. */
+        post: operations["pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets a paused agent go on where it was. */
+        post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/link": {
         parameters: {
             query?: never;
@@ -51,7 +103,7 @@ export interface paths {
         };
         /**
          * Says what changed, for as long as the page is open: `question.created`, `question.answered`,
-         *     `task.step` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
+         *     `task.step`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
          *     missed, so the page opens it again and asks for everything.
          */
         get: operations["events"];
@@ -303,6 +355,19 @@ export interface components {
             /** @description Its industry or how far it is, in words. Empty when nothing is known. */
             note: string;
         };
+        AgentChange: {
+            permission: components["schemas"]["PermissionLevel"];
+        };
+        AgentQuestion: {
+            id: string;
+            question: string;
+            recommendation: string;
+        };
+        /**
+         * @description What an agent does at this moment. The first of these that is true, from the top.
+         * @enum {string}
+         */
+        AgentStands: "paused" | "stopped" | "waiting" | "stuck" | "working" | "idle";
         /** @description In whole cents (R-25). */
         Amount: {
             /** Format: int64 */
@@ -327,10 +392,23 @@ export interface components {
             role: string;
         };
         /** @enum {string} */
+        BriefState: "running" | "done" | "failed" | "sentBack";
+        BriefTask: {
+            /** Format: date-time */
+            finishedAt: string | null;
+            id: string;
+            /** @description The first proof in a few words, when it is done. */
+            proof: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            state: components["schemas"]["BriefState"];
+            title: string;
+        };
+        /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
         /** @description What an event carries: which one changed, and nothing about it. */
         Changed: {
-            /** @description The question or the task, when the event is about one. */
+            /** @description The question, the task or the agent, when the event is about one. */
             id?: string;
         };
         Chief: {
@@ -340,6 +418,12 @@ export interface components {
         };
         /** @enum {string} */
         Choice: "yes" | "no";
+        Colleague: {
+            face: string | null;
+            id: string;
+            name: string;
+            role: string;
+        };
         /** @description Counted by Growth OS, never told by an agent. */
         Cost: {
             ai: components["schemas"]["Amount"];
@@ -348,6 +432,12 @@ export interface components {
              * @description How long an agent was at it. Not the time in which it waited or everything was stopped.
              */
             minutes: number;
+        };
+        CurrentTask: {
+            id: string;
+            /** Format: date-time */
+            startedAt: string;
+            title: string;
         };
         ExpiredQuestion: {
             about: components["schemas"]["About"];
@@ -397,6 +487,36 @@ export interface components {
          * @enum {string}
          */
         Look: "day" | "night" | "auto";
+        /** @description An agent as its page shows it. */
+        OneAgent: {
+            /** @description The business of its team, when it has one. */
+            about: string | null;
+            checker: components["schemas"]["Colleague"] | null;
+            face: string | null;
+            id: string;
+            name: string;
+            /** Format: date-time */
+            pausedAt: string | null;
+            permission: components["schemas"]["PermissionLevel"];
+            question: components["schemas"]["AgentQuestion"] | null;
+            role: string;
+            /**
+             * Format: date-time
+             * @description Since when it works here.
+             */
+            since: string;
+            state: components["schemas"]["AgentStands"];
+            stuck: components["schemas"]["Stuck"] | null;
+            task: components["schemas"]["CurrentTask"] | null;
+            /** @description The latest first. */
+            tasks: components["schemas"]["BriefTask"][];
+            /**
+             * Format: int64
+             * @description Done this month, in Helsinki. A task is never done without proof (R-15).
+             */
+            tasksWithProof: number;
+            team: string;
+        };
         /** @description A task as its page shows it. */
         OneTask: {
             /** @description The business, when it is for one. */
@@ -480,6 +600,12 @@ export interface components {
             language: components["schemas"]["Language"];
             look: components["schemas"]["Look"];
         };
+        /**
+         * @description What an agent may do alone (R-02). Money, publishing, messages to real people and live trades wait
+         *     for the owner at every level (R-01).
+         * @enum {string}
+         */
+        PermissionLevel: "suggest" | "ask" | "report" | "act";
         PlanLine: {
             state: components["schemas"]["PlanState"];
             text: string;
@@ -556,6 +682,10 @@ export interface components {
              */
             stoppedAt: string | null;
             teams: components["schemas"]["TeamState"][];
+        };
+        Stuck: {
+            task: string;
+            why: string;
         };
         TaskProof: {
             /** @enum {string} */
@@ -649,6 +779,7 @@ export interface components {
         };
         Worker: {
             face: string | null;
+            id: string;
             name: string;
             role: string;
         };
@@ -661,6 +792,130 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     send_link: {
         parameters: {
             query?: never;

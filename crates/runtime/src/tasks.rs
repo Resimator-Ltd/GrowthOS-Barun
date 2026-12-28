@@ -7,8 +7,8 @@ use growthos_domain::{ActionId, AgentId, BusinessId, Currency, Money, TaskId};
 use growthos_store::events::{self, Event};
 use growthos_store::jobs::LEASE;
 use growthos_store::{Error, Work};
-use sqlx::Row;
 use sqlx::postgres::PgRow;
+use sqlx::{AssertSqlSafe, Row};
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
@@ -550,6 +550,94 @@ pub async fn change(
     .fetch_one(work.connection())
     .await?;
     tell(work, id).await
+}
+
+/// A task in a few words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Brief {
+    pub id: TaskId,
+    pub title: String,
+    pub state: State,
+    pub remark: Option<String>,
+    pub started_at: OffsetDateTime,
+    pub finished_at: Option<OffsetDateTime>,
+    /// The first of this try.
+    pub proof: Option<Proof>,
+}
+
+const BRIEF: &str = "select t.id as task_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
+        p.kind, p.value, p.label, p.source, p.fetched_at, p.url, p.alt_text
+   from app.tasks t
+   left join lateral (select * from app.task_proof p
+                       where p.task_id = t.id and p.round = t.round order by p.id limit 1) p on true";
+
+fn read_brief(row: &PgRow) -> Result<Brief, Error> {
+    let kind: Option<&str> = row.try_get("kind")?;
+    Ok(Brief {
+        id: row.try_get::<Uuid, _>("task_id")?.into(),
+        title: row.try_get("title")?,
+        state: read(row, "state", State::ALL, State::stored)?,
+        remark: row.try_get("remark")?,
+        started_at: row.try_get("started_at")?,
+        finished_at: row.try_get("finished_at")?,
+        proof: kind.map(|_| read_proof(row)).transpose()?,
+    })
+}
+
+/// The task that an agent is at: the one it does or checks at this moment, or else the last one that it
+/// has not finished.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn current(work: &mut Work, agent: AgentId) -> Result<Option<Brief>, Error> {
+    let row = sqlx::query(AssertSqlSafe(format!(
+        "{BRIEF} where t.at_work = $1
+                or (t.agent_id = $1 and t.state in ('running', 'waiting', 'sent_back'))
+          order by t.at_work is not distinct from $1 desc, t.started_at desc, t.id desc limit 1"
+    )))
+    .bind(Uuid::from(agent))
+    .fetch_optional(work.connection())
+    .await?;
+    row.as_ref().map(read_brief).transpose()
+}
+
+/// The tasks of an agent, the one that began last first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn latest(work: &mut Work, agent: AgentId, count: i64) -> Result<Vec<Brief>, Error> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
+        "{BRIEF} where t.agent_id = $1 order by t.started_at desc, t.id desc limit $2"
+    )))
+    .bind(Uuid::from(agent))
+    .bind(count)
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter().map(read_brief).collect()
+}
+
+/// How many tasks of an agent were done since the month began in Helsinki. Each has proof (R-15).
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn done_this_month(
+    work: &mut Work,
+    agent: AgentId,
+    now: OffsetDateTime,
+) -> Result<i64, Error> {
+    Ok(sqlx::query_scalar(
+        "select count(*) from app.tasks
+          where agent_id = $1 and state = 'done'
+            and finished_at >= date_trunc('month', $2 at time zone 'Europe/Helsinki')
+                               at time zone 'Europe/Helsinki'",
+    )
+    .bind(Uuid::from(agent))
+    .bind(now)
+    .fetch_one(work.connection())
+    .await?)
 }
 
 /// Whether the database takes this as words. Emoji or signs alone say nothing.

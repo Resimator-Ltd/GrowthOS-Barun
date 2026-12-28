@@ -109,6 +109,9 @@ mod runtime_records {
             role: "Ads manager".to_owned(),
             face: None,
             permission: Permission::Ask,
+            checker: None,
+            since: NOW,
+            paused_at: None,
         };
         assert_eq!(
             records::agent(&mut work, clara).await.unwrap(),
@@ -120,6 +123,7 @@ mod runtime_records {
                 id: other,
                 team: shared,
                 business: None,
+                checker: Some(clara),
                 ..found
             })
         );
