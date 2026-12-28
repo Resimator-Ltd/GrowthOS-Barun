@@ -474,6 +474,43 @@ policy of the owner gate still need his yes.
 
 By this answer the words in F34 are used as recommended.
 
+**F39. Where does the inbox differ from its frames?** Built in step 1.7, filled in by F37.
+
+1. `R1-Inbox-Error` says "Nothing yet." under "Answered today", names six rules, and offers a copy
+   saved at 10:12 on Overview. When nothing loaded, the page knows none of that, so it leaves these
+   parts out.
+2. "See the task" beside an expired question waits for the tasks in phase 2 (F16).
+3. A filter with no question in it is not shown, as in `R1-Inbox-Empty`.
+4. An answer that did not arrive uses the words of `R1-Question-Failed` in the row, without "Nothing
+   was spent", which the page cannot know.
+5. Two notes follow the one about money: "1 of 4 questions is about access." and "1 of 4 questions is
+   about starts and stops."
+6. New words, for an Undo that fails: "Your answer was not taken back" and "It still counts."
+7. Undo shows for ten minutes and not longer (F22), and its button is 44 px high (R-39).
+8. After an answer the keyboard goes to the row and not to the Undo in it. Whoever holds Enter down a
+   moment too long would otherwise take the answer back at once.
+9. Two questions of one business each have its name above them. No frame shows two.
+
+**Answer: used**, by F37.
+
+**F40. Where does the page of one question differ from its frames?** Built in step 1.8, filled in by F37.
+
+1. The chart under "Proof", "See the 6 customers" and a second sentence under "With no answer" have no
+   data in the handoff notes or in the gate's tables. They are left out until an agent can send them.
+2. "Ask Clara", "Ask John for another price" and "Ask before you answer" wait for phase 2 (F16). In place
+   of the second one stands the no of the inbox, "Change price".
+3. After a yes that became a rule, the line is "This is now a rule. You can change it in Memory." (F17)
+4. The toast after Undo says "Undone. The question is open again.", without what it was about.
+5. Every proof has a button of its own. The time is the one of the oldest proof, so that nothing looks
+   newer than it is.
+6. A question whose time ran out shows the banner of `R1-Inbox-Expired` and takes no answer. An address
+   of a question that does not exist opens the inbox, like F21.
+7. Without another open question, "Back to Overview" is the blue button.
+8. An answer with "Always do this" that did not arrive shows "Details" in the inbox in place of "Send
+   again". A rule is made only by a box that can be seen and is ticked at that moment (R-05).
+
+**Answer: used**, by F37.
+
 **F43. How many agents and teams does the example have?** Found on 28 December 2026 while loading the
 example data. Nothing waits for it. (F38 to F42 are used on branches that are not merged yet.)
 The frames do not agree with each other:
@@ -511,6 +548,9 @@ the place of the others:
 | It was tried and failed | You said yes, and it did not work | You said yes, and it did not work. It is not tried again by itself. |
 | Nobody heard whether it was done | You said yes, and nobody knows if it was done | You said yes, and it was started. Nobody knows if it was done. Check it yourself. |
 | The emergency stop came first | Stopped before it started | Everything was stopped before this started. You are asked again when the team starts. |
+| It changed before it started | You said yes, and it did not happen | You said yes, and it changed before it started. So it did not happen. |
+| An Undo that did not work | It is still done | You said yes before and took it back, but that did not work. It is still done. |
+
 | It was given up before it started | You said yes, and it did not happen | You said yes, and it was given up before it started. So it did not happen. |
 | An Undo that is not carried out yet | It is not taken back yet | You said yes before and took it back. It is not taken back yet. |
 | An Undo of which nobody heard whether it worked | Nobody knows if it was taken back | You said yes before and took it back. Nobody knows if that worked. Check it yourself. |
@@ -520,7 +560,6 @@ The last three also stand with the question itself, open or run out, for as long
 down when something starts: the server says "Clara starts at 11:00.", or "Clara starts on Monday
 28 December at 09:00." for another day, with the time at which it really does. After a stop or a late answer, that
 is not the time the agent had in mind.
-
 A question that ran out says who asked, and repeats the line the owner was shown: Clara (Ads manager)
 asked: "Raise the ad budget from €450 to €600?" With no answer, Clara keeps €450 and asks again on
 Monday. `R1-Inbox-Expired` tells what was done, which needs the proof that comes with the tasks in
@@ -534,6 +573,9 @@ An answer or an Undo that is refused has a title and an action of its own:
 - The agents are stopped. Start the team again in Settings, then answer.
 - This question has no answer to undo. Load the page again to see the question.
 - This can no longer be undone. An answer can be undone for 10 minutes.
+- This is being done right now. Wait a minute, then undo it.
+- Nobody knows if this was done. Check it yourself. Growth OS cannot take it back.
+
 - This is being done right now. Wait a minute, then undo it. If you also said "Always do this", that
   has ended.
 - Nobody knows if this was done. Check it yourself. Growth OS cannot take it back. If you also said

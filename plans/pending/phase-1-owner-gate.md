@@ -272,8 +272,8 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.4 Time and once | Merged, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
 | 1.5 Stop | Merged, 28 December | #24 | `just test-one r09` exits 0: 23 tests, through the worker and over HTTP, against a real Postgres. Forty-two faults put in one at a time, among them each lock: all caught. |
 | 1.6 API | The questions, their answers and Undo are merged, 28 December. The example questions are being reviewed. The live events wait for the owner's word on a package | #29 | `just test-one questions_api` exits 0: 12 tests over HTTP against a real Postgres. Fifty faults put in one at a time: 49 caught by a test. The last one takes away a filter in a query that a second one stands behind. |
-| 1.7 Inbox | The screen is taken by the session that built phase 0, 28 December. It is built on example data in the shapes of the handoff notes, and joined to the api when 1.6 is merged | | |
-| 1.8 One question | Taken like 1.7 | | |
+| 1.7 Inbox | The screen is built, 28 December. It is joined to the api of 1.6 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one inbox` exits 0, with each frame of the step among the tests. |
+| 1.8 One question | The screen is built, 28 December. It is joined to the api of 1.6 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
 | 1.9 Settings | Not started | | |
 | 1.10 Overview | The server side is built, 28 December. The screen waits for 1.6, in pull request 25 | [27](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/27) | `just test-one overview` exits 0. Eleven faults put in one at a time, each caught. |
 | 1.11 Journey | Not started | | |

@@ -1,0 +1,43 @@
+/* What the frames of one question set beside the design system. Sizes are those of R1-Question. */
+/* The line that stands between two sections, which are not side by side here. */
+.question-decision + .go-section {
+  border-top: 1px solid var(--seam);
+}
+.question-who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.shell .question-text {
+  margin-top: 14px;
+}
+.question-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+}
+.question-always {
+  margin-top: 10px;
+}
+.question-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.question-card {
+  padding: 20px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius-lg);
+}
+.question-proof {
+  display: flex;
+  flex-wrap: wrap;
+}
+/* R-39: the small button of the design system has 36 px. */
+.shell .question-proof .go-btn,
+.shell .go-answered .go-btn {
+  height: auto;
+  min-height: 44px;
+}

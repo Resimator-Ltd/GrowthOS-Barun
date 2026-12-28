@@ -1,3 +1,7 @@
+const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
+const partOf = (count: number, of: number) =>
+  `${String(count)} of ${questions(of)} ${count === 1 ? 'is' : 'are'}`;
+
 /**
  * Every word on screen (D11). The words come from the frames in design/. Where a decision changed
  * them, it is named here.
@@ -30,6 +34,107 @@ export const en = {
     // F5
     notBuiltTitle: 'Not built yet',
     notBuiltText: 'This page comes in a later phase.',
+  },
+  time: {
+    today: 'today',
+    yesterday: 'yesterday',
+    days: (count: number) => `${String(count)} days`,
+    hours: (count: number) => (count === 1 ? '1 hour' : `${String(count)} hours`),
+    minutes: (count: number) => (count === 1 ? '1 minute' : `${String(count)} minutes`),
+  },
+  // R1-Inbox and its states.
+  inbox: {
+    filter: 'Filter',
+    filters: {
+      all: (count: number) => `All ${String(count)}`,
+      money: (count: number) => `Money ${String(count)}`,
+      start: (count: number) => `Starts and stops ${String(count)}`,
+      access: (count: number) => `Access ${String(count)}`,
+    },
+    many: (count: number) => `${questions(count)} from your agents.`,
+    manyInOrder: (count: number) =>
+      `${questions(count)} from your agents. Oldest and most urgent first.`,
+    withExpired: (count: number, expired: number) =>
+      `${questions(count)}, and ${String(expired)} that expired.`,
+    /** Only the one about money is drawn, in R1-Inbox-Filtered. */
+    about: {
+      money: (count: number, of: number) => `${partOf(count, of)} about money.`,
+      start: (count: number, of: number) => `${partOf(count, of)} about starts and stops.`,
+      access: (count: number, of: number) => `${partOf(count, of)} about access.`,
+    },
+    none: 'No questions.',
+    opening: 'Opening your questions',
+    couldNotOpen: 'Could not open',
+    didNotLoad: 'The inbox did not load',
+    didNotLoadText:
+      'The server did not answer. Your earlier answers are safe, and agents keep waiting.',
+    /** What happens with no answer comes from the agent, and goes on in the same sentence. */
+    asked: (day: string, time: string, until: string | null, ifNoAnswer: string) =>
+      `Asked ${day}, ${time}. With no answer${until === null ? '' : ` by ${until}`}, ${ifNoAnswer}`,
+    details: 'Details',
+    /** For whoever hears the links one after the other. */
+    detailsOf: (question: string) => `Details: ${question}`,
+    expired: (day: string, time: string) => `This question expired ${day} at ${time}`,
+    undo: 'Undo',
+    /** For whoever hears the buttons one after the other. */
+    undoWhat: (short: string) => `: ${short}`,
+    sentence: (short: string) => `${short}.`,
+    answeredToday: 'Answered today',
+    at: (name: string, time: string) => `${name}, ${time}`,
+    nothingYet: 'Nothing yet.',
+    rules: 'Rules you gave',
+    rulesText: (count: number) =>
+      count === 1
+        ? '1 answer is kept as a rule, so agents do not ask twice.'
+        : `${String(count)} answers are kept as rules, so agents do not ask twice.`,
+    seeRules: 'See them in Memory',
+    yourTurn: 'Always your turn',
+    yourTurnText:
+      'Money, publishing, messages to real people and live trades wait for you, whatever an agent may do alone.',
+    emptyTitle: 'Nothing waits for you',
+    emptyText: "Agents carry on with today's plan. New questions arrive here and on Overview.",
+    backToOverview: 'Back to Overview',
+    // R1-Question-Failed, without "Nothing was spent", which the page cannot know.
+    notSaved: 'Your answer was not saved',
+    notSavedText: (time: string) => `The connection dropped at ${time}. Your choice is still here.`,
+    stillHere: 'Your choice is still here.',
+    sendAgain: 'Send again',
+    // New, by F37: no frame shows an Undo that fails.
+    notUndone: 'Your answer was not taken back',
+    notUndoneText: 'It still counts.',
+  },
+  // R1-Question and its states.
+  question: {
+    asked: (name: string, role: string, about: string, day: string, time: string) =>
+      `${name} (${role}), ${about}. Asked ${day} at ${time}.`,
+    suggestsYes: (name: string) => `${name} suggests yes`,
+    needsBy: (until: string | null) =>
+      until === null ? 'needs your answer' : `needs your answer by ${until}`,
+    always: 'Always do this',
+    deciding: 'What you are deciding',
+    why: 'Why',
+    cost: 'What it costs',
+    noAnswer: 'With no answer',
+    answerBy: 'Answer by',
+    left: (time: string) => `${time} left`,
+    noDeadline: 'No deadline',
+    askedAgo: (time: string) => `Asked ${time} ago`,
+    proof: 'Proof',
+    proofFrom: (names: string, day: string | null, time: string) =>
+      `From ${names}, updated ${day === null ? '' : `${day}, `}${time}.`,
+    and: ' and ',
+    openProof: (name: string) => `Open ${name}`,
+    ifYes: 'If you say yes',
+    lastTime: 'Last time',
+    openInMemory: 'Open in Memory',
+    saidYes: 'You said yes',
+    saidNo: 'You said no',
+    // F17
+    countsOnce: 'This answer counts once.',
+    isRule: 'This is now a rule. You can change it in Memory.',
+    next: 'Next question',
+    // R1-Question-Undone, without what the question was about.
+    undone: 'Undone. The question is open again.',
   },
   signIn: {
     title: 'Sign in',
