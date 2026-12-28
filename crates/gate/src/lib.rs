@@ -21,13 +21,13 @@ pub use approved::Approved;
 pub use inbox::{
     Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox, question,
 };
-pub use later::{ask_again, asked_by, expire, give_up};
+pub use later::{ask_again, asked_by, expire};
 pub use propose::{Outcome, Proposer, propose};
 pub use question::{
     Always, AlwaysFor, Answer, Deadline, Decided, Filter, NewQuestion, NoAnswer, PlanStep, Proof,
     Step, answer,
 };
-pub use start::{Ended, Look, Reversal, finish, look, lost, start, start_reversal};
+pub use start::{Ended, Look, Reversal, finish, give_up_due, look, lost, start, start_reversal};
 pub use stop::{Stop, busy, last_stop, refuse_approved, start_team, stop_all};
 pub use undo::{Stands, Undone, undo};
 

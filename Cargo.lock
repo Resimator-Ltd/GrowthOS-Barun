@@ -484,13 +484,17 @@ name = "growthos"
 version = "0.0.0"
 dependencies = [
  "growthos-api",
+ "growthos-connect",
  "growthos-domain",
+ "growthos-gate",
  "growthos-runtime",
  "growthos-store",
+ "sqlx",
  "time",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]

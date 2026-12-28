@@ -1,5 +1,7 @@
 //! The Growth OS program: one binary with an `api` mode and a `worker` mode (D1).
 
+mod worker;
+
 use std::env;
 use std::error::Error;
 use std::ffi::OsString;
@@ -114,8 +116,12 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
             }
         }
         Mode::Worker => {
+            let store = tokio::select! {
+                store = database() => store?,
+                () = &mut stop => return Ok(()),
+            };
             info!("worker started");
-            stop.await;
+            worker::run(store, Arc::new(SystemClock), stop).await;
         }
         Mode::Example(file) => return add_example(file).await,
     }
@@ -142,6 +148,13 @@ async fn add_example(file: &Path) -> Result<(), Box<dyn Error>> {
         info!("there is data already, so no example data was added");
     }
     Ok(())
+}
+
+/// The database, brought up to date. The api and the worker may do this at the same time.
+async fn database() -> Result<Store, Box<dyn Error>> {
+    let store = Store::connect(&setting(DATABASE_URL)?).await?;
+    store.migrate().await?;
+    Ok(store)
 }
 
 /// The api, with the database brought up to date and the owner known.
