@@ -458,4 +458,4 @@ Recommendation:
 2. When "Open the city" gets no answer, or an answer that is a failure of the server, the card says
    "Connection lost" under the button, and the button can be pressed again.
 
-**Answer: open.** Built as recommended, so that the owner can look at it.
+**Answer: yes, as recommended.** Confirmed by the owner on 28 December 2026, after seeing it.
