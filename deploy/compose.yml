@@ -58,10 +58,29 @@ services:
     image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program}"
     command: [worker]
     env_file: *settings
+    environment:
+      # It sends no mail, so it does not get the password for that.
+      GROWTHOS_SMTP_URL: ""
     volumes: [*authority]
     networks: [inside]
     # It finishes what it has begun before it stops.
     stop_grace_period: 60s
+
+  # Never starts by itself. docs/runbook.md says when it is run by hand.
+  example:
+    <<: *safe
+    profiles: [example]
+    restart: "no"
+    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program}"
+    command: [example, /example.json]
+    env_file: *settings
+    environment:
+      # The program starts as the api does, which wants to know its front door.
+      GROWTHOS_TRUSTED_PROXIES: 172.30.41.1
+    volumes:
+      - *authority
+      - "${GROWTHOS_EXAMPLE_FILE:-./example.json}:/example.json:ro"
+    networks: [inside]
 
 networks:
   inside:

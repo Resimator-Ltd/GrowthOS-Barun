@@ -84,13 +84,14 @@ again with the old ones. Every `docker compose` command on the server is given i
 
 ## Example data, on staging only
 
-Once, after the first start, from `/srv/growthos` with `seed/example.json` beside `compose.yml`. It is
-added only to a database without any business, and never to the one of production:
+Once, after the first start, with `seed/example.json` beside `compose.yml` in `/srv/growthos`:
 
 ```bash
-docker compose run --rm --env GROWTHOS_EXAMPLE_DATA=yes \
-  --volume ./example.json:/example.json:ro worker example /example.json
+docker compose run --rm --env GROWTHOS_EXAMPLE_DATA=yes example
 ```
+
+A database that has a business stays as it is. A new, empty one of production has nothing but this
+sentence to protect it: never run this there.
 
 ## Check once on a new host
 

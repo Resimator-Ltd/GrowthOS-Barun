@@ -80,6 +80,7 @@ done
 sleep 3
 said=$(server logs --no-color worker 2>&1)
 [[ $said == *"worker started"* && $said != *"could not"* && $said != *"stopped"* ]] || { echo "The worker does not work: $said" >&2; exit 1; }
+[[ $(docker inspect --format '{{.RestartCount}}' "$(server ps --quiet worker)") == 0 ]] || { echo "The worker started more than once." >&2; exit 1; }
 echo "The worker works"
 
 # The program does not talk to a database whose certificate is for another machine, or signed by someone
@@ -100,9 +101,9 @@ refused "a certificate of an unknown authority" "database.rehearsal/growthos?ssl
 # that staging has too. The journey of a question is not among them: its agent works only on the database
 # of `just e2e`.
 if [[ ${1:-} == browser ]]; then
-  docker run --rm --network growthos-rehearsal_inside --env-file "$here/settings" \
-    --env GROWTHOS_EXAMPLE_DATA=yes --volume "$here/authority.pem:/database-ca.pem:ro" \
-    --volume "$PWD/seed/example.json:/example.json:ro" "$GROWTHOS_PROGRAM_IMAGE" example /example.json
+  # The command of the runbook. With a real address, because the program is less strict about localhost.
+  GROWTHOS_EXAMPLE_FILE=$PWD/seed/example.json server run --rm --env GROWTHOS_EXAMPLE_DATA=yes \
+    --env GROWTHOS_PUBLIC_URL=https://staging.example.com example
   (cd frontend && GROWTHOS_E2E_URL=$page GROWTHOS_E2E_MAIL=http://172.30.41.2:8025 pnpm exec playwright test api settings shell sign-in)
 fi
 
