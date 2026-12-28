@@ -51,7 +51,7 @@ stop".
 
 | Method and path | Purpose |
 | --- | --- |
-| `POST /auth/link` | Send a sign-in link. Always the same answer and the same cost (D10, Q10). |
+| `POST /auth/link` | Send a sign-in link. Always the same answer and the same cost (D10, Q10): the mail goes out after the answer. |
 | `POST /auth/session` | Exchange a link token for a session cookie. |
 | `DELETE /auth/session` | Sign out. |
 | `GET /overview` | Money, key numbers, decisions, businesses, agenda, to-dos, activity, suggestions. |

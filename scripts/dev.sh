@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts the api, the worker and the frontend together. Ctrl-C stops all three, and so does any
-# one of them stopping. Works with bash 3.2, the one on a Mac.
+# one of them stopping. Postgres and the mail catcher keep running: `docker compose down` stops them.
+# Works with bash 3.2, the one on a Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,6 +17,15 @@ trap stop EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+docker compose up --detach --wait --quiet-pull
+
+# Settings for this machine only. One that is set already stays.
+export GROWTHOS_DATABASE_URL=${GROWTHOS_DATABASE_URL:-postgres://growthos@127.0.0.1:5432/growthos}
+export GROWTHOS_PUBLIC_URL=${GROWTHOS_PUBLIC_URL:-http://localhost:5173}
+export GROWTHOS_OWNER_EMAIL=${GROWTHOS_OWNER_EMAIL:-owner@example.com}
+export GROWTHOS_SMTP_URL=${GROWTHOS_SMTP_URL:-smtp://127.0.0.1:1025}
+export GROWTHOS_MAIL_FROM=${GROWTHOS_MAIL_FROM:-Growth OS <growthos@example.com>}
 
 cargo build --locked
 

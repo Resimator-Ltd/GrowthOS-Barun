@@ -54,6 +54,16 @@ impl TestDatabase {
         }
     }
 
+    /// The address of this database, for a program that is started by the test.
+    #[must_use]
+    pub fn url(&self) -> String {
+        self.server
+            .clone()
+            .database(&self.name)
+            .to_url_lossy()
+            .to_string()
+    }
+
     /// The store of this database.
     #[must_use]
     pub fn store(&self) -> &Store {

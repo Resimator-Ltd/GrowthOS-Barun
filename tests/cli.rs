@@ -8,13 +8,47 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use growthos_store::testing::TestDatabase;
+use tokio::runtime::Runtime;
+
 const PATIENCE: Duration = Duration::from_secs(10);
 
 fn growthos() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_growthos"));
+    command.env_clear();
     // Port 0 lets the system pick a free one, so tests can run side by side.
     command.env("GROWTHOS_ADDRESS", "127.0.0.1:0");
     command
+}
+
+/// The program with everything the api needs, and a database of its own.
+struct Ready {
+    database: TestDatabase,
+    // The database works with this until the end of the test.
+    _runtime: Runtime,
+}
+
+impl Ready {
+    fn new() -> Self {
+        let runtime = Runtime::new().expect("a runtime");
+        Self {
+            database: runtime.block_on(TestDatabase::new()),
+            _runtime: runtime,
+        }
+    }
+
+    fn api(&self) -> Command {
+        let mut command = growthos();
+        command
+            .arg("api")
+            .env("GROWTHOS_DATABASE_URL", self.database.url())
+            .env("GROWTHOS_PUBLIC_URL", "https://growthos.example")
+            .env("GROWTHOS_OWNER_EMAIL", "owner@example.com")
+            .env("GROWTHOS_TRUSTED_PROXIES", "127.0.0.1")
+            .env("GROWTHOS_SMTP_URL", "smtp://127.0.0.1:1")
+            .env("GROWTHOS_MAIL_FROM", "Growth OS <growthos@example.com>");
+        command
+    }
 }
 
 fn run(args: &[&str]) -> Output {
@@ -28,9 +62,8 @@ struct Running {
 }
 
 impl Running {
-    fn start(mode: &str) -> Self {
-        let mut child = growthos()
-            .arg(mode)
+    fn start(mut command: Command) -> Self {
+        let mut child = command
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -124,8 +157,8 @@ fn an_extra_argument_is_refused() {
 
 #[test]
 fn an_address_that_makes_no_sense_stops_the_start() {
-    let output = growthos()
-        .arg("api")
+    let output = Ready::new()
+        .api()
         .env("GROWTHOS_ADDRESS", "somewhere")
         .output()
         .expect("the program runs");
@@ -135,8 +168,9 @@ fn an_address_that_makes_no_sense_stops_the_start() {
 
 #[test]
 fn api_accepts_connections_and_stops_cleanly() {
+    let ready = Ready::new();
     for signal in ["TERM", "INT"] {
-        let mut api = Running::start("api");
+        let mut api = Running::start(ready.api());
         let address = api.wait_for("api listening on");
         TcpStream::connect(&address).expect("it accepts a connection");
         api.signal(signal);
@@ -147,7 +181,8 @@ fn api_accepts_connections_and_stops_cleanly() {
 
 #[test]
 fn a_request_that_never_ends_does_not_keep_the_api_running() {
-    let mut api = Running::start("api");
+    let ready = Ready::new();
+    let mut api = Running::start(ready.api());
     let address = api.wait_for("api listening on");
     let mut slow = TcpStream::connect(&address).expect("it accepts a connection");
     slow.write_all(b"GET / HTTP/1.1\r\n")
@@ -167,12 +202,87 @@ fn a_request_that_never_ends_does_not_keep_the_api_running() {
     assert_eq!(api.wait().code(), Some(0));
 }
 
+/// A host that asks a program to stop while it still waits for its database gets it at once.
+#[test]
+fn api_stops_while_it_waits_for_the_database() {
+    let silent = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = silent.local_addr().expect("its address");
+    let mut command = Ready::new().api();
+    command.env("GROWTHOS_DATABASE_URL", format!("postgres://x@{address}/x"));
+    let mut api = Running::start(command);
+    let _connection = silent.accept().expect("it asks the database");
+    let start = Instant::now();
+    api.signal("TERM");
+    assert_eq!(api.wait().code(), Some(0));
+    assert!(start.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn a_missing_setting_is_named() {
+    let ready = Ready::new();
+    for name in [
+        "GROWTHOS_DATABASE_URL",
+        "GROWTHOS_PUBLIC_URL",
+        "GROWTHOS_OWNER_EMAIL",
+        "GROWTHOS_TRUSTED_PROXIES",
+        "GROWTHOS_SMTP_URL",
+        "GROWTHOS_MAIL_FROM",
+    ] {
+        for value in [None, Some("")] {
+            let mut command = ready.api();
+            match value {
+                Some(value) => command.env(name, value),
+                None => command.env_remove(name),
+            };
+            let output = command.output().expect("the program runs");
+            assert_eq!(output.status.code(), Some(1), "{name}");
+            let message = String::from_utf8_lossy(&output.stderr);
+            assert!(message.contains(name), "{message}");
+        }
+    }
+}
+
+#[test]
+fn r19_a_setting_that_makes_no_sense_is_not_repeated() {
+    let ready = Ready::new();
+    for (name, value) in [
+        ("GROWTHOS_SMTP_URL", "nothing://name:canary-4711@host"),
+        (
+            "GROWTHOS_DATABASE_URL",
+            "nothing://name:canary-4711@host/db",
+        ),
+        (
+            "GROWTHOS_DATABASE_URL",
+            "postgres://name:canary-4711@127.0.0.1:5432/none",
+        ),
+        ("GROWTHOS_PUBLIC_URL", "canary-4711"),
+        (
+            "GROWTHOS_PUBLIC_URL",
+            "https://growthos.example/#canary-4711",
+        ),
+        ("GROWTHOS_OWNER_EMAIL", "canary-4711"),
+        ("GROWTHOS_TRUSTED_PROXIES", "canary-4711"),
+    ] {
+        let output = ready
+            .api()
+            .env(name, value)
+            .output()
+            .expect("the program runs");
+        assert_eq!(output.status.code(), Some(1), "{name}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("Growth OS stopped"));
+        for text in [output.stdout, output.stderr] {
+            let text = String::from_utf8_lossy(&text).into_owned();
+            assert!(!text.contains("canary-4711"), "{text}");
+        }
+    }
+}
+
 #[test]
 fn an_address_in_use_is_named() {
     let taken = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let address = taken.local_addr().expect("its address").to_string();
-    let output = growthos()
-        .arg("api")
+    let output = Ready::new()
+        .api()
         .env("GROWTHOS_ADDRESS", &address)
         .output()
         .expect("the program runs");
@@ -183,7 +293,9 @@ fn an_address_in_use_is_named() {
 #[test]
 fn worker_starts_and_stops_cleanly() {
     for signal in ["TERM", "INT"] {
-        let mut worker = Running::start("worker");
+        let mut command = growthos();
+        command.arg("worker");
+        let mut worker = Running::start(command);
         worker.wait_for("worker started");
         worker.signal(signal);
         assert_eq!(worker.wait().code(), Some(0), "after {signal}");

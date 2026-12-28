@@ -17,6 +17,14 @@ pub enum ProblemType {
     NotFound,
     /// The server failed. The cause is in its log, never in the answer.
     ServerError,
+    /// The request does not have the shape that the document describes.
+    UnreadableRequest,
+    /// The text given as an email address is not one.
+    NotAnEmailAddress,
+    /// The sign-in link was used, is too old, or never existed.
+    LinkNoLongerWorks,
+    /// Too many tries to sign in from one place.
+    TooManyTries,
 }
 
 /// An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret.
@@ -63,6 +71,50 @@ impl Problem {
         }
     }
 
+    /// The request does not have the shape that the document describes.
+    #[must_use]
+    pub fn unreadable() -> Self {
+        Self {
+            status: StatusCode::BAD_REQUEST,
+            r#type: ProblemType::UnreadableRequest,
+            title: "The server could not read this",
+            action: "Load the page again, then try again.",
+        }
+    }
+
+    /// The text given as an email address is not one (Q10).
+    #[must_use]
+    pub fn not_an_email_address() -> Self {
+        Self {
+            status: StatusCode::UNPROCESSABLE_ENTITY,
+            r#type: ProblemType::NotAnEmailAddress,
+            title: "This is not an email address.",
+            action: "Check the spelling.",
+        }
+    }
+
+    /// The sign-in link was used, is too old, or never existed (F20).
+    #[must_use]
+    pub fn link_no_longer_works() -> Self {
+        Self {
+            status: StatusCode::GONE,
+            r#type: ProblemType::LinkNoLongerWorks,
+            title: "This link no longer works",
+            action: "A link works for 15 minutes, once.",
+        }
+    }
+
+    /// Too many tries to sign in from one place (F20).
+    #[must_use]
+    pub fn too_many_tries() -> Self {
+        Self {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            r#type: ProblemType::TooManyTries,
+            title: "Too many tries.",
+            action: "Wait a few minutes, then try again.",
+        }
+    }
+
     /// The server failed.
     #[must_use]
     pub fn server_error() -> Self {
@@ -79,5 +131,19 @@ impl IntoResponse for Problem {
     fn into_response(self) -> Response {
         let kind = HeaderValue::from_static("application/problem+json");
         (self.status, [(CONTENT_TYPE, kind)], Json(self)).into_response()
+    }
+}
+
+/// A failure of the database. What it was goes to the log, and the answer only says that it failed.
+impl From<growthos_store::Error> for Problem {
+    fn from(error: growthos_store::Error) -> Self {
+        tracing::error!("{error}");
+        Self::server_error()
+    }
+}
+
+impl From<sqlx::Error> for Problem {
+    fn from(error: sqlx::Error) -> Self {
+        growthos_store::Error::from(error).into()
     }
 }

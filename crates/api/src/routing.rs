@@ -7,8 +7,9 @@ use std::future::Future;
 use std::io;
 use std::time::Duration;
 
-use axum::extract::Request;
-use axum::middleware::{Next, from_fn};
+use axum::Extension;
+use axum::extract::DefaultBodyLimit;
+use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Response};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -18,10 +19,16 @@ use utoipa::openapi::{Content, Info, OpenApi, Paths, Ref, ResponseBuilder};
 use utoipa::{PartialSchema, ToSchema};
 use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouter};
 
+use crate::Shared;
+use crate::auth::only_the_owner;
+use crate::connection::{Caller, Limited};
 use crate::problem::Problem;
 
 /// Where every route is.
 const PREFIX: &str = "/api/v1";
+
+/// Everything the page sends is a few words. A route that needs more says so itself.
+const LARGEST_BODY: usize = 16 * 1024;
 
 /// How long open requests may take to finish after the program is asked to stop. A host usually
 /// kills a program that takes longer than ten seconds.
@@ -42,11 +49,6 @@ impl Guarded {
     pub fn owner((schemas, paths, routes): UtoipaMethodRouter) -> Self {
         Self((schemas, paths, routes.layer(from_fn(only_the_owner))))
     }
-}
-
-/// Nobody can sign in until step 0.5, so for now this refuses everyone.
-async fn only_the_owner(_request: Request, _next: Next) -> Response {
-    Problem::not_signed_in().into_response()
 }
 
 /// The routes of the api. It takes nothing but [`Guarded`] ones, so a route that was given no guard
@@ -97,14 +99,21 @@ impl App {
         self.document
     }
 
-    /// See [`crate::serve`].
+    /// See [`crate::Server::serve`].
     pub(crate) async fn serve(
         self,
+        shared: Shared,
         listener: TcpListener,
         stop: impl Future<Output = ()> + Send + 'static,
     ) -> io::Result<()> {
         let (stopping, asked_to_stop) = oneshot::channel();
-        let server = axum::serve(listener, self.router).with_graceful_shutdown(async move {
+        let limited = Limited::new(listener, shared.proxies.clone());
+        let service = self
+            .router
+            .layer(Extension(shared))
+            .layer(DefaultBodyLimit::max(LARGEST_BODY))
+            .into_make_service_with_connect_info::<Caller>();
+        let server = axum::serve(limited, service).with_graceful_shutdown(async move {
             stop.await;
             let _ = stopping.send(());
         });
@@ -119,7 +128,7 @@ impl App {
 
     /// Answers one request without a connection.
     #[cfg(test)]
-    pub(crate) async fn answer(self, request: Request) -> Response {
+    pub(crate) async fn answer(self, request: axum::extract::Request) -> Response {
         use tower::ServiceExt;
 
         match self.router.oneshot(request).await {

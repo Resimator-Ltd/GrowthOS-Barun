@@ -1,22 +1,47 @@
 //! HTTP routes, sign-in, sessions and live events.
 
+pub mod auth;
+mod body;
+mod connection;
 mod health;
 pub mod problem;
 pub mod routing;
+mod settings;
+mod visitor;
 
 use std::future::Future;
 use std::io;
+use std::sync::Arc;
+use std::time::Duration;
 
+use axum::http::Uri;
+use growthos_domain::Clock;
+use growthos_store::Store;
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::time::timeout;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::routes;
 
+use crate::auth::mail::Mailer;
+use crate::auth::{Limit, Sending};
 use crate::routing::{Api, App, Guarded};
+use crate::visitor::Proxies;
+
+/// How many asked sign-in links may wait for the mail service. There is one owner.
+const WAITING_LINKS: usize = 32;
+
+/// How long the last links may take to be sent when the program stops.
+const LAST_LINKS: Duration = Duration::from_secs(3);
 
 /// Every route of the api.
 fn app() -> App {
     Api::new()
         .route(Guarded::open(routes!(health::health)))
+        .route(Guarded::open(routes!(auth::send_link)))
+        .route(Guarded::open(routes!(auth::start_session)))
+        .route(Guarded::owner(routes!(auth::end_session)))
+        .route(Guarded::owner(routes!(settings::settings)))
         .finish()
 }
 
@@ -26,17 +51,128 @@ pub fn document() -> OpenApi {
     app().into_document()
 }
 
-/// Answers requests on `listener` until `stop` completes. Open requests then get a few seconds to
-/// finish, and the ones that do not are cut off, so that one slow client cannot keep it running.
-///
-/// # Errors
-///
-/// Returns an error if the server cannot go on accepting connections.
-pub async fn serve(
-    listener: TcpListener,
-    stop: impl Future<Output = ()> + Send + 'static,
-) -> io::Result<()> {
-    app().serve(listener, stop).await
+/// What differs from one place to another.
+#[derive(Clone)]
+pub struct Settings {
+    public_url: String,
+    owner_email: String,
+    proxies: Proxies,
+}
+
+impl Settings {
+    /// `public_url` is where the owner opens the page, and the sign-in link starts with it.
+    /// `owner_email` is the only address that can sign in. `proxies` names what stands between the
+    /// visitors and the api, as addresses or networks with commas between.
+    ///
+    /// # Errors
+    ///
+    /// Returns what is wrong, without repeating it.
+    pub fn new(public_url: &str, owner_email: &str, proxies: &str) -> Result<Self, &'static str> {
+        let address: Uri = public_url
+            .parse()
+            .map_err(|_| "the public address makes no sense")?;
+        let local = matches!(address.host(), Some("localhost" | "127.0.0.1"));
+        match address.scheme_str() {
+            Some("https") => {}
+            // The cookie is only kept over https, except on this machine.
+            Some("http") if local => {}
+            _ => return Err("the public address must start with https://"),
+        }
+        if address.path_and_query().is_some_and(|rest| rest != "/") || public_url.contains('#') {
+            return Err("the public address must be a host and nothing after it");
+        }
+        if !auth::is_address(owner_email) {
+            return Err("the address of the owner is not an email address");
+        }
+        let proxies = Proxies::new(proxies).ok_or("the list of proxies makes no sense")?;
+        // The api itself speaks no https, so something in front of it does. Not knowing what would
+        // make every visitor look the same, and a stranger could lock the owner out.
+        if !local && proxies.is_empty() {
+            return Err("the proxy in front of the api must be named");
+        }
+        Ok(Self {
+            proxies,
+            public_url: public_url.trim_end_matches('/').to_owned(),
+            owner_email: owner_email.to_owned(),
+        })
+    }
+}
+
+/// The api with everything it works with.
+pub struct Server {
+    /// The database, brought up to date.
+    pub store: Store,
+    /// What time it is.
+    pub clock: Arc<dyn Clock>,
+    /// Sends the sign-in link.
+    pub mailer: Arc<dyn Mailer>,
+    /// What differs from one place to another.
+    pub settings: Settings,
+}
+
+/// What the routes share.
+type Shared = Arc<Inner>;
+
+struct Inner {
+    store: Store,
+    clock: Arc<dyn Clock>,
+    limit: Limit,
+    proxies: Proxies,
+    links: mpsc::Sender<String>,
+}
+
+impl Server {
+    /// Makes sure that the owner is known, before anyone can ask to sign in.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the database refuses or cannot be reached.
+    pub async fn into_prepared(self) -> Result<Prepared, growthos_store::Error> {
+        auth::know_owner(&self.store, &self.settings.owner_email).await?;
+        Ok(Prepared(self))
+    }
+}
+
+/// A server that knows its owner, so it can start.
+pub struct Prepared(Server);
+
+impl Prepared {
+    /// Answers requests on `listener` until `stop` completes. Open requests then get a few seconds
+    /// to finish, and the ones that do not are cut off, so that one slow client cannot keep it
+    /// running. Sign-in links that were asked for get a few seconds as well.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the server cannot go on accepting connections.
+    pub async fn serve(
+        self,
+        listener: TcpListener,
+        stop: impl Future<Output = ()> + Send + 'static,
+    ) -> io::Result<()> {
+        let Self(server) = self;
+        let (links, asked) = mpsc::channel(WAITING_LINKS);
+        let sending = tokio::spawn(auth::send_links(
+            Sending {
+                store: server.store.clone(),
+                clock: server.clock.clone(),
+                mailer: server.mailer,
+                public_url: server.settings.public_url.into(),
+            },
+            asked,
+        ));
+        let shared = Arc::new(Inner {
+            store: server.store,
+            clock: server.clock,
+            limit: Limit::default(),
+            proxies: server.settings.proxies,
+            links,
+        });
+        let result = app().serve(shared, listener, stop).await;
+        if timeout(LAST_LINKS, sending).await.is_err() {
+            tracing::warn!("stopped before every sign-in link was sent");
+        }
+        result
+    }
 }
 
 #[cfg(test)]
@@ -47,21 +183,13 @@ mod tests {
 
     use super::*;
 
-    #[utoipa::path(get, path = "/mine", responses((status = 200)))]
-    async fn mine() -> &'static str {
-        "only for the owner"
-    }
-
     #[utoipa::path(get, path = "/broken", responses((status = 200)))]
     async fn broken() -> &'static str {
         panic!("the password is 1234")
     }
 
     async fn ask(method: &str, path: &str) -> (u16, Value) {
-        let app = Api::new()
-            .route(Guarded::owner(routes!(mine)))
-            .route(Guarded::open(routes!(broken)))
-            .finish();
+        let app = Api::new().route(Guarded::open(routes!(broken))).finish();
         let request = Request::builder()
             .method(method)
             .uri(path)
@@ -71,15 +199,6 @@ mod tests {
         let status = answer.status().as_u16();
         let body = axum::body::to_bytes(answer.into_body(), 10_000).await;
         (status, serde_json::from_slice(&body.unwrap()).unwrap())
-    }
-
-    #[tokio::test]
-    async fn a_route_for_the_owner_refuses_everyone_else() {
-        let (status, body) = ask("GET", "/api/v1/mine").await;
-        assert_eq!(status, 401);
-        assert_eq!(body["type"], "not-signed-in");
-        // A method the route does not take never reaches it, so there is nothing to guard.
-        assert_eq!(ask("POST", "/api/v1/mine").await.0, 405);
     }
 
     #[test]

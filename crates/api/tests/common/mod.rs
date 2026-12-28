@@ -1,0 +1,266 @@
+//! The api over a real connection, with a real database, a fake mail service and a clock that the
+//! test moves.
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used, dead_code)]
+
+use std::future::{Future, pending};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use growthos_api::auth::mail::{Mail, MailError, Mailer};
+use growthos_api::{Server, Settings};
+use growthos_domain::Clock;
+use growthos_store::testing::TestDatabase;
+use serde_json::{Value, json};
+use time::macros::datetime;
+use time::{Duration, OffsetDateTime};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
+
+pub const OWNER: &str = "owner@example.com";
+pub const STRANGER: &str = "stranger@example.com";
+
+pub struct TestClock(Mutex<OffsetDateTime>);
+
+impl TestClock {
+    pub fn pass(&self, time: Duration) {
+        *self.0.lock().unwrap() += time;
+    }
+}
+
+impl Clock for TestClock {
+    fn now(&self) -> OffsetDateTime {
+        *self.0.lock().unwrap()
+    }
+}
+
+/// Keeps what it is given. It can be slow or broken, as a real one can.
+#[derive(Default)]
+pub struct Outbox {
+    pub mails: Mutex<Vec<Mail>>,
+    pub delay: std::time::Duration,
+    pub broken: bool,
+    pub panics_once: AtomicBool,
+    pub fails_first: AtomicUsize,
+}
+
+impl Mailer for Outbox {
+    fn send(&self, mail: Mail) -> Pin<Box<dyn Future<Output = Result<(), MailError>> + Send + '_>> {
+        Box::pin(async move {
+            tokio::time::sleep(self.delay).await;
+            assert!(
+                !self.panics_once.swap(false, Ordering::SeqCst),
+                "a mail service that fails badly"
+            );
+            let left = &self.fails_first;
+            let fails = left.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+            if self.broken || fails.is_ok() {
+                return Err(MailError::NotReached);
+            }
+            self.mails.lock().unwrap().push(mail);
+            Ok(())
+        })
+    }
+}
+
+pub struct Answer {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Value,
+}
+
+impl Answer {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        let found = self.headers.iter().find(|(key, _)| key == name);
+        found.map(|(_, value)| value.as_str())
+    }
+
+    /// What the browser would send back.
+    pub fn cookie(&self) -> String {
+        let set = self.header("set-cookie").expect("a cookie is set");
+        set.split(';').next().unwrap().to_owned()
+    }
+}
+
+pub struct Running {
+    pub address: std::net::SocketAddr,
+    pub clock: Arc<TestClock>,
+    pub outbox: Arc<Outbox>,
+    pub database: TestDatabase,
+    stop: Mutex<Option<oneshot::Sender<()>>>,
+    stopped: JoinHandle<()>,
+}
+
+impl Running {
+    pub async fn new() -> Self {
+        Self::with(Outbox::default()).await
+    }
+
+    pub async fn with(outbox: Outbox) -> Self {
+        let database = TestDatabase::new().await;
+        let clock = Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC))));
+        let outbox = Arc::new(outbox);
+        let (stop, asked) = oneshot::channel();
+        let (address, stopped) = run(&database, &clock, &outbox, OWNER, async {
+            let _ = asked.await;
+        })
+        .await;
+        Self {
+            address,
+            clock,
+            outbox,
+            database,
+            stop: Mutex::new(Some(stop)),
+            stopped,
+        }
+    }
+
+    /// Asks the program to stop, and waits until it did.
+    pub async fn stop(&self) {
+        self.stop
+            .lock()
+            .unwrap()
+            .take()
+            .expect("it runs")
+            .send(())
+            .unwrap();
+        while !self.stopped.is_finished() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    }
+
+    pub async fn ask(&self, method: &str, path: &str, cookie: &str, body: &str) -> Answer {
+        ask(self.address, method, path, cookie, body).await
+    }
+
+    /// Asks for a link through a proxy that adds this header.
+    pub async fn ask_for_link_from(&self, email: &str, forwarded: &str) -> Answer {
+        let body = json!({ "email": email }).to_string();
+        let cookie = format!("a=b\r\nX-Forwarded-For: {forwarded}");
+        self.ask("POST", "/api/v1/auth/link", &cookie, &body).await
+    }
+
+    pub async fn ask_for_link(&self, email: &str) -> Answer {
+        let body = json!({ "email": email }).to_string();
+        self.ask("POST", "/api/v1/auth/link", "", &body).await
+    }
+
+    /// Waits until `count` mails were sent, and gives the last one.
+    pub async fn mail(&self, count: usize) -> Mail {
+        for _ in 0..200 {
+            let mails = self.outbox.mails.lock().unwrap().clone();
+            if mails.len() >= count {
+                return mails[count - 1].clone();
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("mail number {count} never came");
+    }
+
+    pub async fn token(&self, count: usize) -> String {
+        self.ask_for_link(OWNER).await;
+        token_in(&self.mail(count).await)
+    }
+
+    pub async fn open(&self, token: &str) -> Answer {
+        let body = json!({ "token": token }).to_string();
+        self.ask("POST", "/api/v1/auth/session", "", &body).await
+    }
+
+    pub async fn sign_in(&self) -> String {
+        let answer = self.open(&self.token(1).await).await;
+        assert_eq!(answer.status, 204, "{}", answer.body);
+        answer.cookie()
+    }
+
+    pub async fn settings(&self, cookie: &str) -> Answer {
+        self.ask("GET", "/api/v1/settings", cookie, "").await
+    }
+}
+
+/// The tests connect from this machine, so it is the proxy, and a test can say who is behind it.
+fn settings(owner: &str) -> Settings {
+    Settings::new("https://growthos.example/", owner, "127.0.0.1").unwrap()
+}
+
+/// Starts another program on the same database.
+pub async fn start(
+    database: &TestDatabase,
+    clock: &Arc<TestClock>,
+    outbox: &Arc<Outbox>,
+    owner: &str,
+) -> std::net::SocketAddr {
+    run(database, clock, outbox, owner, pending()).await.0
+}
+
+async fn run(
+    database: &TestDatabase,
+    clock: &Arc<TestClock>,
+    outbox: &Arc<Outbox>,
+    owner: &str,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> (std::net::SocketAddr, JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = Server {
+        store: database.store().clone(),
+        clock: clock.clone(),
+        mailer: outbox.clone(),
+        settings: settings(owner),
+    };
+    let server = server.into_prepared().await.expect("the owner is known");
+    let running = tokio::spawn(async move { server.serve(listener, stop).await.unwrap() });
+    (address, running)
+}
+
+/// A program that was not started yet.
+pub fn server(database: &TestDatabase, owner: &str) -> Server {
+    Server {
+        store: database.store().clone(),
+        clock: Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC)))),
+        mailer: Arc::new(Outbox::default()),
+        settings: settings(owner),
+    }
+}
+
+pub async fn ask(
+    address: std::net::SocketAddr,
+    method: &str,
+    path: &str,
+    cookie: &str,
+    body: &str,
+) -> Answer {
+    let mut connection = TcpStream::connect(address).await.unwrap();
+    let kind = if body.is_empty() {
+        ""
+    } else {
+        "Content-Type: application/json\r\n"
+    };
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: test\r\nConnection: close\r\nCookie: {cookie}\r\n{kind}Content-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    connection.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    connection.read_to_string(&mut answer).await.unwrap();
+    let (head, body) = answer.split_once("\r\n\r\n").expect("a head and a body");
+    let mut lines = head.lines();
+    let status = lines.next().unwrap().split(' ').nth(1).unwrap();
+    Answer {
+        status: status.parse().unwrap(),
+        headers: lines
+            .filter_map(|line| line.split_once(": "))
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect(),
+        body: serde_json::from_str(body).unwrap_or(Value::Null),
+    }
+}
+
+pub fn token_in(mail: &Mail) -> String {
+    let link = mail.text.lines().find(|line| line.starts_with("https://"));
+    let (address, token) = link.expect("a link").split_once('#').expect("a token");
+    assert_eq!(address, "https://growthos.example/sign-in");
+    token.to_owned()
+}
