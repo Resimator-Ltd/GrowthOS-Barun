@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { now } from '../../testing/inbox';
+import { expired, now } from '../../testing/inbox';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
@@ -29,6 +29,8 @@ async function open() {
   const opened = renderAt('/overview');
   await screen.findByRole('heading', { level: 1, name: 'Overview' });
   await pass(300);
+  // Nobody presses anything in the first moment.
+  await pass(600);
   return opened;
 }
 
@@ -103,6 +105,7 @@ test('R1-Overview-After: an answer makes it one fewer, and can be undone', async
   screen.getByRole('heading', { level: 3, name: 'Raise the ad budget from €450 to €600?' });
   // Not on the next pink button: a key that is held down would answer that one too.
   expect(document.activeElement?.getAttribute('role')).toBe('group');
+  await pass(600);
   press('Undo');
   await screen.findByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
   expect(state.asked).toEqual([
@@ -118,7 +121,6 @@ test('R1-Overview-Clear: nothing waits any more', async () => {
   const { location } = await open();
   press('Keep €450');
   await screen.findByText('Nothing waits for you. You answered 1 question today.');
-  screen.getByText("Agents carry on with today's plan.");
   press('See your answers');
   await pass(100);
   expect(location()).toBe('/inbox');
@@ -131,6 +133,7 @@ test('an answer that did not arrive says so here too', async () => {
   press('Pause trading');
   await screen.findByText('Your answer was not saved');
   screen.getByRole('heading', { level: 3, name: 'Sign in to the price data again?' });
+  await pass(600);
   press('Send again');
   await pass(200);
   expect(state.asked).toEqual([{ path: 'answer price-data', body: 'no' }]);
@@ -210,4 +213,167 @@ test('a first business is noticed without a new visit', async () => {
   state.facts = { ...state.facts, businesses: 1 };
   await pass(31_000);
   expect(screen.queryByText('Your city is empty')).toBeNull();
+});
+
+test('a double click answers one question, and not the one that comes after it', async () => {
+  answering(fake);
+  await open();
+  await pass(1000);
+  press('Pause trading');
+  await pass(120);
+  // The next question has its buttons in the same place now.
+  for (const button of document.querySelectorAll('.go-acts button')) fireEvent.click(button);
+  await pass(100);
+  for (const button of document.querySelectorAll('.go-toast button')) fireEvent.click(button);
+  await pass(1000);
+  expect(state.asked).toEqual([{ path: 'answer price-data', body: 'no' }]);
+  screen.getByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
+  press('Use €190');
+  await pass(300);
+  expect(state.asked).toHaveLength(2);
+});
+
+test('the keyboard does not slide from one question to the next', async () => {
+  answering(fake);
+  await open();
+  screen.getByRole('button', { name: 'Sign in' }).focus();
+  // It was answered on another page.
+  state.inbox.open = state.inbox.open.slice(1);
+  await pass(31_000);
+  screen.getByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
+  expect(document.activeElement).toBe(screen.getByRole('main'));
+});
+
+test('an Undo that fails says so here too', async () => {
+  answering(fake);
+  await open();
+  await pass(1000);
+  press('Pause trading');
+  await screen.findByText('Trading is paused.');
+  await pass(1000);
+  server.use(http.post('*/api/v1/questions/:id/undo', away, { once: true }));
+  await pass(600);
+  press('Undo');
+  await screen.findByText('Your answer was not taken back');
+  screen.getByText('It still counts.');
+  await pass(1000);
+  await pass(600);
+  press('Try again');
+  await screen.findByRole('heading', { level: 3, name: 'Sign in to the price data again?' });
+  expect(screen.queryByText('Your answer was not taken back')).toBeNull();
+});
+
+test('an answer that did not arrive stays in sight when a new question comes', async () => {
+  answering(fake);
+  const [first, ...others] = state.inbox.open;
+  if (!first) throw new Error('no question');
+  state.inbox.open = others;
+  await open();
+  await pass(1000);
+  server.use(http.post('*/api/v1/questions/:id/answer', away, { once: true }));
+  press('Use €190');
+  await screen.findByText('Your answer was not saved');
+  state.inbox.open = [first, ...others];
+  await pass(31_000);
+  screen.getByText('Your answer was not saved');
+  screen.getByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
+});
+
+test('with businesses and nothing to answer it says that nothing waits', async () => {
+  state.facts = { businesses: 3, agentsWorking: 7, chief: null };
+  await open();
+  screen.getByText('Nothing waits for you.');
+  screen.getByText("Agents carry on with today's plan.");
+  screen.getByText('Friday 25 December, 10:15');
+});
+
+test('on a first day nobody is said to carry on with a plan', async () => {
+  answering(fake);
+  state.inbox.open = [];
+  await open();
+  screen.getByText('Nothing waits for you. You answered 2 questions today.');
+  screen.getByText('Nothing planned');
+  expect(screen.queryByText("Agents carry on with today's plan.")).toBeNull();
+});
+
+test('an answer from before midnight is not one of today', async () => {
+  answering(fake);
+  vi.setSystemTime(new Date('2026-12-26T00:03:00+02:00'));
+  state.inbox.open = [];
+  await open();
+  screen.getByText('Nothing waits for you.');
+  expect(screen.queryByText(/You answered/)).toBeNull();
+});
+
+test('after a question that expired it is no first day', async () => {
+  state.inbox.expired = [expired];
+  await open();
+  expect(screen.queryByText('Your first day')).toBeNull();
+  screen.getByText('Friday 25 December, 10:15');
+});
+
+test.each(['overview', 'questions'])('old news says that it is old: %s', async (part) => {
+  answering(fake);
+  await open();
+  server.use(http.get(`*/api/v1/${part}`, () => problem(500, 'server-error')));
+  await pass(61_000);
+  screen.getByText('Connection lost');
+  screen.getByText('Showing what we knew at 10:15.');
+  server.use(
+    http.get('*/api/v1/overview', () => HttpResponse.json(state.facts)),
+    http.get('*/api/v1/questions', () => HttpResponse.json(state.inbox)),
+  );
+  press('Try again');
+  await pass(300);
+  expect(screen.queryByText('Connection lost')).toBeNull();
+});
+
+test('the questions are there although the rest is not', async () => {
+  answering(fake);
+  server.use(http.get('*/api/v1/overview', () => problem(500, 'server-error')));
+  await open();
+  screen.getByRole('heading', { level: 3, name: 'Sign in to the price data again?' });
+  screen.getByText('Connection lost');
+  expect(screen.queryByText('Your city is empty')).toBeNull();
+});
+
+test('while an answer is under way there is nothing else to press', async () => {
+  answering(fake);
+  state.slow = 2000;
+  await open();
+  await pass(1000);
+  press('Pause trading');
+  await pass(100);
+  expect(document.querySelector('.go-answered')?.textContent).toBe('Pause trading');
+  expect(document.querySelector('.go-btn-turn')).toBeNull();
+  await pass(2500);
+});
+
+test('the agents are counted by the server', async () => {
+  state.facts = { businesses: 0, agentsWorking: 4, chief: null };
+  await open();
+  expect(document.querySelector('.go-strip')?.textContent).toContain('Agents working4');
+  expect(parts()).not.toContain('Your Chief');
+});
+
+test('after Undo the keyboard goes on at what waits', async () => {
+  answering(fake);
+  await open();
+  press('Pause trading');
+  await screen.findByText('Trading is paused.');
+  await pass(600);
+  const undo = screen.getByRole('button', { name: 'Undo' });
+  undo.focus();
+  fireEvent.click(undo);
+  await screen.findByRole('heading', { level: 3, name: 'Sign in to the price data again?' });
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Waiting for you' }));
+});
+
+test('a refusal is not called a lost connection', async () => {
+  answering(fake);
+  await open();
+  server.use(http.post('*/api/v1/questions/:id/answer', () => problem(500, 'server-error')));
+  press('Pause trading');
+  await screen.findByText('Your choice is still here.');
+  expect(screen.queryByText(/The connection dropped/)).toBeNull();
 });

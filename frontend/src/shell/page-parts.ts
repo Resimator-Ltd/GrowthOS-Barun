@@ -51,3 +51,32 @@ export function useFocusAfterFailure(failed: boolean) {
     before.current = failed;
   }, [failed]);
 }
+
+/** What a page knows from one question to the server. */
+interface Known {
+  data: unknown;
+  dataUpdatedAt: number;
+  error: unknown;
+  errorUpdateCount: number;
+  refetch: () => unknown;
+}
+
+/** Whether something on the page is older than it should be. */
+export interface OldNews {
+  /** From when it is, or null when a part never came. */
+  since: Date | null;
+  tryAgain: () => void;
+}
+
+export function oldNews(...known: Known[]): OldNews | null {
+  // The library forgets the error of a part that never came while it asks for it again.
+  const old = known.filter((one) => (one.data ? one.error !== null : one.errorUpdateCount > 0));
+  if (old.length === 0) return null;
+  const times = old.map((one) => (one.data ? one.dataUpdatedAt : null));
+  return {
+    since: times.includes(null) ? null : new Date(Math.min(...times.map(Number))),
+    tryAgain: () => {
+      for (const one of old) void one.refetch();
+    },
+  };
+}

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { en } from '../messages/en';
 import { Banner, EmptyState, PageHeader } from '../ui';
 import { useConnection } from './connection';
+import type { OldNews } from './page-parts';
 import { timeOf } from './when';
 
 /** Where each app was opened, until somebody goes on from there. */
@@ -30,11 +31,18 @@ export function Page(props: {
   busy?: boolean;
   /** The page says itself that the server is away, so the banner would say it twice. */
   ownProblem?: boolean;
+  /** What the page shows can be old although the server answers other questions. */
+  old?: OldNews | null;
   children: ReactNode;
 }) {
-  const { title, note, actions, back, busy, ownProblem, children } = props;
+  const { title, note, actions, back, busy, ownProblem, old, children } = props;
   const { lostSince, tryAgain } = useConnection();
   const page = useRef<HTMLElement>(null);
+  const lost = lostSince !== null || (old ?? null) !== null;
+  // Without a time when a part never came. Otherwise the oldest part speaks for the page.
+  const times = [lostSince, old?.since].filter((time) => time instanceof Date);
+  const since =
+    old?.since === null || times.length === 0 ? null : new Date(Math.min(...times.map(Number)));
 
   // What had the focus can go: a banner when the server is back, or a row that the server no longer
   // sends. Whoever was on it goes on in the page. So does whoever came here by a link in another page.
@@ -64,15 +72,18 @@ export function Page(props: {
         {...(back && { back: back.label, onBack: back.onBack })}
         actions={actions}
       />
-      {lostSince && !ownProblem && (
+      {lost && !ownProblem && (
         <div className="go-section">
           <Banner
             title={en.errors.connectionLost}
             tone="offline"
             action={en.errors.tryAgain}
-            onAction={tryAgain}
+            onAction={() => {
+              if (lostSince) tryAgain();
+              old?.tryAgain();
+            }}
           >
-            {en.errors.knownAt(timeOf(lostSince))}
+            {since && en.errors.knownAt(timeOf(since))}
           </Banner>
         </div>
       )}

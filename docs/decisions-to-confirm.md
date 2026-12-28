@@ -516,7 +516,15 @@ F37.
 2. "Your first day" becomes the date and the time, as in `R1-Overview`, as soon as a question was asked.
 3. "Open the calendar" is quiet (F7), and "Ask Victoria" waits for phase 2 (F16).
 4. After an answer the next question takes its place, and Undo stands in the toast and in the inbox.
-5. With one question the line is "1 decision, since yesterday". A question of today has its time: "since
+   For half a second after a change nothing more can be pressed about that question, and nothing about a
+   question that just appeared, on every page. The second half of a double click would otherwise answer
+   a question that nobody has read, or take the answer back.
+5. "Agents carry on with today's plan" is left out on a first day, when there is no plan. "You answered 5
+   questions today" is left out when it was none.
+6. While it loads, the page shows the shape of its first slice, and not of the parts that come later.
+7. When a part of a page is old or never came, the page says "Connection lost" too, with the time of the
+   oldest part, although the server answers other questions.
+8. With one question the line is "1 decision, since yesterday". A question of today has its time: "since
    08:40".
 
 **Answer: used**, by F37.

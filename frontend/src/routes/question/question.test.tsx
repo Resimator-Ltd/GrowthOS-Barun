@@ -155,6 +155,7 @@ test.each(['.go-answered button', '.go-toast button'])(
     const undo = document.querySelector<HTMLElement>(which);
     if (!undo) throw new Error('nothing to press');
     undo.focus();
+    await pass(600);
     fireEvent.click(undo);
     await screen.findByText('Undone. The question is open again.');
     screen.getByRole('heading', { name: 'Clara suggests yes' });
@@ -191,6 +192,7 @@ test('R1-Question-Failed: the choice is still there, and goes out only when aske
   await pass(61_000);
   expect(state.asked).toHaveLength(1);
   answering(fake);
+  await pass(600);
   press('Send again');
   await screen.findByText('You said yes');
   expect(state.asked.at(-1)).toEqual({ path: 'answer ad-budget', body: 'yes, always' });
@@ -315,6 +317,7 @@ test('R-05: "Send again" makes a rule only when the box is ticked now', async ()
   await loseOne('Raise to €600');
   expect(always().checked).toBe(true);
   fireEvent.click(always());
+  await pass(600);
   press('Send again');
   await screen.findByText('This answer counts once.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
@@ -323,6 +326,7 @@ test('R-05: "Send again" makes a rule only when the box is ticked now', async ()
 test('"Send again" sends a no as a no', async () => {
   await open();
   await loseOne('Keep €450');
+  await pass(600);
   press('Send again');
   await screen.findByText('You said no');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'no' }]);
@@ -349,6 +353,7 @@ test('R-05: an unticked box stays unticked after leaving and coming back', async
   follow('/inbox/ad-budget');
   await screen.findByText('What you are deciding');
   expect(always().checked).toBe(false);
+  await pass(600);
   press('Send again');
   await screen.findByText('This answer counts once.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
@@ -389,6 +394,7 @@ test('after Undo the box is empty again, as in the frame', async () => {
   fireEvent.click(always());
   press('Raise to €600');
   await screen.findByText('You said yes');
+  await pass(600);
   fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
   await screen.findByText('Undone. The question is open again.');
   expect(always().checked).toBe(false);
@@ -418,6 +424,7 @@ test('an Undo that fails says so, and stops saying it when its time is over', as
   await screen.findByText('You said yes');
   await pass(8 * 60_000);
   server.use(http.post('*/api/v1/questions/:id/undo', away));
+  await pass(600);
   fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
   await screen.findByText('Your answer was not taken back');
   screen.getByText('It still counts.');

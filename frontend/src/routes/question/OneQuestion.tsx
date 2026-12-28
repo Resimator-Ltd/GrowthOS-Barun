@@ -21,21 +21,29 @@ import {
   Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
-import { goOnAt, useFocusAfterFailure, useNow, useToast } from '../../shell/page-parts';
+import {
+  goOnAt,
+  useFocusAfterFailure,
+  useNow,
+  useToast,
+  oldNews,
+  type OldNews,
+} from '../../shell/page-parts';
 import { dayName, deadline, howLong, timeOf } from '../../shell/when';
 import './question.css';
 
 export function OneQuestion({ id }: { id: string }) {
-  const { data, errorUpdateCount, refetch } = useQuery({
+  const known = useQuery({
     ...questionQuery(id),
     refetchInterval: ASK_EVERY,
   });
+  const { data, errorUpdateCount, refetch } = known;
   const navigate = useNavigate();
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = data === undefined && errorUpdateCount > 0;
   useFocusAfterFailure(failed);
 
-  if (data) return <Loaded question={data} />;
+  if (data) return <Loaded question={data} old={oldNews(known)} />;
   // An old link, or a question of someone else.
   if (data === null) return <Navigate to="/inbox" replace />;
   const back = {
@@ -64,7 +72,7 @@ export function OneQuestion({ id }: { id: string }) {
   );
 }
 
-function Loaded({ question }: { question: WholeQuestion }) {
+function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | null }) {
   const { id, agent, about, answered, expired } = question;
   const navigate = useNavigate();
   const { data: inbox } = useQuery(inboxQuery);
@@ -236,6 +244,7 @@ function Loaded({ question }: { question: WholeQuestion }) {
 
   return (
     <Page
+      old={old}
       title={question.question}
       note={en.question.asked(
         agent.name,

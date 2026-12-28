@@ -1,14 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
-import { useChanges } from '../../api/changes';
+import { SAME_PRESS, useChanges } from '../../api/changes';
 import { factsQuery, inboxQuery } from '../../api/inbox';
-import type { Choice, Facts, Inbox } from '../../api/inbox-contract';
+import type { Choice, Facts, Inbox, OpenQuestion } from '../../api/inbox-contract';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
-import { goOnAt, useFocusAfterFailure, useNow, useToast } from '../../shell/page-parts';
+import {
+  goOnAt,
+  oldNews,
+  type OldNews,
+  useFocusAfterFailure,
+  useNow,
+  useToast,
+} from '../../shell/page-parts';
 import { dayName, fullDate, timeOf } from '../../shell/when';
 import {
   AgentName,
@@ -25,6 +32,7 @@ import {
   Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
+import { NotUndone } from '../inbox/NotUndone';
 import '../question/question.css';
 import './overview.css';
 
@@ -33,11 +41,14 @@ export function Overview() {
   const now = useNow();
   const inbox = useQuery(inboxQuery);
   const facts = useQuery({ ...factsQuery, refetchInterval: ASK_EVERY });
-  const failed = [inbox, facts].some((one) => !one.data && one.errorUpdateCount > 0);
+  const failed = !inbox.data && inbox.errorUpdateCount > 0;
   useFocusAfterFailure(failed);
 
-  if (inbox.data && facts.data) {
-    return <Loaded inbox={inbox.data} facts={facts.data} now={now} />;
+  // The questions do not wait for the rest, once it is known that the rest did not come.
+  if (inbox.data && (facts.data || facts.errorUpdateCount > 0)) {
+    return (
+      <Loaded inbox={inbox.data} facts={facts.data ?? null} now={now} old={oldNews(inbox, facts)} />
+    );
   }
   if (failed) {
     return (
@@ -48,7 +59,8 @@ export function Overview() {
             tone="offline"
             action={en.errors.tryAgain}
             onAction={() => {
-              for (const one of [inbox, facts]) if (!one.data) void one.refetch();
+              void inbox.refetch();
+              void facts.refetch();
             }}
           />
         </Section>
@@ -78,7 +90,8 @@ export function Overview() {
   );
 }
 
-function Loaded({ inbox, facts, now }: { inbox: Inbox; facts: Facts; now: Date }) {
+function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldNews | null }) {
+  const { inbox, facts, now, old } = props;
   const changes = useChanges();
   const [answered, setAnswered] = useToast<string>();
   const top = useRef<HTMLDivElement>(null);
@@ -96,32 +109,42 @@ function Loaded({ inbox, facts, now }: { inbox: Inbox; facts: Facts; now: Date }
   }
 
   // Each part says what is true only before there is a business. The others come with their phases.
-  const first = facts.businesses === 0;
-  const quiet = inbox.open.length === 0 && inbox.answeredToday.length === 0;
+  const first = facts?.businesses === 0 ? facts : null;
+  const quiet = [inbox.open, inbox.answeredToday, inbox.expired].every((one) => one.length === 0);
+  const untouched = first !== null && quiet;
   const done = inbox.answeredToday.find(({ id }) => id === answered);
   return (
     <Page
       title={en.menu.overview}
-      note={first && quiet ? en.overview.firstDay : en.inbox.at(fullDate(now), timeOf(now))}
+      old={old}
+      note={untouched ? en.overview.firstDay : en.inbox.at(fullDate(now), timeOf(now))}
     >
       <div className="go-withside">
         <div>
-          {!quiet && (
+          {!untouched && (
             <div ref={top} role="group" aria-label={en.overview.waiting} tabIndex={-1}>
+              <NotUndone
+                inbox={inbox}
+                now={now}
+                onUndo={(id) => {
+                  void undo(id);
+                }}
+              />
               <Waiting
                 inbox={inbox}
                 now={now}
+                planned={first === null}
                 onAnswer={(id, choice) => {
                   void answer(id, choice);
                 }}
               />
             </div>
           )}
-          {first && <FirstDay waiting={inbox.open.length} facts={facts} lined={!quiet} />}
+          {first && <FirstDay waiting={inbox.open.length} facts={first} lined={!untouched} />}
         </div>
         <div>
           {first && <NothingPlanned />}
-          {facts.chief && first && <Chief {...facts.chief} />}
+          {first?.chief && <Chief {...first.chief} />}
         </div>
       </div>
       {done && (
@@ -143,9 +166,11 @@ function Loaded({ inbox, facts, now }: { inbox: Inbox; facts: Facts; now: Date }
 function Waiting(props: {
   inbox: Inbox;
   now: Date;
+  /** Whether there can be a plan that agents carry on with. */
+  planned: boolean;
   onAnswer: (id: string, choice: Choice) => void;
 }) {
-  const { inbox, now, onAnswer } = props;
+  const { inbox, now, planned, onAnswer } = props;
   const changes = useChanges();
   const navigate = useNavigate();
   const openInbox = (label: string) => (
@@ -158,15 +183,22 @@ function Waiting(props: {
       {label}
     </Button>
   );
-  const [next] = inbox.open;
+  // One whose answer did not arrive comes first, or a newer question would hide that.
+  const next = inbox.open.find(({ id }) => changes.of(id)?.failed) ?? inbox.open[0];
   if (!next) {
     return (
       <Section
         title={en.overview.waiting}
-        note={en.overview.carryOn}
+        {...(planned && { note: en.overview.carryOn })}
         action={openInbox(en.overview.seeAnswers)}
       >
-        <Question answered={en.overview.nothingWaits(inbox.answeredToday.length)} />
+        <Question
+          answered={en.overview.nothingWaits(
+            inbox.answeredToday.filter(
+              ({ answeredAt }) => dayName(answeredAt, now) === en.time.today,
+            ).length,
+          )}
+        />
       </Section>
     );
   }
@@ -207,24 +239,41 @@ function Waiting(props: {
       {given?.under ? (
         <Question answered={next[given.choice]} />
       ) : (
-        <Question
-          wide
-          question={next.question}
-          why={next.why}
-          name={next.agent.name}
-          role={next.agent.role}
-          {...(next.agent.face !== null && { face: next.agent.face })}
-          yes={next.yes}
-          no={next.no}
-          onYes={() => {
-            onAnswer(next.id, 'yes');
-          }}
-          onNo={() => {
-            onAnswer(next.id, 'no');
-          }}
-        />
+        <NextQuestion key={next.id} question={next} onAnswer={onAnswer} />
       )}
     </Section>
+  );
+}
+
+/** The question that can be answered here. When another one takes its place, it is a part of its own, so
+ * that neither the keyboard nor the second half of a double click slides from one to the other. */
+function NextQuestion(props: {
+  question: OpenQuestion;
+  onAnswer: (id: string, choice: Choice) => void;
+}) {
+  const { question, onAnswer } = props;
+  const { id, agent, why, yes, no } = question;
+  const [appeared] = useState(() => performance.now());
+  const answer = (choice: Choice) => {
+    if (performance.now() - appeared > SAME_PRESS) onAnswer(id, choice);
+  };
+  return (
+    <Question
+      wide
+      question={question.question}
+      why={why}
+      name={agent.name}
+      role={agent.role}
+      {...(agent.face !== null && { face: agent.face })}
+      yes={yes}
+      no={no}
+      onYes={() => {
+        answer('yes');
+      }}
+      onNo={() => {
+        answer('no');
+      }}
+    />
   );
 }
 

@@ -149,6 +149,7 @@ test.each(['in its place', 'in the toast', 'under "Answered today"'])(
     const undo = buttons?.();
     if (!(undo instanceof HTMLElement)) throw new Error('nothing to press');
     undo.focus();
+    await pass(600);
     fireEvent.click(undo);
     await pass(200);
     expect(questions()).toEqual(inbox.open.map(({ question }) => question));
@@ -188,6 +189,7 @@ test('an answer that did not arrive comes back, says so, and is sent again only 
   screen.getByText('Your answer was not saved');
   expect(state.asked).toHaveLength(1);
   answering(fake);
+  await pass(600);
   press('Send again');
   await screen.findByText('Ad budget raised to €600. Clara starts at 11:00.');
   expect(state.asked.at(-1)).toEqual({ path: 'answer ad-budget', body: 'yes' });
@@ -349,11 +351,13 @@ const undoHere = () => {
 test('an Undo that fails says so, and that the answer still counts', async () => {
   await answered();
   server.use(http.post('*/api/v1/questions/:id/undo', away));
+  await pass(600);
   fireEvent.click(undoHere());
   await screen.findByText('Your answer was not taken back');
   screen.getByText('It still counts.');
   screen.getByText('Ad budget raised to €600. Clara starts at 11:00.');
   answering.undo(fake);
+  await pass(600);
   press('Try again');
   await pass(200);
   expect(screen.queryByText('Your answer was not taken back')).toBeNull();
@@ -364,6 +368,7 @@ test('a failed Undo is no longer offered when its time is over', async () => {
   await answered();
   server.use(http.post('*/api/v1/questions/:id/undo', away));
   await pass(8 * 60_000);
+  await pass(600);
   fireEvent.click(undoHere());
   await screen.findByText('Your answer was not taken back');
   await pass(3 * 60_000);
@@ -379,6 +384,7 @@ test('an Undo that arrived is believed, also when the word of it was lost', asyn
       return HttpResponse.error();
     }),
   );
+  await pass(600);
   fireEvent.click(undoHere());
   await pass(300);
   expect(screen.queryByText('It still counts.')).toBeNull();
@@ -397,6 +403,7 @@ test('Undo pressed twice is asked once', async () => {
   await answered();
   const undo = undoHere();
   const beside = today().getAllByRole('button', { name: /^Undo/ })[0];
+  await pass(600);
   fireEvent.click(undo);
   fireEvent.click(undo);
   if (beside) fireEvent.click(beside);
@@ -448,6 +455,7 @@ test('a question that was asked before an Undo does not take it back', async () 
   );
   // The page asks by itself, and gets its old answer after the Undo.
   await pass(30_100);
+  await pass(600);
   fireEvent.click(undoHere());
   for (let step = 0; step < 12; step += 1) {
     await pass(250);
@@ -463,6 +471,7 @@ test('"Send again" sends what was chosen, and a refusal is not called a lost con
   screen.getByText('Your choice is still here.');
   expect(screen.queryByText(/The connection dropped/)).toBeNull();
   answering(fake);
+  await pass(600);
   press('Send again');
   await screen.findByText('The ad budget stays at €450. Clara asks again on Monday.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'no' }]);
@@ -514,6 +523,7 @@ test('while an Undo is under way there is no other one to press', async () => {
       return HttpResponse.json(state.inbox);
     }),
   );
+  await pass(600);
   fireEvent.click(undoHere());
   await pass(100);
   expect(document.querySelector('.go-answered button')).toBeNull();
@@ -547,6 +557,7 @@ test('a slow Undo does not pull back someone who went on', async () => {
       return HttpResponse.json(state.inbox);
     }),
   );
+  await pass(600);
   fireEvent.click(undoHere());
   await pass(100);
   const elsewhere = screen.getByRole('button', { name: 'Start it' });
@@ -570,6 +581,7 @@ test('an Undo of one question leaves the answer to another one alone', async () 
       return HttpResponse.json(state.inbox);
     }),
   );
+  await pass(600);
   fireEvent.click(undoHere());
   await pass(100);
   press('Use €190');
@@ -600,7 +612,23 @@ test('two Undos at once both open their question', async () => {
       return HttpResponse.json(inbox);
     }),
   );
+  await pass(600);
   for (const undo of document.querySelectorAll('.go-answered button')) fireEvent.click(undo);
   await pass(1500);
   expect(questions()).toEqual(inbox.open.map(({ question }) => question));
+});
+
+test('a double click answers, and does not take the answer back', async () => {
+  await open();
+  await pass(1000);
+  const place = screen.getByRole('button', { name: 'Raise to €600' }).closest('.inbox-row');
+  press('Raise to €600');
+  await pass(120);
+  for (const button of place?.querySelectorAll('button') ?? []) fireEvent.click(button);
+  await pass(1000);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+  await pass(600);
+  fireEvent.click(undoHere());
+  await pass(300);
+  expect(state.asked).toHaveLength(2);
 });

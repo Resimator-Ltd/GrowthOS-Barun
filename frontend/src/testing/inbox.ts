@@ -114,6 +114,13 @@ export const answers: Record<string, AnsweredQuestion> = {
     text: 'The ad budget stays at €450. Clara asks again on Monday.',
     ...at,
   },
+  'price-data no': {
+    id: 'price-data',
+    about: trading,
+    short: 'Trading is paused',
+    text: 'Trading is paused. Open trades keep their stops.',
+    ...at,
+  },
   'price yes': {
     id: 'price',
     about: shiftSwap,

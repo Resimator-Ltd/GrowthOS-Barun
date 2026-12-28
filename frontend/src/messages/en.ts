@@ -54,7 +54,9 @@ export const en = {
     carryOn: "Agents carry on with today's plan.",
     seeAnswers: 'See your answers',
     nothingWaits: (count: number) =>
-      `Nothing waits for you. You answered ${questions(count)} today.`,
+      count === 0
+        ? 'Nothing waits for you.'
+        : `Nothing waits for you. You answered ${questions(count)} today.`,
     opening: 'Opening your city',
     emptyCity: 'Your city is empty',
     emptyCityText:
