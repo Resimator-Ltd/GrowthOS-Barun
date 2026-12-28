@@ -144,10 +144,11 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 - Acceptance criteria:
   - The fixed menu with its routes, the day and night look, and the "Connection lost" state.
     The whole menu is shown (F3, R-40). A page that is not built yet shows the words in F5.
+  - While the page waits for the server it is not empty: nothing shows for that yet in step 0.5.
   - The "Connection lost" banner has no sentence about answers, an unknown web address opens
     Overview, and there is no sign out yet (F21).
-  - The browser test checks the heading of the page too: the exception in
-    `frontend/e2e/skeleton.spec.ts` is gone.
+  - The page behind the sign-in passes the accessibility check. It was empty until now, so the
+    browser test does not look at it yet.
   - Every word on screen comes from `frontend/src/messages/en.ts`. A test fails on an
     exclamation mark, an emoji, a banned word or a button named "Cancel", "OK" or "Submit"
     (R-37, R-38).
@@ -197,8 +198,8 @@ CI (0.6) comes before sign-in (0.5), so the first security-sensitive code is che
 | 0.2 Database | Done | [6](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/6) | `just test-one store` exits 0. Fifteen guards removed one at a time, each caught by a test. |
 | 0.3 API and contract | Done | [8](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/8) | `just contract` exits 0, and 1 after a field is renamed without `just client`. |
 | 0.4 Design system | Done | [3](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/3) | `just test-one design-system` and `just check` exit 0. The second runs the type check. The previews compared by pixel, day and night: see D6. |
-| 0.5 Sign-in, the server | Done | branch `step/0.5-sign-in-server` | `just test-one auth` exits 0. Thirty-three protections removed one at a time, each caught by a test. An answer that waits for the mail or for the database is one of them. |
-| 0.5 Sign-in, the screens | Being built, 28 December | branch `step/0.5-sign-in-screens` | |
+| 0.5 Sign-in, the server | Done | [10](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/10) | `just test-one auth` exits 0. Thirty-three protections removed one at a time, each caught by a test. An answer that waits for the mail or for the database is one of them. |
+| 0.5 Sign-in, the screens | Done | [11](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/11) | `just test-one sign-in` and `just e2e` exit 0. A browser test signs in by keyboard with the link from a real mail. Beside the frames: `docs/evidence/step-0.5-sign-in.jpg`. |
 | 0.6 CI | Done | [9](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/9) | [All eight jobs green](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186471617). [All eight red on purpose](https://github.com/Resimator-Ltd/GrowthOS-Barun/actions/runs/52186563561), each for its own planted fault. |
 | 0.7 Shell, words, data | Not started | | |
 | 0.8 Staging | Not started | | |

@@ -445,3 +445,17 @@ EU, and it takes SMTP, which the program uses. Incoming mail needs the paid plan
 found: what its terms say about writing to someone who did not ask for it. Check that before phase 4.
 The owner opens the account.
 **Answer: open.** On this machine a mail catcher stands in for it.
+
+**F36. What does the page show when the server does not answer at all?** Needed before the sign-in
+screens are merged (step 0.5).
+Before it shows anything, the page asks the server who is here. When there is no answer, no frame
+says what to show. `R1-Overview-Offline` has a banner on a page that is already open, and `R8-SignIn`
+needs a server.
+Recommendation:
+
+1. The card of `R8-SignIn` over the city, with the title "Connection lost" and the button "Try
+   again". Both are words of the banner in `R1-Overview-Offline`.
+2. When "Open the city" gets no answer, or an answer that is a failure of the server, the card says
+   "Connection lost" under the button, and the button can be pressed again.
+
+**Answer: yes, as recommended.** Confirmed by the owner on 28 December 2026, after seeing it.
