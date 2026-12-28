@@ -107,16 +107,16 @@ impl App {
         stop: impl Future<Output = ()> + Send + 'static,
     ) -> io::Result<()> {
         let (stopping, asked_to_stop) = oneshot::channel();
+        let limited = Limited::new(listener, shared.proxies.clone());
         let service = self
             .router
             .layer(Extension(shared))
             .layer(DefaultBodyLimit::max(LARGEST_BODY))
             .into_make_service_with_connect_info::<Caller>();
-        let server =
-            axum::serve(Limited::new(listener), service).with_graceful_shutdown(async move {
-                stop.await;
-                let _ = stopping.send(());
-            });
+        let server = axum::serve(limited, service).with_graceful_shutdown(async move {
+            stop.await;
+            let _ = stopping.send(());
+        });
         tokio::select! {
             result = server => result,
             () = async {

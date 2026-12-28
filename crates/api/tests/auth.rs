@@ -517,3 +517,32 @@ async fn auth_signing_in_again_ends_the_session_before_it() {
     assert_eq!(app.settings(&first).await.status, 401);
     assert_eq!(app.settings(&second.cookie()).await.status, 200);
 }
+
+/// The real program changes the address like this, and stopped at its start when Postgres found that
+/// it and a link that was being made each waited for the other.
+#[tokio::test]
+async fn auth_a_new_address_and_an_old_link_do_not_wait_for_each_other() {
+    let app = Running::new().await;
+    app.token(1).await;
+    app.clock.pass(Duration::DAY);
+    let mut change = app
+        .database
+        .store()
+        .begin(WorkspaceId::FIRST)
+        .await
+        .unwrap();
+    sqlx::query("update app.members set email = 'new@example.com'")
+        .execute(change.connection())
+        .await
+        .unwrap();
+    // There is an old link to clear away, and the owner is locked.
+    app.ask_for_link(OWNER).await;
+    // Postgres ends the one that finds the trouble, and looks for it after waiting a second. By now
+    // the link has looked and found nothing, so it would be the start of the program that fails.
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    sqlx::query("delete from app.sign_in_links")
+        .execute(change.connection())
+        .await
+        .expect("nobody else holds the links");
+    change.commit().await.unwrap();
+}

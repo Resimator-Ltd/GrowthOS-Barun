@@ -1,6 +1,6 @@
 //! Which place a request comes from, also behind the proxy that a host puts in front of the api.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 
 use axum::http::HeaderMap;
 
@@ -22,7 +22,7 @@ impl Proxies {
         self.0.is_empty()
     }
 
-    fn know(&self, address: IpAddr) -> bool {
+    pub(crate) fn know(&self, address: IpAddr) -> bool {
         self.0
             .iter()
             .any(|(network, prefix)| matches(*network, *prefix, address))
@@ -43,7 +43,9 @@ impl Proxies {
         let mut nearest = caller;
         for part in chain.into_iter().rev() {
             let text = std::str::from_utf8(part).unwrap_or_default().trim();
-            let Ok(address) = text.parse::<IpAddr>() else {
+            // With or without the port that the visitor called from.
+            let with_port = || text.parse().map(|address: SocketAddr| address.ip());
+            let Ok(address) = text.parse::<IpAddr>().or_else(|_| with_port()) else {
                 break;
             };
             nearest = address.to_canonical();
@@ -59,10 +61,15 @@ fn network(text: &str) -> Option<(IpAddr, u32)> {
     let (address, prefix) = text.split_once('/').unwrap_or((text, ""));
     let address: IpAddr = address.parse().ok()?;
     let bits = if address.is_ipv4() { 32 } else { 128 };
-    let prefix = if prefix.is_empty() && !text.contains('/') {
+    let prefix: u32 = if prefix.is_empty() && !text.contains('/') {
         bits
     } else {
         prefix.parse().ok()?
+    };
+    let (address, bits, prefix) = match address.to_canonical() {
+        // An IPv4 address written as IPv6 has 96 bits in front of its own.
+        v4 @ IpAddr::V4(_) if address.is_ipv6() => (v4, 32, prefix.checked_sub(96)?),
+        address => (address, bits, prefix),
     };
     // A network of everyone would let every visitor say who they are.
     (1..=bits).contains(&prefix).then_some((address, prefix))
@@ -131,6 +138,23 @@ mod tests {
         assert_eq!(
             visitor(ours, "10.0.0.5", &["1.1.1.1, nonsense"]),
             "10.0.0.5"
+        );
+    }
+
+    #[test]
+    fn the_ways_a_proxy_writes_an_address_are_understood() {
+        // Some add the port, and some systems write an IPv4 address as IPv6.
+        for (ours, forwarded, expected) in [
+            ("10.0.0.0/8", "198.51.100.7:5555", "198.51.100.7"),
+            ("10.0.0.0/8", "[2001:db8:9::7]:5555", "2001:db8:9::7"),
+            ("::ffff:10.0.0.5", "198.51.100.7", "198.51.100.7"),
+            ("::ffff:10.0.0.0/104", "198.51.100.7", "198.51.100.7"),
+        ] {
+            assert_eq!(visitor(ours, "10.0.0.5", &[forwarded]), expected, "{ours}");
+        }
+        assert!(
+            Proxies::new("::ffff:0:0/96").is_none(),
+            "everyone, in another way"
         );
     }
 

@@ -62,30 +62,35 @@ pub(super) async fn add_link(
     now: OffsetDateTime,
 ) -> Result<Option<String>, Error> {
     let mut work = store.begin(WorkspaceId::FIRST).await?;
+    // The member first and then the links, as everywhere here. In another order two could each wait
+    // for the other.
+    let member: Option<(Uuid, String)> = sqlx::query_as(
+        "select id, email::text from app.members where email = $1::citext for share",
+    )
+    .bind(email)
+    .fetch_optional(work.connection())
+    .await?;
+    let Some((member, address)) = member else {
+        return Ok(None);
+    };
     sqlx::query("delete from app.sign_in_links where expires_at <= $1")
         .bind(now)
         .execute(work.connection())
         .await?;
-    let address = sqlx::query_scalar(
-        "with member as (
-           select id, email from app.members m where email = $1::citext
-             and (select count(*) from app.sign_in_links l where l.member_id = m.id) < $2
-             for share of m
-         ), link as (
-           insert into app.sign_in_links (id, member_id, token_hash, expires_at)
-           select $3, id, $4, $5 from member
-         )
-         select email::text from member",
+    let added = sqlx::query(
+        "insert into app.sign_in_links (id, member_id, token_hash, expires_at)
+         select $1, $2, $3, $4
+          where (select count(*) from app.sign_in_links where member_id = $2) < $5",
     )
-    .bind(email)
-    .bind(LINKS_AT_ONCE)
     .bind(Uuid::now_v7())
+    .bind(member)
     .bind(token.hash())
     .bind(now + LINK_LIFE)
-    .fetch_optional(work.connection())
+    .bind(LINKS_AT_ONCE)
+    .execute(work.connection())
     .await?;
     work.commit().await?;
-    Ok(address)
+    Ok((added.rows_affected() == 1).then_some(address))
 }
 
 /// Takes back a link that was never sent.
