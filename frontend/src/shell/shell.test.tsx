@@ -346,11 +346,13 @@ test('a device without a network says so, and does not wait for one', async () =
 });
 
 test('whoever signs in next gets nothing of the one before', async () => {
+  state.settings = { ...state.settings, look: 'night' };
   const { follow } = await openInbox();
+  expect(look()).toBe('dark');
   state.signedIn = false;
   await pass(31_000);
   await screen.findByLabelText('Email');
-  state.settings = { ...state.settings, look: 'night' };
+  state.settings = { ...state.settings, look: 'day' };
   follow(`/sign-in#${'a1'.repeat(32)}`);
   const open = await screen.findByRole('button', { name: 'Open the city' });
   slowly('get', 3000);
@@ -359,9 +361,10 @@ test('whoever signs in next gets nothing of the one before', async () => {
   await pass(500);
   expect(document.querySelector('.go-skel')).toBeTruthy();
   expect(screen.queryByText('Not built yet')).toBeNull();
+  expect(look()).toBe('light');
   await pass(3000);
   expect(screen.getByText('Not built yet')).toBeTruthy();
-  expect(look()).toBe('dark');
+  expect(look()).toBe('light');
 });
 
 test('a session that ended is noticed at the next change', async () => {
@@ -402,6 +405,59 @@ test.each(['/inbox/', '/Inbox'])(
     expect(document.title).toBe('Inbox | Growth OS');
   },
 );
+
+test('opening a page asks the server once, and going to another one not at all', async () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+  let asked = 0;
+  server.use(
+    http.get('*/api/v1/settings', () => {
+      asked += 1;
+      return HttpResponse.json(state.settings);
+    }),
+  );
+  renderAt('/overview');
+  await pass(5000);
+  expect(screen.getByText('Not built yet')).toBeTruthy();
+  expect(asked).toBe(1);
+  fireEvent.click(menuButton('Memory'));
+  await pass(5000);
+  expect(asked).toBe(1);
+  // And then again, thirty seconds after the answer. That came in the first five of the ten so far.
+  await pass(31_000);
+  expect(asked).toBe(2);
+});
+
+// The menu appears after 300 ms, so this looks at failures just before, at and after that moment.
+test.each([0, 200, 290, 299, 300, 301, 310, 500])(
+  'a server that fails after %i ms is asked once',
+  async (time) => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 25, 10, 12), shouldAdvanceTime: true });
+    let asked = 0;
+    server.use(
+      http.get('*/api/v1/settings', async () => {
+        asked += 1;
+        await delay(time);
+        return HttpResponse.error();
+      }),
+    );
+    renderAt('/overview');
+    await pass(3000);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(asked).toBe(1);
+  },
+);
+
+test('without a network the page asks all the same, and says that it is lost', async () => {
+  await openInbox();
+  onlineManager.setOnline(false);
+  try {
+    server.use(http.get('*/api/v1/settings', away));
+    await pass(31_000);
+    expect(screen.getByRole('status')).toBeTruthy();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
 
 test('a server that fails at the start is no lost page', async () => {
   server.use(http.get('*/api/v1/settings', () => problem(500, 'server-error'), { once: true }));

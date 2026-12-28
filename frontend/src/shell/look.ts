@@ -25,6 +25,11 @@ function useNight(look: Look): boolean {
 
 const memory = 'look';
 
+/** For when someone leaves: whoever comes next has a look of their own. */
+export function forgetLook() {
+  window.localStorage.removeItem(memory);
+}
+
 /** The look of the last visit, for the moment before the server answers. */
 function lastLook(): Look {
   const kept = window.localStorage.getItem(memory);

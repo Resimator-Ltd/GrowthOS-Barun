@@ -31,9 +31,13 @@ function use(answer: Awaited<ReturnType<typeof ask<OwnerSettings>>>): OwnerSetti
 export const settingsQuery = queryOptions({
   queryKey: ['settings'],
   queryFn: async () => use(await ask(api.GET('/api/v1/settings'))),
-  // It is asked again often enough, and the page has to say at once when there is no answer. That
-  // holds without a network too, when the library would rather wait.
+  // The page asks before it opens, and the menu asks again while it is open. Nothing else does, not
+  // a part of the page that appears, nor a failure by itself.
   retry: false,
+  retryOnMount: false,
+  refetchOnMount: false,
+  // The page has to say at once when there is no answer. That holds without a network too, when the
+  // library would rather wait.
   networkMode: 'always',
 });
 

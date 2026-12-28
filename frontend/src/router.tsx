@@ -17,6 +17,7 @@ import { isSignedOut, settingsQuery } from './api/settings';
 import { en } from './messages/en';
 import { Card, City } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
+import { forgetLook } from './shell/look';
 import { pages } from './shell/menu';
 import { NotBuilt } from './shell/Page';
 import { PageLoading, Shell } from './shell/Shell';
@@ -92,6 +93,7 @@ const signIn = createRoute({
   // Whoever comes next starts with nothing of the one before.
   onEnter: ({ context }) => {
     context.queries.clear();
+    forgetLook();
   },
   pendingComponent: City,
   component: SignInPage,

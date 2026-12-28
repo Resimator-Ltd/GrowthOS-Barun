@@ -1,7 +1,7 @@
 import { cleanup } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import type { components } from '../api/schema';
 
@@ -48,13 +48,25 @@ export function fakeServer() {
   beforeAll(() => {
     server.listen({ onUnhandledFrame: 'error' });
   });
+  let testIsOver = new AbortController();
   beforeEach(() => {
+    // Every request of a test ends with it, so that the next one cannot hear it.
+    testIsOver = new AbortController();
+    const { signal } = testIsOver;
+    const send = globalThis.fetch;
+    vi.spyOn(window, 'fetch').mockImplementation((request, init) =>
+      send(request, { signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }),
+    );
     state.signedIn = true;
     state.settings = { look: 'day', language: 'en' };
     state.asked = [];
   });
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
+    testIsOver.abort();
+    // What was waiting for an answer hears that there is none, and may still ask once more.
+    for (let turn = 0; turn < 3; turn += 1) await new Promise((done) => setTimeout(done));
+    vi.restoreAllMocks();
     window.localStorage.clear();
     server.resetHandlers();
   });
