@@ -9,8 +9,8 @@ mod r15 {
     use growthos_runtime::tasks::{self, Change, NewStep, NewTask, Proof, State, Step, StepState};
     use growthos_store::testing::TestDatabase;
     use growthos_store::{Error, Work};
-    use time::OffsetDateTime;
     use time::macros::datetime;
+    use time::{Duration, OffsetDateTime};
     use uuid::Uuid;
 
     const START: OffsetDateTime = datetime!(2026-12-25 07:20 UTC);
@@ -391,7 +391,7 @@ mod r15 {
         assert_eq!(task.finished_at, Some(LATER));
         assert_eq!(task.sent_back_at, None);
         assert_eq!(task.remark, None);
-        assert_eq!((task.ai_cost, task.minutes), (eur(0), 0));
+        assert_eq!((task.ai_cost, task.worked), (eur(0), Duration::minutes(45)));
         assert_ne!(task.agent, task.checker);
         assert_eq!(
             records::agent(&mut work, task.checker)

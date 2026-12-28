@@ -148,6 +148,17 @@ pub async fn send_back(
     wake(work, id, now + UNDO_SHOWN).await
 }
 
+/// Until when the page offers "Undo" for work that the owner sent back. Nothing when there is nothing to
+/// take back: the checker sent it back, or the agent is at it.
+#[must_use]
+pub fn undo_until(task: &Task) -> Option<OffsetDateTime> {
+    let there = task.state == State::SentBack && task.sent_back_by.is_none();
+    let at = task
+        .sent_back_at
+        .filter(|_| there && task.at_work.is_none())?;
+    Some(at + UNDO_SHOWN)
+}
+
 /// The owner lets the agent try again after it failed. It goes on at the step that was not done. If
 /// all were done, it starts over.
 ///

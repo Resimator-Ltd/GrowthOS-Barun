@@ -4,10 +4,11 @@
 //! (`migrations/0007_tasks.sql`). A refusal names the constraint.
 
 use growthos_domain::{ActionId, AgentId, BusinessId, Currency, Money, TaskId};
+use growthos_store::events::{self, Event};
 use growthos_store::{Error, Work};
 use sqlx::Row;
 use sqlx::postgres::PgRow;
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::records::{optional_id, read, unknown};
@@ -181,10 +182,24 @@ pub struct Task {
     /// Known until it is done or failed, so also while the work goes on.
     pub sent_back_at: Option<OffsetDateTime>,
     pub ai_cost: Money,
-    pub minutes: i32,
+    /// In the tries and turns that are over.
+    pub worked: Duration,
+    /// Since when the work goes on. Nothing while it does not.
+    pub running_since: Option<OffsetDateTime>,
     pub steps: Vec<Step>,
     /// Of this try. The proof of an earlier one is kept, and proves nothing now.
     pub proof: Vec<Proof>,
+}
+
+impl Task {
+    /// How long the agents worked on it until `now`, in whole minutes.
+    #[must_use]
+    pub fn minutes(&self, now: OffsetDateTime) -> i64 {
+        let running = self
+            .running_since
+            .map_or(Duration::ZERO, |since| (now - since).max(Duration::ZERO));
+        (self.worked + running).whole_minutes()
+    }
 }
 
 /// Starts a task. The checker is the one named for the agent.
@@ -200,8 +215,9 @@ pub async fn start(
 ) -> Result<TaskId, Error> {
     let id = Uuid::now_v7();
     sqlx::query(
-        "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at)
-         values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6)",
+        "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at,
+                                running_since)
+         values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6, $6)",
     )
     .bind(id)
     .bind(Uuid::from(new.agent))
@@ -224,11 +240,13 @@ pub async fn start(
         .execute(work.connection())
         .await?;
     }
-    Ok(id.into())
+    let id = id.into();
+    events::tell(work, Event::TaskStep(id)).await?;
+    Ok(id)
 }
 
-/// Holds a task until `work` ends, so that nobody else changes it. Every function that writes does
-/// this first. So does whoever calls more than one of them.
+/// Holds a task until `work` ends, so that nobody else changes it, and tells the open pages when it is
+/// saved. Every function that writes does this first. So does whoever calls more than one of them.
 ///
 /// # Errors
 ///
@@ -239,7 +257,8 @@ pub async fn hold(work: &mut Work, id: TaskId, round: i32) -> Result<(), Error> 
         .bind(round)
         .fetch_one(work.connection())
         .await?;
-    Ok(())
+    // Said more than once in one transaction, it is told once.
+    events::tell(work, Event::TaskStep(id)).await
 }
 
 /// Says that a step is being done, or is to be done.
@@ -478,6 +497,9 @@ pub async fn change(
                 returned = case when $2 = 'sent_back' and state = 'running' then returned + 1
                                 when $2 in ('running', 'waiting') then returned
                                 else 0 end,
+                running_since = case when $2 = 'running' then $4 end,
+                worked_seconds = worked_seconds + case when state = 'running'
+                  then greatest(0, extract(epoch from $4 - running_since))::integer else 0 end,
                 at_work = null
           where id = $1 and state = any($5)
             and ($2 <> 'done' or state = 'running' or at_work is null)
@@ -503,7 +525,8 @@ pub async fn change(
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
         "select agent_id, business_id, checker_id, title, why, state, round, remark, started_at,
-                finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, minutes
+                finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_seconds,
+                running_since
            from app.tasks where id = $1",
     )
     .bind(Uuid::from(id))
@@ -550,7 +573,8 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
             currency: Currency::parse(row.try_get("currency")?)
                 .ok_or_else(|| unknown("currency"))?,
         },
-        minutes: row.try_get("minutes")?,
+        worked: Duration::seconds(row.try_get::<i32, _>("worked_seconds")?.into()),
+        running_since: row.try_get("running_since")?,
         steps: steps.iter().map(read_step).collect::<Result<_, _>>()?,
         proof: proof.iter().map(read_proof).collect::<Result<_, _>>()?,
     }))

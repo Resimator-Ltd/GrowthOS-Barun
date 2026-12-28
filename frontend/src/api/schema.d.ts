@@ -50,8 +50,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Says what changed, for as long as the page is open: `question.created`, `question.answered` or
-         *     `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
+         * Says what changed, for as long as the page is open: `question.created`, `question.answered`,
+         *     `task.step` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
          *     missed, so the page opens it again and asks for everything.
          */
         get: operations["events"];
@@ -204,6 +204,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One task. */
+        get: operations["task"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/send-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends finished work back, with what should change. The agent begins again when the time for "Undo" is
+         *     over.
+         */
+        post: operations["send_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/try-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets the agent try again after it failed. */
+        post: operations["try_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/undo-send-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes the sending back back, as long as the agent did not begin again. */
+        post: operations["undo_send_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/{id}/start": {
         parameters: {
             query?: never;
@@ -232,6 +303,12 @@ export interface components {
             /** @description Its industry or how far it is, in words. Empty when nothing is known. */
             note: string;
         };
+        /** @description In whole cents (R-25). */
+        Amount: {
+            /** Format: int64 */
+            cents: number;
+            currency: string;
+        };
         AnsweredQuestion: {
             about: components["schemas"]["About"];
             /** Format: date-time */
@@ -253,7 +330,7 @@ export interface components {
         BusinessHealth: "Good" | "Watch" | "Act";
         /** @description What an event carries: which one changed, and nothing about it. */
         Changed: {
-            /** @description The question, when the event is about one. */
+            /** @description The question or the task, when the event is about one. */
             id?: string;
         };
         Chief: {
@@ -263,6 +340,15 @@ export interface components {
         };
         /** @enum {string} */
         Choice: "yes" | "no";
+        /** @description Counted by Growth OS, never told by an agent. */
+        Cost: {
+            ai: components["schemas"]["Amount"];
+            /**
+             * Format: int64
+             * @description How long the agents worked on it, without the time in which it waited.
+             */
+            minutes: number;
+        };
         ExpiredQuestion: {
             about: components["schemas"]["About"];
             /** @description As for an open question. */
@@ -311,6 +397,37 @@ export interface components {
          * @enum {string}
          */
         Look: "day" | "night" | "auto";
+        /** @description A task as its page shows it. */
+        OneTask: {
+            /** @description The business, when it is for one. */
+            about: string | null;
+            agent: components["schemas"]["Worker"];
+            /** @description Who looks at the work before it is done. */
+            checker: components["schemas"]["Worker"];
+            cost: components["schemas"]["Cost"];
+            /** @description Why it failed, in the words of the agent or its checker. */
+            failed: string | null;
+            /**
+             * Format: date-time
+             * @description When it was done or failed.
+             */
+            finishedAt: string | null;
+            id: string;
+            /** @description Of this try. A task is never done without (R-15). */
+            proof: components["schemas"]["TaskProof"][];
+            /**
+             * Format: int32
+             * @description Which try this is. What the owner says goes to the try that the page showed.
+             */
+            round: number;
+            sentBack: components["schemas"]["SentBack"] | null;
+            /** Format: date-time */
+            startedAt: string;
+            state: components["schemas"]["TaskState"];
+            steps: components["schemas"]["TaskStep"][];
+            title: string;
+            why: string;
+        };
         OpenQuestion: {
             about: components["schemas"]["About"];
             agent: components["schemas"]["AskingAgent"];
@@ -380,7 +497,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed";
         ProofLink: {
             label: string;
             /** Format: date-time */
@@ -389,6 +506,19 @@ export interface components {
         };
         /** @enum {string} */
         QuestionFilter: "money" | "start" | "access";
+        SentBack: {
+            /** Format: date-time */
+            at: string;
+            /** @description The checker does this too. */
+            byOwner: boolean;
+            /** @description What should change. */
+            text: string;
+            /**
+             * Format: date-time
+             * @description Until when it can be taken back. Null when it cannot.
+             */
+            undoUntil: string | null;
+        };
         SessionRequest: {
             /** @description The part of the link after the #. */
             token: string;
@@ -425,12 +555,63 @@ export interface components {
             stoppedAt: string | null;
             teams: components["schemas"]["TeamState"][];
         };
+        TaskProof: {
+            /** @enum {string} */
+            kind: "number";
+            /** @description What it counts. */
+            label: string;
+            /** @description Where it is from (R-16). */
+            source: string;
+            /**
+             * Format: date-time
+             * @description When it was read there (R-17).
+             */
+            updatedAt: string;
+            /** @description Such as "40 of 40". */
+            value: string;
+        } | {
+            /** @enum {string} */
+            kind: "link";
+            /** @description What it opens. */
+            label: string;
+            url: string;
+        } | {
+            /** @description What it shows, for whoever cannot see it. */
+            altText: string;
+            /** @enum {string} */
+            kind: "picture";
+            url: string;
+        };
+        /** @enum {string} */
+        TaskState: "running" | "waiting" | "done" | "failed" | "sentBack";
+        TaskStep: {
+            state: components["schemas"]["TaskStepState"];
+            text: string;
+            /** @description In words, such as "Erik, after Maya checks". */
+            who: string;
+        };
+        /** @enum {string} */
+        TaskStepState: "done" | "doing" | "next";
         TeamState: {
             /** @description How many agents it has. */
             agents: number;
             id: string;
             name: string;
             stopped: boolean;
+        };
+        /** @description Which try the owner looked at. */
+        ThisTry: {
+            /** Format: int32 */
+            round: number;
+        };
+        /** @description What should change. */
+        WhatToChange: {
+            /**
+             * Format: int32
+             * @description The one of the task that the owner looked at.
+             */
+            round: number;
+            text: string;
         };
         /** @description The answer to one question. */
         WholeAnswer: components["schemas"]["AnsweredQuestion"] & {
@@ -463,6 +644,11 @@ export interface components {
             recommendation: string;
             why: string;
             yes: string;
+        };
+        Worker: {
+            face: string | null;
+            name: string;
+            role: string;
         };
     };
     responses: never;
@@ -872,6 +1058,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopState"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    send_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatToChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    try_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisTry"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_send_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisTry"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
                 };
             };
             /** @description What went wrong, and what to do about it. */
