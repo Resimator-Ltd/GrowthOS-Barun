@@ -76,9 +76,10 @@ function Loaded({ question }: { question: WholeQuestion }) {
   const change = changes.of(id);
   const given = change?.kind === 'answer' ? change : null;
   const sending = given?.under ? given.choice : null;
+  // A rule is made only by a box that is there and ticked at this moment, and for the words that stood
+  // beside it when it was ticked (R-05).
   const [ticked, setTicked] = useTicked(id);
-  // A rule is made only by a box that is there and ticked at this moment (R-05).
-  const always = question.always !== null && ticked;
+  const always = question.always !== null && ticked === question.always;
   const inTime = answered !== null && new Date(answered.undoUntil) > now;
   const canUndo = inTime && !change?.under;
 
@@ -88,7 +89,7 @@ function Loaded({ question }: { question: WholeQuestion }) {
     setToast(null);
     if (!(await changes.answer(id, choice, asRule))) return;
     setToast('answered');
-    setTicked(false);
+    setTicked(null);
   }
 
   async function undo() {
@@ -222,7 +223,9 @@ function Loaded({ question }: { question: WholeQuestion }) {
                 note={question.always}
                 checked={always}
                 disabled={sending !== null}
-                onChange={setTicked}
+                onChange={(on) => {
+                  setTicked(on ? question.always : null);
+                }}
               />
             </div>
           )}
@@ -302,14 +305,15 @@ function Loaded({ question }: { question: WholeQuestion }) {
   );
 }
 
-/** The box of a question, as it was left. It is kept beside the answers, so that it goes with them. */
+/** The words of the box that was ticked, as it was left. They are kept beside the answers, so that they
+ * go with them. */
 function useTicked(id: string) {
   const queries = useQueryClient();
   const key = ['ticked', id];
-  const [ticked, setTicked] = useState(() => queries.getQueryData<boolean>(key) ?? false);
-  const set = (on: boolean) => {
-    queries.setQueryData(key, on);
-    setTicked(on);
+  const [ticked, setTicked] = useState(() => queries.getQueryData<string | null>(key) ?? null);
+  const set = (words: string | null) => {
+    queries.setQueryData(key, words);
+    setTicked(words);
   };
   return [ticked, set] as const;
 }

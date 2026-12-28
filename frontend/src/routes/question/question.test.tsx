@@ -457,3 +457,16 @@ test('the keyboard goes on in the next question', async () => {
   await pass(50);
   expect(document.activeElement).toBe(screen.getByRole('main'));
 });
+
+test('R-05: a tick counts for the words that were ticked, and for no others', async () => {
+  await open();
+  fireEvent.click(always());
+  const question = state.whole['ad-budget'];
+  if (question) question.always = 'Let Clara move up to €5,000 a month without asking.';
+  await pass(31_000);
+  screen.getByText('Let Clara move up to €5,000 a month without asking.');
+  expect(always().checked).toBe(false);
+  press('Raise to €600');
+  await screen.findByText('This answer counts once.');
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
