@@ -516,9 +516,9 @@ the place of the others:
 | An Undo of which nobody heard whether it worked | Nobody knows if it was taken back | You said yes before and took it back. Nobody knows if that worked. Check it yourself. |
 | An Undo that did not work | It is still done | You said yes before and took it back, but that did not work. It is still done. |
 
-The last three also stand with the question itself, for as long as they are true. And no agent writes
-down when something starts: the server says "Clara starts at 11:00.", or "Clara starts on 28 December
-at 09:00." for another day, with the time at which it really does. After a stop or a late answer, that
+The last three also stand with the question itself, open or run out, for as long as they are true. And no agent writes
+down when something starts: the server says "Clara starts at 11:00.", or "Clara starts on Monday
+28 December at 09:00." for another day, with the time at which it really does. After a stop or a late answer, that
 is not the time the agent had in mind.
 
 A question that ran out says who asked, and repeats the line the owner was shown: Clara (Ads manager)

@@ -74,7 +74,7 @@ Built into the page in step 1.7, from the notes of `R1-Inbox`. Step 1.6 makes th
 GET /questions → {
   open:          [{ id, filter: money | start | access | null, about, agent: { name, role, face | null },
                     question, why, yes, no, askedAt, expiresAt | null, ifNoAnswer, earlier | null }],
-  expired:       [{ id, about, expiredAt, text }],
+  expired:       [{ id, about, expiredAt, text, earlier | null }],
   answeredToday: [{ id, about, short, text, answeredAt, undoUntil }],
   rules:         how many answers are kept as rules
 }
@@ -97,9 +97,9 @@ about = { name, note, health: Good | Watch | Act }
 - `earlier` is null, except when a yes was carried out and then undone, and it is not certain that it is
   gone. Then it says so in whole sentences: it is not taken back yet, nobody knows if that worked, or it
   is still done. So a page may say "Undone. The ad budget is €450 again" only when `earlier` is null in
-  the answer to the Undo. The page of the question has the same words in `lastTime`.
+  the answer to the Undo, for the question in `open`, or in `expired` when its time ran out. The page of the question has the same words in `lastTime`.
 - An answer or an Undo that comes too late, or twice, gets a problem. The page then asks for the inbox
-  and believes it. Its `type` says why: `already-answered`, `question-expired`, `question-changed`,
+  and believes it. Its `type` says why: `not-found` (the agent asked again since), `already-answered`, `question-expired`, `question-changed`,
   `agents-stopped`, `not-answered`, `undo-over` or `cannot-be-taken-back`.
 - `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
   can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).
@@ -113,8 +113,11 @@ rest of `GET /overview` comes with the phases that have the data.
 GET /overview → { businesses: how many, agentsWorking: how many, chief: { name, role, face | null } | null }
 ```
 
+- `businesses` leaves out the dropped ones. `agentsWorking` leaves out paused agents, those of a
+  dropped business, and after an emergency stop those of every team that was not started again. One that waits for its next task counts.
 - The parts of a first day show only while `businesses` is 0.
-- `chief` is the agent that plans the owner's day, and null until there is one.
+- `chief` is the agent with the role Chief at headquarters, and null until there is one that is not
+  paused.
 
 ### What one question needs
 

@@ -518,6 +518,7 @@ mod questions_api {
             "about": { "name": "Invoice check", "note": "Finance tech", "health": "Good" },
             "expiredAt": "2026-12-25T12:15:00Z",
             "text": text,
+            "earlier": null,
         }]);
         // Before the worker wrote it down, and after.
         for _ in 0..2 {
@@ -625,7 +626,6 @@ mod questions_api {
         }
     }
 
-    /// Nothing says "undone" when it was not (R-08).
     #[tokio::test]
     async fn an_answer_says_when_it_really_starts() {
         let desk = Desk::new().await;
@@ -636,7 +636,7 @@ mod questions_api {
         let said = desk.say(id, YES).await;
         assert_eq!(
             said.body["text"],
-            "Ad budget raised to €600. Clara starts on 28 December at 00:30."
+            "Ad budget raised to €600. Clara starts on Monday 28 December at 00:30."
         );
         desk.undo(id).await;
         // Later than the question said.
@@ -650,6 +650,10 @@ mod questions_api {
             "{}",
             said.body
         );
+        // That time is over, and it did not start yet.
+        desk.app.clock.pass(Duration::minutes(11));
+        let one = desk.one(id).await.body;
+        assert_eq!(one["answered"]["text"], "Ad budget raised to €600.");
         let said = desk.asked(&clara, NOW, &asks).await;
         assert_eq!(
             desk.say(said, NO).await.body["text"],
@@ -662,7 +666,9 @@ mod questions_api {
     async fn r08_an_undo_that_did_not_work_is_told() {
         let desk = Desk::new().await;
         let clara = desk.clara().await;
-        let id = desk.asked(&clara, NOW, &question()).await;
+        let mut asks = question();
+        asks.deadline = Deadline::At(NOW + Duration::minutes(5));
+        let id = desk.asked(&clara, NOW, &asks).await;
         desk.say(id, YES).await;
         let undone = desk.undo(id).await.body;
         assert_eq!(undone["open"][0]["earlier"], Value::Null);
@@ -687,10 +693,24 @@ mod questions_api {
             // Also what the Undo answers with.
             assert_eq!(desk.undo(id).await.body["open"][0]["earlier"], text);
         }
+        // Undone after the deadline, it is not open any more. It says the same.
+        desk.say(id, NO).await;
+        desk.app.clock.pass(Duration::minutes(6));
+        let undone = desk.undo(id).await.body;
+        assert_eq!(undone["open"], json!([]));
+        assert_eq!(
+            undone["expired"][0]["earlier"],
+            "You said yes before and took it back, but that did not work. It is still done."
+        );
+        let told = "Clara (Ads manager) asked: \"Raise the ad budget from €450 to €600?\" \
+                    You said yes before and took it back, but that did not work. It is still done.";
+        assert_eq!(undone["expired"][0]["text"], told);
+        assert_eq!(desk.one(id).await.body["expired"]["text"], told);
         desk.reversal_is(id, "done").await;
-        assert_eq!(desk.inbox().await["open"][0]["earlier"], Value::Null);
+        assert_eq!(desk.inbox().await["expired"][0]["earlier"], Value::Null);
     }
 
+    /// Nothing says "undone" when it was not (R-08).
     #[tokio::test]
     async fn r08_undo_says_when_it_cannot_take_something_back() {
         let desk = Desk::new().await;

@@ -74,7 +74,7 @@ pub struct Answered {
     pub short: String,
     /// The same in whole sentences, with what happens now.
     pub text: String,
-    /// When the action starts, if the question named a time and it did not start yet.
+    /// When the action starts, if the question named a time and that is still to come.
     pub starts_at: Option<OffsetDateTime>,
 }
 
@@ -210,7 +210,7 @@ impl Row {
                     text,
                     starts_at: self
                         .starts_at
-                        .filter(|_| became == Became::Counts(Step::Next)),
+                        .filter(|at| *at > now && became == Became::Counts(Step::Next)),
                 })
             }
             ("expired", _, Some(at)) => State::Expired(at),

@@ -59,6 +59,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/overview": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** How much there is. */
+        readonly get: operations["overview"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/questions": {
         readonly parameters: {
             readonly query?: never;
@@ -213,14 +230,24 @@ export interface components {
         };
         /** @enum {string} */
         readonly BusinessHealth: "Good" | "Watch" | "Act";
+        readonly Chief: {
+            readonly face: string | null;
+            readonly name: string;
+            readonly role: string;
+        };
         /** @enum {string} */
         readonly Choice: "yes" | "no";
         readonly ExpiredQuestion: {
             readonly about: components["schemas"]["About"];
+            /** @description As for an open question. */
+            readonly earlier?: string | null;
             /** Format: date-time */
             readonly expiredAt: string;
             readonly id: string;
-            /** @description Who asked what, and what happens with no answer. */
+            /**
+             * @description Who asked what, and what happens with no answer. When something is left of an earlier yes, it
+             *     says that instead.
+             */
             readonly text: string;
         };
         /** @description When the time of a question ran out, and what happens then. */
@@ -281,6 +308,20 @@ export interface components {
             readonly question: string;
             readonly why: string;
             readonly yes: string;
+        };
+        readonly Overview: {
+            /**
+             * Format: int64
+             * @description Without those that are paused, those of a dropped business, and after an emergency stop those of
+             *     every team that was not started again.
+             */
+            readonly agentsWorking: number;
+            /**
+             * Format: int64
+             * @description Without those that were dropped.
+             */
+            readonly businesses: number;
+            readonly chief: components["schemas"]["Chief"] | null;
         };
         /** @description What the owner says to a question. */
         readonly OwnerAnswer: {
@@ -498,6 +539,34 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly overview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Overview"];
                 };
             };
             /** @description What went wrong, and what to do about it. */
