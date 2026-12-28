@@ -42,7 +42,7 @@ pub(crate) enum QuestionFilter {
 }
 
 #[derive(Clone, Copy, Serialize, ToSchema)]
-pub(crate) enum Health {
+pub(crate) enum BusinessHealth {
     Good,
     Watch,
     Act,
@@ -55,7 +55,7 @@ pub(crate) struct About {
     /// Its industry or how far it is, in words. Empty when nothing is known.
     note: String,
     /// Null until something measured it.
-    health: Option<Health>,
+    health: Option<BusinessHealth>,
 }
 
 #[derive(Clone, Serialize, ToSchema)]
@@ -209,11 +209,11 @@ struct Names {
     businesses: HashMap<BusinessId, About>,
 }
 
-const fn health(health: records::Health) -> Health {
+const fn health(health: records::Health) -> BusinessHealth {
     match health {
-        records::Health::Good => Health::Good,
-        records::Health::Watch => Health::Watch,
-        records::Health::Act => Health::Act,
+        records::Health::Good => BusinessHealth::Good,
+        records::Health::Watch => BusinessHealth::Watch,
+        records::Health::Act => BusinessHealth::Act,
     }
 }
 

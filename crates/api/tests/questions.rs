@@ -476,6 +476,12 @@ mod questions_api {
             let _ = gate::expire(&mut work, question, Permission::Ask, at).await;
             work.commit().await.unwrap();
         }
+        // One that nobody wrote down leaves the inbox after a day too.
+        let mut asks = question();
+        asks.deadline = Deadline::At(NOW + Duration::hours(3));
+        desk.asked(&clara, NOW, &asks).await;
+        desk.app.clock.pass(Duration::hours(1));
+        assert_eq!(desk.inbox().await["expired"].as_array().unwrap().len(), 2);
         desk.app.clock.pass(Duration::days(1));
         assert_eq!(desk.inbox().await["expired"], json!([]));
         assert!(desk.one(id).await.body["expired"].is_object());

@@ -430,7 +430,7 @@
           "health": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Health",
+                "$ref": "#/components/schemas/BusinessHealth",
                 "description": "Null until something measured it."
               },
               {
@@ -503,6 +503,14 @@
           }
         }
       },
+      "BusinessHealth": {
+        "type": "string",
+        "enum": [
+          "Good",
+          "Watch",
+          "Act"
+        ]
+      },
       "Choice": {
         "type": "string",
         "enum": [
@@ -553,12 +561,15 @@
         }
       },
       "Health": {
-        "type": "string",
-        "enum": [
-          "Good",
-          "Watch",
-          "Act"
-        ]
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        }
       },
       "HealthStatus": {
         "type": "string",

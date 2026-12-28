@@ -189,7 +189,7 @@ export interface components {
     schemas: {
         /** @description What a question is about: a business, or a team without one, such as the idea factory. */
         readonly About: {
-            readonly health?: components["schemas"]["Health"] | null;
+            readonly health?: components["schemas"]["BusinessHealth"] | null;
             readonly name: string;
             /** @description Its industry or how far it is, in words. Empty when nothing is known. */
             readonly note: string;
@@ -212,6 +212,8 @@ export interface components {
             readonly role: string;
         };
         /** @enum {string} */
+        readonly BusinessHealth: "Good" | "Watch" | "Act";
+        /** @enum {string} */
         readonly Choice: "yes" | "no";
         readonly ExpiredQuestion: {
             readonly about: components["schemas"]["About"];
@@ -227,8 +229,9 @@ export interface components {
             readonly at: string;
             readonly text: string;
         };
-        /** @enum {string} */
-        readonly Health: "Good" | "Watch" | "Act";
+        readonly Health: {
+            readonly status: components["schemas"]["HealthStatus"];
+        };
         /** @enum {string} */
         readonly HealthStatus: "ok";
         /** @description Everything that the inbox shows. */

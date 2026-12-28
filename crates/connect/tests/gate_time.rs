@@ -1425,6 +1425,8 @@ mod gate_time {
         office.stop().await;
         office.at(NOW + Duration::hours(3)).await;
         assert_eq!(office.question(question).await, "open");
+        // The page says so too.
+        assert_eq!(office.shown(question).await.state, State::Open);
         let yes = office.answer(question, YES).await;
         assert!(matches!(yes, Err(Error::Stopped)));
         if pressed_again {
