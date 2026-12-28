@@ -71,6 +71,8 @@ export function pageAt(path: string): Page {
   // The router opens a page however its address is written, so the menu has to follow.
   const plain = path.toLowerCase().replace(/\/+$/, '');
   // A page inside, such as one question, belongs to the entry that it hangs under.
+  // A task belongs to a business, and those are on the map.
+  if (plain.startsWith('/task/')) return pages.find(({ id }) => id === 'map') ?? menu[0];
   return (
     beyondSettings.find((page) => page.path === plain) ??
     pages.find((page) => plain === page.path || plain.startsWith(`${page.path}/`)) ??

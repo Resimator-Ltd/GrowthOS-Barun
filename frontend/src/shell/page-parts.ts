@@ -82,7 +82,7 @@ export function oldNews(...known: Known[]): OldNews | null {
 }
 
 /** In this time, in milliseconds, nobody has read what is new on the page. */
-const UNREAD = 500;
+export const UNREAD = 500;
 /** How far apart two taps of one finger land, in pixels. Two buttons are further apart. */
 const SAME_PLACE = 40;
 

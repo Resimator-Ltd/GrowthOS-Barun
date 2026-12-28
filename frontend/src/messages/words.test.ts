@@ -74,6 +74,10 @@ const unseen = new Set([
   'Europe/Helsinki',
   '2-digit',
   '/inbox/$questionId',
+  '/task/$taskId',
+  '/task/',
+  'https:',
+  'sentBack',
   'https://',
 ]);
 

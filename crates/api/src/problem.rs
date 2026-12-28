@@ -39,6 +39,8 @@ pub enum ProblemType {
     UndoOver,
     /// What was approved cannot be taken back, or not at this moment.
     CannotBeTakenBack,
+    /// The task is no longer where it was when the owner looked at it.
+    TaskChanged,
 }
 
 /// An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret.
@@ -192,6 +194,17 @@ impl Problem {
             r#type: ProblemType::UndoOver,
             title: "This can no longer be undone",
             action: "An answer can be undone for 10 minutes.",
+        }
+    }
+
+    /// The agent went on, or the owner did this already, perhaps on another page.
+    #[must_use]
+    pub fn task_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::TaskChanged,
+            title: "This task has moved on",
+            action: "Look at it again, then decide.",
         }
     }
 

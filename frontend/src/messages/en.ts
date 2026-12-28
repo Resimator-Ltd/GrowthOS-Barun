@@ -47,6 +47,12 @@ export const en = {
     days: (count: number) => `${String(count)} days`,
     hours: (count: number) => (count === 1 ? '1 hour' : `${String(count)} hours`),
     minutes: (count: number) => (count === 1 ? '1 minute' : `${String(count)} minutes`),
+    /** How long agents worked, as short as in R2-Task. */
+    worked: (minutes: number) => {
+      const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+      if (hours === 0) return `${String(rest)} min`;
+      return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
+    },
   },
   // R1-Overview-FirstDay, -After, -Clear and -Loading.
   overview: {
@@ -184,6 +190,63 @@ export const en = {
     next: 'Next question',
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
+  },
+  // R2-Task and the frames after it
+  task: {
+    /** While the server has not said which one it is. */
+    title: 'Task',
+    note: (name: string, role: string, about: string | null, where: string) =>
+      `${name} (${role})${about === null ? '' : `, ${about}`}. ${where}`,
+    moment: (day: string | null, time: string) => (day === null ? time : `${day}, ${time}`),
+    runningSince: (moment: string) => `Running since ${moment}.`,
+    doneAt: (day: string, time: string) => `Done ${day} at ${time}.`,
+    failedAt: (day: string, time: string) => `Failed ${day} at ${time}.`,
+    sentBackBy: (who: string, moment: string) => `Sent back by ${who} at ${moment}.`,
+    you: 'you',
+    needsAnswer: 'Needs your answer.',
+    waits: (name: string) => `${name} needs your answer`,
+    openQuestion: 'Open the question',
+    steps: 'Steps taken',
+    proof: 'Proof',
+    proofNote: 'An agent never says done without proof: a link, a number or a picture.',
+    proofLater: 'Comes when the task is done.',
+    soFar: (number: string) => `So far: ${number}.`,
+    number: 'A number',
+    link: 'A link',
+    picture: 'A picture',
+    openProof: 'Open the proof',
+    openIn: (host: string) => `Open in ${host}`,
+    why: 'Why',
+    who: 'Who',
+    did: 'Did the work',
+    checks: 'Checks the work',
+    cost: 'Cost',
+    ai: 'AI',
+    time: 'Time',
+    failed: (name: string) => `${name} could not finish this`,
+    tryAgain: (name: string) => `Let ${name} try again`,
+    notStarted: (name: string) => `${name} did not start again`,
+    checkConnection: 'Check your connection, then try again.',
+    tryLater: 'Try again in a few minutes.',
+    sendBack: 'Send it back',
+    sendBackTo: (name: string) => `Send it back to ${name}`,
+    whatToChange: 'What should change?',
+    sayWhat: 'Say what should change.',
+    tooLong: 'Use at most 2,000 letters.',
+    startsAfter: (name: string) =>
+      `${name} starts again in a few seconds. Until then you can undo it.`,
+    /** The frame says "Cancel". A button says what comes of it (R-38). */
+    leave: 'Leave it done',
+    notSent: (what: string) => `It was not sent. ${what}`,
+    notSentBack: 'It was not sent back',
+    sentThisBack: (who: string) => (who === 'you' ? 'You sent this back' : `${who} sent this back`),
+    quoted: (text: string) => `"${text}"`,
+    startsSoon: (name: string) => `${name} starts again in a moment.`,
+    again: (name: string) => `${name} is working on it again.`,
+    sent: (name: string) => `Sent back to ${name}.`,
+    undone: 'Undone. The task stays done.',
+    undoTooLate: 'Your Undo came too late',
+    notUndone: 'It was not undone',
   },
   signIn: {
     title: 'Sign in',
