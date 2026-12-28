@@ -1,5 +1,7 @@
 //! What an action is, and how it is stored.
 
+use std::fmt;
+
 use growthos_domain::gate::{Act, MoneyAct};
 use growthos_domain::{ActionId, Money};
 use growthos_store::Work;
@@ -31,11 +33,21 @@ pub trait Action: Serialize + DeserializeOwned {
 }
 
 /// An action that is ready to be stored.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Prepared {
     pub(crate) act: Act,
     pub(crate) cost: Money,
     pub(crate) facts: Facts,
+}
+
+/// Without the action itself, which may hold a secret (R-19).
+impl fmt::Debug for Prepared {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Prepared")
+            .field("kind", &self.facts.kind)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Prepared {
@@ -59,21 +71,22 @@ impl Prepared {
             Act::Ordinary(kind) if kind != A::KIND => return Err(Error::KindDiffers),
             Act::Ordinary(_) => "other",
         };
-        let moved = match &act {
+        let (budget, moved_cents) = match &act {
             Act::Money(MoneyAct::MoveInside { budget, amount }) => {
                 if amount.currency != cost.currency {
                     return Err(Error::MixedCurrencies);
                 }
-                Some((Uuid::from(*budget), amount.cents))
+                (Some(Uuid::from(*budget)), Some(amount.cents))
             }
-            _ => None,
+            Act::Money(MoneyAct::RaiseBudget { budget }) => (Some(Uuid::from(*budget)), None),
+            _ => (None, None),
         };
         let facts = Facts {
             class: class.to_owned(),
             kind: A::KIND.to_owned(),
             payload: serde_json::to_string(action)?,
-            budget: moved.map(|(budget, _)| budget),
-            moved_cents: moved.map(|(_, cents)| cents),
+            budget,
+            moved_cents,
             cost_cents: cost.cents,
             currency: cost.currency.to_string(),
             reversible: action.reversible(),
@@ -83,7 +96,7 @@ impl Prepared {
 }
 
 /// An action as its row holds it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct Facts {
     pub class: String,
     pub kind: String,
@@ -105,7 +118,7 @@ pub(crate) struct From {
 }
 
 /// A stored action: everything that an approval of it is for.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct Stored {
     pub id: Uuid,
     pub from: From,

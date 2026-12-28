@@ -46,7 +46,7 @@ fn ordinary() -> Act {
 fn always_wait() -> Vec<Act> {
     let all = vec![
         moves(1),
-        Act::Money(MoneyAct::RaiseBudget),
+        Act::Money(MoneyAct::RaiseBudget { budget: id(ADS) }),
         Act::Money(MoneyAct::Pay),
         Act::Publish,
         Act::Message,
@@ -58,7 +58,9 @@ fn always_wait() -> Vec<Act> {
     ];
     for act in &all {
         match act {
-            Act::Money(MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget | MoneyAct::Pay)
+            Act::Money(
+                MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget { .. } | MoneyAct::Pay,
+            )
             | Act::Publish
             | Act::Message
             | Act::LiveTrade

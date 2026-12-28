@@ -90,11 +90,16 @@ mod gate_store {
         eur(0)
     );
     action!(
-        Raise { cents: i64 },
+        Raise {
+            budget: Uuid,
+            cents: i64
+        },
         "raise",
         true,
-        |_a| Act::Money(MoneyAct::RaiseBudget),
-        eur(_a.cents)
+        |a| Act::Money(MoneyAct::RaiseBudget {
+            budget: a.budget.into(),
+        }),
+        eur(a.cents)
     );
     // What a careless change of the program could do to `Pay`.
     action!(
@@ -115,6 +120,26 @@ mod gate_store {
         eur(4_900)
     );
     action!(
+        NumberPay { to: i64 },
+        "pay",
+        false,
+        |_a| Act::Money(MoneyAct::Pay),
+        eur(4_900)
+    );
+    action!(
+        TwoCurrencies {},
+        "move",
+        true,
+        |_a| Act::Money(MoneyAct::MoveInside {
+            budget: Uuid::nil().into(),
+            amount: Money {
+                cents: 1,
+                currency: Currency::parse("USD").unwrap(),
+            },
+        }),
+        eur(0)
+    );
+    action!(
         TwoKinds {},
         "one",
         true,
@@ -126,6 +151,13 @@ mod gate_store {
         Pay {
             to: "Printer".to_owned(),
             cents: 4_900,
+        }
+    }
+
+    fn raise(cents: i64) -> Raise {
+        Raise {
+            budget: Uuid::nil(),
+            cents,
         }
     }
 
@@ -461,7 +493,7 @@ mod gate_store {
             };
             let key = number.to_string();
             let (action, question) = if reversible {
-                office.asked(&Raise { cents: 1 }, &key, &asks).await
+                office.asked(&raise(1), &key, &asks).await
             } else {
                 office.asked(&pay(), &key, &asks).await
             };
@@ -506,65 +538,76 @@ mod gate_store {
     #[tokio::test]
     async fn r06_a_question_without_one_of_its_parts_cannot_be_stored() {
         let office = office().await;
-        let blank = " ";
-        for (without, part) in [
-            (
-                NewQuestion {
-                    question: blank,
-                    ..question()
-                },
-                "question",
-            ),
-            (
-                NewQuestion {
-                    recommendation: blank,
-                    ..question()
-                },
-                "recommendation",
-            ),
-            (
-                NewQuestion {
-                    why: blank,
-                    ..question()
-                },
-                "why",
-            ),
-            (
-                NewQuestion {
-                    cost: blank,
-                    ..question()
-                },
-                "cost_text",
-            ),
-            (
-                NewQuestion {
-                    yes: blank,
-                    ..question()
-                },
-                "yes_label",
-            ),
-            (
-                NewQuestion {
-                    no: blank,
-                    ..question()
-                },
-                "no_label",
-            ),
-            (
-                NewQuestion {
-                    no_answer: NoAnswer {
-                        text: blank,
-                        then: None,
+        for blank in [" ", "\n", "\t", "\u{a0}", "\u{200b}", "..."] {
+            for (without, part) in [
+                (
+                    NewQuestion {
+                        question: blank,
+                        ..question()
                     },
-                    ..question()
-                },
-                "if_no_answer",
-            ),
-        ] {
-            let refused = office.try_propose(&pay(), "one", Some(&without), NOW).await;
-            assert_eq!(refused_by(refused), format!("questions_{part}_check"));
+                    "question",
+                ),
+                (
+                    NewQuestion {
+                        recommendation: blank,
+                        ..question()
+                    },
+                    "recommendation",
+                ),
+                (
+                    NewQuestion {
+                        why: blank,
+                        ..question()
+                    },
+                    "why",
+                ),
+                (
+                    NewQuestion {
+                        cost: blank,
+                        ..question()
+                    },
+                    "cost_text",
+                ),
+                (
+                    NewQuestion {
+                        yes: blank,
+                        ..question()
+                    },
+                    "yes_label",
+                ),
+                (
+                    NewQuestion {
+                        no: blank,
+                        ..question()
+                    },
+                    "no_label",
+                ),
+                (
+                    NewQuestion {
+                        no_answer: NoAnswer {
+                            text: blank,
+                            then: None,
+                        },
+                        ..question()
+                    },
+                    "if_no_answer",
+                ),
+            ] {
+                let refused = office.try_propose(&pay(), "one", Some(&without), NOW).await;
+                assert_eq!(
+                    refused_by(refused),
+                    format!("questions_{part}_check"),
+                    "{blank:?}"
+                );
+            }
         }
         assert_eq!(office.count("actions").await, 0);
+        // One letter of any language is enough.
+        for (key, yes) in [("a", "Ä"), ("b", "是"), ("c", "7")] {
+            office
+                .asked(&pay(), key, &NewQuestion { yes, ..question() })
+                .await;
+        }
         // Past every check of the program, the table still wants each of them.
         let (_, id) = office.asked(&pay(), "one", &question()).await;
         let id = Uuid::from(id);
@@ -663,21 +706,22 @@ mod gate_store {
         asks.always = Some(Always {
             text: "Move up to €150 a month.",
             scope: AlwaysFor::Agent,
-            moves: Some((BudgetId::from(Uuid::now_v7()), eur(15_000))),
+            moves: Some((BudgetId::from(Uuid::nil()), eur(15_000))),
         });
         asks.starts_at = Some(NOW);
         let other = Uuid::now_v7();
         for (number, change) in [
-            r#"actions set payload = '{"to":"Me","cents":4900}' where kind = 'pay'"#,
+            r#"actions set payload = '{"budget":"00000000-0000-0000-0000-000000000000","cents":4901}' where kind = 'raise'"#,
             // The same for a program that reads it, but not what was hashed.
-            r#"actions set payload = '{"cents":4900,"to":"Printer"}' where kind = 'pay'"#,
-            "actions set cost_cents = 1 where kind = 'pay'",
-            "actions set currency = 'USD' where kind = 'pay'",
-            "actions set class = 'other' where kind = 'pay'",
-            "actions set kind = 'note' where kind = 'pay'",
-            "actions set role = 'Manager' where kind = 'pay'",
-            "actions set business_id = null where kind = 'pay'",
-            "actions set reversible = true where kind = 'pay'",
+            r#"actions set payload = '{"cents":4900,"budget":"00000000-0000-0000-0000-000000000000"}' where kind = 'raise'"#,
+            "actions set cost_cents = 1 where kind = 'raise'",
+            "actions set currency = 'USD' where kind = 'raise'",
+            "actions set class = 'other', budget_id = null where kind = 'raise'",
+            "actions set kind = 'note' where kind = 'raise'",
+            &format!("actions set budget_id = '{other}' where kind = 'raise'"),
+            "actions set role = 'Manager' where kind = 'raise'",
+            "actions set business_id = null where kind = 'raise'",
+            "actions set reversible = false where kind = 'raise'",
             r#"actions set payload = '{"text":"Bye"}' where kind = 'note'"#,
             "questions set question = 'x'",
             "questions set recommendation = 'x'",
@@ -703,7 +747,7 @@ mod gate_store {
         .enumerate()
         {
             // Changed before the answer: the yes does not count.
-            let (action, asked) = office.asked(&pay(), &format!("a{number}"), &asks).await;
+            let (action, asked) = office.asked(&raise(4_900), &format!("a{number}"), &asks).await;
             assert!(
                 office
                     .tamper(&format!("update app.{change}"))
@@ -719,7 +763,7 @@ mod gate_store {
             office.clear(action).await;
 
             // Changed after the answer: it does not run.
-            let (action, asked) = office.asked(&pay(), &format!("b{number}"), &asks).await;
+            let (action, asked) = office.asked(&raise(4_900), &format!("b{number}"), &asks).await;
             office.answer(asked, YES, NOW).await.unwrap();
             assert!(
                 office
@@ -728,7 +772,7 @@ mod gate_store {
                     .unwrap()
                     > 0
             );
-            let started = office.start::<Pay>(action, NOW + Duration::hours(1)).await;
+            let started = office.start::<Raise>(action, NOW + Duration::hours(1)).await;
             assert!(
                 matches!(started, Err(Error::Changed)),
                 "{change}: {started:?}"
@@ -778,8 +822,10 @@ mod gate_store {
                 "actions.ran_at UPDATE",
                 "actions.run_after UPDATE",
                 "actions.state UPDATE",
+                "approvals.taken_back_at UPDATE",
                 "questions.answer UPDATE",
                 "questions.answered_at UPDATE",
+                "questions.answered_by UPDATE",
                 "questions.state UPDATE",
                 "standing_rules.revoked_at UPDATE",
             ]
@@ -808,6 +854,10 @@ mod gate_store {
         assert_eq!(office.start::<Pay>(action, later).await.unwrap(), pay());
         let refused = office.try_propose(&TwoKinds {}, "two", None, NOW).await;
         assert!(matches!(refused, Err(Error::KindDiffers)));
+        let refused = office
+            .try_propose(&TwoCurrencies {}, "two", None, NOW)
+            .await;
+        assert!(matches!(refused, Err(Error::MixedCurrencies)));
     }
 
     #[tokio::test]
@@ -861,6 +911,15 @@ mod gate_store {
         };
         let refused = office.try_propose(&other, "one", Some(&asks), NOW).await;
         assert!(matches!(refused, Err(Error::KeyReused)));
+        // Nor is it the same when another agent proposes it.
+        let other = Proposer {
+            role: "Manager".to_owned(),
+            ..office.clara.clone()
+        };
+        let refused = office
+            .propose_as(&other, &pay(), "one", Some(&asks), NOW)
+            .await;
+        assert!(matches!(refused, Err(Error::KeyReused)));
         let Outcome::Asked(action, question) = first else {
             unreachable!("{first:?}")
         };
@@ -883,10 +942,14 @@ mod gate_store {
         assert!(matches!(refused, Err(Error::Unknown)));
         drop(work);
         // Nor does someone from there have a say here.
-        let mut work = office.store().begin(office.workspace).await.unwrap();
-        let refused = answer(&mut work, question, stranger, YES, NOW).await;
-        assert_eq!(refused_by(refused), "approvals_workspace_id_member_id_fkey");
-        drop(work);
+        for said in [YES, Answer::No] {
+            let mut work = office.store().begin(office.workspace).await.unwrap();
+            let refused = answer(&mut work, question, stranger, said, NOW).await;
+            assert_eq!(
+                refused_by(refused),
+                "questions_workspace_id_answered_by_fkey"
+            );
+        }
         office.answer(question, YES, NOW).await.unwrap();
         let later = NOW + Duration::hours(1);
         let refused = start::<Pay>(office.store(), other, action, later).await;
@@ -922,6 +985,11 @@ mod gate_store {
             office.try_propose(&post, "one", Some(&same), NOW).await,
             office.try_propose(&post, "one", Some(&moves), NOW).await,
             office.try_propose(&pay(), "one", Some(&same), NOW).await,
+            // Paying someone is not moving money in a budget, and another budget is another one.
+            office.try_propose(&pay(), "one", Some(&moves), NOW).await,
+            office
+                .try_propose(&raise(1), "one", Some(&moves), NOW)
+                .await,
             office
                 .try_propose(&Ask { cents: 1 }, "one", Some(&same), NOW)
                 .await,
@@ -930,7 +998,10 @@ mod gate_store {
                 .await,
             office
                 .try_propose(
-                    &pay(),
+                    &Raise {
+                        budget: budget.into(),
+                        cents: 1,
+                    },
                     "one",
                     Some(&offer(AlwaysFor::Agent, Some((budget, usd)))),
                     NOW,
@@ -938,7 +1009,10 @@ mod gate_store {
                 .await,
             office
                 .try_propose(
-                    &pay(),
+                    &Raise {
+                        budget: budget.into(),
+                        cents: 1,
+                    },
                     "one",
                     Some(&offer(AlwaysFor::Agent, Some((budget, eur(0))))),
                     NOW,
@@ -1024,7 +1098,16 @@ mod gate_store {
     async fn always_moves(office: &Office, budget: Uuid, scope: AlwaysFor) {
         let asks = offer(scope, Some((budget.into(), eur(15_000))));
         let key = Uuid::now_v7().to_string();
-        let (_, asked) = office.asked(&Raise { cents: 15_000 }, &key, &asks).await;
+        let (_, asked) = office
+            .asked(
+                &Raise {
+                    budget,
+                    cents: 15_000,
+                },
+                &key,
+                &asks,
+            )
+            .await;
         office.answer(asked, ALWAYS, NOW).await.unwrap();
     }
 
@@ -1083,7 +1166,7 @@ mod gate_store {
         );
 
         // What has not run counts for as long as it takes. What ran counts for a month.
-        let month = NOW + Duration::days(31);
+        let month = NOW + Duration::days(32);
         office.start::<Move>(first, NOW).await.unwrap();
         office
             .tamper("update app.actions set state = 'done' where ran_at is not null")
@@ -1147,5 +1230,182 @@ mod gate_store {
         };
         let (second, ()) = tokio::join!(second, save);
         assert!(second.is_none());
+    }
+
+    /// October in Helsinki has an hour more than 31 days.
+    #[tokio::test]
+    async fn r05_the_longest_month_is_one_month() {
+        let office = office().await;
+        let budget = Uuid::now_v7();
+        always_moves(&office, budget, AlwaysFor::Agent).await;
+        let first = datetime!(2026-10-01 00:05 +3);
+        let last = datetime!(2026-10-31 23:30 +2);
+        let moved = moves(&office, &office.clara, budget, 15_000, first).await;
+        office.start::<Move>(moved.unwrap(), first).await.unwrap();
+        office
+            .tamper("update app.actions set state = 'done' where ran_at is not null")
+            .await
+            .unwrap();
+        assert!(
+            moves(&office, &office.clara, budget, 15_000, last)
+                .await
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn r05_what_cannot_be_added_up_is_asked() {
+        let office = office().await;
+        let budget = Uuid::now_v7();
+        always_moves(&office, budget, AlwaysFor::Agent).await;
+        assert!(
+            moves(&office, &office.clara, budget, 1, NOW)
+                .await
+                .is_some()
+        );
+        office
+            .tamper("update app.actions set currency = 'USD' where kind = 'move'")
+            .await
+            .unwrap();
+        assert!(
+            moves(&office, &office.clara, budget, 1, NOW)
+                .await
+                .is_none()
+        );
+    }
+
+    /// The owner has two windows open. The first answer is given, but not saved yet.
+    #[tokio::test]
+    async fn r04_of_two_answers_at_once_the_first_counts() {
+        let office = office().await;
+        for (key, first, second) in [("one", YES, Answer::No), ("two", Answer::No, YES)] {
+            let (action, question) = office.asked(&pay(), key, &question()).await;
+            let mut work = office.store().begin(office.workspace).await.unwrap();
+            let outcome = answer(&mut work, question, office.owner, first, NOW)
+                .await
+                .unwrap();
+            let save = async {
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                work.commit().await.unwrap();
+            };
+            let (second, ()) = tokio::join!(office.answer(question, second, NOW), save);
+            assert!(matches!(second, Err(Error::NotOpen)), "{second:?}");
+            let ran = office.start::<Pay>(action, NOW + Duration::hours(1)).await;
+            assert_eq!(ran.is_ok(), outcome == Outcome::Approved(action));
+        }
+    }
+
+    /// Step 1.4 undoes an answer. The tables let it, and the first yes stays to be seen.
+    #[tokio::test]
+    async fn r08_a_yes_that_was_taken_back_can_be_given_again() {
+        let office = office().await;
+        let (action, question) = office.asked(&pay(), "one", &question()).await;
+        office.answer(question, YES, NOW).await.unwrap();
+        let mut work = office.store().begin(office.workspace).await.unwrap();
+        for command in [
+            "update app.approvals set taken_back_at = now()",
+            "update app.questions
+                set state = 'open', answer = null, answered_at = null, answered_by = null",
+        ] {
+            sqlx::query(command)
+                .execute(work.connection())
+                .await
+                .unwrap();
+        }
+        work.commit().await.unwrap();
+        let later = NOW + Duration::hours(1);
+        assert!(matches!(
+            office.start::<Pay>(action, later).await,
+            Err(Error::NotApproved)
+        ));
+        office.answer(question, YES, NOW).await.unwrap();
+        assert_eq!(office.count("approvals").await, 2);
+        // Never two that count.
+        let error = office
+            .tamper("update app.approvals set taken_back_at = null")
+            .await
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("approvals_one_counts"),
+            "{error}"
+        );
+        assert!(office.start::<Pay>(action, later).await.is_ok());
+    }
+
+    /// A rule that covers it now may be taken back before the deadline, so it makes no difference.
+    #[tokio::test]
+    async fn r06_a_rule_makes_no_difference_to_what_happens_with_no_answer() {
+        let office = office().await;
+        let careful = Proposer {
+            permission: Permission::Ask,
+            ..office.clara.clone()
+        };
+        let asks = offer(AlwaysFor::Role, None);
+        let asked = office
+            .propose_as(&careful, &note(), "one", Some(&asks), NOW)
+            .await;
+        let Ok(Outcome::Asked(_, asked)) = asked else {
+            unreachable!("{asked:?}")
+        };
+        office.answer(asked, ALWAYS, NOW).await.unwrap();
+        let mut asks = question();
+        asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+        let refused = office
+            .propose_as(&careful, &pay(), "two", Some(&asks), NOW)
+            .await;
+        assert!(matches!(refused, Err(Error::DefaultNeedsYes)));
+        office.asked(&pay(), "two", &asks).await;
+        // Without a deadline it would never happen, so it is not promised (F14).
+        asks.deadline = Deadline::None;
+        let refused = office.try_propose(&pay(), "three", Some(&asks), NOW).await;
+        assert_eq!(refused_by(refused), "silence_has_a_deadline");
+    }
+
+    #[tokio::test]
+    async fn r25_nothing_costs_less_than_zero() {
+        let office = office().await;
+        let less = Ask { cents: -1 };
+        let refused = office
+            .try_propose(&less, "one", Some(&question()), NOW)
+            .await;
+        assert_eq!(refused_by(refused), "actions_cost_cents_check");
+    }
+
+    #[tokio::test]
+    async fn r19_an_error_does_not_repeat_what_is_in_the_action() {
+        let office = office().await;
+        let (action, asked) = office.asked(&pay(), "one", &question()).await;
+        office.answer(asked, YES, NOW).await.unwrap();
+        let error = office
+            .start::<NumberPay>(action, NOW + Duration::hours(1))
+            .await
+            .unwrap_err();
+        assert!(matches!(error, Error::Payload));
+        let prepared = Prepared::new(&pay()).unwrap();
+        for text in [error.to_string(), format!("{error:?} {prepared:?}")] {
+            assert!(!text.contains("Printer"), "{text}");
+        }
+        // Postgres repeats the whole row when it refuses one.
+        let less = Pay { cents: -1, ..pay() };
+        let refused = office
+            .try_propose(&less, "two", Some(&question()), NOW)
+            .await;
+        let text = format!("{refused:?}");
+        assert!(text.contains("actions_cost_cents_check"), "{text}");
+        assert!(!text.contains("Printer"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_time_at_the_end_of_the_calendar_is_refused() {
+        let office = office().await;
+        let asks = NewQuestion {
+            starts_at: Some(datetime!(9999-12-31 12:00 UTC)),
+            ..question()
+        };
+        let (_, question) = office.asked(&pay(), "one", &asks).await;
+        assert!(matches!(
+            office.answer(question, YES, NOW).await,
+            Err(Error::TooLate)
+        ));
     }
 }

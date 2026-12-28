@@ -24,9 +24,10 @@ pub enum Error {
     /// The database refused or could not be reached. It also refuses a question with an empty part.
     #[error(transparent)]
     Store(#[from] growthos_store::Error),
-    /// The action cannot be written down, or can no longer be read.
-    #[error("the action cannot be written or read: {0}")]
-    Payload(#[from] serde_json::Error),
+    /// The action cannot be written down, or can no longer be read. It does not say why, because
+    /// that would repeat a piece of the action, which may be a secret (R-19).
+    #[error("the action cannot be written or read")]
+    Payload,
     /// The kind of an ordinary action must be the kind that it is stored as.
     #[error("the action names two different kinds")]
     KindDiffers,
@@ -69,6 +70,12 @@ pub enum Error {
     /// The yes is too old. It is asked again.
     #[error("the approval is no longer valid")]
     TooLate,
+}
+
+impl From<serde_json::Error> for Error {
+    fn from(_: serde_json::Error) -> Self {
+        Self::Payload
+    }
 }
 
 impl From<sqlx::Error> for Error {

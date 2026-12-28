@@ -3,6 +3,11 @@
 -- The app may add rows, and may change only the columns named below. What the owner was shown can
 -- not be changed by it at all. The log can be changed by nobody.
 
+-- Words for the owner have a letter or a digit. There are too many kinds of blanks to name them.
+create function app.says_something(words text) returns boolean
+  language sql immutable
+  return words ~ '[[:alnum:]]';
+
 create table app.actions (
   id uuid primary key,
   workspace_id uuid not null default app.current_workspace() references app.workspaces,
@@ -15,7 +20,7 @@ create table app.actions (
   kind text not null check (kind <> ''),
   -- `json` and not `jsonb`, because it keeps the text exactly as it was hashed.
   payload json not null,
-  -- Only for a move inside a budget.
+  -- The budget that is raised, or in which money is moved.
   budget_id uuid,
   moved_cents bigint,
   -- Zero when it is free.
@@ -32,7 +37,7 @@ create table app.actions (
   updated_at timestamptz not null default now(),
   unique (workspace_id, id),
   unique (workspace_id, idempotency_key),
-  check ((budget_id is null) = (moved_cents is null)),
+  check (moved_cents is null or budget_id is not null),
   check (budget_id is null or class = 'money'),
   check (state not in ('approved', 'running') or run_after is not null),
   check (state <> 'running' or ran_at is not null),
@@ -49,13 +54,13 @@ create table app.questions (
   id uuid primary key,
   workspace_id uuid not null default app.current_workspace() references app.workspaces,
   action_id uuid not null,
-  question text not null check (btrim(question) <> ''),
-  recommendation text not null check (btrim(recommendation) <> ''),
-  why text not null check (btrim(why) <> ''),
-  cost_text text not null check (btrim(cost_text) <> ''),
-  yes_label text not null check (btrim(yes_label) <> ''),
-  no_label text not null check (btrim(no_label) <> ''),
-  if_no_answer text not null check (btrim(if_no_answer) <> ''),
+  question text not null check (app.says_something(question)),
+  recommendation text not null check (app.says_something(recommendation)),
+  why text not null check (app.says_something(why)),
+  cost_text text not null check (app.says_something(cost_text)),
+  yes_label text not null check (app.says_something(yes_label)),
+  no_label text not null check (app.says_something(no_label)),
+  if_no_answer text not null check (app.says_something(if_no_answer)),
   -- What then runs. Empty when nothing does.
   no_answer_action_id uuid check (no_answer_action_id <> action_id),
   -- Both are given, so that a question without a deadline says so and none is forgotten.
@@ -66,7 +71,7 @@ create table app.questions (
   filter text check (filter in ('money', 'start', 'access')),
   plan json not null,
   -- "Always do this", when it is offered.
-  always_text text check (btrim(always_text) <> ''),
+  always_text text check (app.says_something(always_text)),
   always_scope text check (always_scope in ('agent', 'business', 'role')),
   always_budget_id uuid,
   always_up_to_cents bigint check (always_up_to_cents > 0),
@@ -75,28 +80,34 @@ create table app.questions (
   state text not null default 'open' check (state in ('open', 'answered', 'expired', 'undone')),
   answer text check (answer in ('yes', 'no')),
   answered_at timestamptz,
+  answered_by uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (workspace_id, id),
   unique (workspace_id, action_id),
   check (no_deadline = (expires_at is null)),
   check (expires_at > asked_at),
+  -- Without a deadline there is no moment for it.
+  constraint silence_has_a_deadline check (no_answer_action_id is null or not no_deadline),
   check ((always_text is null) = (always_scope is null)),
   check ((always_budget_id is null) = (always_up_to_cents is null)),
   check (always_budget_id is null or always_text is not null),
   check ((answer is null) = (answered_at is null)),
+  check ((answer is null) = (answered_by is null)),
   check (state <> 'answered' or answer is not null),
   foreign key (workspace_id, action_id) references app.actions (workspace_id, id),
-  foreign key (workspace_id, no_answer_action_id) references app.actions (workspace_id, id)
+  foreign key (workspace_id, no_answer_action_id) references app.actions (workspace_id, id),
+  foreign key (workspace_id, answered_by) references app.members (workspace_id, id)
 );
 create index on app.questions (workspace_id, no_answer_action_id);
+create index on app.questions (workspace_id, answered_by);
 create index on app.questions (workspace_id, expires_at) where state = 'open';
 
 create table app.question_proof (
   id uuid primary key,
   workspace_id uuid not null default app.current_workspace() references app.workspaces,
   question_id uuid not null,
-  label text not null check (btrim(label) <> ''),
+  label text not null check (app.says_something(label)),
   url text not null check (url <> ''),
   fetched_at timestamptz not null,
   created_at timestamptz not null default now(),
@@ -117,7 +128,7 @@ create table app.standing_rules (
   budget_id uuid,
   up_to_cents bigint check (up_to_cents > 0),
   currency char(3) check (currency ~ '^[A-Z]{3}$'),
-  text text not null check (btrim(text) <> ''),
+  text text not null check (app.says_something(text)),
   made_from_question_id uuid not null,
   made_at timestamptz not null,
   revoked_at timestamptz,
@@ -149,15 +160,21 @@ create table app.approvals (
   payload_hash bytea not null check (octet_length(payload_hash) = 32),
   approved_at timestamptz not null,
   valid_until timestamptz not null check (valid_until > approved_at),
+  -- When the owner undid the answer. The question is open again and may get another yes.
+  taken_back_at timestamptz,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   unique (workspace_id, id),
-  unique (workspace_id, action_id),
   check ((given_by = 'owner') = (member_id is not null)),
   check ((given_by = 'rule') = (standing_rule_id is not null)),
   foreign key (workspace_id, action_id) references app.actions (workspace_id, id),
   foreign key (workspace_id, member_id) references app.members (workspace_id, id),
   foreign key (workspace_id, standing_rule_id) references app.standing_rules (workspace_id, id)
 );
+-- Only one of them counts.
+create unique index approvals_one_counts on app.approvals (workspace_id, action_id)
+  where taken_back_at is null;
+create index on app.approvals (workspace_id, action_id);
 create index on app.approvals (workspace_id, member_id);
 create index on app.approvals (workspace_id, standing_rule_id);
 
@@ -191,8 +208,9 @@ create trigger only_grows before update or delete or truncate on app.audit_log
 revoke update, delete on app.actions, app.questions, app.question_proof, app.standing_rules,
   app.approvals, app.audit_log from growthos_app;
 grant update (state, run_after, ran_at) on app.actions to growthos_app;
-grant update (state, answer, answered_at) on app.questions to growthos_app;
+grant update (state, answer, answered_at, answered_by) on app.questions to growthos_app;
 grant update (revoked_at) on app.standing_rules to growthos_app;
+grant update (taken_back_at) on app.approvals to growthos_app;
 
 alter table app.actions enable row level security;
 alter table app.actions force row level security;
@@ -221,6 +239,7 @@ alter table app.approvals enable row level security;
 alter table app.approvals force row level security;
 create policy own_workspace on app.approvals
   using (workspace_id = app.current_workspace()) with check (workspace_id = app.current_workspace());
+create trigger touch before update on app.approvals for each row execute function app.touch();
 
 alter table app.audit_log enable row level security;
 alter table app.audit_log force row level security;

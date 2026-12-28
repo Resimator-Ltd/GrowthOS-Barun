@@ -66,7 +66,7 @@ pub enum MoneyAct {
     /// belong to this budget.
     MoveInside { budget: BudgetId, amount: Money },
     /// Makes a budget larger.
-    RaiseBudget,
+    RaiseBudget { budget: BudgetId },
     /// Pays someone.
     Pay,
 }
@@ -175,7 +175,9 @@ impl StandingRule {
             }
             (Act::Ordinary(kind), None) => Covers::Ordinary(kind.clone()),
             (
-                Act::Money(MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget | MoneyAct::Pay)
+                Act::Money(
+                    MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget { .. } | MoneyAct::Pay,
+                )
                 | Act::Publish
                 | Act::Message
                 | Act::LiveTrade
@@ -257,7 +259,7 @@ pub fn decide(policy: &Policy<'_>, proposal: &Proposal) -> Decision {
         // What costs money waits, whatever it is called (R-01).
         (
             Act::Ordinary(_)
-            | Act::Money(MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget | MoneyAct::Pay)
+            | Act::Money(MoneyAct::MoveInside { .. } | MoneyAct::RaiseBudget { .. } | MoneyAct::Pay)
             | Act::Publish
             | Act::Message
             | Act::LiveTrade

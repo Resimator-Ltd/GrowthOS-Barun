@@ -42,7 +42,7 @@ pub struct NewQuestion<'a> {
 #[derive(Clone, Debug)]
 pub struct NoAnswer<'a> {
     pub text: &'a str,
-    /// Nothing, or something that the agent may do without asking.
+    /// Nothing, or something that the agent may do without asking. Only with a deadline.
     pub then: Option<Prepared>,
 }
 
@@ -114,14 +114,21 @@ impl AlwaysFor {
 /// Makes the rule that is offered with a question about `asked`.
 ///
 /// It is offered only for what the question is about: the same kind of ordinary action, or moves
-/// of money when the question is about money. Never for publishing, a message or a trade (R-05).
+/// inside the budget that the question is about. Never for paying someone, publishing, a message or
+/// a trade (R-05).
 pub(crate) fn rule_for(
     asked: &Prepared,
     scope: Scope,
     moves: Option<(BudgetId, Money)>,
 ) -> Result<StandingRule, NeverARule> {
     match (&asked.act, moves) {
-        (Act::Money(_), Some((budget, up_to))) if up_to.currency == asked.cost.currency => {
+        (
+            Act::Money(
+                MoneyAct::MoveInside { budget: about, .. }
+                | MoneyAct::RaiseBudget { budget: about },
+            ),
+            Some((budget, up_to)),
+        ) if budget == *about && up_to.currency == asked.cost.currency => {
             let act = Act::Money(MoneyAct::MoveInside {
                 budget,
                 amount: up_to,
@@ -416,11 +423,13 @@ pub async fn answer(
         return Err(Error::Changed);
     }
     sqlx::query(
-        "update app.questions set state = 'answered', answer = $2, answered_at = $3 where id = $1",
+        "update app.questions
+            set state = 'answered', answer = $2, answered_at = $3, answered_by = $4 where id = $1",
     )
     .bind(Uuid::from(question))
     .bind(if answer == Answer::No { "no" } else { "yes" })
     .bind(now)
+    .bind(Uuid::from(member))
     .execute(work.connection())
     .await?;
     // It was answered, so what happens with no answer never does.

@@ -232,7 +232,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | An "Always do this" for money, at every permission level | Covers it (step 1.1) | R-01 names the rule as the one exception "whatever the agent's permission level". |
 | Where the class and the cost of an action come from | From its type in the program (step 1.3) | An agent that names them itself could call a payment ordinary. |
 | What an ordinary action that costs money does | Asks, also when an "Always do this" covers its kind (step 1.3) | R-01, and R-05 lets a rule cover money only inside a budget. |
-| "A month" in "up to €150 a month" | The last 31 days, for the whole budget (step 1.3) | It keeps the promise in every calendar month and time zone. It may ask a little sooner than needed. |
+| "A month" in "up to €150 a month" | The last 32 days, for the whole budget (step 1.3) | It keeps the promise in every calendar month and time zone, also in one with an extra hour when summer time ends. It may ask a little sooner than needed. |
 | What may happen with no answer | Nothing, or what the agent may do by its permission level alone (step 1.3) | Silence is never a yes. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 

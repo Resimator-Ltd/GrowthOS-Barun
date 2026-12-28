@@ -36,12 +36,14 @@ pub async fn start<A: Action>(
     if row.try_get::<&str, _>("state")? != "approved" {
         return Err(Error::NotApproved);
     }
-    let (approved, valid_until): (Vec<u8>, OffsetDateTime) =
-        sqlx::query_as("select payload_hash, valid_until from app.approvals where action_id = $1")
-            .bind(id)
-            .fetch_optional(work.connection())
-            .await?
-            .ok_or(Error::NotApproved)?;
+    let (approved, valid_until): (Vec<u8>, OffsetDateTime) = sqlx::query_as(
+        "select payload_hash, valid_until from app.approvals
+              where action_id = $1 and taken_back_at is null",
+    )
+    .bind(id)
+    .fetch_optional(work.connection())
+    .await?
+    .ok_or(Error::NotApproved)?;
     if row.try_get::<OffsetDateTime, _>("run_after")? > now {
         return Err(Error::TooEarly);
     }

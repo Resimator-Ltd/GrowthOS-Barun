@@ -21,9 +21,10 @@ use crate::question::{self, AlwaysFor, NewQuestion, rule_for};
 const UNDO: Duration = Duration::minutes(10);
 /// How long a yes lasts if the action has not run (F13).
 const VALID: Duration = Duration::hours(24);
-/// No month is longer. Counting back this far keeps the promise in every calendar month, whatever
-/// the time zone, at the price of asking a little sooner than needed.
-const MONTH: Duration = Duration::days(31);
+/// No month is longer, not even one with an extra hour when summer time ends. Counting back this
+/// far keeps the promise in every calendar month, whatever the time zone, at the price of asking a
+/// little sooner than needed.
+const MONTH: Duration = Duration::days(32);
 
 /// The agent that proposes, as the runtime knows it.
 #[derive(Clone, Debug)]
@@ -99,7 +100,8 @@ pub async fn propose<A: Action>(
     )
     .await?;
 
-    let decision = decision(work, proposer, &prepared, now).await?;
+    let rules = rules(work, proposer).await?;
+    let decision = decision(work, proposer, &prepared, &rules, now).await?;
     let detail = match decision {
         Decision::Run { rule } => json!({ "decision": "run", "rule": rule.map(Uuid::from) }),
         Decision::Ask => json!({ "decision": "ask" }),
@@ -151,7 +153,8 @@ async fn no_answer(
     key: &str,
     now: OffsetDateTime,
 ) -> Result<Stored, Error> {
-    if decision(work, proposer, then, now).await? != (Decision::Run { rule: None }) {
+    // Without the rules. One may be taken back before the deadline.
+    if decision(work, proposer, then, &[], now).await? != (Decision::Run { rule: None }) {
         return Err(Error::DefaultNeedsYes);
     }
     let stored = Stored {
@@ -193,11 +196,12 @@ async fn existing(work: &mut Work, again: &Stored, key: &str) -> Result<Outcome,
     })
 }
 
-/// Asks the policy, with everything that the owner has set.
+/// Asks the policy.
 async fn decision(
     work: &mut Work,
     proposer: &Proposer,
     prepared: &Prepared,
+    rules: &[RuleInUse],
     now: OffsetDateTime,
 ) -> Result<Decision, Error> {
     let moved_this_month = match &prepared.act {
@@ -206,12 +210,11 @@ async fn decision(
         }
         _ => None,
     };
-    let rules = rules(work, proposer).await?;
     let policy = Policy {
         permission: proposer.permission,
         // The emergency stop comes with step 1.5. Until then nothing can be stopped.
         stopped: false,
-        rules: &rules,
+        rules,
         moved_this_month,
     };
     let proposal = Proposal {
@@ -322,7 +325,7 @@ pub(crate) async fn approve(
     } else {
         start
     };
-    let valid_until = start + VALID;
+    let valid_until = start.checked_add(VALID).ok_or(Error::TooLate)?;
     sqlx::query(
         "insert into app.approvals (id, action_id, given_by, member_id, standing_rule_id,
                                     payload_hash, approved_at, valid_until)
