@@ -260,7 +260,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
     // The agent also waits while an action that nobody has to answer for has not run yet.
     let current = task.steps.iter().find(|one| one.state == StepState::Doing);
     let question = match (task.state, current.and_then(|one| one.action)) {
-        (State::Waiting, Some(action)) => gate::open_question(work, action).await?,
+        (State::Waiting, Some(action)) => gate::open_question(work, action, now).await?,
         _ => None,
     };
     let minutes = task.minutes(now);

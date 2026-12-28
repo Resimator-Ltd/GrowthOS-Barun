@@ -730,7 +730,8 @@ the emergency stop holds that up.
 9. **A task that waits for the owner is in no frame:** "Needs your answer.", "Erik needs your answer" and
    "Open the question".
 10. **Other new words:** "Erik could not finish this", "Erik did not start again", "Maya sent this back",
-    "Erik starts again in a moment.", "Erik is working on it again.", "Say what should change.", "It was
+    "Erik starts again in a moment.", "Erik is working on it again.", "Say what should change.", "Use at
+    most 2,000 letters.", "It was
     not sent." with "Check your connection, then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
     Undo came too late", "Undone. The task stays done.", "This task has moved on. Look at it again, then
     decide.", "Open in" with the name of the site, and "2 h 55 min".

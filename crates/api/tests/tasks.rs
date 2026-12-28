@@ -60,7 +60,7 @@ mod task_screen {
         }
     }
 
-    const fn question() -> NewQuestion<'static> {
+    const fn question(deadline: Deadline) -> NewQuestion<'static> {
         let decided = Decided {
             short: "Noted",
             text: "It is noted.",
@@ -79,7 +79,7 @@ mod task_screen {
                 text: "nothing is written down.",
                 then: None,
             },
-            deadline: Deadline::None,
+            deadline,
             starts_at: None,
             filter: None,
             plan: &[],
@@ -461,7 +461,7 @@ mod task_screen {
     #[tokio::test]
     async fn a_task_waits_for_the_owner_only_when_there_is_a_question() {
         let desk = Desk::new().await;
-        let ask = async |permission: Permission, key: &str| {
+        let ask = async |permission: Permission, key: &str, deadline: Deadline| {
             let mut work = desk.begin().await;
             let agent = records::agent(&mut work, desk.maya).await.unwrap().unwrap();
             let from = Proposer {
@@ -471,7 +471,7 @@ mod task_screen {
                 business: agent.business,
                 permission,
             };
-            let asks = question();
+            let asks = question(deadline);
             let outcome = gate::propose(&mut work, &from, &Note, key, Some(&asks), NOW);
             let (action, asked) = match outcome.await.unwrap() {
                 Outcome::Asked(action, asked) => (action, Some(asked)),
@@ -489,7 +489,7 @@ mod task_screen {
             .unwrap();
         work.commit().await.unwrap();
 
-        assert_eq!(ask(Permission::Act, "alone").await, None);
+        assert_eq!(ask(Permission::Act, "alone", Deadline::None).await, None);
         desk.change(FIRST, Change::Wait, NOW).await;
         let task = desk.read().await;
         assert_eq!(
@@ -498,7 +498,9 @@ mod task_screen {
         );
 
         desk.change(FIRST, Change::GoOn, NOW).await;
-        let asked = ask(Permission::Suggest, "asked").await.unwrap();
+        let asked = ask(Permission::Suggest, "asked", Deadline::None)
+            .await
+            .unwrap();
         desk.change(FIRST, Change::Wait, NOW).await;
         let task = desk.read().await;
         assert_eq!(
@@ -512,6 +514,15 @@ mod task_screen {
             desk.app.ask("POST", &path, &desk.cookie, no).await.status,
             200
         );
+        assert_eq!(desk.read().await["state"], "running");
+
+        // Nor once its time is over, also before the worker has ended it.
+        desk.change(FIRST, Change::GoOn, NOW).await;
+        let soon = Deadline::At(NOW + Duration::hours(1));
+        ask(Permission::Suggest, "soon", soon).await.unwrap();
+        desk.change(FIRST, Change::Wait, NOW).await;
+        assert_eq!(desk.read().await["state"], "waiting");
+        desk.app.clock.pass(Duration::hours(1));
         assert_eq!(desk.read().await["state"], "running");
     }
 

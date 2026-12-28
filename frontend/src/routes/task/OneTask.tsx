@@ -85,8 +85,12 @@ interface NotDone {
   /** Where the task was. Without a word from the server nobody knows whether it was done, so this is no
    * longer said once the task is somewhere else. Null when the server refused it. */
   unless: string | null;
-  isUndo?: boolean;
+  /** The try whose sending back was to be undone. */
+  undoOf?: number;
 }
+
+/** Done in that same try. Done in a later one means that the agent did it again. */
+const isUndone = ({ state, round }: Task, undoOf: number) => state === 'done' && round === undoOf;
 
 const placeOf = ({ state, round }: Task) => `${state} ${String(round)}`;
 
@@ -151,12 +155,12 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
 
   async function onUndo() {
     goOnAt(top.current);
-    const why = await change(undoSendBack(task), (after) => after.state === 'done');
+    const why = await change(undoSendBack(task), (after) => isUndone(after, task.round));
     if (!why) setToast('undone');
     else if (why.refused) setNotDone({ title: en.task.undoTooLate, text: why.text, unless: null });
     else {
       const unless = placeOf(task);
-      setNotDone({ title: en.task.notUndone, text: why.text, unless, isUndo: true });
+      setNotDone({ title: en.task.notUndone, text: why.text, unless, undoOf: task.round });
     }
   }
 
@@ -224,7 +228,7 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
               <Banner
                 title={notDone.title}
                 tone="act"
-                {...(notDone.isUndo &&
+                {...(notDone.undoOf !== undefined &&
                   canUndo && {
                     action: en.errors.tryAgain,
                     onAction: () => {
@@ -236,7 +240,7 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
               </Banner>
             </Section>
           )}
-          {notDone?.isUndo && overtaken && state !== 'done' && (
+          {notDone?.undoOf !== undefined && overtaken && !isUndone(task, notDone.undoOf) && (
             <Section>
               <Banner title={en.task.undoTooLate} tone="act" />
             </Section>
@@ -362,14 +366,17 @@ function where(task: Task, returned: Task['sentBack'], by: string, now: Date): s
 function soFar(proof: TaskProof[], now: Date): string {
   const last = proof.findLast((one) => one.kind === 'number');
   if (!last) return en.task.proofLater;
-  const number = `${last.value} ${last.label}`;
+  const number = plain(`${last.value} ${last.label}`);
   return `${en.task.proofLater} ${en.task.soFar(number)} ${sourceOf(last, now)}`;
 }
+
+/** Without the marks that turn the direction of writing, because this stands in a sentence of ours. */
+const plain = (text: string) => text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
 
 function sourceOf(proof: Extract<TaskProof, { kind: 'number' }>, now: Date): string {
   const day = dayName(proof.updatedAt, now);
   const from = day === en.time.today ? null : day;
-  return en.question.proofFrom(proof.source, from, timeOf(proof.updatedAt));
+  return en.question.proofFrom(plain(proof.source), from, timeOf(proof.updatedAt));
 }
 
 /** An agent gave the address, so it is a link only when it is a safe one. */

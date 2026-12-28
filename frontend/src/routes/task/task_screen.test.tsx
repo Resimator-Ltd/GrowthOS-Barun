@@ -241,6 +241,38 @@ test('a lost Undo is told as too late once the agent has begun', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
+/** Erik was quick, and has done it again. */
+const again: OneTask = { ...tasks.done, round: 2, finishedAt: '2026-12-25T10:12:00+02:00' };
+
+test('work that was done again is not called undone', async () => {
+  await open(tasks.done);
+  await sendBack();
+  await pass(600);
+  lose('undo-send-back', () => again);
+  press('Undo');
+  await screen.findByText('Your Undo came too late');
+  expect(screen.queryByText('Undone. The task stays done.')).toBeNull();
+
+  // The same when the page hears of it later.
+  cleanup();
+  await open(tasks.done);
+  await sendBack();
+  await pass(600);
+  lose('undo-send-back');
+  press('Undo');
+  await screen.findByText('It was not undone');
+  state.task = again;
+  FakeEvents.live.at(-1)?.says('task.step');
+  await screen.findByText('Your Undo came too late');
+});
+
+test('marks in the words of an agent do not turn ours around', async () => {
+  const [number] = tasks.done.proof;
+  if (number?.kind !== 'number') throw new Error('no number');
+  await open({ ...tasks.done, proof: [{ ...number, source: '\u202eTest report' }] });
+  part('Proof').getByText('From Test report, updated 10:04.');
+});
+
 test('what did arrive is not called lost, when only the answer was', async () => {
   await open(tasks.failed);
   lose('try-again', (task) => ({ ...task, state: 'running', round: 2, failed: null }));
@@ -305,7 +337,13 @@ test('words that the server cannot use are not blamed on the connection', async 
   await pass(600);
   fireEvent.click(dialog.getByRole('button', { name: 'Send it back' }));
   await screen.findByText('It was not sent. Try again in a few minutes.');
-  expect(screen.getByLabelText<HTMLTextAreaElement>('What should change?').maxLength).toBe(2000);
+  // Too much is said, and not cut off.
+  const long = 'Test it. '.repeat(250);
+  fireEvent.change(dialog.getByLabelText('What should change?'), { target: { value: long } });
+  await pass(600);
+  fireEvent.click(dialog.getByRole('button', { name: 'Send it back' }));
+  dialog.getByText('Use at most 2,000 letters.');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('What should change?').value).toBe(long);
 });
 
 test('what was written stays when it could not be sent', async () => {

@@ -36,6 +36,7 @@ export function SendBack(props: {
 
   async function send() {
     if (text.trim() === '') setWrong(en.task.sayWhat);
+    else if (text.length > LONGEST) setWrong(en.task.tooLong);
     else setWrong(await onSend(text));
   }
 
@@ -62,7 +63,6 @@ export function SendBack(props: {
       <Field
         label={en.task.whatToChange}
         multiline
-        maxLength={LONGEST}
         value={text}
         {...(wrong !== null && { error: wrong })}
         onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {

@@ -232,6 +232,7 @@ export const en = {
     sendBackTo: (name: string) => `Send it back to ${name}`,
     whatToChange: 'What should change?',
     sayWhat: 'Say what should change.',
+    tooLong: 'Use at most 2,000 letters.',
     startsAfter: (name: string) =>
       `${name} starts again in a few seconds. Until then you can undo it.`,
     /** The frame says "Cancel". A button says what comes of it (R-38). */
