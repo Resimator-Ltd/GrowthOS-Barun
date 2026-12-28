@@ -23,7 +23,10 @@ use growthos_store::{Store, Work};
 use serde::{Deserialize, Serialize};
 use time::{Duration, OffsetDateTime};
 
-const NAME: &str = "Nora";
+/// Nobody in the example data has this name.
+const NAME: &str = "Viola";
+/// The one of scripts/e2e-server.sh.
+const TEST_DATABASE: &str = "growthos_e2e";
 const ROLE: &str = "Buyer";
 const PERMISSION: Permission = Permission::Act;
 
@@ -106,10 +109,10 @@ impl Permissions for Staff {
 }
 
 /// The agent, who is hired the first time.
-async fn nora(work: &mut Work, now: OffsetDateTime) -> Result<Proposer, Box<dyn Error>> {
+async fn viola(work: &mut Work, now: OffsetDateTime) -> Result<Proposer, Box<dyn Error>> {
     let agents = records::agents(work).await?;
     let (agent, team) = match agents.into_iter().find(|agent| agent.name == NAME) {
-        Some(nora) => (nora.id, nora.team),
+        Some(viola) => (viola.id, viola.team),
         None => {
             let team = NewTeam {
                 business: None,
@@ -143,14 +146,14 @@ async fn nora(work: &mut Work, now: OffsetDateTime) -> Result<Proposer, Box<dyn 
 async fn propose(store: &Store, key: &str) -> Result<(), Box<dyn Error>> {
     let now = OffsetDateTime::now_utc();
     let mut work = store.begin(WorkspaceId::FIRST).await?;
-    let nora = nora(&mut work, now).await?;
+    let viola = viola(&mut work, now).await?;
     work.commit().await?;
     let mut work = store.begin(WorkspaceId::FIRST).await?;
     let pay = Pay {
         to: "Printer".to_owned(),
         cents: 8_000,
     };
-    let said = match gate::propose(&mut work, &nora, &pay, key, Some(&question(now)), now).await {
+    let said = match gate::propose(&mut work, &viola, &pay, key, Some(&question(now)), now).await {
         Ok(Outcome::Asked(..)) => "asked",
         Ok(Outcome::Approved(_)) => "approved",
         Ok(Outcome::Refused(_)) => "refused",
@@ -193,9 +196,23 @@ async fn log(store: &Store, key: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Anywhere else this would give up what the owner approved there, and too early.
+async fn only_in_tests(store: &Store) -> Result<(), Box<dyn Error>> {
+    let mut work = store.begin(WorkspaceId::FIRST).await?;
+    let database: String = sqlx::query_scalar("select current_database()::text")
+        .fetch_one(work.connection())
+        .await?;
+    if database == TEST_DATABASE {
+        Ok(())
+    } else {
+        Err(format!("this is for {TEST_DATABASE} only").into())
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let store = Store::connect(&env::var("GROWTHOS_DATABASE_URL")?).await?;
+    only_in_tests(&store).await?;
     let args: Vec<String> = env::args().skip(1).collect();
     match args
         .iter()

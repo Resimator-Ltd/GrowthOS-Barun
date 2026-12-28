@@ -759,7 +759,12 @@ mod questions_api {
         // Asked again after the start, with a new id.
         let team = Uuid::from(clara.team);
         let path = format!("/api/v1/teams/{team}/start");
-        desk.app.ask("POST", &path, &desk.cookie, "").await;
+        let stop = desk
+            .app
+            .ask("GET", "/api/v1/stop-all", &desk.cookie, "")
+            .await;
+        let start = json!({ "stoppedAt": stop.body["stoppedAt"] }).to_string();
+        desk.app.ask("POST", &path, &desk.cookie, &start).await;
         let inbox = desk.inbox().await;
         assert_eq!(inbox["open"].as_array().unwrap().len(), 2);
         assert_eq!(inbox["answeredToday"], json!([]));

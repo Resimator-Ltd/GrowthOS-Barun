@@ -271,6 +271,21 @@ async fn the_example_questions_say_what_the_file_says() {
             _ => "other",
         };
         assert_eq!(class, known);
+        // How far a yes reaches. The words promise it, so the numbers have to agree.
+        let (cost, reversible, scope, up_to): (i64, bool, Option<String>, Option<i64>) =
+            sqlx::query_as(
+                "select a.cost_cents, a.reversible, q.always_scope, q.always_up_to_cents
+                   from app.questions q join app.actions a on a.id = q.action_id
+                  where q.id = $1",
+            )
+            .bind(Uuid::from(one.id))
+            .fetch_one(work.connection())
+            .await
+            .unwrap();
+        assert_eq!(written["costCents"], cost);
+        assert!(!reversible, "nothing can take back what no service does");
+        assert_eq!(written["always"]["upToCents"].as_i64(), up_to);
+        assert_eq!(scope.as_deref(), up_to.map(|_| "agent"));
     }
 }
 

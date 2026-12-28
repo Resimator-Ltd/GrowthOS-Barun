@@ -20,3 +20,11 @@
   height: auto;
   min-height: 44px;
 }
+/* Under the words about a stop that was not confirmed: the button that hides them. */
+.stop-let-be {
+  margin-top: 10px;
+}
+.stop-let-be .go-btn {
+  height: auto;
+  min-height: 44px;
+}

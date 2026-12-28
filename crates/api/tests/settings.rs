@@ -7,6 +7,9 @@ use serde_json::json;
 
 use common::Running;
 
+/// Who is signed in, for "This device" on the page.
+const OWNER: &str = "owner@example.com";
+
 #[tokio::test]
 async fn settings_a_change_works_at_once_and_stays() {
     let app = Running::new().await;
@@ -15,7 +18,10 @@ async fn settings_a_change_works_at_once_and_stays() {
         let change = json!({ "look": look }).to_string();
         let answer = app.ask("PATCH", "/api/v1/settings", &cookie, &change).await;
         assert_eq!(answer.status, 200, "{}", answer.body);
-        assert_eq!(answer.body, json!({ "look": look, "language": "en" }));
+        assert_eq!(
+            answer.body,
+            json!({ "look": look, "language": "en", "email": OWNER })
+        );
         assert_eq!(app.settings(&cookie).await.body, answer.body);
     }
 }
@@ -28,7 +34,10 @@ async fn settings_what_is_not_named_stays_as_it_is() {
         .await;
     for change in ["{}", r#"{"language":"en"}"#] {
         let answer = app.ask("PATCH", "/api/v1/settings", &cookie, change).await;
-        assert_eq!(answer.body, json!({ "look": "night", "language": "en" }));
+        assert_eq!(
+            answer.body,
+            json!({ "look": "night", "language": "en", "email": OWNER })
+        );
     }
 }
 

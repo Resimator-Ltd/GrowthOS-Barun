@@ -55,11 +55,25 @@ export const settings = {
 } as const;
 
 export const pages = [...menu, settings];
-export type Page = (typeof pages)[number];
+
+/** Pages that Settings leads to. They are in no menu, so the item they belong to is marked. */
+export const beyondSettings = [
+  { id: 'settings', icon: 'people', path: '/agents', title: en.pages.chart },
+  { id: 'settings', icon: 'watch', path: '/agents/performance', title: en.pages.performance },
+  { id: 'settings', icon: 'list', path: '/agents/models', title: en.pages.models },
+  { id: 'settings', icon: 'key', path: '/access', title: en.pages.access },
+  { id: 'private', icon: 'private', path: '/private/settings', title: en.pages.private },
+] as const;
+
+export type Page = (typeof pages)[number] | (typeof beyondSettings)[number];
 
 export function pageAt(path: string): Page {
   // The router opens a page however its address is written, so the menu has to follow.
   const plain = path.toLowerCase().replace(/\/+$/, '');
   // A page inside, such as one question, belongs to the entry that it hangs under.
-  return pages.find((page) => plain === page.path || plain.startsWith(`${page.path}/`)) ?? menu[0];
+  return (
+    beyondSettings.find((page) => page.path === plain) ??
+    pages.find((page) => plain === page.path || plain.startsWith(`${page.path}/`)) ??
+    menu[0]
+  );
 }

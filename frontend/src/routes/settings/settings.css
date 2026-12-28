@@ -1,0 +1,62 @@
+/* From R8-Settings and R8-Stop-Confirm. */
+.settings-look {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+.settings-side {
+  display: flex;
+  flex-direction: column;
+}
+/* The stop stands first and is reached last by the keyboard, as the note of the journey says. */
+.settings-stop {
+  order: -1;
+}
+.settings-side .settings-stop {
+  border-top: 0;
+  border-bottom: 1px solid var(--seam);
+}
+.settings-side .settings-device {
+  border-top: 0;
+}
+.settings-stop .go-btn {
+  margin-top: 14px;
+}
+.go .settings-soft {
+  margin-top: 10px;
+  color: var(--ink-soft);
+}
+.settings-email {
+  color: var(--ink-soft);
+}
+.settings-device .go-btn {
+  margin-top: 10px;
+}
+.go .settings-wrong {
+  margin-top: 8px;
+  color: var(--act);
+}
+.settings-loader {
+  margin-top: 14px;
+}
+.go .settings-rows .settings-wrong {
+  margin: 8px 0 12px;
+}
+.settings-rows > * + * {
+  border-top: 1px solid var(--seam);
+}
+.go .settings-facts {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px 16px;
+  margin-top: 14px;
+  color: var(--ink);
+}
+.settings-facts dt {
+  color: var(--ink-soft);
+}
+/* The design system draws small buttons 36 px high. R-39 asks for 44, and a rule beats a frame. */
+.settings-page .go-btn.go-sm {
+  height: auto;
+  min-height: 44px;
+}

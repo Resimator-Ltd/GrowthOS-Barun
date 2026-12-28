@@ -8,6 +8,7 @@ import type { components } from '../api/schema';
 
 type Problem = components['schemas']['Problem'];
 type OwnerSettings = components['schemas']['OwnerSettings'];
+type StopState = components['schemas']['StopState'];
 type SettingsChange = components['schemas']['SettingsChange'];
 
 export function problem(status: number, type: Problem['type'], says?: [string, string]) {
@@ -18,6 +19,12 @@ export function problem(status: number, type: Problem['type'], says?: [string, s
   return HttpResponse.json(body, { status });
 }
 
+const settings = (): OwnerSettings => ({
+  look: 'day',
+  language: 'en',
+  email: 'owner@example.com',
+});
+const everyoneWorks = (): StopState => ({ stopped: 0, of: 0, stoppedAt: null, teams: [] });
 /** R1-Overview-FirstDay. */
 const firstDay = (): Facts => ({
   businesses: 0,
@@ -30,7 +37,8 @@ const nothing = (): Inbox => ({ open: [], expired: [], answeredToday: [], rules:
 export function fakeServer() {
   const state = {
     signedIn: true,
-    settings: { look: 'day', language: 'en' } as OwnerSettings,
+    settings: settings(),
+    stop: everyoneWorks(),
     inbox: nothing(),
     facts: firstDay(),
     whole: {} as Record<string, WholeQuestion>,
@@ -59,8 +67,16 @@ export function fakeServer() {
       state.settings = {
         look: look ?? state.settings.look,
         language: language ?? state.settings.language,
+        email: state.settings.email,
       };
       return HttpResponse.json(state.settings);
+    }),
+    http.get('*/api/v1/stop-all', () =>
+      state.signedIn ? HttpResponse.json(state.stop) : problem(401, 'not-signed-in'),
+    ),
+    http.delete('*/api/v1/auth/session', () => {
+      state.signedIn = false;
+      return new HttpResponse(null, { status: 204 });
     }),
     http.post('*/api/v1/auth/link', async ({ request }) => {
       state.asked.push({ path: 'link', body: await request.json() });
@@ -85,7 +101,8 @@ export function fakeServer() {
       send(request, { signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }),
     );
     state.signedIn = true;
-    state.settings = { look: 'day', language: 'en' };
+    state.settings = settings();
+    state.stop = everyoneWorks();
     state.inbox = nothing();
     state.facts = firstDay();
     state.whole = {};
