@@ -1381,6 +1381,12 @@ mod gate_time {
 
     #[tokio::test]
     async fn r09_a_question_stays_open_past_its_deadline_until_the_team_starts() {
+        for pressed_again in [false, true] {
+            stays_open_until_the_start(pressed_again).await;
+        }
+    }
+
+    async fn stays_open_until_the_start(pressed_again: bool) {
         let office = office().await;
         let mut asks = question();
         asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
@@ -1390,6 +1396,9 @@ mod gate_time {
         assert_eq!(office.question(question).await, "open");
         let yes = office.answer(question, YES).await;
         assert!(matches!(yes, Err(Error::Stopped)));
+        if pressed_again {
+            office.stop().await;
+        }
         // The owner could not say yes, so it does not simply run now. It is asked again.
         office.start_again().await;
         let started = NOW + Duration::hours(3);

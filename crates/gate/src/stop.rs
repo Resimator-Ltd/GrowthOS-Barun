@@ -136,7 +136,8 @@ async fn refuse(work: &mut Work, now: OffsetDateTime) -> Result<(), Error> {
 /// again, and so is a question that nobody could say yes to before its deadline. What an agent had
 /// wanted to do alone stays refused. Only an undo that waited goes on.
 ///
-/// `teams` are all teams there are. `team` is one of them.
+/// `teams` are all teams there are, and `team` is one of them. When the last of them starts, the stop
+/// is over, so a list that leaves one out ends it too early.
 ///
 /// # Errors
 ///
@@ -165,23 +166,22 @@ pub async fn start_team(
     // Usually this was done at the stop.
     refuse_approved(work, now).await?;
     let teams: Vec<Uuid> = teams.iter().copied().map(Uuid::from).collect();
-    let stopped_at: Option<OffsetDateTime> = sqlx::query_scalar(
+    let started = sqlx::query(
         "update app.stops
             set started_teams = array_append(started_teams, $2),
                 over = array_append(started_teams, $2) @> $3
           where number = $1 and number = (select max(number) from app.stops)
-            and $2 <> all (started_teams)
-         returning stopped_at",
+            and $2 <> all (started_teams)",
     )
     .bind(lifted)
     .bind(id)
     .bind(teams)
-    .fetch_optional(work.connection())
+    .execute(work.connection())
     .await?;
-    let Some(stopped_at) = stopped_at else {
+    if started.rows_affected() == 0 {
         // Stopped again meanwhile, or started twice.
         return Ok(());
-    };
+    }
     let owner = Actor::Owner(member.into());
     log::write(
         work,
@@ -192,7 +192,7 @@ pub async fn start_team(
         &json!({ "team": id }),
     )
     .await?;
-    ask_missed(work, id, stopped_at, now).await?;
+    ask_missed(work, id, now).await?;
     let refused: Vec<Uuid> = sqlx::query_scalar(
         "select id from app.actions where team_id = $1 and refused_by_stop is not null order by id",
     )
@@ -231,21 +231,16 @@ pub async fn start_team(
     Ok(())
 }
 
-/// Asks the open questions again whose deadline passed while the owner could not say yes.
-async fn ask_missed(
-    work: &mut Work,
-    team: Uuid,
-    stopped_at: OffsetDateTime,
-    now: OffsetDateTime,
-) -> Result<(), Error> {
+/// Asks the open questions again whose deadline passed, because the owner could not say yes. Also one
+/// that passed just before the stop and was not ended yet: a start runs nothing by itself.
+async fn ask_missed(work: &mut Work, team: Uuid, now: OffsetDateTime) -> Result<(), Error> {
     let missed: Vec<Uuid> = sqlx::query_scalar(
         "select a.id from app.actions a join app.questions q on q.action_id = a.id
           where a.team_id = $1 and q.state = 'open' and q.replaced_at is null
-            and q.expires_at > $2 and q.expires_at <= $3
+            and q.expires_at <= $2
           order by a.id",
     )
     .bind(team)
-    .bind(stopped_at)
     .bind(now)
     .fetch_all(work.connection())
     .await?;
