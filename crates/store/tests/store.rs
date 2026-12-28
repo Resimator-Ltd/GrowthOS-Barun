@@ -45,12 +45,9 @@ async fn the_identity_tables_exist() {
             .unwrap()
             .into_iter()
             .collect();
-    assert_eq!(
-        tables,
-        ["members", "sessions", "sign_in_links", "workspaces"]
-            .map(String::from)
-            .into()
-    );
+    for table in ["members", "sessions", "sign_in_links", "workspaces"] {
+        assert!(tables.contains(table), "{table} is missing");
+    }
 }
 
 /// Covers every table there will ever be, so that a new one cannot be added without its guard.

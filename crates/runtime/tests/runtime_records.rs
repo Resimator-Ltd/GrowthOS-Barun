@@ -1,0 +1,316 @@
+//! Industries, businesses, teams and agents against a real Postgres.
+#![allow(clippy::unwrap_used)]
+
+/// In a module, so that `just test-one runtime_records` finds them.
+mod runtime_records {
+    use growthos_domain::gate::Permission;
+    use growthos_domain::{AgentId, Currency, IndustryId, Money, TeamId};
+    use growthos_runtime::records::{
+        self, Agent, Business, Health, NewAgent, NewBusiness, NewTeam, Running, Stage, Team,
+    };
+    use growthos_store::testing::TestDatabase;
+    use growthos_store::{Error, Work};
+    use time::OffsetDateTime;
+    use time::macros::datetime;
+    use uuid::Uuid;
+
+    const NOW: OffsetDateTime = datetime!(2026-12-25 08:15 UTC);
+
+    const fn eur(cents: i64) -> Money {
+        Money {
+            cents,
+            currency: Currency::EUR,
+        }
+    }
+
+    const fn business(industry: Option<IndustryId>) -> NewBusiness<'static> {
+        NewBusiness {
+            industry,
+            name: "Invoice check",
+            stage: Stage::Selling,
+            running: Running::Fully,
+            health: Some(Health::Good),
+        }
+    }
+
+    const fn agent(team: TeamId) -> NewAgent<'static> {
+        NewAgent {
+            team,
+            name: "Clara",
+            role: "Ads manager",
+            permission: Permission::Ask,
+            reports_to: None,
+            checker: None,
+            monthly_limit: eur(5_000),
+        }
+    }
+
+    async fn shared_team(work: &mut Work) -> TeamId {
+        let new = NewTeam {
+            business: None,
+            name: "Headquarters",
+            budget: eur(0),
+        };
+        records::add_team(work, new).await.unwrap()
+    }
+
+    /// Postgres names the constraint that refused, so a test cannot pass for another reason.
+    fn refused_by(result: Result<impl std::fmt::Debug, Error>) -> String {
+        match result {
+            Err(Error::Database(error)) => error
+                .into_database_error()
+                .and_then(|error| error.constraint().map(str::to_owned))
+                .unwrap_or_default(),
+            other => format!("{other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_is_found_with_the_business_of_its_team() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let industry = records::add_industry(&mut work, "Finance tech")
+            .await
+            .unwrap();
+        let invoices = records::add_business(&mut work, business(Some(industry)))
+            .await
+            .unwrap();
+        let new = NewTeam {
+            business: Some(invoices),
+            name: "Marketing",
+            budget: eur(45_000),
+        };
+        let team = records::add_team(&mut work, new).await.unwrap();
+        let clara = records::add_agent(&mut work, agent(team), NOW)
+            .await
+            .unwrap();
+        let shared = shared_team(&mut work).await;
+        let new = NewAgent {
+            reports_to: Some(clara),
+            checker: Some(clara),
+            ..agent(shared)
+        };
+        let other = records::add_agent(&mut work, new, NOW).await.unwrap();
+        work.commit().await.unwrap();
+
+        let mut work = store.begin(workspace).await.unwrap();
+        let found = Agent {
+            id: clara,
+            team,
+            business: Some(invoices),
+            name: "Clara".to_owned(),
+            role: "Ads manager".to_owned(),
+            permission: Permission::Ask,
+        };
+        assert_eq!(
+            records::agent(&mut work, clara).await.unwrap(),
+            Some(found.clone())
+        );
+        assert_eq!(
+            records::agent(&mut work, other).await.unwrap(),
+            Some(Agent {
+                id: other,
+                team: shared,
+                business: None,
+                ..found
+            })
+        );
+        assert_eq!(
+            records::businesses(&mut work).await.unwrap(),
+            [Business {
+                id: invoices,
+                industry: Some(industry),
+                name: "Invoice check".to_owned(),
+                stage: Stage::Selling,
+                running: Running::Fully,
+                health: Some(Health::Good),
+            }]
+        );
+        let team = |id, business, name: &str| Team {
+            id,
+            business,
+            name: name.to_owned(),
+        };
+        assert_eq!(
+            records::teams(&mut work).await.unwrap(),
+            [
+                team(
+                    found_team(&mut work, clara).await,
+                    Some(invoices),
+                    "Marketing"
+                ),
+                team(shared, None, "Headquarters")
+            ]
+        );
+    }
+
+    async fn found_team(work: &mut Work, id: AgentId) -> TeamId {
+        records::agent(work, id).await.unwrap().unwrap().team
+    }
+
+    /// A word that the table refuses, or that is read back as another one, shows here.
+    #[tokio::test]
+    async fn every_word_is_read_as_it_was_written() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let team = shared_team(&mut work).await;
+        for permission in Permission::ALL {
+            let new = NewAgent {
+                permission,
+                ..agent(team)
+            };
+            let id = records::add_agent(&mut work, new, NOW).await.unwrap();
+            let found = records::agent(&mut work, id).await.unwrap().unwrap();
+            assert_eq!(found.permission, permission);
+        }
+        let mut written = Vec::new();
+        for stage in Stage::ALL {
+            for running in Running::ALL {
+                for health in Health::ALL.map(Some).into_iter().chain([None]) {
+                    let new = NewBusiness {
+                        stage,
+                        running,
+                        health,
+                        ..business(None)
+                    };
+                    records::add_business(&mut work, new).await.unwrap();
+                    written.push((stage, running, health));
+                }
+            }
+        }
+        let found: Vec<_> = records::businesses(&mut work)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|found| (found.stage, found.running, found.health))
+            .collect();
+        assert_eq!(found, written);
+    }
+
+    /// The numbers are in the database, so they never change their meaning.
+    #[test]
+    fn the_stages_are_numbered_as_in_the_brief() {
+        for (stage, number) in [
+            (Stage::Brief, 1),
+            (Stage::Validating, 2),
+            (Stage::Designing, 3),
+            (Stage::Building, 4),
+            (Stage::Launching, 5),
+            (Stage::Selling, 6),
+            (Stage::Growing, 7),
+        ] {
+            assert_eq!(stage as i16, number);
+        }
+    }
+
+    #[tokio::test]
+    async fn d7_nothing_is_found_or_used_from_another_workspace() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let one = store.create_workspace("One").await.unwrap();
+        let two = store.create_workspace("Two").await.unwrap();
+        let mut work = store.begin(one).await.unwrap();
+        let industry = records::add_industry(&mut work, "Finance tech")
+            .await
+            .unwrap();
+        let invoices = records::add_business(&mut work, business(None))
+            .await
+            .unwrap();
+        let team = shared_team(&mut work).await;
+        let clara = records::add_agent(&mut work, agent(team), NOW)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+
+        let mut work = store.begin(two).await.unwrap();
+        assert_eq!(records::agent(&mut work, clara).await.unwrap(), None);
+        assert!(records::businesses(&mut work).await.unwrap().is_empty());
+        assert!(records::teams(&mut work).await.unwrap().is_empty());
+        // A refusal ends the transaction, so each one has its own.
+        let refused = records::add_business(&mut work, business(Some(industry))).await;
+        assert_eq!(
+            refused_by(refused),
+            "businesses_workspace_id_industry_id_fkey"
+        );
+        drop(work);
+        let mut work = store.begin(two).await.unwrap();
+        let new = NewTeam {
+            business: Some(invoices),
+            name: "Marketing",
+            budget: eur(0),
+        };
+        let refused = records::add_team(&mut work, new).await;
+        assert_eq!(refused_by(refused), "teams_workspace_id_business_id_fkey");
+        drop(work);
+        let mut work = store.begin(two).await.unwrap();
+        let refused = records::add_agent(&mut work, agent(team), NOW).await;
+        assert_eq!(refused_by(refused), "agents_workspace_id_team_id_fkey");
+        drop(work);
+        for (reports_to, checker, key) in [
+            (Some(clara), None, "agents_workspace_id_reports_to_fkey"),
+            (None, Some(clara), "agents_workspace_id_checker_id_fkey"),
+        ] {
+            let mut work = store.begin(two).await.unwrap();
+            let own = shared_team(&mut work).await;
+            let new = NewAgent {
+                reports_to,
+                checker,
+                ..agent(own)
+            };
+            let refused = records::add_agent(&mut work, new, NOW).await;
+            assert_eq!(refused_by(refused), key);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_never_checks_itself() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        for (column, check) in [
+            ("checker_id", "agents_check1"),
+            ("reports_to", "agents_check"),
+        ] {
+            let mut work = store.begin(workspace).await.unwrap();
+            let team = shared_team(&mut work).await;
+            let clara = records::add_agent(&mut work, agent(team), NOW)
+                .await
+                .unwrap();
+            let change = format!("update app.agents set {column} = id where id = $1");
+            let refused = sqlx::query(sqlx::AssertSqlSafe(change))
+                .bind(Uuid::from(clara))
+                .execute(work.connection())
+                .await
+                .map_err(Error::from);
+            assert_eq!(refused_by(refused), check);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_amount_below_nothing_is_refused() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let new = NewTeam {
+            business: None,
+            name: "Marketing",
+            budget: eur(-1),
+        };
+        let refused = records::add_team(&mut work, new).await;
+        assert_eq!(refused_by(refused), "teams_budget_cents_check");
+        drop(work);
+        let mut work = store.begin(workspace).await.unwrap();
+        let team = shared_team(&mut work).await;
+        let new = NewAgent {
+            monthly_limit: eur(-1),
+            ..agent(team)
+        };
+        let refused = records::add_agent(&mut work, new, NOW).await;
+        assert_eq!(refused_by(refused), "agents_monthly_limit_cents_check");
+    }
+}
