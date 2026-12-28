@@ -2,10 +2,12 @@
 
 pub mod auth;
 mod body;
+mod connection;
 mod health;
 pub mod problem;
 pub mod routing;
 mod settings;
+mod visitor;
 
 use std::future::Future;
 use std::io;
@@ -24,6 +26,7 @@ use utoipa_axum::routes;
 use crate::auth::mail::Mailer;
 use crate::auth::{Limit, Sending};
 use crate::routing::{Api, App, Guarded};
+use crate::visitor::Proxies;
 
 /// How many asked sign-in links may wait for the mail service. There is one owner.
 const WAITING_LINKS: usize = 32;
@@ -53,16 +56,18 @@ pub fn document() -> OpenApi {
 pub struct Settings {
     public_url: String,
     owner_email: String,
+    proxies: Proxies,
 }
 
 impl Settings {
     /// `public_url` is where the owner opens the page, and the sign-in link starts with it.
-    /// `owner_email` is the only address that can sign in.
+    /// `owner_email` is the only address that can sign in. `proxies` names what stands between the
+    /// visitors and the api, as addresses or networks with commas between.
     ///
     /// # Errors
     ///
     /// Returns what is wrong, without repeating it.
-    pub fn new(public_url: &str, owner_email: &str) -> Result<Self, &'static str> {
+    pub fn new(public_url: &str, owner_email: &str, proxies: &str) -> Result<Self, &'static str> {
         let address: Uri = public_url
             .parse()
             .map_err(|_| "the public address makes no sense")?;
@@ -79,7 +84,14 @@ impl Settings {
         if !auth::is_address(owner_email) {
             return Err("the address of the owner is not an email address");
         }
+        let proxies = Proxies::new(proxies).ok_or("the list of proxies makes no sense")?;
+        // The api itself speaks no https, so something in front of it does. Not knowing what would
+        // make every visitor look the same, and a stranger could lock the owner out.
+        if !local && proxies.is_empty() {
+            return Err("the proxy in front of the api must be named");
+        }
         Ok(Self {
+            proxies,
             public_url: public_url.trim_end_matches('/').to_owned(),
             owner_email: owner_email.to_owned(),
         })
@@ -105,6 +117,7 @@ struct Inner {
     store: Store,
     clock: Arc<dyn Clock>,
     limit: Limit,
+    proxies: Proxies,
     links: mpsc::Sender<String>,
 }
 
@@ -151,6 +164,7 @@ impl Prepared {
             store: server.store,
             clock: server.clock,
             limit: Limit::default(),
+            proxies: server.settings.proxies,
             links,
         });
         let result = app().serve(shared, listener, stop).await;

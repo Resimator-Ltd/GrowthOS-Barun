@@ -4,7 +4,7 @@
 
 use std::future::{Future, pending};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use growthos_api::auth::mail::{Mail, MailError, Mailer};
@@ -43,6 +43,7 @@ pub struct Outbox {
     pub delay: std::time::Duration,
     pub broken: bool,
     pub panics_once: AtomicBool,
+    pub fails_first: AtomicUsize,
 }
 
 impl Mailer for Outbox {
@@ -53,7 +54,9 @@ impl Mailer for Outbox {
                 !self.panics_once.swap(false, Ordering::SeqCst),
                 "a mail service that fails badly"
             );
-            if self.broken {
+            let left = &self.fails_first;
+            let fails = left.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+            if self.broken || fails.is_ok() {
                 return Err(MailError::NotReached);
             }
             self.mails.lock().unwrap().push(mail);
@@ -132,6 +135,13 @@ impl Running {
         ask(self.address, method, path, cookie, body).await
     }
 
+    /// Asks for a link through a proxy that adds this header.
+    pub async fn ask_for_link_from(&self, email: &str, forwarded: &str) -> Answer {
+        let body = json!({ "email": email }).to_string();
+        let cookie = format!("a=b\r\nX-Forwarded-For: {forwarded}");
+        self.ask("POST", "/api/v1/auth/link", &cookie, &body).await
+    }
+
     pub async fn ask_for_link(&self, email: &str) -> Answer {
         let body = json!({ "email": email }).to_string();
         self.ask("POST", "/api/v1/auth/link", "", &body).await
@@ -170,6 +180,11 @@ impl Running {
     }
 }
 
+/// The tests connect from this machine, so it is the proxy, and a test can say who is behind it.
+fn settings(owner: &str) -> Settings {
+    Settings::new("https://growthos.example/", owner, "127.0.0.1").unwrap()
+}
+
 /// Starts another program on the same database.
 pub async fn start(
     database: &TestDatabase,
@@ -193,7 +208,7 @@ async fn run(
         store: database.store().clone(),
         clock: clock.clone(),
         mailer: outbox.clone(),
-        settings: Settings::new("https://growthos.example/", owner).unwrap(),
+        settings: settings(owner),
     };
     let server = server.into_prepared().await.expect("the owner is known");
     let running = tokio::spawn(async move { server.serve(listener, stop).await.unwrap() });
@@ -206,7 +221,7 @@ pub fn server(database: &TestDatabase, owner: &str) -> Server {
         store: database.store().clone(),
         clock: Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC)))),
         mailer: Arc::new(Outbox::default()),
-        settings: Settings::new("https://growthos.example/", owner).unwrap(),
+        settings: settings(owner),
     }
 }
 

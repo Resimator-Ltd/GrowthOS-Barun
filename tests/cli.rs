@@ -44,6 +44,7 @@ impl Ready {
             .env("GROWTHOS_DATABASE_URL", self.database.url())
             .env("GROWTHOS_PUBLIC_URL", "https://growthos.example")
             .env("GROWTHOS_OWNER_EMAIL", "owner@example.com")
+            .env("GROWTHOS_TRUSTED_PROXIES", "127.0.0.1")
             .env("GROWTHOS_SMTP_URL", "smtp://127.0.0.1:1")
             .env("GROWTHOS_MAIL_FROM", "Growth OS <growthos@example.com>");
         command
@@ -223,6 +224,7 @@ fn a_missing_setting_is_named() {
         "GROWTHOS_DATABASE_URL",
         "GROWTHOS_PUBLIC_URL",
         "GROWTHOS_OWNER_EMAIL",
+        "GROWTHOS_TRUSTED_PROXIES",
         "GROWTHOS_SMTP_URL",
         "GROWTHOS_MAIL_FROM",
     ] {
@@ -259,6 +261,7 @@ fn r19_a_setting_that_makes_no_sense_is_not_repeated() {
             "https://growthos.example/#canary-4711",
         ),
         ("GROWTHOS_OWNER_EMAIL", "canary-4711"),
+        ("GROWTHOS_TRUSTED_PROXIES", "canary-4711"),
     ] {
         let output = ready
             .api()

@@ -5,7 +5,6 @@ pub mod mail;
 mod store;
 mod token;
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::Extension;
@@ -27,6 +26,7 @@ use self::mail::Mailer;
 use self::token::Token;
 use crate::Shared;
 use crate::body::Body;
+use crate::connection::Caller;
 use crate::problem::Problem;
 
 const COOKIE_NAME: &str = "__Host-session";
@@ -48,14 +48,15 @@ pub(crate) struct LinkRequest {
 #[utoipa::path(post, path = "/auth/link", request_body = LinkRequest, responses((status = 204)))]
 pub(crate) async fn send_link(
     Extension(shared): Extension<Shared>,
-    ConnectInfo(from): ConnectInfo<SocketAddr>,
+    ConnectInfo(caller): ConnectInfo<Caller>,
+    headers: HeaderMap,
     Body(request): Body<LinkRequest>,
 ) -> Result<StatusCode, Problem> {
     let email = request.email.trim();
     if !is_address(email) {
         return Err(Problem::not_an_email_address());
     }
-    if !shared.limit.allows(from.ip(), shared.clock.now()) {
+    if !allows(&shared, caller, &headers) {
         return Err(Problem::too_many_tries());
     }
     // Whether anyone has this address is found out later, after the answer.
@@ -63,6 +64,12 @@ pub(crate) async fn send_link(
         tracing::warn!("too many sign-in links are waiting, so one was not sent");
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Counts a try to sign in, and says whether the place it comes from has any left.
+fn allows(shared: &Shared, Caller(caller): Caller, headers: &HeaderMap) -> bool {
+    let visitor = shared.proxies.visitor(caller.ip(), headers);
+    shared.limit.allows(visitor, shared.clock.now())
 }
 
 /// Whether a mail can be sent there. That it arrives shows when it does.
@@ -108,6 +115,10 @@ async fn send_one(sending: Sending, email: String) {
     let mail = mail::sign_in_link(address, &sending.public_url, token.reveal());
     if let Err(error) = sending.mailer.send(mail).await {
         tracing::error!("a sign-in link was not sent: {error}");
+        // It does not count, so that the owner can ask again as soon as mail works.
+        if let Err(error) = store::forget_link(&sending.store, &token).await {
+            tracing::error!("a link that was not sent still counts: {error}");
+        }
     }
 }
 
@@ -121,12 +132,12 @@ pub(crate) struct SessionRequest {
 #[utoipa::path(post, path = "/auth/session", request_body = SessionRequest, responses((status = 204)))]
 pub(crate) async fn start_session(
     Extension(shared): Extension<Shared>,
-    ConnectInfo(from): ConnectInfo<SocketAddr>,
+    ConnectInfo(caller): ConnectInfo<Caller>,
     headers: HeaderMap,
     Body(request): Body<SessionRequest>,
 ) -> Result<Response, Problem> {
     let now = shared.clock.now();
-    if !shared.limit.allows(from.ip(), now) {
+    if !allows(&shared, caller, &headers) {
         return Err(Problem::too_many_tries());
     }
     let browser = headers
@@ -134,7 +145,17 @@ pub(crate) async fn start_session(
         .and_then(|value| value.to_str().ok());
     let link = Token::given(&request.token).ok_or_else(Problem::link_no_longer_works)?;
     let session = Token::new();
-    if !store::use_link(&shared.store, &link, &session, browser, now).await? {
+    let before = session_token(&headers);
+    if !store::use_link(
+        &shared.store,
+        &link,
+        &session,
+        before.as_ref(),
+        browser,
+        now,
+    )
+    .await?
+    {
         return Err(Problem::link_no_longer_works());
     }
     Ok((StatusCode::NO_CONTENT, keep(&session)?).into_response())
@@ -177,14 +198,14 @@ pub(crate) async fn only_the_owner(
 }
 
 fn session_token(headers: &HeaderMap) -> Option<Token> {
+    let name = format!("{COOKIE_NAME}=");
     headers
         .get_all(COOKIE)
         .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(';'))
-        .filter_map(|pair| pair.trim().split_once('='))
-        .find(|(name, _)| *name == COOKIE_NAME)
-        .and_then(|(_, value)| Token::given(value))
+        // As bytes, because another site on the same domain may set a cookie that is not text.
+        .flat_map(|value| value.as_bytes().split(|byte| *byte == b';'))
+        .find_map(|pair| pair.trim_ascii().strip_prefix(name.as_bytes()))
+        .and_then(|value| Token::given(std::str::from_utf8(value).ok()?))
 }
 
 fn keep(session: &Token) -> Result<[(axum::http::HeaderName, HeaderValue); 1], Problem> {

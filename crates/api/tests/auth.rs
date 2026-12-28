@@ -392,46 +392,128 @@ async fn auth_two_programs_can_start_at_once() {
     }
 }
 
-/// A link that is being used while the owner's address changes must not leave a session behind.
-#[tokio::test]
+/// Using a link and changing the owner's address, at the same moment and many times over. No session
+/// of the old address may be left, and neither may fail because of the other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn auth_a_new_address_ends_a_session_that_starts_at_that_moment() {
     let app = Running::new().await;
-    let token = app.token(1).await;
-    // What using a link does, stopped in the middle.
-    let mut using = app
-        .database
-        .store()
-        .begin(WorkspaceId::FIRST)
-        .await
-        .unwrap();
-    sqlx::query(
-        "update app.sign_in_links set used_at = now() where token_hash = sha256($1::bytea)",
-    )
-    .bind(token.as_bytes())
-    .execute(using.connection())
-    .await
-    .unwrap();
-    let change = tokio::spawn(common::server(&app.database, "new@example.com").into_prepared());
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    sqlx::query(
-        "insert into app.sessions (id, member_id, token_hash, expires_at, last_seen_at)
-         select gen_random_uuid(), id, sha256('x'), now() + interval '1 day', now() from app.members",
-    )
-    .execute(using.connection())
-    .await
-    .unwrap();
-    using.commit().await.unwrap();
-    change.await.unwrap().unwrap();
+    for round in 1..=60 {
+        let old = format!("owner{round}@example.com");
+        let new = format!("owner{}@example.com", round + 1);
+        let prepare = |email: &str| common::server(&app.database, email).into_prepared();
+        prepare(&old).await.unwrap();
+        app.clock.pass(Duration::DAY);
+        app.ask_for_link(&old).await;
+        let token = token_in(&app.mail(round).await);
 
-    let mut work = app
+        let (opened, changed) = tokio::join!(app.open(&token), prepare(&new));
+        changed.expect("the address changes");
+        assert!([204, 410].contains(&opened.status), "{}", opened.body);
+        if opened.status == 204 {
+            assert_eq!(
+                app.settings(&opened.cookie()).await.status,
+                401,
+                "round {round}"
+            );
+        }
+    }
+}
+
+/// Behind a proxy every visitor comes from the same address. If they shared their tries, a stranger
+/// could use them up and lock the owner out.
+#[tokio::test]
+async fn auth_a_stranger_cannot_use_up_the_tries_of_the_owner() {
+    let app = Running::new().await;
+    for _ in 0..10 {
+        assert_eq!(
+            app.ask_for_link_from(OWNER, "203.0.113.9").await.status,
+            204
+        );
+    }
+    assert_eq!(
+        app.ask_for_link_from(OWNER, "203.0.113.9").await.status,
+        429
+    );
+    assert_eq!(
+        app.ask_for_link_from(OWNER, "198.51.100.7").await.status,
+        204
+    );
+    // What the visitor wrote stands in front of what the proxy added, and does not count.
+    let made_up = "198.51.100.8, 203.0.113.9";
+    assert_eq!(app.ask_for_link_from(OWNER, made_up).await.status, 429);
+    // Without a header, or with one that makes no sense, the proxy itself is the visitor.
+    for _ in 0..10 {
+        assert_eq!(
+            app.ask_for_link_from(STRANGER, "nonsense").await.status,
+            204
+        );
+    }
+    assert_eq!(app.ask_for_link(STRANGER).await.status, 429);
+}
+
+#[tokio::test]
+async fn auth_limits_the_tries_of_a_day() {
+    let app = Running::new().await;
+    for _ in 0..2 {
+        for _ in 0..10 {
+            assert_eq!(app.ask_for_link(STRANGER).await.status, 204);
+        }
+        app.clock.pass(Duration::minutes(15));
+    }
+    assert_eq!(app.ask_for_link(STRANGER).await.status, 429);
+    app.clock.pass(Duration::days(1));
+    assert_eq!(app.ask_for_link(STRANGER).await.status, 204);
+}
+
+#[tokio::test]
+async fn auth_a_mail_that_was_not_sent_does_not_count() {
+    let app = Running::with(Outbox {
+        fails_first: 5.into(),
+        ..Outbox::default()
+    })
+    .await;
+    for _ in 0..6 {
+        app.ask_for_link(OWNER).await;
+    }
+    assert_eq!(app.mail(1).await.to, OWNER);
+}
+
+/// A link that is asked for at the moment the owner's address changes must not go to the old one.
+#[tokio::test]
+async fn auth_no_link_goes_to_an_address_that_is_being_replaced() {
+    let app = Running::new().await;
+    let mut change = app
         .database
         .store()
         .begin(WorkspaceId::FIRST)
         .await
         .unwrap();
-    let left: i64 = sqlx::query_scalar("select count(*) from app.sessions")
-        .fetch_one(work.connection())
+    sqlx::query("update app.members set email = 'new@example.com'")
+        .execute(change.connection())
         .await
         .unwrap();
-    assert_eq!(left, 0);
+    app.ask_for_link(OWNER).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    change.commit().await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert!(app.outbox.mails.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn auth_a_strange_cookie_of_another_site_does_not_sign_the_owner_out() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    let beside = format!("other=\u{e9}\u{1f600}; {cookie}");
+    assert_eq!(app.settings(&beside).await.status, 200);
+}
+
+#[tokio::test]
+async fn auth_signing_in_again_ends_the_session_before_it() {
+    let app = Running::new().await;
+    let first = app.sign_in().await;
+    let body = json!({ "token": app.token(2).await }).to_string();
+    let second = app.ask("POST", "/api/v1/auth/session", &first, &body).await;
+    assert_eq!(second.status, 204);
+    assert_eq!(app.settings(&first).await.status, 401);
+    assert_eq!(app.settings(&second.cookie()).await.status, 200);
 }

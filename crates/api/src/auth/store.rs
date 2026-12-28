@@ -27,22 +27,20 @@ pub(crate) async fn know_owner(store: &Store, email: &str) -> Result<(), Error> 
     match owner {
         Some((_, true)) => {}
         Some((owner, false)) => {
-            // In this order: a link that is being used right now holds this up, and the session it
-            // starts is then there to be ended.
+            // In this order. The new address comes first: a link for the old one that is being made
+            // right now holds this up, and a later one finds nobody. Then the links: one that is
+            // being used holds this up too, and the session it starts is there to be ended.
             for change in [
-                "delete from app.sign_in_links where member_id = $1",
-                "delete from app.sessions where member_id = $1",
+                "update app.members set email = $2::citext where id = $1",
+                "delete from app.sign_in_links where member_id = $1 and $2::text is not null",
+                "delete from app.sessions where member_id = $1 and $2::text is not null",
             ] {
                 sqlx::query(change)
                     .bind(owner)
+                    .bind(email)
                     .execute(work.connection())
                     .await?;
             }
-            sqlx::query("update app.members set email = $2 where id = $1")
-                .bind(owner)
-                .bind(email)
-                .execute(work.connection())
-                .await?;
         }
         None => {
             sqlx::query("insert into app.members (id, email, role) values ($1, $2, 'owner')")
@@ -72,6 +70,7 @@ pub(super) async fn add_link(
         "with member as (
            select id, email from app.members m where email = $1::citext
              and (select count(*) from app.sign_in_links l where l.member_id = m.id) < $2
+             for share of m
          ), link as (
            insert into app.sign_in_links (id, member_id, token_hash, expires_at)
            select $3, id, $4, $5 from member
@@ -89,15 +88,36 @@ pub(super) async fn add_link(
     Ok(address)
 }
 
-/// Uses up a link and starts a session for its member. Says whether the link still worked.
+/// Takes back a link that was never sent.
+pub(super) async fn forget_link(store: &Store, token: &Token) -> Result<(), Error> {
+    let mut work = store.begin(WorkspaceId::FIRST).await?;
+    sqlx::query("delete from app.sign_in_links where token_hash = $1")
+        .bind(token.hash())
+        .execute(work.connection())
+        .await?;
+    work.commit().await
+}
+
+/// Uses up a link and starts a session for its member. The session that this browser had `before`
+/// ends. Says whether the link still worked.
 pub(super) async fn use_link(
     store: &Store,
     link: &Token,
     session: &Token,
+    before: Option<&Token>,
     browser: Option<&str>,
     now: OffsetDateTime,
 ) -> Result<bool, Error> {
     let mut work = store.begin(WorkspaceId::FIRST).await?;
+    // The member first, as a change of the address does it. In another order the two could each wait
+    // for the other.
+    sqlx::query(
+        "select from app.members
+          where id = (select member_id from app.sign_in_links where token_hash = $1) for share",
+    )
+    .bind(link.hash())
+    .execute(work.connection())
+    .await?;
     // Finding the link and using it are one step, so of two at the same time only one succeeds.
     let member: Option<Uuid> = sqlx::query_scalar(
         "update app.sign_in_links set used_at = $2
@@ -111,8 +131,9 @@ pub(super) async fn use_link(
     let Some(member) = member else {
         return Ok(false);
     };
-    sqlx::query("delete from app.sessions where expires_at <= $1")
+    sqlx::query("delete from app.sessions where expires_at <= $1 or token_hash = $2")
         .bind(now)
+        .bind(before.map(Token::hash))
         .execute(work.connection())
         .await?;
     sqlx::query(

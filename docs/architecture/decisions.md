@@ -132,7 +132,11 @@ are in `docs/decisions-to-confirm.md` under Q10 and are approved.
 **How it is built (step 0.5):** the token is in the link after a `#`, so it reaches no server log and
 no other site. The page sends it when the owner presses the button. Links and sessions are kept as
 SHA-256 hashes. The cookie is named `__Host-session`, which makes the browser refuse it unless it is
-secure and for this host alone. One place gets 10 tries in 15 minutes, and the owner at most 5 links.
+secure and for this host alone. One place gets 10 tries in 15 minutes
+and 20 in a day, and the owner at most 5 links at a time. Which place it is comes from the proxy of
+the host, and only from a proxy that `GROWTHOS_TRUSTED_PROXIES` names. Without that setting the api
+does not start on a public address, because every visitor would look the same and a stranger could
+use up the owner's tries.
 Mail goes out by SMTP, so the mail service can change without a change in the code.
 **Timing (27 December 2026, F2):** the email link comes in phase 0 and the passkey in phase 1.
 Since 28 December 2026 the passkey waits for the host and a drawn screen. This is a working choice

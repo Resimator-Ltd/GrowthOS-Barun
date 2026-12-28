@@ -5,10 +5,10 @@
 use std::any::Any;
 use std::future::Future;
 use std::io;
-use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::Extension;
+use axum::extract::DefaultBodyLimit;
 use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Response};
 use tokio::net::TcpListener;
@@ -21,10 +21,14 @@ use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouter};
 
 use crate::Shared;
 use crate::auth::only_the_owner;
+use crate::connection::{Caller, Limited};
 use crate::problem::Problem;
 
 /// Where every route is.
 const PREFIX: &str = "/api/v1";
+
+/// Everything the page sends is a few words. A route that needs more says so itself.
+const LARGEST_BODY: usize = 16 * 1024;
 
 /// How long open requests may take to finish after the program is asked to stop. A host usually
 /// kills a program that takes longer than ten seconds.
@@ -106,11 +110,13 @@ impl App {
         let service = self
             .router
             .layer(Extension(shared))
-            .into_make_service_with_connect_info::<SocketAddr>();
-        let server = axum::serve(listener, service).with_graceful_shutdown(async move {
-            stop.await;
-            let _ = stopping.send(());
-        });
+            .layer(DefaultBodyLimit::max(LARGEST_BODY))
+            .into_make_service_with_connect_info::<Caller>();
+        let server =
+            axum::serve(Limited::new(listener), service).with_graceful_shutdown(async move {
+                stop.await;
+                let _ = stopping.send(());
+            });
         tokio::select! {
             result = server => result,
             () = async {

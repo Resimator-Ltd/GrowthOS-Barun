@@ -25,6 +25,7 @@ const DEFAULT_ADDRESS: &str = "127.0.0.1:8080";
 const DATABASE_URL: &str = "GROWTHOS_DATABASE_URL";
 const PUBLIC_URL: &str = "GROWTHOS_PUBLIC_URL";
 const OWNER_EMAIL: &str = "GROWTHOS_OWNER_EMAIL";
+const PROXIES: &str = "GROWTHOS_TRUSTED_PROXIES";
 const SMTP_URL: &str = "GROWTHOS_SMTP_URL";
 const MAIL_FROM: &str = "GROWTHOS_MAIL_FROM";
 
@@ -114,7 +115,9 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
 async fn server() -> Result<Prepared, Box<dyn Error>> {
     // Everything is read first, so that one start names what is missing before anything is done.
     let database_url = setting(DATABASE_URL)?;
-    let settings = Settings::new(&setting(PUBLIC_URL)?, &setting(OWNER_EMAIL)?)?;
+    let proxies = env::var(PROXIES).unwrap_or_default();
+    let settings = Settings::new(&setting(PUBLIC_URL)?, &setting(OWNER_EMAIL)?, &proxies)
+        .map_err(|error| format!("{error}. See {PUBLIC_URL}, {OWNER_EMAIL} and {PROXIES}"))?;
     let mailer = Smtp::new(&setting(SMTP_URL)?, &setting(MAIL_FROM)?)
         .map_err(|error| format!("{SMTP_URL} or {MAIL_FROM} makes no sense: {error}"))?;
     let store = Store::connect(&database_url).await?;
