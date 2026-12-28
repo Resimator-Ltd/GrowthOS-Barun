@@ -1352,9 +1352,11 @@ mod gate_time {
             let mut work = self.begin().await;
             let now = self.clock.now();
             let teams = teams(&mut work).await;
-            gate::start_team(&mut work, of.team, &teams, self.owner, now)
-                .await
-                .unwrap();
+            if let Some(stop) = gate::last_stop(&mut work).await.unwrap() {
+                gate::start_team(&mut work, of.team, &teams, stop.at, self.owner, now)
+                    .await
+                    .unwrap();
+            }
             work.commit().await.unwrap();
         }
 
@@ -1728,7 +1730,8 @@ mod gate_time {
         office.stop().await;
         let mut start = office.begin().await;
         let teams = teams(&mut start).await;
-        gate::start_team(&mut start, office.clara.team, &teams, office.owner, NOW)
+        let clara = office.clara.team;
+        gate::start_team(&mut start, clara, &teams, NOW, office.owner, NOW)
             .await
             .unwrap();
         // It waits for nobody.

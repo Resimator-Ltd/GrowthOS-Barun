@@ -31,6 +31,12 @@ export const en = {
   pages: {
     ideas: 'Idea factory',
     lab: 'R&D lab',
+    // R7-Chart, R7-Performance, R7-Models, R7-Access, R9-Settings
+    chart: 'Company chart',
+    performance: 'Agent performance',
+    models: 'Models',
+    access: 'Costs and access',
+    private: 'Private',
     // F5
     notBuiltTitle: 'Not built yet',
     notBuiltText: 'This page comes in a later phase.',
@@ -194,6 +200,90 @@ export const en = {
     open: 'Open the city',
     oldLinkTitle: 'This link no longer works',
     oldLinkText: 'A link works for 15 minutes, once.',
+  },
+  settings: {
+    // F16: without the alerts and the call time, which come later.
+    note: 'Day or night, language, and one button that stops all agents.',
+    look: 'Look',
+    dayOrNight: 'Day or night',
+    day: 'Day',
+    night: 'Night',
+    auto: 'Follow the sun',
+    autoNote: 'Night from sunset in Helsinki',
+    language: 'Language',
+    english: 'English',
+    languageNote: 'Agents answer in the language you write in.',
+    // The notes leave out the counts that no page has yet.
+    company: 'The company',
+    agents: 'Agents',
+    agentsNote: 'Company chart, hiring, reviews',
+    performance: 'Performance',
+    performanceNote: 'An index for each agent.',
+    models: 'Models',
+    modelsNote: 'Which model does which work.',
+    access: 'Costs and access',
+    accessNote: 'Connections, limits. Keys are never shown.',
+    private: 'Private settings',
+    privateNote: 'Only you see them',
+    device: 'This device',
+    signedInAs: (email: string) => `Signed in as ${email}.`,
+    signOut: 'Sign out',
+    // F46
+    stillSignedIn: 'You are still signed in. Check your connection, then try again.',
+  },
+  // R8-Settings, R8-Stop-Confirm, R8-Stopping, R8-Stopped and R8-Stop-Offline
+  stop: {
+    title: 'Emergency stop',
+    text: 'Stops every agent in every business at once. Nothing is sent, spent, published or traded after you press it. Products keep running for customers.',
+    button: 'Stop all agents',
+    ask: (agents: string) => `Stop all ${agents} agents?`,
+    askAll: 'Stop all agents?',
+    askText:
+      'Every agent stops within a minute. Nothing is sent, spent, published or traded after that.',
+    keepsRunning: 'Keeps running',
+    keepsRunningText: 'The products, for customers. Billing.',
+    stops: 'Stops',
+    stopsText: 'All work, calls, ads changes and paper trades',
+    startAgain: 'Start again',
+    /** For who cannot see which row the button stands in. */
+    startTeam: (team: string) => `Start again: ${team}`,
+    startAgainText: 'One team at a time, by you',
+    keep: 'Keep them working',
+    stopping: 'Stopping all agents',
+    agentsStopped: 'Agents stopped',
+    wait: 'Stopping',
+    stoppingText:
+      'Each agent finishes the line it is writing, saves, and stops. This takes under a minute.',
+    allStopped: 'All agents are stopped',
+    allOf: (agents: string) => `All ${agents} agents are stopped`,
+    at: (time: string) => `at ${time}`,
+    on: (day: string, time: string) => `on ${day} at ${time}`,
+    stoppedText: (when: string) =>
+      `Stopped by you ${when}. Nothing is sent, spent, published or traded. Products keep running for customers. Start teams again one by one.`,
+    // F46
+    someOf: (stopped: string, of: string) => `${stopped} of ${of} agents are stopped`,
+    someText: (when: string) => `Stopped by you ${when}. Start teams again one by one.`,
+    oneByOne: 'Start again, one team at a time',
+    byItself: 'Nothing starts by itself.',
+    waiting: 'Waiting for the connection.',
+    team: (agents: string) => (agents === '1' ? '1 agent. Stopped.' : `${agents} agents. Stopped.`),
+    moreTeams: (teams: string) => `${teams} more teams`,
+    numbers: ['Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'],
+    show: 'Show',
+    // F46
+    unknown:
+      'The server did not say whether agents are stopped. Check your connection, then try again.',
+    startUnsure:
+      'The server did not confirm the start, so this team may be working. Check your connection, then try again.',
+    notStarted: 'This team did not start. Check your connection, then try again.',
+    lost: 'Connection lost while stopping',
+    lostText: (stopped: string, of: string, last: string) =>
+      `${stopped} of ${of} agents confirmed. The stop is in force on the server, so the last ${last === '1' ? 'one stops the moment it reports' : `${last} stop the moment they report`} in. Nothing can be started from here until the connection is back.`,
+    // F46: the server did not say that it got the stop.
+    notConfirmed: 'The stop is not confirmed',
+    hide: 'Hide this',
+    unsure:
+      'The server did not confirm the stop, so agents may still be working. Check your connection, then try again.',
   },
   errors: {
     // Q10

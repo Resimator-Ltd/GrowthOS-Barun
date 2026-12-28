@@ -420,6 +420,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTeam"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -819,9 +829,14 @@
         "type": "object",
         "required": [
           "look",
-          "language"
+          "language",
+          "email"
         ],
         "properties": {
+          "email": {
+            "type": "string",
+            "description": "Who is signed in."
+          },
           "language": {
             "$ref": "#/components/schemas/Language"
           },
@@ -966,6 +981,20 @@
         },
         "additionalProperties": false
       },
+      "StartTeam": {
+        "type": "object",
+        "required": [
+          "stoppedAt"
+        ],
+        "properties": {
+          "stoppedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The stop that the owner saw. One that was pressed after it still holds."
+          }
+        },
+        "additionalProperties": false
+      },
       "StopAll": {
         "type": "object",
         "required": [
@@ -985,6 +1014,7 @@
         "required": [
           "stopped",
           "of",
+          "stoppedAt",
           "teams"
         ],
         "properties": {

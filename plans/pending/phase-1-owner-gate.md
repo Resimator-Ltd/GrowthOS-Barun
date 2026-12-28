@@ -206,8 +206,9 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
     that the next proposal is refused.
   - `growthos worker` runs the queue of the gate. Until then nothing in the program carries out a yes or
     ends a question whose time is over, and the inbox shows the words of a yes as if it had been done.
-    Found in the review of step 1.6. It has no service yet, so whatever is approved is given up, and the
-    inbox says that it did not happen.
+    Found in the review of step 1.6. The released program has no service yet, so there
+    whatever is approved is given up, and the inbox says that it did not happen. The journey above
+    has a fake service.
   - The accessibility check passes on every screen of the journey.
 - Verification command: `just e2e question`
 - Files likely touched: `e2e/question.spec.ts`, `src/main.rs`.
@@ -271,9 +272,9 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
 | 1.4 Time and once | Merged, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
 | 1.5 Stop | Merged, 28 December | #24 | `just test-one r09` exits 0: 23 tests, through the worker and over HTTP, against a real Postgres. Forty-two faults put in one at a time, among them each lock: all caught. |
-| 1.6 API | The questions, their answers and Undo are merged, 28 December. The example questions are being reviewed. The live events wait for the owner's word on a package | #29 | `just test-one questions_api` exits 0: 12 tests over HTTP against a real Postgres. Fifty faults put in one at a time: 49 caught by a test. The last one takes away a filter in a query that a second one stands behind. |
-| 1.7 Inbox | The screen is built, 28 December. It is joined to the api of 1.6 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one inbox` exits 0, with each frame of the step among the tests. |
-| 1.8 One question | The screen is built, 28 December. It is joined to the api of 1.6 | [20](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/20) | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
-| 1.9 Settings | Not started | | |
-| 1.10 Overview | The server side is merged (#27), and the screen is built and joined to it, 28 December | #27, [25](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/25) | `just test-one overview` exits 0. 32 faults were put into the screens, one at a time, and each was caught. |
-| 1.11 Journey | Two parts. The worker is being reviewed, 28 December. The browser test follows when 1.9 and the live events are merged. Taken by the session that built the screens | [32](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/32) | `cargo test --test cli worker` exits 0: the worker takes up what is due and nothing else, through the real program. Ten faults put in one at a time were each caught |
+| 1.6 API | The questions, their answers and Undo are merged, 28 December. The example questions too. The live events wait for the owner's word on a package | #29, #30 | `just test-one questions_api` exits 0: 12 tests over HTTP against a real Postgres. Fifty faults put in one at a time: 49 caught by a test. The last one takes away a filter in a query that a second one stands behind. |
+| 1.7 Inbox | Merged, 28 December. The screen is joined to the api of 1.6 | #20 | `just test-one inbox` exits 0, with each frame of the step among the tests. |
+| 1.8 One question | Merged, 28 December. The screen is joined to the api of 1.6 | #20 | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
+| 1.9 Settings | Merged, 28 December | #31 | `just test-one settings` and `just test-one r09` exit 0: the start names its stop, and the page. `just e2e settings` exits 0 in a real browser. |
+| 1.10 Overview | Merged, 28 December | #27, #25 | `just test-one overview` exits 0. 32 faults were put into the screens, one at a time, and each was caught. |
+| 1.11 Journey | Two parts. The worker is merged, 28 December. The browser test follows when the live events are merged. Taken by the session that built the screens | #32 | `cargo test --test cli worker` exits 0: the worker takes up what is due and nothing else, through the real program. Ten faults put in one at a time were each caught |

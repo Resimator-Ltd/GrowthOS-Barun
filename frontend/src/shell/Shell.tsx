@@ -7,9 +7,10 @@ import { isSignedOut, settingsQuery } from '../api/settings';
 import { en } from '../messages/en';
 import { PageHeader, Sidebar, Skeleton } from '../ui';
 import { ASK_EVERY, type Connection, ConnectionContext } from './connection';
-import { useLook } from './look';
+import { LookContext, useLook } from './look';
 import { menu, pageAt, pages, settings } from './menu';
 import { useSinglePresses } from './page-parts';
+import { StopProvider } from './stop';
 import './shell.css';
 
 /** The menu, and the page beside it. It stays the same one while pages load and change. */
@@ -20,7 +21,8 @@ export function Shell() {
     ...settingsQuery,
     refetchInterval: ASK_EVERY,
   });
-  const { night, change, failed } = useLook(data);
+  const { night, look, change, choose, failed } = useLook(data);
+  const choice = useMemo(() => ({ look, choose }), [look, choose]);
   // Nobody is asked for the count before it is known who is here.
   const { data: inbox } = useQuery({
     ...inboxQuery,
@@ -74,7 +76,11 @@ export function Shell() {
         }}
       />
       <ConnectionContext.Provider value={connection}>
-        <Outlet />
+        <LookContext.Provider value={choice}>
+          <StopProvider>
+            <Outlet />
+          </StopProvider>
+        </LookContext.Provider>
       </ConnectionContext.Provider>
     </div>
   );
