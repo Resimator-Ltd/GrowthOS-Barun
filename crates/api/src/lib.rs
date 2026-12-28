@@ -7,6 +7,7 @@ mod health;
 pub mod problem;
 pub mod routing;
 mod settings;
+mod stop;
 mod visitor;
 
 use std::future::Future;
@@ -45,6 +46,8 @@ fn app() -> App {
             settings::settings,
             settings::change_settings
         )))
+        .route(Guarded::owner(routes!(stop::stop_state, stop::stop_all)))
+        .route(Guarded::owner(routes!(stop::start_team)))
         .finish()
 }
 

@@ -61,9 +61,9 @@ stop".
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
 | `GET /settings`, `PATCH /settings` | The look and the language. A change works at once. |
-| `GET /stop-all` | `{ stopped, of }`. |
-| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). |
-| `POST /teams/:id/start` | Start one team again. |
+| `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, stopped }`. |
+| `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09). Answers like `GET /stop-all`. |
+| `POST /teams/:id/start` | Start one team again. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
 
 ### What the inbox needs

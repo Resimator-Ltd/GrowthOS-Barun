@@ -242,6 +242,9 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | An undo when the action runs now, cannot be reversed, or nobody knows whether it was done | The answer stands and the owner is told why, but an "Always do this" that came with it ends all the same (step 1.4) | The owner took it back, so no more money may move by it. |
 | When the first action that a new "Always do this" covers runs | After the 10 minutes in which the answer that made the rule can be undone (step 1.4) | F12 says so for the yes itself. This is the same yes. |
 | What an action that says it can be taken back needs | A service that takes it back, or the program does not compile (step 1.4) | An undo must not promise what nobody does. |
+| A yes while everything is stopped | Is refused. A no and an undo are taken (step 1.5) | Nothing may be approved that the stop then has to refuse. |
+| What an agent wanted to do alone when the stop came | Is refused and does not come back by itself (step 1.5) | F15 brings back what the owner said yes to. The agent proposes the rest again. |
+| A team that is made during a stop | Stands still too, until the owner starts it (step 1.5) | A stop is for all work. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 
 ## Not yet specified
@@ -257,8 +260,8 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.1 Policy | Merged, 28 December | #13 | `just test-one gate_policy` exits 0. Twenty-one faults put in one at a time, each caught by a test. |
 | 1.2 Types | Merged, 28 December | #14 | `just test-one gate_types` exits 0. An open field, a copy, an approval that can be spent twice, the test-only way without its feature, and a service that takes the bare action each made it fail. `just types` failed with the test-only feature in the release. |
 | 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
-| 1.4 Time and once | Being reviewed, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
-| 1.5 Stop | Not started | | |
+| 1.4 Time and once | Merged, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
+| 1.5 Stop | Being reviewed, 28 December | #24 | `just test-one r09` exits 0: 13 tests, through the worker and over HTTP, against a real Postgres. Twenty-five faults put in one at a time: 24 caught by a test. The last one takes away a lock when an action starts, where the locks on its row do the same. |
 | 1.6 API | Not started | | |
 | 1.7 Inbox | The screen is taken by the session that built phase 0, 28 December. It is built on example data in the shapes of the handoff notes, and joined to the api when 1.6 is merged | | |
 | 1.8 One question | Taken like 1.7 | | |

@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::action::{Action, Prepared, Stored, hash, stored};
 use crate::log::{self, Actor};
-use crate::{Approved, Error, question};
+use crate::{Approved, Error, question, stop};
 
 /// Taking back an action that was done. A service that can do so [does](Approved) this too.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,6 +133,7 @@ struct Held {
 }
 
 async fn hold(work: &mut Work, action: ActionId, now: OffsetDateTime) -> Result<Held, Error> {
+    stop::hold_one(work).await?;
     let id = Uuid::from(action);
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select {}, a.state, a.run_after, a.reverses_action_id
@@ -145,6 +146,10 @@ async fn hold(work: &mut Work, action: ActionId, now: OffsetDateTime) -> Result<
     .ok_or(Error::Unknown)?;
     if row.try_get::<&str, _>("state")? != "approved" {
         return Err(Error::NotApproved);
+    }
+    let stored = Stored::read(&row)?;
+    if stop::is_stopped(work, stored.from.team).await? {
+        return Err(Error::Stopped);
     }
     let (approved, too_late): (Vec<u8>, bool) = sqlx::query_as(
         "select p.payload_hash, p.valid_until <= $2 or r.revoked_at is not null
@@ -160,7 +165,7 @@ async fn hold(work: &mut Work, action: ActionId, now: OffsetDateTime) -> Result<
         return Err(Error::TooEarly);
     }
     Ok(Held {
-        stored: Stored::read(&row)?,
+        stored,
         reverses: row.try_get("reverses_action_id")?,
         approved,
         too_late,
