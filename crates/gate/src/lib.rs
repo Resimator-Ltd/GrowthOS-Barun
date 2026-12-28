@@ -24,7 +24,7 @@ pub use question::{
 };
 pub use start::{Ended, Look, Reversal, finish, look, lost, start, start_reversal};
 pub use stop::{Stop, busy, last_stop, refuse_approved, start_team, stop_all};
-pub use undo::{Undone, undo};
+pub use undo::{Stands, Undone, undo};
 
 /// The kind of job that runs an approved action. It is about the action.
 pub const RUN: &str = "run_action";
@@ -86,8 +86,7 @@ pub enum Error {
     /// Everything is stopped, or this team is not started again yet (R-09).
     #[error("the agents are stopped")]
     Stopped,
-    /// It was undone, but taking it back did not work. It must not be done a second time, and no
-    /// second undo may say that it is gone.
+    /// It was undone, but taking it back did not work. It must not be done a second time.
     #[error("what was done before is still there")]
     StillThere,
     /// There is no answer to take back.
@@ -96,15 +95,6 @@ pub enum Error {
     /// The 10 minutes are over (R-08).
     #[error("the answer can no longer be undone")]
     UndoOver,
-    /// It runs at this moment. When it is done it can be undone.
-    #[error("the action is running now")]
-    Running,
-    /// It was started, and nobody heard whether it was done.
-    #[error("nobody knows whether the action was done")]
-    Unsure,
-    /// It was done, and it is not something that can be taken back.
-    #[error("the action was done and cannot be reversed")]
-    CannotReverse,
 }
 
 impl From<serde_json::Error> for Error {

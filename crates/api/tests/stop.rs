@@ -87,22 +87,33 @@ async fn r09_an_agent_that_still_runs_something_is_not_counted_as_stopped() {
     let (sales, bruno) = team(&app, "Sales").await;
     let store = app.database.store();
     let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
-    sqlx::query(
-        "insert into app.actions (id, agent_id, team_id, role, class, kind, payload, cost_cents,
-                                  currency, reversible, idempotency_key, state, run_after, ran_at)
-         values ($1, $2, $3, 'Seller', 'other', 'note', '{}', 0, 'EUR', true, 'one', 'running',
-                 now(), now())",
-    )
-    .bind(Uuid::now_v7())
-    .bind(Uuid::from(bruno))
-    .bind(Uuid::from(sales))
-    .execute(work.connection())
-    .await
-    .unwrap();
+    for state in ["running", "approved"] {
+        sqlx::query(
+            "insert into app.actions (id, agent_id, team_id, role, class, kind, payload,
+                                      cost_cents, currency, reversible, idempotency_key, state,
+                                      run_after, ran_at)
+             values ($1, $2, $3, 'Seller', 'other', 'note', '{}', 0, 'EUR', true, $4, $4, now(),
+                     case when $4 = 'running' then now() end)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(Uuid::from(bruno))
+        .bind(Uuid::from(sales))
+        .bind(state)
+        .execute(work.connection())
+        .await
+        .unwrap();
+    }
     work.commit().await.unwrap();
     let answer = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
     assert_eq!(answer.body["stopped"], 1);
     assert_eq!(answer.body["of"], 2);
+    // What had not started is refused at once.
+    let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+    let states: Vec<String> = sqlx::query_scalar("select state from app.actions order by id")
+        .fetch_all(work.connection())
+        .await
+        .unwrap();
+    assert_eq!(states, ["running", "refused"]);
 }
 
 #[tokio::test]
