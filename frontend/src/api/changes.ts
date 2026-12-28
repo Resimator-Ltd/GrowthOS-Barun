@@ -1,5 +1,6 @@
 import { type QueryClient, useMutationState, useQueryClient } from '@tanstack/react-query';
 
+import type { Failure } from './ask';
 import { answerQuestion, inboxQuery, questionQuery, undoAnswer } from './inbox';
 import type { Choice, Inbox, OpenQuestion } from './questions';
 import { isSignedOut, NoAnswer, settingsQuery } from './settings';
@@ -14,7 +15,14 @@ export type Change = Asked & {
   id: string;
   under: boolean;
   /** Why it did not happen, as far as is known. The server may know better. */
-  failed: { at: Date; connection: boolean; reason: string | null } | null;
+  failed: {
+    at: Date;
+    connection: boolean;
+    /** What the server said about it, when it refused. */
+    reason: string | null;
+    /** The server would refuse it again. */
+    final: boolean;
+  } | null;
 };
 
 /** What the pages say about a question is only ever what the server said, kept in the queries. This
@@ -34,6 +42,7 @@ export function useChanges() {
               at: new Date(state.submittedAt),
               connection: state.error instanceof NoAnswer && state.error.failure === 'no-answer',
               reason: state.error instanceof NoAnswer ? state.error.reason : null,
+              final: state.error instanceof NoAnswer && isFinal(state.error.failure),
             }
           : null,
     }),
@@ -50,6 +59,10 @@ export function useChanges() {
       ask(queries, id, { kind: 'answer', choice, always }),
     undo: (id: string) => ask(queries, id, { kind: 'undo' }),
   };
+}
+
+function isFinal(failure: Failure): boolean {
+  return ['already-answered', 'question-expired', 'question-changed'].includes(failure);
 }
 
 /** Asks for one change of a question, unless one is under way. Says whether it was made. */

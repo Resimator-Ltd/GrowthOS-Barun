@@ -91,9 +91,9 @@ const SAME_PLACE = 40;
 export function useSinglePresses() {
   const last = useRef({ time: -Infinity, x: 0, y: 0 });
   return (event: MouseEvent) => {
-    // A press by keyboard has no place. A box stays what it is, and so does the menu.
+    // A press by keyboard has no place. A box and its label stay what they are, and so does the menu.
     if (event.detail === 0 || !(event.target instanceof Element)) return;
-    if (event.target.closest('input, nav')) return;
+    if (event.target.closest('input, label, nav')) return;
     const { time, x, y } = last.current;
     const now = performance.now();
     last.current = { time: now, x: event.clientX, y: event.clientY };

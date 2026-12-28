@@ -21,6 +21,7 @@ import {
   Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
+import { NotSaved } from '../inbox/NotSaved';
 import {
   goOnAt,
   useFocusAfterFailure,
@@ -177,18 +178,13 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
       <>
         {given?.failed && (
           <Section>
-            <Banner
-              title={en.inbox.notSaved}
-              tone="act"
-              action={en.inbox.sendAgain}
-              onAction={() => {
+            <NotSaved
+              failed={given.failed}
+              always={given.always}
+              onSend={() => {
                 void answer(given.choice, given.choice === 'yes' && always);
               }}
-            >
-              {given.failed.connection
-                ? en.inbox.notSavedText(timeOf(given.failed.at))
-                : (given.failed.reason ?? en.inbox.stillHere)}
-            </Banner>
+            />
           </Section>
         )}
         <Section title={en.question.suggestsYes(agent.name)}>

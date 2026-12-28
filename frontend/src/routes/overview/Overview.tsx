@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { useChanges } from '../../api/changes';
 import { factsQuery, inboxQuery } from '../../api/inbox';
@@ -33,6 +33,7 @@ import {
   Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
+import { NotSaved } from '../inbox/NotSaved';
 import { NotUndone } from '../inbox/NotUndone';
 import '../question/question.css';
 import './overview.css';
@@ -94,13 +95,16 @@ export function Overview() {
 function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldNews | null }) {
   const { inbox, facts, now, old } = props;
   const changes = useChanges();
+  const navigate = useNavigate();
   const [answered, setAnswered] = useToast<string>();
+  const [last, setLast] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
 
   // What is pressed goes. Not to the next question: a key that is held down would answer it.
   async function answer(id: string, choice: Choice) {
     goOnAt(top.current);
     setAnswered(null);
+    setLast(id);
     if (await changes.answer(id, choice)) setAnswered(id);
   }
   async function undo(id: string) {
@@ -113,6 +117,15 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
   const first = facts?.businesses === 0 ? facts : null;
   const quiet = [inbox.open, inbox.answeredToday, inbox.expired].every((one) => one.length === 0);
   const untouched = first !== null && quiet;
+  // A refused answer whose question is gone. The next question stands in its place, so nobody would hear
+  // of it otherwise.
+  const lastChange = last === null ? undefined : changes.of(last);
+  const refused =
+    lastChange?.kind === 'answer' &&
+    lastChange.failed?.reason &&
+    !inbox.open.some(({ id }) => id === last)
+      ? lastChange
+      : null;
   const done = inbox.answeredToday.find(({ id }) => id === answered);
   return (
     <Page
@@ -124,6 +137,20 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
         <div>
           {!untouched && (
             <div ref={top} role="group" aria-label={en.overview.waiting} tabIndex={-1}>
+              {refused?.failed && (
+                <Section>
+                  <NotSaved
+                    failed={refused.failed}
+                    always={false}
+                    onOpen={() => {
+                      void navigate({
+                        to: '/inbox/$questionId',
+                        params: { questionId: refused.id },
+                      });
+                    }}
+                  />
+                </Section>
+              )}
               <NotUndone
                 inbox={inbox}
                 now={now}
@@ -225,20 +252,14 @@ function Waiting(props: {
     >
       {given?.failed && (
         <div className="inbox-lost">
-          <Banner
-            title={en.inbox.notSaved}
-            tone="act"
-            // A rule is made only where the box for it can be seen (R-05).
-            action={given.always ? en.inbox.details : en.inbox.sendAgain}
-            onAction={() => {
-              if (given.always) openNext();
-              else onAnswer(next.id, given.choice);
+          <NotSaved
+            failed={given.failed}
+            always={given.always}
+            onSend={() => {
+              onAnswer(next.id, given.choice);
             }}
-          >
-            {given.failed.connection
-              ? en.inbox.notSavedText(timeOf(given.failed.at))
-              : (given.failed.reason ?? en.inbox.stillHere)}
-          </Banner>
+            onOpen={openNext}
+          />
         </div>
       )}
       {given?.under ? (

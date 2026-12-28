@@ -534,6 +534,7 @@ test('a refusal says why here too (F44)', async () => {
   await screen.findByText(
     'This question changed after it was asked. It cannot be answered. The agent has to ask again.',
   );
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
 });
 
 test('a question that has just come takes no press here either', async () => {
@@ -554,4 +555,30 @@ test('the box can be ticked and unticked as quickly as anyone likes', async () =
     expect(always().checked).toBe(ticked);
     await pass(80);
   }
+});
+
+test('an Undo that is refused says why here too', async () => {
+  await open();
+  press('Raise to €600');
+  await screen.findByText('You said yes');
+  await pass(600);
+  server.use(
+    http.post('*/api/v1/questions/:id/undo', () =>
+      problem(409, 'undo-over', [
+        'This can no longer be undone',
+        'An answer can be undone for 10 minutes.',
+      ]),
+    ),
+  );
+  fireEvent.click(document.querySelector('.go-answered button') ?? document.body);
+  await screen.findByText('This can no longer be undone. An answer can be undone for 10 minutes.');
+});
+
+test('a yes right after the box counts, although it stands close by', async () => {
+  await open();
+  mouse(screen.getByText('Always do this'), [300, 370]);
+  await pass(150);
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }), [300, 348]);
+  await pass(300);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes, always' }]);
 });

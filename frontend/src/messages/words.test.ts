@@ -69,7 +69,7 @@ const sources = import.meta.glob<string>(
 
 /** Text with a capital letter or a space in it that no one reads. */
 const unseen = new Set([
-  'input, nav',
+  'input, label, nav',
   'en-GB',
   'Europe/Helsinki',
   '2-digit',

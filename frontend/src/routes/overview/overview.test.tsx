@@ -488,3 +488,54 @@ test('when the page comes after all, the keyboard goes on in it', async () => {
   screen.getByText('Your city is empty');
   expect(document.activeElement).toBe(screen.getByRole('main'));
 });
+
+const refusal = (type: 'question-expired' | 'already-answered' | 'question-changed') =>
+  http.post<{ id: string }>('*/api/v1/questions/:id/answer', ({ params: { id } }) => {
+    if (type !== 'question-changed') {
+      state.inbox.open = state.inbox.open.filter((one) => one.id !== id);
+    }
+    return problem(409, type, ['The time for this question ran out', 'Load the page again.']);
+  });
+
+test.each(['question-expired', 'already-answered'] as const)(
+  'an answer that was refused is not lost behind the next question: %s',
+  async (type) => {
+    answering(fake);
+    const { location } = await open();
+    server.use(refusal(type));
+    press('Pause trading');
+    await screen.findByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
+    screen.getByText('Your answer was not saved');
+    screen.getByText('The time for this question ran out. Load the page again.');
+    // It stays until the next answer, and leads to what became of the question.
+    await pass(31_000);
+    screen.getByText('Your answer was not saved');
+    press('Details');
+    await pass(100);
+    expect(location()).toMatch(/^\/inbox/);
+  },
+);
+
+test('the next answer takes the place of a refused one', async () => {
+  answering(fake);
+  await open();
+  server.use(refusal('question-expired'));
+  press('Pause trading');
+  await screen.findByText('Your answer was not saved');
+  answering(fake);
+  state.inbox.open = state.inbox.open.slice(1);
+  await pass(600);
+  press('Use €190');
+  await screen.findByText('Shift swap asks €190 a month.');
+  expect(screen.queryByText('Your answer was not saved')).toBeNull();
+});
+
+test('a refusal that is still open says why', async () => {
+  answering(fake);
+  await open();
+  server.use(refusal('question-changed'));
+  press('Pause trading');
+  await screen.findByText('The time for this question ran out. Load the page again.');
+  // Sending it again would be refused again.
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+});

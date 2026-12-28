@@ -39,6 +39,7 @@ import {
   type OldNews,
   useStoodStill,
 } from '../../shell/page-parts';
+import { NotSaved } from './NotSaved';
 import { NotUndone } from './NotUndone';
 import { type Kept, type Row, rowsOf } from './rows';
 import { dayName, deadline, timeOf } from '../../shell/when';
@@ -345,20 +346,14 @@ function QuestionRow(props: {
       <>
         {given?.failed && (
           <div className="inbox-lost">
-            <Banner
-              title={en.inbox.notSaved}
-              tone="act"
-              // An answer with a rule goes out only where the box for it can be seen (R-05).
-              action={given.always ? en.inbox.details : en.inbox.sendAgain}
-              onAction={() => {
-                if (given.always) onOpen();
-                else onAnswer(given.choice);
+            <NotSaved
+              failed={given.failed}
+              always={given.always}
+              onSend={() => {
+                onAnswer(given.choice);
               }}
-            >
-              {given.failed.connection
-                ? en.inbox.notSavedText(timeOf(given.failed.at))
-                : (given.failed.reason ?? en.inbox.stillHere)}
-            </Banner>
+              onOpen={onOpen}
+            />
           </div>
         )}
         <Question
