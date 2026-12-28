@@ -324,10 +324,11 @@ mod gate_time {
         }
 
         async fn became(&self, question: QuestionId) -> Became {
-            let State::Answered(answer) = self.shown(question).await.state else {
-                panic!("it was not answered")
+            let became = match self.shown(question).await.state {
+                State::Answered(answer) => Some(answer.became),
+                State::Open | State::Expired(_) => None,
             };
-            answer.became
+            became.unwrap()
         }
 
         async fn undo(&self, question: QuestionId) -> Result<Undone, Error> {
