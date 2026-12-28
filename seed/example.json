@@ -274,6 +274,10 @@
         {
           "name": "Tomas",
           "role": "Marketing"
+        },
+        {
+          "name": "Mei",
+          "role": "Tester"
         }
       ]
     },
@@ -310,6 +314,10 @@
         {
           "name": "Rosa",
           "role": "Manager"
+        },
+        {
+          "name": "Leo",
+          "role": "Outreach"
         }
       ]
     },

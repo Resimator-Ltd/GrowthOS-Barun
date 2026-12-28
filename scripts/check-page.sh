@@ -14,8 +14,8 @@ if grep --recursive --files-with-matches --extended-regexp "[./]seed/" frontend/
   exit 1
 fi
 
-# And whichever way it came in: every text with two words and a capital letter. A team can have the
-# name of a page, such as the R&D lab, and those words of the app are not example data.
+# And whichever way it came in: every text with two words and a capital letter. Two teams have the
+# name of a page of the app, so those two names prove nothing.
 marks=$(mktemp)
 trap 'rm -f "$marks"' EXIT
 node --input-type=module --eval '
@@ -26,8 +26,7 @@ node --input-type=module --eval '
     else if (typeof part === "string" && / /.test(part) && /\p{Lu}/u.test(part)) marks.add(part);
   };
   look(JSON.parse(readFileSync("seed/example.json", "utf8")));
-  const words = readFileSync("frontend/src/messages/en.ts", "utf8");
-  for (const mark of marks) if (words.includes(`: \x27${mark}\x27,`)) marks.delete(mark);
+  for (const page of ["Idea factory", "R&D lab"]) marks.delete(page);
   console.log([...marks].join("\n"));
 ' > "$marks"
 if [[ $(wc -l < "$marks") -lt 20 ]]; then

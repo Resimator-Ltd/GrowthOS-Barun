@@ -41,7 +41,7 @@ async fn the_example_data_is_what_the_frames_show() {
     assert_eq!(ideas.note.as_deref(), Some("Pains and ideas"));
     assert_eq!(ideas.health, Some(Health::Good));
     let agents = records::agents(&mut work).await.unwrap();
-    assert_eq!(agents.len(), 34);
+    assert_eq!(agents.len(), 36);
     let clara = agents.iter().find(|agent| agent.name == "Clara").unwrap();
     assert_eq!(clara.role, "Ads manager");
     assert_eq!(clara.business, Some(invoices.id));
@@ -50,6 +50,23 @@ async fn the_example_data_is_what_the_frames_show() {
         agents
             .iter()
             .all(|agent| agent.permission == Permission::Ask)
+    );
+    // As in R6-Budgets, which has them in euros.
+    let budgets: Vec<(String, i64, String)> = sqlx::query_as(
+        "select name, budget_cents, currency::text from app.teams
+          where budget_cents <> 0 order by name",
+    )
+    .fetch_all(work.connection())
+    .await
+    .unwrap();
+    let euros = |name: &str, euros: i64| (name.to_owned(), euros * 100, "EUR".to_owned());
+    assert_eq!(
+        budgets,
+        [
+            euros("Invoice check", 450),
+            euros("Late payments", 900),
+            euros("Quote maker", 300)
+        ]
     );
     let limits: i64 = sqlx::query_scalar("select sum(monthly_limit_cents)::bigint from app.agents")
         .fetch_one(work.connection())
@@ -86,6 +103,26 @@ async fn a_workspace_with_something_in_it_stays_as_it_is() {
     records::add_industry(&mut work, "Real").await.unwrap();
     assert!(!example::add(&mut work, EXAMPLE, NOW).await.unwrap());
     assert!(records::businesses(&mut work).await.unwrap().is_empty());
+}
+
+/// Two starts at the same moment, or a business the owner adds meanwhile.
+#[tokio::test]
+async fn nothing_is_added_beside_the_example_data_while_it_loads() {
+    let database = TestDatabase::new().await;
+    let store = database.store();
+    let workspace = store.create_workspace("One").await.unwrap();
+    let mut first = store.begin(workspace).await.unwrap();
+    assert!(example::add(&mut first, EXAMPLE, NOW).await.unwrap());
+
+    let mut second = store.begin(workspace).await.unwrap();
+    let waiting = tokio::spawn(async move { example::add(&mut second, EXAMPLE, NOW).await });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!waiting.is_finished());
+    first.commit().await.unwrap();
+    assert!(!waiting.await.unwrap().unwrap());
+
+    let mut work = store.begin(workspace).await.unwrap();
+    assert_eq!(records::businesses(&mut work).await.unwrap().len(), 11);
 }
 
 #[tokio::test]
