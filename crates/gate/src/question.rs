@@ -3,7 +3,7 @@
 use growthos_domain::gate::{Act, MoneyAct, NeverARule, Scope, StandingRule};
 use growthos_domain::{BudgetId, MemberId, Money, QuestionId};
 use growthos_store::{Work, jobs};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::Row;
 use sqlx::postgres::PgRow;
@@ -26,6 +26,9 @@ pub struct NewQuestion<'a> {
     /// The words on the two buttons.
     pub yes: &'a str,
     pub no: &'a str,
+    /// What the owner reads after each of them.
+    pub after_yes: Decided<'a>,
+    pub after_no: Decided<'a>,
     pub no_answer: NoAnswer<'a>,
     pub deadline: Deadline,
     /// When it starts after a yes. Nothing when at once.
@@ -34,8 +37,18 @@ pub struct NewQuestion<'a> {
     /// What happens after a yes, step by step.
     pub plan: &'a [Step<'a>],
     pub proof: &'a [Proof<'a>],
+    /// What came of the same question before, when it was ever asked.
+    pub last_time: Option<&'a str>,
     /// "Always do this", when it is offered.
     pub always: Option<Always<'a>>,
+}
+
+/// What an answer decides and what happens then, such as "Ad budget raised to €600. Clara starts at
+/// 11:00." The short words are for a list, without a full stop.
+#[derive(Clone, Copy, Debug)]
+pub struct Decided<'a> {
+    pub short: &'a str,
+    pub text: &'a str,
 }
 
 /// What happens when nobody answers in time.
@@ -59,6 +72,29 @@ pub enum Filter {
     Money,
     Start,
     Access,
+}
+
+impl Filter {
+    const ALL: [Self; 3] = [Self::Money, Self::Start, Self::Access];
+
+    const fn stored(self) -> &'static str {
+        match self {
+            Self::Money => "money",
+            Self::Start => "start",
+            Self::Access => "access",
+        }
+    }
+
+    pub(crate) fn read(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|known| known.stored() == word)
+    }
+}
+
+/// A [`Step`] that was read back.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct PlanStep {
+    pub text: String,
+    pub who: String,
 }
 
 /// One line of the plan, such as "Move €150 to search ads" and "Clara, next".
@@ -153,6 +189,9 @@ pub(crate) struct Shown {
     cost: String,
     yes: String,
     no: String,
+    after_yes: (String, String),
+    after_no: (String, String),
+    last_time: Option<String>,
     if_no_answer: String,
     no_answer_action: Option<Uuid>,
     /// Times are in microseconds, which is what Postgres keeps.
@@ -190,6 +229,12 @@ impl Shown {
             cost: new.cost.to_owned(),
             yes: new.yes.to_owned(),
             no: new.no.to_owned(),
+            after_yes: (
+                new.after_yes.short.to_owned(),
+                new.after_yes.text.to_owned(),
+            ),
+            after_no: (new.after_no.short.to_owned(), new.after_no.text.to_owned()),
+            last_time: new.last_time.map(str::to_owned),
             if_no_answer: new.no_answer.text.to_owned(),
             no_answer_action,
             expires_at: match new.deadline {
@@ -197,14 +242,7 @@ impl Shown {
                 Deadline::None => None,
             },
             starts_at: new.starts_at.map(micros),
-            filter: new.filter.map(|filter| {
-                match filter {
-                    Filter::Money => "money",
-                    Filter::Start => "start",
-                    Filter::Access => "access",
-                }
-                .to_owned()
-            }),
+            filter: new.filter.map(|filter| filter.stored().to_owned()),
             plan: serde_json::to_string(new.plan)?,
             always: new.always.map(|always| Offer {
                 text: always.text.to_owned(),
@@ -230,6 +268,7 @@ impl Shown {
     const COLUMNS: &'static str = "q.id as question_id, q.question, q.recommendation, q.why,
         q.cost_text, q.yes_label, q.no_label, q.if_no_answer, q.no_answer_action_id, q.expires_at,
         q.starts_at, q.filter, q.plan::text as plan, q.always_text, q.always_scope,
+        q.yes_short, q.yes_text, q.no_short, q.no_text, q.last_time,
         q.always_budget_id, q.always_up_to_cents, q.shown_hash, q.asked_at,
         q.answered_at, q.state as question_state";
 
@@ -247,6 +286,9 @@ impl Shown {
             cost: row.try_get("cost_text")?,
             yes: row.try_get("yes_label")?,
             no: row.try_get("no_label")?,
+            after_yes: (row.try_get("yes_short")?, row.try_get("yes_text")?),
+            after_no: (row.try_get("no_short")?, row.try_get("no_text")?),
+            last_time: row.try_get("last_time")?,
             if_no_answer: row.try_get("if_no_answer")?,
             no_answer_action: row.try_get("no_answer_action_id")?,
             expires_at: time("expires_at")?,
@@ -328,9 +370,9 @@ async fn insert(
                                     yes_label, no_label, if_no_answer, no_answer_action_id,
                                     no_deadline, expires_at, starts_at, filter, plan, always_text,
                                     always_scope, always_budget_id, always_up_to_cents, shown_hash,
-                                    asked_at)
+                                    asked_at, yes_short, yes_text, no_short, no_text, last_time)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::text::json, $16,
-                 $17, $18, $19, $20, $21)",
+                 $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)",
     )
     .bind(id)
     .bind(asked.id)
@@ -353,6 +395,11 @@ async fn insert(
     .bind(shown.always.as_ref().and_then(|offer| offer.up_to_cents))
     .bind(hash(&(asked, then, shown))?)
     .bind(now)
+    .bind(&shown.after_yes.0)
+    .bind(&shown.after_yes.1)
+    .bind(&shown.after_no.0)
+    .bind(&shown.after_no.1)
+    .bind(&shown.last_time)
     .execute(work.connection())
     .await?;
     for (label, url, fetched_at) in &shown.proof {

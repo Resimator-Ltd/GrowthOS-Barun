@@ -15,8 +15,8 @@ mod gate_time {
         ActionId, AgentId, Clock, Currency, MemberId, Money, QuestionId, TeamId,
     };
     use growthos_gate::{
-        self as gate, Action, Always, AlwaysFor, Answer, Deadline, Ended, Error, NewQuestion,
-        NoAnswer, Outcome, Prepared, Proposer, Stands, Undone,
+        self as gate, Action, Always, AlwaysFor, Answer, Became, Deadline, Decided, Ended, Error,
+        NewQuestion, NoAnswer, Outcome, Prepared, Proposer, Shown, Stands, State, Undone,
     };
     use growthos_runtime::records::{self, NewAgent, NewTeam};
     use growthos_store::testing::TestDatabase;
@@ -145,6 +145,15 @@ mod gate_time {
             cost: "€150 more a month.",
             yes: "Raise to €600",
             no: "Keep €450",
+            after_yes: Decided {
+                short: "Ad budget raised to €600",
+                text: "Ad budget raised to €600. Clara starts now.",
+            },
+            after_no: Decided {
+                short: "Ad budget stays at €450",
+                text: "Ad budget stays at €450.",
+            },
+            last_time: None,
             no_answer: NoAnswer {
                 text: "Clara keeps €450.",
                 then: None,
@@ -211,6 +220,8 @@ mod gate_time {
         let team = NewTeam {
             business: None,
             name: "Marketing",
+            note: None,
+            health: None,
             budget: eur(45_000),
         };
         let team = records::add_team(&mut work, team).await.unwrap();
@@ -301,6 +312,14 @@ mod gate_time {
             let outcome = gate::answer(&mut work, question, self.owner, said, now).await?;
             work.commit().await?;
             Ok(outcome)
+        }
+
+        /// What the owner reads about it.
+        async fn shown(&self, question: QuestionId) -> Shown {
+            let now = self.clock.now();
+            let mut work = self.begin().await;
+            let found = gate::question(&mut work, question, now).await.unwrap();
+            found.unwrap().0
         }
 
         async fn undo(&self, question: QuestionId) -> Result<Undone, Error> {
@@ -524,6 +543,16 @@ mod gate_time {
                 office.answer(question, said).await.unwrap();
                 assert_eq!(office.undo(question).await.unwrap(), Undone::StillThere);
                 assert_eq!(office.question(question).await, "open");
+                assert!(office.shown(question).await.still_there);
+            }
+            // The words from before the answer would not be true for any of them.
+            for said in [Answer::No, YES] {
+                office.answer(question, said).await.unwrap();
+                let State::Answered(answer) = office.shown(question).await.state else {
+                    panic!("it was answered")
+                };
+                assert_eq!(answer.became, Became::StillThere);
+                office.undo(question).await.unwrap();
             }
             office.answer(question, YES).await.unwrap();
             office.at(NOW + Duration::minutes(5)).await;
@@ -1223,6 +1252,8 @@ mod gate_time {
             let team = NewTeam {
                 business: None,
                 name: "Sales",
+                note: None,
+                health: None,
                 budget: eur(0),
             };
             let sales = records::add_team(&mut work, team).await.unwrap();

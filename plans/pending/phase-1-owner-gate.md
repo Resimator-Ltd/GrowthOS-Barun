@@ -175,6 +175,8 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
   - The stop dialog offers a "keep" button (R-38). The danger button is never the default.
   - With the connection lost while stopping, the screen says so and the server is still
     stopped.
+  - A start says which stop it lifts, by its `stoppedAt`. One that reaches the server late then
+    cannot lift a stop that was pressed after it. Found in the review of step 1.5.
 - Verification command: `just test-one settings`
 - Files likely touched: `frontend/src/routes/settings/*`, `crates/api/src/settings.rs`.
 - Test seams: the rendered route, HTTP.

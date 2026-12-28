@@ -86,12 +86,16 @@ about = { name, note, health: Good | Watch | Act }
 - `about` is a business, with its stage or industry in `note`, or a place such as the idea factory.
 - `ifNoAnswer` goes on after "With no answer," or "With no answer by 12:00,", so it starts like the
   middle of a sentence and ends with a full stop.
+- `health` is null until something measured it, and `note` is empty when nothing is known.
 - `text` says what was decided and what happens now: "Ad budget raised to €600. Clara starts at 11:00."
-  `short` is the same in a few words, without a full stop, for the toast and "Answered today".
+  `short` is the same in a few words, without a full stop, for the toast and "Answered today". The agent
+  writes both before the answer. When they turned out to be untrue, for example because the action
+  failed, the server says that instead.
 - `POST /questions/:id/answer` returns one of `answeredToday`. `POST /questions/:id/undo` returns the
   whole inbox as it is then.
 - An answer or an Undo that comes too late, or twice, gets a problem. The page then asks for the inbox
-  and believes it.
+  and believes it. Its `type` says why: `already-answered`, `question-expired`, `question-changed`,
+  `agents-stopped`, `not-answered`, `undo-over` or `cannot-be-taken-back`.
 - `expired` holds the last day. `answeredToday` holds the day in Helsinki, newest first, and also what
   can still be undone: an answer from 23:55 keeps its Undo after midnight (R-08).
 
@@ -126,7 +130,10 @@ POST /questions/:id/answer { choice: yes | no, always?: true }
 
 - `always` is only ever sent with a yes, and only when the server offered it. The server refuses it
   otherwise, whatever the page sends (R-05).
-- An id that does not exist is a 404, and the page opens the inbox.
+- An id that does not exist is a 404, and the page opens the inbox. So is one that was asked again: the
+  inbox has the new one.
+- The first line of the plan is what a yes itself starts, so `state` follows that action. The lines
+  after it stay `next` until the tasks of phase 2 know better.
 - A `url` of a proof begins with `https://`, or the page shows no link.
 
 ## Versioning

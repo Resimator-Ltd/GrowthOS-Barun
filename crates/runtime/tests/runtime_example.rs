@@ -36,6 +36,10 @@ async fn the_example_data_is_what_the_frames_show() {
 
     let teams = records::teams(&mut work).await.unwrap();
     assert_eq!(teams.len(), 16);
+    let ideas = teams.iter().find(|team| team.name == "Idea factory");
+    let ideas = ideas.unwrap();
+    assert_eq!(ideas.note.as_deref(), Some("Pains and ideas"));
+    assert_eq!(ideas.health, Some(Health::Good));
     let agents = records::agents(&mut work).await.unwrap();
     assert_eq!(agents.len(), 34);
     let clara = agents.iter().find(|agent| agent.name == "Clara").unwrap();

@@ -6,8 +6,8 @@ mod gate_store {
     use growthos_domain::gate::{Act, MoneyAct, Permission};
     use growthos_domain::{ActionId, BudgetId, Currency, MemberId, Money, QuestionId, WorkspaceId};
     use growthos_gate::{
-        Action, Always, AlwaysFor, Answer, Deadline, Error, Filter, NewQuestion, NoAnswer, Outcome,
-        Prepared, Proof, Proposer, Step, answer, propose, start,
+        Action, Always, AlwaysFor, Answer, Deadline, Decided, Error, Filter, NewQuestion, NoAnswer,
+        Outcome, Prepared, Proof, Proposer, Step, answer, propose, start,
     };
     use growthos_runtime::records::{self, NewAgent, NewBusiness, NewTeam, Running, Stage};
     use growthos_store::Store;
@@ -192,6 +192,15 @@ mod gate_store {
             cost: "€49, once.",
             yes: "Pay €49",
             no: "Keep it",
+            after_yes: Decided {
+                short: "The printer is paid",
+                text: "The printer is paid. Clara starts now.",
+            },
+            after_no: Decided {
+                short: "The printer is not paid",
+                text: "The printer is not paid.",
+            },
+            last_time: None,
             no_answer: NoAnswer {
                 text: "Nothing is paid.",
                 then: None,
@@ -245,6 +254,8 @@ mod gate_store {
         let team = NewTeam {
             business: Some(business),
             name: "Marketing",
+            note: None,
+            health: None,
             budget: eur(45_000),
         };
         let team = records::add_team(&mut work, team).await.unwrap();

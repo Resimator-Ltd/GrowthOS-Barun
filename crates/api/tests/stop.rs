@@ -27,6 +27,8 @@ async fn team(app: &Running, name: &str) -> (TeamId, AgentId) {
     let new = NewTeam {
         business: None,
         name,
+        note: None,
+        health: None,
         budget: nothing,
     };
     let team = records::add_team(&mut work, new).await.unwrap();
