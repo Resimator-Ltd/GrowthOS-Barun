@@ -35,7 +35,13 @@ export const en = {
     notBuiltTitle: 'Not built yet',
     notBuiltText: 'This page comes in a later phase.',
   },
-  time: { today: 'today', yesterday: 'yesterday' },
+  time: {
+    today: 'today',
+    yesterday: 'yesterday',
+    days: (count: number) => `${String(count)} days`,
+    hours: (count: number) => (count === 1 ? '1 hour' : `${String(count)} hours`),
+    minutes: (count: number) => (count === 1 ? '1 minute' : `${String(count)} minutes`),
+  },
   // R1-Inbox and its states.
   inbox: {
     filter: 'Filter',
@@ -70,6 +76,8 @@ export const en = {
     detailsOf: (question: string) => `Details: ${question}`,
     expired: (day: string, time: string) => `This question expired ${day} at ${time}`,
     undo: 'Undo',
+    /** For whoever hears the buttons one after the other. */
+    undoWhat: (short: string) => `: ${short}`,
     sentence: (short: string) => `${short}.`,
     answeredToday: 'Answered today',
     at: (name: string, time: string) => `${name}, ${time}`,
@@ -94,6 +102,39 @@ export const en = {
     // New, by F37: no frame shows an Undo that fails.
     notUndone: 'Your answer was not taken back',
     notUndoneText: 'It still counts.',
+  },
+  // R1-Question and its states.
+  question: {
+    asked: (name: string, role: string, about: string, day: string, time: string) =>
+      `${name} (${role}), ${about}. Asked ${day} at ${time}.`,
+    suggestsYes: (name: string) => `${name} suggests yes`,
+    needsBy: (until: string | null) =>
+      until === null ? 'needs your answer' : `needs your answer by ${until}`,
+    always: 'Always do this',
+    deciding: 'What you are deciding',
+    why: 'Why',
+    cost: 'What it costs',
+    noAnswer: 'With no answer',
+    answerBy: 'Answer by',
+    left: (time: string) => `${time} left`,
+    noDeadline: 'No deadline',
+    askedAgo: (time: string) => `Asked ${time} ago`,
+    proof: 'Proof',
+    proofFrom: (names: string, day: string | null, time: string) =>
+      `From ${names}, updated ${day === null ? '' : `${day}, `}${time}.`,
+    and: ' and ',
+    openProof: (name: string) => `Open ${name}`,
+    ifYes: 'If you say yes',
+    lastTime: 'Last time',
+    openInMemory: 'Open in Memory',
+    saidYes: 'You said yes',
+    saidNo: 'You said no',
+    // F17
+    countsOnce: 'This answer counts once.',
+    isRule: 'This is now a rule. You can change it in Memory.',
+    next: 'Next question',
+    // R1-Question-Undone, without what the question was about.
+    undone: 'Undone. The question is open again.',
   },
   signIn: {
     title: 'Sign in',

@@ -74,8 +74,7 @@ const unseen = new Set([
   '2-digit',
   '(prefers-color-scheme: dark)',
   '/inbox/$questionId',
-  '"] .go-acts button',
-  '.go-answered button, .go-banner button',
+  'https://',
 ]);
 
 /** Text that stands in the code itself, where the checks above would miss it. Anything that could be

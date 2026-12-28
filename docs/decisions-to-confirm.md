@@ -484,5 +484,24 @@ By this answer the words in F34 are used as recommended.
    about starts and stops."
 6. New words, for an Undo that fails: "Your answer was not taken back" and "It still counts."
 7. Undo shows for ten minutes and not longer (F22), and its button is 44 px high (R-39).
+8. After an answer the keyboard goes to the row and not to the Undo in it. Whoever holds Enter down a
+   moment too long would otherwise take the answer back at once.
+9. Two questions of one business each have its name above them. No frame shows two.
+
+**Answer: used**, by F37.
+
+**F40. Where does the page of one question differ from its frames?** Built in step 1.8, filled in by F37.
+
+1. The chart under "Proof", "See the 6 customers" and a second sentence under "With no answer" have no
+   data in the handoff notes or in the gate's tables. They are left out until an agent can send them.
+2. "Ask Clara", "Ask John for another price" and "Ask before you answer" wait for phase 2 (F16). In place
+   of the second one stands the no of the inbox, "Change price".
+3. After a yes that became a rule, the line is "This is now a rule. You can change it in Memory." (F17)
+4. The toast after Undo says "Undone. The question is open again.", without what it was about.
+5. Every proof has a button of its own. The time is the one of the oldest proof, so that nothing looks
+   newer than it is.
+6. A question whose time ran out shows the banner of `R1-Inbox-Expired` and takes no answer. An address
+   of a question that does not exist opens the inbox, like F21.
+7. Without another open question, "Back to Overview" is the blue button.
 
 **Answer: used**, by F37.

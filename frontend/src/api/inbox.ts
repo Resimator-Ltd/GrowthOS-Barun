@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { ask, type Failure } from './ask';
 import { makeClient } from './client';
-import type { AnsweredQuestion, Choice, Inbox, InboxPaths } from './inbox-contract';
+import type { AnsweredQuestion, Choice, Inbox, InboxPaths, WholeQuestion } from './inbox-contract';
 import { NoAnswer } from './settings';
 
 const api = makeClient<InboxPaths>();
@@ -22,11 +22,27 @@ export const inboxQuery = queryOptions({
   networkMode: 'always',
 });
 
+/** One question. Whether there is one is part of the answer, because a link can be old. */
+export const questionQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['question', id],
+    queryFn: async (): Promise<WholeQuestion | null> => {
+      const answer = await ask(api.GET('/api/v1/questions/{id}', { params: { path: { id } } }));
+      return answer.failure === 'not-found' ? null : use(answer);
+    },
+    retry: false,
+    networkMode: 'always',
+  });
+
 /** Never sent again by itself: a yes that arrives late could be out of date (F21). */
-export async function answerQuestion(id: string, choice: Choice): Promise<AnsweredQuestion> {
+export async function answerQuestion(
+  id: string,
+  choice: Choice,
+  always = false,
+): Promise<AnsweredQuestion> {
   const request = api.POST('/api/v1/questions/{id}/answer', {
     params: { path: { id } },
-    body: { choice },
+    body: { choice, ...(always && { always }) },
   });
   return use(await ask(request));
 }

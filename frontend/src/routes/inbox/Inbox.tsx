@@ -1,8 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { answerQuestion, inboxQuery, undoAnswer } from '../../api/inbox';
+import { type Change, useChanges } from '../../api/changes';
+import { inboxQuery } from '../../api/inbox';
 import type {
   About,
   AnsweredQuestion,
@@ -12,7 +13,6 @@ import type {
   OpenQuestion,
   QuestionFilter,
 } from '../../api/inbox-contract';
-import { isSignedOut, NoAnswer, settingsQuery } from '../../api/settings';
 import { en } from '../../messages/en';
 import { Page } from '../../shell/Page';
 import {
@@ -29,31 +29,22 @@ import {
   Toast,
 } from '../../ui';
 import './inbox.css';
-import { type Given, type Row, rowsOf, waits } from './rows';
+import { goOnAt, useFocusAfterFailure, useNow, useToast } from './page';
+import { type Kept, type Row, rowsOf } from './rows';
 import { dayName, deadline, timeOf } from './when';
 
 export type Filter = 'all' | QuestionFilter;
 export const filters: Filter[] = ['all', 'money', 'start', 'access'];
 
-/** How long the toast stays. The same Undo stands in the row and under "Answered today". */
-const TOAST_FOR = 10_000;
-
 export function Inbox({ filter }: { filter: Filter }) {
-  const { data, error, refetch } = useQuery(inboxQuery);
-  const askedAgain = useRef(false);
-
-  // "Try again" goes when it worked. Whoever pressed it goes on in the page.
-  useEffect(() => {
-    if (!data || !askedAgain.current) return;
-    askedAgain.current = false;
-    document.querySelector('main')?.focus();
-  }, [data]);
-
-  if (error && !data) {
+  const { data, errorUpdateCount, refetch } = useQuery(inboxQuery);
+  // The library forgets the error while it asks again. The page goes on saying what it said.
+  const failed = !data && errorUpdateCount > 0;
+  useFocusAfterFailure(failed);
+  if (failed) {
     return (
       <NotLoaded
         onAgain={() => {
-          askedAgain.current = true;
           void refetch();
         }}
       />
@@ -109,98 +100,70 @@ function NotLoaded({ onAgain }: { onAgain: () => void }) {
 }
 
 function Loaded({ questions, filter }: { questions: Questions; filter: Filter }) {
-  const queries = useQueryClient();
   const navigate = useNavigate();
   const now = useNow();
-  const [given, setGiven] = useState<Given[]>([]);
-  const [toast, setToast] = useState<AnsweredQuestion | null>(null);
-  const [notUndone, setNotUndone] = useState<string | null>(null);
+  const changes = useChanges();
+  const [kept, setKept] = useState<Kept[]>([]);
+  const [toast, setToast] = useToast<string>();
+  const [cameBack, setCameBack] = useState<{ id: string } | null>(null);
   const page = useRef<HTMLDivElement>(null);
-  const cameBack = useRef<string | null>(null);
 
-  // The Undo that was pressed is gone. Whoever pressed it goes on at the question, or at the page when
-  // the filter leaves the question out.
+  const rowOf = (id: string) =>
+    page.current?.querySelector<HTMLElement>(`[data-question="${CSS.escape(id)}"]`);
+
+  // An Undo at the side opens a question that had no row. Whoever pressed it goes on there.
   useEffect(() => {
-    if (cameBack.current === null) return;
-    const question = page.current?.querySelector<HTMLElement>(
-      `[data-question="${cameBack.current}"] .go-acts button`,
-    );
-    (question ?? page.current?.closest('main'))?.focus();
-    cameBack.current = null;
-  });
+    if (cameBack) goOnAt(rowOf(cameBack.id));
+  }, [cameBack]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => {
-      setToast(null);
-    }, TOAST_FOR);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [toast]);
-
-  // The word of an answer can be lost although the answer arrived. Then the server tells it here.
-  const told = given.map((mine) => {
-    const answered = questions.answeredToday.find(({ id }) => id === mine.question.id);
-    return answered && !stillOpen(questions, answered.id)
-      ? { ...mine, outcome: { is: 'answered' as const, answered } }
-      : mine;
-  });
-  const all = rowsOf(questions.open, told);
+  const sending = (id: string) => {
+    const change = changes.of(id);
+    return change?.kind === 'answer' && change.under ? change : null;
+  };
+  const all = rowsOf(questions, kept);
   const counts = new Map(
     filters.map((one) => [one, all.filter((row) => isIn(one, row)).length] as const),
   );
   const shown = counts.get(filter) ? filter : 'all';
   const rows = all.filter((row) => isIn(shown, row));
+  const waits = ({ question, answered }: Row) => !answered && !sending(question.id);
   const waiting = rows.filter(waits).length;
-
-  function put(mine: Given) {
-    setGiven((before) => [...before.filter((one) => one.question.id !== mine.question.id), mine]);
-  }
-
-  /** A failure can mean that nobody is signed in any more. The menu finds that out by asking. */
-  function notice(problem: unknown) {
-    if (isSignedOut(problem)) void queries.refetchQueries(settingsQuery);
-  }
 
   async function answer(question: OpenQuestion, choice: Choice) {
     const places = all.map((row) => row.question.id);
-    const mine = { question, choice, before: places.slice(0, places.indexOf(question.id)) };
-    put({ ...mine, outcome: { is: 'sending' } });
-    try {
-      const answered = await answerQuestion(question.id, choice);
-      put({ ...mine, outcome: { is: 'answered' as const, answered } });
-      setToast(answered);
-    } catch (problem) {
-      const connection = problem instanceof NoAnswer && problem.failure === 'no-answer';
-      put({ ...mine, outcome: { is: 'lost', at: new Date(), connection } });
-      notice(problem);
-    }
-    await queries.invalidateQueries(inboxQuery);
+    const mine = { question, before: places.slice(0, places.indexOf(question.id)) };
+    // The button that was pressed goes. Not to the next button: a key that is held down would press it.
+    goOnAt(rowOf(question.id));
+    setKept((before) => [...before.filter((one) => one.question.id !== question.id), mine]);
+    setToast(null);
+    if (await changes.answer(question.id, choice)) setToast(question.id);
   }
 
   async function undo(id: string) {
+    goOnAt(rowOf(id));
     setToast(null);
-    setNotUndone(null);
-    try {
-      queries.setQueryData(inboxQuery.queryKey, await undoAnswer(id));
-      setGiven((before) => before.filter((one) => one.question.id !== id));
-      cameBack.current = id;
-    } catch (problem) {
-      setNotUndone(id);
-      notice(problem);
-      await queries.invalidateQueries(inboxQuery);
-    }
+    await changes.undo(id);
+    setCameBack({ id });
   }
 
-  const undoable = ({ undoUntil }: AnsweredQuestion) => new Date(undoUntil) > now;
+  function undoable({ undoUntil }: AnsweredQuestion) {
+    return new Date(undoUntil) > now;
+  }
+  const canUndo = (one: AnsweredQuestion) => undoable(one) && !changes.of(one.id)?.under;
+
+  const answeredHere = questions.answeredToday.find(({ id }) => id === toast);
+  // A failed Undo matters only while the answer still counts and could be taken back.
+  const notUndone = changes.failed.filter(
+    ({ id, kind }) =>
+      kind === 'undo' && questions.answeredToday.some((one) => one.id === id && undoable(one)),
+  );
   const expired = shown === 'all' ? questions.expired : [];
   const nothing = rows.length === 0 && expired.length === 0;
 
   return (
     <Page
       title={en.menu.inbox}
-      note={noteOf({ shown, rows, all, waiting, expired })}
+      note={noteOf({ shown, rows, waiting, waitingInAll: all.filter(waits).length, expired })}
       actions={
         all.length > 0 && (
           <Tabs
@@ -221,20 +184,20 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
     >
       <div ref={page} className="go-withside">
         <div>
-          {notUndone && (
-            <Section>
+          {notUndone.map(({ id }) => (
+            <Section key={id}>
               <Banner
                 title={en.inbox.notUndone}
                 tone="act"
                 action={en.errors.tryAgain}
                 onAction={() => {
-                  void undo(notUndone);
+                  void undo(id);
                 }}
               >
                 {en.inbox.notUndoneText}
               </Banner>
             </Section>
-          )}
+          ))}
           {expired.map((one) => (
             <Expired key={one.id} question={one} now={now} />
           ))}
@@ -243,7 +206,8 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
               key={row.question.id}
               row={row}
               now={now}
-              canUndo={undoable}
+              change={changes.of(row.question.id)}
+              canUndo={canUndo}
               onAnswer={(choice) => {
                 void answer(row.question, choice);
               }}
@@ -278,7 +242,7 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
                 title={one.short}
                 note={en.inbox.at(one.about.name, timeOf(one.answeredAt))}
                 end={
-                  undoable(one) && (
+                  canUndo(one) && (
                     <Button
                       size="sm"
                       onClick={() => {
@@ -286,6 +250,7 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
                       }}
                     >
                       {en.inbox.undo}
+                      <span className="inbox-unseen">{en.inbox.undoWhat(one.short)}</span>
                     </Button>
                   )
                 }
@@ -305,24 +270,22 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
           <AlwaysYourTurn />
         </div>
       </div>
-      {toast && (
+      {answeredHere && (
         <div className="inbox-toast">
           <Toast
-            action={en.inbox.undo}
-            onAction={() => {
-              void undo(toast.id);
-            }}
+            {...(canUndo(answeredHere) && {
+              action: en.inbox.undo,
+              onAction: () => {
+                void undo(answeredHere.id);
+              },
+            })}
           >
-            {en.inbox.sentence(toast.short)}
+            {en.inbox.sentence(answeredHere.short)}
           </Toast>
         </div>
       )}
     </Page>
   );
-}
-
-function stillOpen({ open }: Questions, id: string): boolean {
-  return open.some((question) => question.id === id);
 }
 
 function isIn(filter: Filter, { question }: Row): boolean {
@@ -332,12 +295,12 @@ function isIn(filter: Filter, { question }: Row): boolean {
 function noteOf(page: {
   shown: Filter;
   rows: Row[];
-  all: Row[];
   waiting: number;
+  waitingInAll: number;
   expired: ExpiredQuestion[];
 }): string {
-  const { shown, rows, all, waiting, expired } = page;
-  if (shown !== 'all') return en.inbox.about[shown](waiting, all.filter(waits).length);
+  const { shown, rows, waiting, waitingInAll, expired } = page;
+  if (shown !== 'all') return en.inbox.about[shown](waiting, waitingInAll);
   if (expired.length > 0) return en.inbox.withExpired(waiting, expired.length);
   if (waiting === 0) return en.inbox.none;
   // "Oldest first" is no longer the whole truth when an answered one stands between them.
@@ -350,51 +313,36 @@ function noteOf(page: {
 function QuestionRow(props: {
   row: Row;
   now: Date;
+  change: Change | undefined;
   canUndo: (answered: AnsweredQuestion) => boolean;
   onAnswer: (choice: Choice) => void;
   onUndo: () => void;
 }) {
-  const { row, now, canUndo, onAnswer, onUndo } = props;
-  const { question, given } = row;
-  const outcome = given?.outcome;
-  const part = useRef<HTMLDivElement>(null);
-  const pressed = useRef(false);
-
-  // The button that was pressed is gone. Whoever pressed it goes on at what stands there now.
-  useEffect(() => {
-    if (!pressed.current || !part.current) return;
-    const { activeElement } = document;
-    if (activeElement !== document.body && !part.current.contains(activeElement)) return;
-    const next = part.current.querySelector<HTMLElement>('.go-answered button, .go-banner button');
-    (next ?? part.current).focus();
-    if (outcome?.is !== 'sending') pressed.current = false;
-  }, [outcome?.is]);
-
-  const answer = (choice: Choice) => {
-    pressed.current = true;
-    onAnswer(choice);
-  };
+  const { row, now, change, canUndo, onAnswer, onUndo } = props;
+  const { question, answered } = row;
+  const given = change?.kind === 'answer' ? change : null;
 
   let content: ReactNode;
-  if (given && outcome?.is === 'sending') {
-    content = <Question answered={question[given.choice]} />;
-  } else if (outcome?.is === 'answered') {
-    const { answered } = outcome;
+  if (answered) {
     content = <Question answered={answered.text} {...(canUndo(answered) && { onUndo })} />;
+  } else if (given?.under) {
+    content = <Question answered={question[given.choice]} />;
   } else {
     content = (
       <>
-        {given && outcome?.is === 'lost' && (
+        {given?.failed && (
           <div className="inbox-lost">
             <Banner
               title={en.inbox.notSaved}
               tone="act"
               action={en.inbox.sendAgain}
               onAction={() => {
-                answer(given.choice);
+                onAnswer(given.choice);
               }}
             >
-              {outcome.connection ? en.inbox.notSavedText(timeOf(outcome.at)) : en.inbox.stillHere}
+              {given.failed.connection
+                ? en.inbox.notSavedText(timeOf(given.failed.at))
+                : en.inbox.stillHere}
             </Banner>
           </div>
         )}
@@ -408,10 +356,10 @@ function QuestionRow(props: {
           yes={question.yes}
           no={question.no}
           onYes={() => {
-            answer('yes');
+            onAnswer('yes');
           }}
           onNo={() => {
-            answer('no');
+            onAnswer('no');
           }}
         />
         <div className="inbox-meta">
@@ -437,7 +385,13 @@ function QuestionRow(props: {
     );
   }
   return (
-    <div ref={part} className="go-section inbox-row" tabIndex={-1} data-question={question.id}>
+    <div
+      className="go-section inbox-row"
+      role="group"
+      aria-label={question.question}
+      tabIndex={-1}
+      data-question={question.id}
+    >
       <AboutLine about={question.about} />
       {content}
     </div>
@@ -473,18 +427,4 @@ function AlwaysYourTurn() {
       <p className="ty-small inbox-soft">{en.inbox.yourTurnText}</p>
     </Section>
   );
-}
-
-/** The time, for "today" and for how long an answer can be undone. */
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 5000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now;
 }

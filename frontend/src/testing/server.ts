@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
-import type { Inbox } from '../api/inbox-contract';
+import type { Inbox, WholeQuestion } from '../api/inbox-contract';
 import type { components } from '../api/schema';
 
 type Problem = components['schemas']['Problem'];
@@ -24,6 +24,9 @@ export function fakeServer() {
     signedIn: true,
     settings: { look: 'day', language: 'en' } as OwnerSettings,
     inbox: nothing(),
+    whole: {} as Record<string, WholeQuestion>,
+    /** How long an answer to a question takes. */
+    slow: 0,
     /** What the server was asked, in order, apart from the settings. */
     asked: [] as { path: string; body: unknown }[],
   };
@@ -34,6 +37,11 @@ export function fakeServer() {
     http.get('*/api/v1/questions', () =>
       state.signedIn ? HttpResponse.json(state.inbox) : problem(401, 'not-signed-in'),
     ),
+    http.get<{ id: string }>('*/api/v1/questions/:id', ({ params: { id } }) => {
+      if (!state.signedIn) return problem(401, 'not-signed-in');
+      const question = state.whole[id];
+      return question ? HttpResponse.json(question) : problem(404, 'not-found');
+    }),
     http.patch('*/api/v1/settings', async ({ request }) => {
       const { look, language } = (await request.json()) as SettingsChange;
       state.settings = {
@@ -67,6 +75,8 @@ export function fakeServer() {
     state.signedIn = true;
     state.settings = { look: 'day', language: 'en' };
     state.inbox = nothing();
+    state.whole = {};
+    state.slow = 0;
     state.asked = [];
   });
   afterEach(async () => {

@@ -5,7 +5,12 @@ const timeZone = 'Europe/Helsinki';
 
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
 const weekday = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long' });
-const date = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'long' });
+const date = new Intl.DateTimeFormat('en-GB', {
+  timeZone,
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
 const parts = new Intl.DateTimeFormat('en-GB', {
   timeZone,
   year: 'numeric',
@@ -30,6 +35,17 @@ export function dayName(time: string, now: Date): string {
   if (away === 0) return en.time.today;
   if (away === -1) return en.time.yesterday;
   return Math.abs(away) < 7 ? weekday.format(then) : date.format(then);
+}
+
+/** How much time is between two moments, in the two largest parts that are not zero. */
+export function howLong(from: Date, to: Date): string {
+  const minutes = Math.max(0, Math.floor((to.getTime() - from.getTime()) / 60_000));
+  const [days, hours] = [Math.floor(minutes / 1440), Math.floor(minutes / 60)];
+  if (days >= 2) return en.time.days(days);
+  if (hours >= 6) return en.time.hours(hours);
+  if (hours === 0) return en.time.minutes(minutes);
+  const rest = minutes % 60;
+  return rest === 0 ? en.time.hours(hours) : `${en.time.hours(hours)} ${en.time.minutes(rest)}`;
 }
 
 /** Until when an answer counts: the time when it is today, or else the day. */

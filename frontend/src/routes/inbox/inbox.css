@@ -24,9 +24,14 @@
 .inbox-lost {
   margin-bottom: 12px;
 }
-/* It takes the focus while an answer is on its way. It is no control, so it shows no ring. */
-.shell .inbox-row:focus {
-  box-shadow: none;
+/* Heard, not seen. */
+.inbox-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .inbox-toast {
   position: fixed;
@@ -39,7 +44,10 @@
 .inbox-toast > * {
   pointer-events: auto;
 }
-/* R-39 asks for 44 px, and the small button of the design system has 36. */
+/* R-39 asks for 44 px. The small button of the design system has 36, and the filter has 40. */
+.shell .go-page .go-tabs button {
+  min-height: 44px;
+}
 .shell .inbox-row .go-btn,
 .shell .go-row .go-btn {
   height: auto;

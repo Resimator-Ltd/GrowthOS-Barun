@@ -11,12 +11,14 @@ export function Page(props: {
   title: string;
   note?: string;
   actions?: ReactNode;
+  /** The page that this one hangs under. */
+  back?: { label: string; onBack: () => void };
   busy?: boolean;
   /** The page says itself that the server is away, so the banner would say it twice. */
   ownProblem?: boolean;
   children: ReactNode;
 }) {
-  const { title, note, actions, busy, ownProblem, children } = props;
+  const { title, note, actions, back, busy, ownProblem, children } = props;
   const { lostSince, tryAgain } = useConnection();
   const page = useRef<HTMLElement>(null);
 
@@ -36,7 +38,12 @@ export function Page(props: {
       aria-label={title}
       aria-busy={busy}
     >
-      <PageHeader title={title} {...(note !== undefined && { note })} actions={actions} />
+      <PageHeader
+        title={title}
+        {...(note !== undefined && { note })}
+        {...(back && { back: back.label, onBack: back.onBack })}
+        actions={actions}
+      />
       {lostSince && !ownProblem && (
         <div
           className="go-section"

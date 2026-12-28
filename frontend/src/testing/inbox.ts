@@ -1,4 +1,4 @@
-import type { AnsweredQuestion, Inbox, OpenQuestion } from '../api/inbox-contract';
+import type { AnsweredQuestion, Inbox, OpenQuestion, WholeQuestion } from '../api/inbox-contract';
 
 /** Friday 25 December, 10:15 in Helsinki: the moment of the frames. */
 export const now = new Date('2026-12-25T10:15:00+02:00');
@@ -120,5 +120,58 @@ export const answers: Record<string, AnsweredQuestion> = {
     short: 'Shift swap asks €190 a month',
     text: 'Buyers are asked for €190 a month. John tells the two who are waiting today.',
     ...at,
+  },
+};
+
+/** R1-Question and R1-Question-Next. */
+export const whole: Record<string, WholeQuestion> = {
+  'ad-budget': {
+    id: 'ad-budget',
+    about: invoiceCheck,
+    agent: { name: 'Clara', role: 'Ads manager', face: null },
+    question: 'Raise the ad budget from €450 to €600?',
+    recommendation: 'Raise search ads from €450 to €600 a month, starting today.',
+    yes: 'Raise to €600',
+    no: 'Keep €450',
+    why: 'Search ads brought 4 of the last 6 customers, at about €112 each. Social ads brought none in 30 days.',
+    cost: "€150 more a month, from Invoice check's own profit of €2,130. The ad budget is then at 82% of its limit.",
+    ifNoAnswer: 'Clara keeps €450 and asks again on Monday.',
+    askedAt: '2026-12-25T08:40:00+02:00',
+    expiresAt: '2026-12-25T12:00:00+02:00',
+    proof: [
+      { label: 'Google Ads', url: 'https://ads.example/1', updatedAt: '2026-12-25T09:40:00+02:00' },
+      { label: 'Stripe', url: 'https://pay.example/1', updatedAt: '2026-12-25T09:55:00+02:00' },
+    ],
+    plan: [
+      { text: 'Move €150 to search ads', who: 'Clara', state: 'next' },
+      { text: 'Pause the two weakest social ads', who: 'Clara', state: 'next' },
+      { text: 'Report customers and cost', who: 'Clara, Friday 1 January', state: 'next' },
+    ],
+    lastTime:
+      'On 3 December you raised it from €300 to €450. It brought 3 customers in three weeks.',
+    always:
+      'Let Clara move up to €150 a month between ad channels without asking. You can change this in Memory.',
+    answered: null,
+    expired: null,
+  },
+  price: {
+    id: 'price',
+    about: shiftSwap,
+    agent: { name: 'John', role: 'Manager', face: null },
+    question: 'Ask buyers for €190 a month?',
+    recommendation: 'Quote €190 a month to the next five buyers.',
+    yes: 'Use €190',
+    no: 'Change price',
+    why: 'Buyers lose about six hours a month on this today. At their wages that is about €240.',
+    cost: 'Nothing to try. A price that is too high costs talks, not money.',
+    ifNoAnswer: 'John keeps talking to buyers without a price.',
+    askedAt: '2026-12-24T16:05:00+02:00',
+    expiresAt: null,
+    proof: [],
+    plan: [{ text: 'Tell the two who are waiting', who: 'John', state: 'next' }],
+    lastTime: null,
+    always: null,
+    answered: null,
+    expired: null,
   },
 };

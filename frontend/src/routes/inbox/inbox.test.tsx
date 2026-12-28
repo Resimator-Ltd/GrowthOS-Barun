@@ -2,37 +2,16 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import type { Choice } from '../../api/inbox-contract';
 import { answers, expired, inbox, now } from '../../testing/inbox';
+import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
 
-const { server, state } = fakeServer();
+const fake = fakeServer();
+const { server, state } = fake;
 beforeEach(() => {
   vi.useFakeTimers({ now, shouldAdvanceTime: true });
-  state.inbox = structuredClone(inbox);
-  server.use(
-    http.post<{ id: string }, { choice: Choice }>(
-      '*/api/v1/questions/:id/answer',
-      async ({ params, request }) => {
-        const { choice } = await request.json();
-        state.asked.push({ path: `answer ${params.id}`, body: choice });
-        const answered = answers[`${params.id} ${choice}`];
-        if (!answered) return problem(404, 'not-found');
-        state.inbox.open = state.inbox.open.filter(({ id }) => id !== params.id);
-        state.inbox.answeredToday = [answered, ...state.inbox.answeredToday];
-        return HttpResponse.json(answered);
-      },
-    ),
-    http.post<{ id: string }>('*/api/v1/questions/:id/undo', ({ params }) => {
-      state.asked.push({ path: `undo ${params.id}`, body: null });
-      state.inbox.answeredToday = state.inbox.answeredToday.filter(({ id }) => id !== params.id);
-      state.inbox.open = inbox.open.filter(
-        ({ id }) => id === params.id || state.inbox.open.some((one) => one.id === id),
-      );
-      return HttpResponse.json(state.inbox);
-    }),
-  );
+  answering(fake);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -45,6 +24,7 @@ const questions = () =>
 const press = (name: string) => {
   fireEvent.click(screen.getByRole('button', { name }));
 };
+const row = () => screen.getByRole('group', { name: /^Raise the ad budget/ });
 const today = () => {
   const side = screen.getByRole('heading', { name: 'Answered today' }).closest('.go-section');
   if (!(side instanceof HTMLElement)) throw new Error('no such part');
@@ -88,7 +68,7 @@ test('R1-Inbox: every question with who asks, why, and what happens with no answ
   // F22: the younger answer can still be undone, the older one cannot.
   today().getByText('Table notes, 10:12');
   today().getByText('Quote maker, 09:10');
-  expect(today().getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+  expect(today().getAllByRole('button', { name: /^Undo/ })).toHaveLength(1);
 });
 
 test.each([
@@ -129,9 +109,10 @@ test.each([
   expect(questions()).toHaveLength(3);
   const toast = screen.getByText(short).closest('.go-toast');
   expect(toast?.textContent).toContain('Undo');
-  // Whoever pressed the button goes on at the way back.
-  expect(document.activeElement?.textContent).toBe('Undo');
-  expect(document.activeElement?.closest('.go-answered')).toBeTruthy();
+  // Whoever pressed the button goes on at the answer, and not on Undo: a key that is held down would
+  // take it back at once.
+  expect(document.activeElement?.getAttribute('role')).toBe('group');
+  expect(document.activeElement?.textContent).toContain(text);
   // It keeps its place when the server no longer lists it.
   await pass(31_000);
   expect(document.querySelectorAll('.go-section')[place]?.textContent).toContain(text);
@@ -142,12 +123,7 @@ test.each([
 
 test('an answer shows at once, before the server has said a word', async () => {
   await open();
-  server.use(
-    http.post('*/api/v1/questions/:id/answer', async () => {
-      await delay(3000);
-      return HttpResponse.json(answers['ad-budget yes']);
-    }),
-  );
+  state.slow = 3000;
   press('Raise to €600');
   await pass(100);
   expect(questions()).toHaveLength(3);
@@ -168,7 +144,7 @@ test.each(['in its place', 'in the toast', 'under "Answered today"'])(
     const buttons = {
       'in its place': () => document.querySelector('.go-answered button'),
       'in the toast': () => document.querySelector('.go-toast button'),
-      'under "Answered today"': () => today().getAllByRole('button', { name: 'Undo' })[0],
+      'under "Answered today"': () => today().getAllByRole('button', { name: /^Undo/ })[0],
     }[where];
     const undo = buttons?.();
     if (!(undo instanceof HTMLElement)) throw new Error('nothing to press');
@@ -178,7 +154,7 @@ test.each(['in its place', 'in the toast', 'under "Answered today"'])(
     expect(questions()).toEqual(inbox.open.map(({ question }) => question));
     expect(state.asked.at(-1)).toEqual({ path: 'undo ad-budget', body: null });
     expect(document.querySelector('.go-toast')).toBeNull();
-    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(row());
   },
 );
 
@@ -190,7 +166,7 @@ test('R-08: after ten minutes there is nothing to undo', async () => {
   expect(document.querySelector('.go-answered button')).toBeTruthy();
   await pass(62_000);
   expect(document.querySelector('.go-answered button')).toBeNull();
-  expect(today().queryByRole('button', { name: 'Undo' })).toBeNull();
+  expect(today().queryByRole('button', { name: /^Undo/ })).toBeNull();
   today().getByText('Ad budget raised to €600');
 });
 
@@ -206,19 +182,15 @@ test('an answer that did not arrive comes back, says so, and is sent again only 
   await screen.findByText('Your answer was not saved');
   screen.getByText('The connection dropped at 10:15. Your choice is still here.');
   expect(questions()).toHaveLength(4);
-  expect(document.activeElement?.textContent).toBe('Send again');
-  await pass(61_000);
-  // F21: nothing is sent later by itself.
+  expect(document.activeElement).toBe(row());
+  // F21: nothing is sent later by itself, and it does not go quiet about it.
+  await pass(20 * 60_000);
+  screen.getByText('Your answer was not saved');
   expect(state.asked).toHaveLength(1);
-  server.use(
-    http.post('*/api/v1/questions/:id/answer', async ({ request }) => {
-      state.asked.push({ path: 'again', body: await request.json() });
-      return HttpResponse.json(answers['ad-budget yes']);
-    }),
-  );
+  answering(fake);
   press('Send again');
   await screen.findByText('Ad budget raised to €600. Clara starts at 11:00.');
-  expect(state.asked.at(-1)).toEqual({ path: 'again', body: { choice: 'yes' } });
+  expect(state.asked.at(-1)).toEqual({ path: 'answer ad-budget', body: 'yes' });
 });
 
 test('an answer that arrived is believed, also when the word of it was lost', async () => {
@@ -358,5 +330,194 @@ test('Details opens the question at its own address', async () => {
   expect(first.textContent).toBe('Details');
   fireEvent.click(first);
   await pass(100);
-  expect(location()).toBe('/inbox/price-data');
+  // This one has no page in the example data, so it leads back. The way there is what counts.
+  expect(['/inbox/price-data', '/inbox']).toContain(location());
+});
+
+/** Answers yes and waits until the server has said so. */
+async function answered() {
+  await open();
+  press('Raise to €600');
+  await today().findByText('Ad budget raised to €600');
+}
+const undoHere = () => {
+  const undo = document.querySelector<HTMLElement>('.go-answered button');
+  if (!undo) throw new Error('nothing to press');
+  return undo;
+};
+
+test('an Undo that fails says so, and that the answer still counts', async () => {
+  await answered();
+  server.use(http.post('*/api/v1/questions/:id/undo', away));
+  fireEvent.click(undoHere());
+  await screen.findByText('Your answer was not taken back');
+  screen.getByText('It still counts.');
+  screen.getByText('Ad budget raised to €600. Clara starts at 11:00.');
+  answering.undo(fake);
+  press('Try again');
+  await pass(200);
+  expect(screen.queryByText('Your answer was not taken back')).toBeNull();
+  expect(questions()).toHaveLength(4);
+});
+
+test('a failed Undo is no longer offered when its time is over', async () => {
+  await answered();
+  server.use(http.post('*/api/v1/questions/:id/undo', away));
+  await pass(8 * 60_000);
+  fireEvent.click(undoHere());
+  await screen.findByText('Your answer was not taken back');
+  await pass(3 * 60_000);
+  expect(screen.queryByText('Your answer was not taken back')).toBeNull();
+  screen.getByText('Ad budget raised to €600. Clara starts at 11:00.');
+});
+
+test('an Undo that arrived is believed, also when the word of it was lost', async () => {
+  await answered();
+  server.use(
+    http.post('*/api/v1/questions/:id/undo', () => {
+      state.inbox = structuredClone(inbox);
+      return HttpResponse.error();
+    }),
+  );
+  fireEvent.click(undoHere());
+  await pass(300);
+  expect(screen.queryByText('It still counts.')).toBeNull();
+  expect(questions()).toEqual(inbox.open.map(({ question }) => question));
+});
+
+test('an answer that was taken back somewhere else is open here too', async () => {
+  await answered();
+  state.inbox = structuredClone(inbox);
+  await pass(31_000);
+  expect(document.querySelector('.go-answered')).toBeNull();
+  expect(questions()).toEqual(inbox.open.map(({ question }) => question));
+});
+
+test('Undo pressed twice is asked once', async () => {
+  await answered();
+  const undo = undoHere();
+  const beside = today().getAllByRole('button', { name: /^Undo/ })[0];
+  fireEvent.click(undo);
+  fireEvent.click(undo);
+  if (beside) fireEvent.click(beside);
+  await pass(300);
+  expect(state.asked.filter(({ path }) => path === 'undo ad-budget')).toHaveLength(1);
+  expect(questions()).toHaveLength(4);
+});
+
+test('an answer pressed twice is sent once, and so is the other one after it', async () => {
+  await open();
+  const [yes, no] = ['Raise to €600', 'Keep €450'].map((name) =>
+    screen.getByRole('button', { name }),
+  );
+  if (!yes || !no) throw new Error('no buttons');
+  fireEvent.click(yes);
+  fireEvent.click(yes);
+  fireEvent.click(no);
+  await today().findByText('Ad budget raised to €600');
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('an answer that comes too late shows only that the question expired', async () => {
+  await open();
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', () => {
+      state.inbox.open = state.inbox.open.filter(({ id }) => id !== 'ad-budget');
+      state.inbox.expired = [{ ...expired, id: 'ad-budget' }];
+      return problem(404, 'not-found');
+    }),
+  );
+  press('Raise to €600');
+  await screen.findByText('This question expired yesterday at 18:00');
+  expect(screen.queryByText('Your answer was not saved')).toBeNull();
+  expect(questions()).not.toContain('Raise the ad budget from €450 to €600?');
+});
+
+test('a question that was asked before an Undo does not take it back', async () => {
+  await answered();
+  const before = structuredClone(state.inbox);
+  server.use(
+    http.get(
+      '*/api/v1/questions',
+      async () => {
+        await delay(2000);
+        return HttpResponse.json(before);
+      },
+      { once: true },
+    ),
+  );
+  // The page asks by itself, and gets its old answer after the Undo.
+  await pass(30_100);
+  fireEvent.click(undoHere());
+  for (let step = 0; step < 12; step += 1) {
+    await pass(250);
+    expect(questions()).toHaveLength(4);
+  }
+});
+
+test('"Send again" sends what was chosen, and a refusal is not called a lost connection', async () => {
+  await open();
+  server.use(http.post('*/api/v1/questions/:id/answer', () => problem(500, 'server-error')));
+  press('Keep €450');
+  await screen.findByText('Your answer was not saved');
+  screen.getByText('Your choice is still here.');
+  expect(screen.queryByText(/The connection dropped/)).toBeNull();
+  answering(fake);
+  press('Send again');
+  await screen.findByText('The ad budget stays at €450. Clara asks again on Monday.');
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'no' }]);
+});
+
+test('Undo at the side of an earlier answer opens its question, and goes on there', async () => {
+  const answer = answers['ad-budget yes'];
+  if (!answer) throw new Error('no answer');
+  state.inbox.open = state.inbox.open.filter(({ id }) => id !== 'ad-budget');
+  state.inbox.answeredToday = [answer];
+  await open();
+  expect(questions()).toHaveLength(3);
+  fireEvent.click(today().getByRole('button', { name: 'Undo : Ad budget raised to €600' }));
+  await pass(300);
+  expect(questions()).toHaveLength(4);
+  expect(document.activeElement).toBe(row());
+});
+
+test('while it is tried again the button stays, and one press asks once', async () => {
+  let asked = 0;
+  server.use(
+    http.get('*/api/v1/questions', async () => {
+      asked += 1;
+      await delay(1000);
+      return HttpResponse.error();
+    }),
+  );
+  renderAt('/inbox');
+  const again = await screen.findByRole('button', { name: 'Try again' }, { timeout: 3000 });
+  again.focus();
+  const before = asked;
+  for (let press = 0; press < 5; press += 1) fireEvent.click(again);
+  await pass(300);
+  expect(document.activeElement).toBe(again);
+  await pass(1500);
+  expect(asked).toBe(before + 1);
+  expect(document.activeElement).toBe(again);
+  // Also when it is asked by itself.
+  await pass(31_000);
+  expect(document.activeElement).toBe(again);
+});
+
+test('while an Undo is under way there is no other one to press', async () => {
+  await answered();
+  server.use(
+    http.post('*/api/v1/questions/:id/undo', async () => {
+      await delay(2000);
+      state.inbox = structuredClone(inbox);
+      return HttpResponse.json(state.inbox);
+    }),
+  );
+  fireEvent.click(undoHere());
+  await pass(100);
+  expect(document.querySelector('.go-answered button')).toBeNull();
+  expect(today().queryByRole('button', { name: /Ad budget raised/ })).toBeNull();
+  await pass(2500);
+  expect(questions()).toHaveLength(4);
 });

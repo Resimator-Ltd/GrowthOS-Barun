@@ -17,6 +17,7 @@ import type { QuestionFilter } from './api/inbox-contract';
 import { isSignedOut, settingsQuery } from './api/settings';
 import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
+import { OneQuestion } from './routes/question/OneQuestion';
 import { Card, City } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
 import { forgetLook } from './shell/look';
@@ -148,11 +149,14 @@ const inbox = createRoute({
   },
 });
 
-/** Comes in step 1.8. */
 const question = createRoute({
   getParentRoute: () => owner,
   path: '/inbox/$questionId',
-  component: () => <NotBuilt title={en.menu.inbox} icon="inbox" />,
+  component: function QuestionPage() {
+    const { questionId } = question.useParams();
+    // Another question is another page, with nothing left of the one before.
+    return <OneQuestion key={questionId} id={questionId} />;
+  },
 });
 
 const ownerPages = pages

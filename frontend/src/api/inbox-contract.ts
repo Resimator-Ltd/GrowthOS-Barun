@@ -57,6 +57,32 @@ export interface AnsweredQuestion {
   undoUntil: string;
 }
 
+/** One question with everything there is to decide it, whatever became of it. */
+export interface WholeQuestion {
+  id: string;
+  about: About;
+  agent: Agent;
+  question: string;
+  /** What a yes does, in one whole sentence. */
+  recommendation: string;
+  yes: string;
+  no: string;
+  why: string;
+  cost: string;
+  ifNoAnswer: string;
+  askedAt: string;
+  expiresAt: string | null;
+  proof: { label: string; url: string; updatedAt: string }[];
+  plan: { text: string; who: string; state: 'done' | 'doing' | 'next' }[];
+  /** What came of the same question before, if it was ever asked. */
+  lastTime: string | null;
+  /** What "Always do this" would allow. Null when it may not be offered (R-05). */
+  always: string | null;
+  answered: (AnsweredQuestion & { choice: Choice; always: boolean }) | null;
+  /** When its time ran out, and what was done then. */
+  expired: { at: string; text: string } | null;
+}
+
 export interface Inbox {
   /** In the order of the page. */
   open: OpenQuestion[];
@@ -79,10 +105,11 @@ interface One {
 
 export interface InboxPaths {
   '/api/v1/questions': { get: Answers<Inbox> };
+  '/api/v1/questions/{id}': { get: One & Answers<WholeQuestion> };
   '/api/v1/questions/{id}/answer': {
     post: One &
       Answers<AnsweredQuestion> & {
-        requestBody: { content: { 'application/json': { choice: Choice } } };
+        requestBody: { content: { 'application/json': { choice: Choice; always?: true } } };
       };
   };
   '/api/v1/questions/{id}/undo': { post: One & Answers<Inbox> };
