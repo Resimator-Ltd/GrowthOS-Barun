@@ -241,7 +241,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
-| 1.0 Records | Tables and functions being reviewed, 28 December. The example data waits for step 0.7, which adds `seed/example.json` | branch `step/1.0-records` | `just test-one runtime_records` exits 0. Each fault put in made it fail. |
+| 1.0 Records | Tables and functions being reviewed, 28 December. The example data waits for step 0.7, which adds `seed/example.json`. That file has no teams, permissions or limits yet, and its stages are other words, so they must be worked out too | branch `step/1.0-records` | `just test-one runtime_records` exits 0. Words, money, guards, keys and checks were each broken once, and it failed each time. |
 | 1.1 Policy | Merged, 28 December | #13 | `just test-one gate_policy` exits 0. Twenty-one faults put in one at a time, each caught by a test. |
 | 1.2 Types | Not started | | |
 | 1.3 Store | Not started | | |

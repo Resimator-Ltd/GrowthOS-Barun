@@ -266,6 +266,88 @@ mod runtime_records {
         }
     }
 
+    /// No function reads these yet, so the test asks the table.
+    #[tokio::test]
+    async fn r25_money_is_stored_as_it_was_given_and_a_new_agent_waits() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let usd = |cents| Money {
+            cents,
+            currency: Currency::parse("USD").unwrap(),
+        };
+        let new = NewTeam {
+            business: None,
+            name: "Marketing",
+            budget: usd(45_001),
+        };
+        let team = records::add_team(&mut work, new).await.unwrap();
+        let new = NewAgent {
+            monthly_limit: usd(5_002),
+            ..agent(team)
+        };
+        records::add_agent(&mut work, new, NOW).await.unwrap();
+        let stored: (i64, i64, String) =
+            sqlx::query_as("select budget_cents, spent_cents, currency::text from app.teams")
+                .fetch_one(work.connection())
+                .await
+                .unwrap();
+        assert_eq!(stored, (45_001, 0, "USD".to_owned()));
+        let stored: (i64, String, String, OffsetDateTime) = sqlx::query_as(
+            "select monthly_limit_cents, currency::text, state, since from app.agents",
+        )
+        .fetch_one(work.connection())
+        .await
+        .unwrap();
+        assert_eq!(stored, (5_002, "USD".to_owned(), "waiting".to_owned(), NOW));
+    }
+
+    #[tokio::test]
+    async fn the_tables_refuse_what_makes_no_sense() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        records::add_industry(&mut work, "Finance tech")
+            .await
+            .unwrap();
+        records::add_business(&mut work, business(None))
+            .await
+            .unwrap();
+        let team = shared_team(&mut work).await;
+        records::add_agent(&mut work, agent(team), NOW)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        for (table, column, value) in [
+            ("industries", "name", "''"),
+            ("businesses", "name", "''"),
+            ("businesses", "stage", "0"),
+            ("businesses", "stage", "8"),
+            ("businesses", "running", "'x'"),
+            ("businesses", "health", "'x'"),
+            ("teams", "name", "''"),
+            ("teams", "budget_cents", "-1"),
+            ("teams", "spent_cents", "-1"),
+            ("teams", "currency", "'eur'"),
+            ("agents", "name", "''"),
+            ("agents", "role", "''"),
+            ("agents", "permission", "'x'"),
+            ("agents", "monthly_limit_cents", "-1"),
+            ("agents", "currency", "'eur'"),
+            ("agents", "state", "'x'"),
+        ] {
+            let mut work = store.begin(workspace).await.unwrap();
+            let change = format!("update app.{table} set {column} = {value}");
+            let refused = sqlx::query(sqlx::AssertSqlSafe(change))
+                .execute(work.connection())
+                .await
+                .map_err(Error::from);
+            assert_eq!(refused_by(refused), format!("{table}_{column}_check"));
+        }
+    }
+
     #[tokio::test]
     async fn an_agent_never_checks_itself() {
         let database = TestDatabase::new().await;
@@ -288,29 +370,5 @@ mod runtime_records {
                 .map_err(Error::from);
             assert_eq!(refused_by(refused), check);
         }
-    }
-
-    #[tokio::test]
-    async fn an_amount_below_nothing_is_refused() {
-        let database = TestDatabase::new().await;
-        let store = database.store();
-        let workspace = store.create_workspace("One").await.unwrap();
-        let mut work = store.begin(workspace).await.unwrap();
-        let new = NewTeam {
-            business: None,
-            name: "Marketing",
-            budget: eur(-1),
-        };
-        let refused = records::add_team(&mut work, new).await;
-        assert_eq!(refused_by(refused), "teams_budget_cents_check");
-        drop(work);
-        let mut work = store.begin(workspace).await.unwrap();
-        let team = shared_team(&mut work).await;
-        let new = NewAgent {
-            monthly_limit: eur(-1),
-            ..agent(team)
-        };
-        let refused = records::add_agent(&mut work, new, NOW).await;
-        assert_eq!(refused_by(refused), "agents_monthly_limit_cents_check");
     }
 }
