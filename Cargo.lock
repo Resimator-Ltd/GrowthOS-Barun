@@ -542,6 +542,14 @@ dependencies = [
 [[package]]
 name = "growthos-runtime"
 version = "0.0.0"
+dependencies = [
+ "growthos-domain",
+ "growthos-store",
+ "sqlx",
+ "time",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "growthos-store"

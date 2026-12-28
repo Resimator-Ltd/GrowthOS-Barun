@@ -1,0 +1,341 @@
+//! Industries, businesses, teams and agents. They hold data only: nothing here runs, and no
+//! agent's permission is a yes. That is for the gate to decide.
+//!
+//! Everything works inside a [`Work`], so that it is saved together with what the caller does.
+
+use growthos_domain::gate::Permission;
+use growthos_domain::{AgentId, BusinessId, IndustryId, Money, TeamId};
+use growthos_store::{Error, Work};
+use sqlx::Row;
+use sqlx::postgres::PgRow;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+/// How far a business is. Every business goes through all of them in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Brief = 1,
+    Validating,
+    Designing,
+    Building,
+    Launching,
+    Selling,
+    Growing,
+}
+
+impl Stage {
+    pub const ALL: [Self; 7] = [
+        Self::Brief,
+        Self::Validating,
+        Self::Designing,
+        Self::Building,
+        Self::Launching,
+        Self::Selling,
+        Self::Growing,
+    ];
+}
+
+/// How much of a business runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Running {
+    None,
+    Partly,
+    Fully,
+}
+
+impl Running {
+    pub const ALL: [Self; 3] = [Self::None, Self::Partly, Self::Fully];
+
+    const fn stored(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Partly => "partly",
+            Self::Fully => "fully",
+        }
+    }
+}
+
+/// How a business is doing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Health {
+    Good,
+    Watch,
+    Act,
+}
+
+impl Health {
+    pub const ALL: [Self; 3] = [Self::Good, Self::Watch, Self::Act];
+
+    const fn stored(self) -> &'static str {
+        match self {
+            Self::Good => "good",
+            Self::Watch => "watch",
+            Self::Act => "act",
+        }
+    }
+}
+
+const fn stored(permission: Permission) -> &'static str {
+    match permission {
+        Permission::Suggest => "suggest",
+        Permission::Ask => "ask",
+        Permission::ActAndReport => "report",
+        Permission::Act => "act",
+    }
+}
+
+/// A business to add.
+#[derive(Clone, Copy, Debug)]
+pub struct NewBusiness<'a> {
+    pub industry: Option<IndustryId>,
+    pub name: &'a str,
+    pub stage: Stage,
+    pub running: Running,
+    /// Nothing until something measured it.
+    pub health: Option<Health>,
+}
+
+/// A business as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Business {
+    pub id: BusinessId,
+    pub industry: Option<IndustryId>,
+    pub name: String,
+    pub stage: Stage,
+    pub running: Running,
+    pub health: Option<Health>,
+}
+
+/// A team to add.
+#[derive(Clone, Copy, Debug)]
+pub struct NewTeam<'a> {
+    /// Nothing for a shared team and for headquarters.
+    pub business: Option<BusinessId>,
+    pub name: &'a str,
+    pub budget: Money,
+}
+
+/// A team as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Team {
+    pub id: TeamId,
+    pub business: Option<BusinessId>,
+    pub name: String,
+}
+
+/// An agent to add.
+#[derive(Clone, Copy, Debug)]
+pub struct NewAgent<'a> {
+    pub team: TeamId,
+    pub name: &'a str,
+    pub role: &'a str,
+    pub permission: Permission,
+    /// Nothing for one that reports to the owner.
+    pub reports_to: Option<AgentId>,
+    /// Never the agent itself.
+    pub checker: Option<AgentId>,
+    pub monthly_limit: Money,
+}
+
+/// An agent as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Agent {
+    pub id: AgentId,
+    pub team: TeamId,
+    /// The business of its team.
+    pub business: Option<BusinessId>,
+    pub name: String,
+    pub role: String,
+    pub permission: Permission,
+}
+
+/// Adds an industry.
+///
+/// # Errors
+///
+/// Returns an error if the database refuses, for example because `name` is empty.
+pub async fn add_industry(work: &mut Work, name: &str) -> Result<IndustryId, Error> {
+    let id = Uuid::now_v7();
+    sqlx::query("insert into app.industries (id, name) values ($1, $2)")
+        .bind(id)
+        .bind(name)
+        .execute(work.connection())
+        .await?;
+    Ok(id.into())
+}
+
+/// Adds a business.
+///
+/// # Errors
+///
+/// Returns an error if the database refuses, for example because the industry is not known here.
+pub async fn add_business(work: &mut Work, new: NewBusiness<'_>) -> Result<BusinessId, Error> {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "insert into app.businesses (id, industry_id, name, stage, running, health)
+         values ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(id)
+    .bind(new.industry.map(Uuid::from))
+    .bind(new.name)
+    .bind(new.stage as i16)
+    .bind(new.running.stored())
+    .bind(new.health.map(Health::stored))
+    .execute(work.connection())
+    .await?;
+    Ok(id.into())
+}
+
+/// Adds a team.
+///
+/// # Errors
+///
+/// Returns an error if the database refuses, for example because the business is not known here.
+pub async fn add_team(work: &mut Work, new: NewTeam<'_>) -> Result<TeamId, Error> {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "insert into app.teams (id, business_id, name, budget_cents, currency)
+         values ($1, $2, $3, $4, $5)",
+    )
+    .bind(id)
+    .bind(new.business.map(Uuid::from))
+    .bind(new.name)
+    .bind(new.budget.cents)
+    .bind(new.budget.currency.to_string())
+    .execute(work.connection())
+    .await?;
+    Ok(id.into())
+}
+
+/// Adds an agent, who waits for work.
+///
+/// # Errors
+///
+/// Returns an error if the database refuses, for example because the team is not known here or the
+/// agent would check itself.
+pub async fn add_agent(
+    work: &mut Work,
+    new: NewAgent<'_>,
+    now: OffsetDateTime,
+) -> Result<AgentId, Error> {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "insert into app.agents (id, team_id, name, role, permission, reports_to, checker_id,
+                                 monthly_limit_cents, currency, state, since)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'waiting', $10)",
+    )
+    .bind(id)
+    .bind(Uuid::from(new.team))
+    .bind(new.name)
+    .bind(new.role)
+    .bind(stored(new.permission))
+    .bind(new.reports_to.map(Uuid::from))
+    .bind(new.checker.map(Uuid::from))
+    .bind(new.monthly_limit.cents)
+    .bind(new.monthly_limit.currency.to_string())
+    .bind(now)
+    .execute(work.connection())
+    .await?;
+    Ok(id.into())
+}
+
+/// Finds an agent. Nothing if there is none with this id in this workspace.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error> {
+    let row = sqlx::query(
+        "select a.id, a.team_id, t.business_id, a.name, a.role, a.permission
+           from app.agents a join app.teams t on t.id = a.team_id
+          where a.id = $1",
+    )
+    .bind(Uuid::from(id))
+    .fetch_optional(work.connection())
+    .await?;
+    let Some(row) = row else { return Ok(None) };
+    Ok(Some(Agent {
+        id: row.try_get::<Uuid, _>("id")?.into(),
+        team: row.try_get::<Uuid, _>("team_id")?.into(),
+        business: optional_id(&row, "business_id")?,
+        name: row.try_get("name")?,
+        role: row.try_get("role")?,
+        permission: read(&row, "permission", Permission::ALL, stored)?,
+    }))
+}
+
+/// All businesses, the oldest first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
+    let rows = sqlx::query(
+        "select id, industry_id, name, stage, running, health
+           from app.businesses order by id",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter()
+        .map(|row| {
+            let stage: i16 = row.try_get("stage")?;
+            let health: Option<&str> = row.try_get("health")?;
+            Ok(Business {
+                id: row.try_get::<Uuid, _>("id")?.into(),
+                industry: optional_id(row, "industry_id")?,
+                name: row.try_get("name")?,
+                stage: Stage::ALL
+                    .into_iter()
+                    .find(|known| *known as i16 == stage)
+                    .ok_or_else(|| unknown("stage"))?,
+                running: read(row, "running", Running::ALL, Running::stored)?,
+                health: match health {
+                    Some(_) => Some(read(row, "health", Health::ALL, Health::stored)?),
+                    None => None,
+                },
+            })
+        })
+        .collect()
+}
+
+/// All teams, the oldest first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn teams(work: &mut Work) -> Result<Vec<Team>, Error> {
+    let rows = sqlx::query("select id, business_id, name from app.teams order by id")
+        .fetch_all(work.connection())
+        .await?;
+    rows.iter()
+        .map(|row| {
+            Ok(Team {
+                id: row.try_get::<Uuid, _>("id")?.into(),
+                business: optional_id(row, "business_id")?,
+                name: row.try_get("name")?,
+            })
+        })
+        .collect()
+}
+
+fn optional_id<Id: From<Uuid>>(row: &PgRow, column: &str) -> Result<Option<Id>, Error> {
+    Ok(row.try_get::<Option<Uuid>, _>(column)?.map(Id::from))
+}
+
+/// Reads a word that was stored for one of `all`.
+fn read<T: Copy, const N: usize>(
+    row: &PgRow,
+    column: &'static str,
+    all: [T; N],
+    stored: fn(T) -> &'static str,
+) -> Result<T, Error> {
+    let word: &str = row.try_get(column)?;
+    all.into_iter()
+        .find(|known| stored(*known) == word)
+        .ok_or_else(|| unknown(column))
+}
+
+/// The database holds something that this program does not know. Nothing is guessed from it.
+fn unknown(column: &str) -> Error {
+    sqlx::Error::Decode(format!("{column} holds an unknown word").into()).into()
+}

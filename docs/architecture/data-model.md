@@ -55,9 +55,9 @@ question names an agent and a business, and the stop starts one team at a time.
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
 | `industries` | runtime | `name`, `icon` |
-| `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (partly, fully, none), `health` (Good, Watch, Act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until` |
-| `teams` | runtime | `business_id null` (null for shared teams and headquarters), `name`, `budget_cents`, `spent_cents` |
-| `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` |
+| `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (none, partly, fully), `health null` (good, watch, act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until` |
+| `teams` | runtime | `business_id null` (null for shared teams and headquarters), `name`, `budget_cents`, `spent_cents`, `currency` |
+| `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `currency`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` |
 | `agent_models` | runtime | `agent_id`, `task_kind`, `model_id`, `backup_model_id`, `personal_data boolean`, `decision jsonb null` (researches, decides, sure_enough, when_less_sure, fallback) |
 | `agent_services` | runtime | `agent_id`, `connection_id`, `right` |
 | `tasks` | runtime | `agent_id`, `business_id`, `title`, `why`, `state` (running, done, failed, sent_back, waiting), `checker_id`, `started_at`, `finished_at`, `ai_cost_cents`, `minutes` |

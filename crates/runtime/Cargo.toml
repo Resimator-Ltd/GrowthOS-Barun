@@ -7,6 +7,15 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+growthos-domain.workspace = true
+growthos-store.workspace = true
+sqlx.workspace = true
+time.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+growthos-store = { workspace = true, features = ["testing"] }
+tokio.workspace = true
 
 [lints]
 workspace = true
