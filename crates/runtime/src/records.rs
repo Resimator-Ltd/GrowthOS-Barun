@@ -333,6 +333,19 @@ pub async fn is_empty(work: &mut Work) -> Result<bool, Error> {
     .await?)
 }
 
+/// Lets nobody else add an industry, a business or a team until this work ends. Waits for work that
+/// is adding one.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub(crate) async fn keep_others_out(work: &mut Work) -> Result<(), Error> {
+    sqlx::query("lock table app.industries, app.businesses, app.teams in share row exclusive mode")
+        .execute(work.connection())
+        .await?;
+    Ok(())
+}
+
 /// All teams, the oldest first.
 ///
 /// # Errors

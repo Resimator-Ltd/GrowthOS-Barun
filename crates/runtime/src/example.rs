@@ -106,6 +106,7 @@ fn find<T: Copy>(known: &HashMap<&str, T>, name: Option<&String>) -> Result<Opti
 /// The file makes no sense, or the database refuses. Then `work` must be dropped.
 pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<bool, Error> {
     let example: Example = serde_json::from_str(file)?;
+    records::keep_others_out(work).await?;
     if !records::is_empty(work).await? {
         return Ok(false);
     }
