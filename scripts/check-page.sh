@@ -14,7 +14,8 @@ if grep --recursive --files-with-matches --extended-regexp "[./]seed/" frontend/
   exit 1
 fi
 
-# And whichever way it came in: every text with two words and a capital letter.
+# And whichever way it came in: every text with two words and a capital letter. Two teams have the
+# name of a page of the app, so those two names prove nothing.
 marks=$(mktemp)
 trap 'rm -f "$marks"' EXIT
 node --input-type=module --eval '
@@ -25,6 +26,7 @@ node --input-type=module --eval '
     else if (typeof part === "string" && / /.test(part) && /\p{Lu}/u.test(part)) marks.add(part);
   };
   look(JSON.parse(readFileSync("seed/example.json", "utf8")));
+  for (const page of ["Idea factory", "R&D lab"]) marks.delete(page);
   console.log([...marks].join("\n"));
 ' > "$marks"
 if [[ $(wc -l < "$marks") -lt 20 ]]; then

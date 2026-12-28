@@ -17,6 +17,8 @@ fi
 marks=(
   # The test databases of the store
   growthos_template_
+  # The service that only remembers what it was told
+  growthos_fake_service
 )
 for mark in "${marks[@]}"; do
   # The text must still be in the source, or this check would pass by looking for nothing.
@@ -29,4 +31,16 @@ for mark in "${marks[@]}"; do
     exit 1
   fi
 done
-echo "The released program holds nothing made for tests."
+
+# The example data is read from its file. Its first line says what it is, and is in the program only
+# when the file was built into it.
+mark="The invented example data of"
+if ! grep --quiet --fixed-strings "$mark" seed/example.json; then
+  echo "The example data does not say \"$mark\" any more, so this check proves nothing. Update it." >&2
+  exit 1
+fi
+if grep --quiet --fixed-strings --binary-files=text "$mark" "$program"; then
+  echo "The released program holds the example data." >&2
+  exit 1
+fi
+echo "The released program holds nothing made for tests, and no example data."

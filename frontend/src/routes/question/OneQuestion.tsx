@@ -4,7 +4,7 @@ import { type ReactNode, useRef, useState } from 'react';
 
 import { useChanges } from '../../api/changes';
 import { inboxQuery, questionQuery } from '../../api/inbox';
-import type { Choice, WholeQuestion } from '../../api/inbox-contract';
+import type { Choice, WholeQuestion } from '../../api/questions';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
@@ -74,7 +74,8 @@ export function OneQuestion({ id }: { id: string }) {
 }
 
 function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | null }) {
-  const { id, agent, about, answered, expired } = question;
+  const { id, agent, about, expired } = question;
+  const answered = question.answered ?? null;
   const navigate = useNavigate();
   const { data: inbox } = useQuery(inboxQuery);
   const now = useNow();
@@ -89,7 +90,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
   // A rule is made only by a box that is there and ticked at this moment, and for the words that stood
   // beside it when it was ticked (R-05).
   const [ticked, setTicked] = useTicked(id);
-  const always = question.always !== null && ticked === question.always;
+  const always = typeof question.always === 'string' && ticked === question.always;
   const inTime = answered !== null && new Date(answered.undoUntil) > now;
   const canUndo = inTime && !change?.under;
 
@@ -110,7 +111,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
   }
 
   const next = inbox?.open.find((one) => one.id !== id);
-  const until = question.expiresAt === null ? null : deadline(question.expiresAt, now);
+  const until = question.expiresAt ? deadline(question.expiresAt, now) : null;
 
   let decision: ReactNode;
   if (answered) {
@@ -129,7 +130,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
                 void undo();
               }}
             >
-              {en.inbox.notUndoneText}
+              {change.failed.reason ?? en.inbox.notUndoneText}
             </Banner>
           </div>
         )}
@@ -186,13 +187,13 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
             >
               {given.failed.connection
                 ? en.inbox.notSavedText(timeOf(given.failed.at))
-                : en.inbox.stillHere}
+                : (given.failed.reason ?? en.inbox.stillHere)}
             </Banner>
           </Section>
         )}
         <Section title={en.question.suggestsYes(agent.name)}>
           <div className="question-who">
-            <Face name={agent.name} size="md" {...(agent.face !== null && { src: agent.face })} />
+            <Face name={agent.name} size="md" {...(agent.face && { src: agent.face })} />
             <div>
               <AgentName name={agent.name} role={agent.role} />
               <p className="ty-small inbox-soft">{en.question.needsBy(until)}</p>
@@ -227,7 +228,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
               {question[sending]}
             </span>
           )}
-          {question.always !== null && (
+          {question.always && (
             <div className="question-always">
               <Checkbox
                 label={en.question.always}
@@ -235,7 +236,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
                 checked={always}
                 disabled={sending !== null}
                 onChange={(on) => {
-                  setTicked(on ? question.always : null);
+                  setTicked(on ? (question.always ?? null) : null);
                 }}
               />
             </div>
@@ -283,7 +284,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | nul
               <PlanList items={question.plan} />
             </Section>
           )}
-          {question.lastTime !== null && (
+          {question.lastTime && (
             <Section title={en.question.lastTime}>
               <p className="ty-ui">{question.lastTime}</p>
               <p className="inbox-link">
@@ -347,7 +348,7 @@ function Deciding({ question, now }: { question: WholeQuestion; now: Date }) {
         {card(en.question.noAnswer, <p className="ty-ui">{asSentence(ifNoAnswer)}</p>)}
         {card(
           en.question.answerBy,
-          expiresAt === null ? (
+          !expiresAt ? (
             <>
               <p className="ty-figure-sm">{en.question.noDeadline}</p>
               <p className="ty-small inbox-soft">

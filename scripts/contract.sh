@@ -10,7 +10,7 @@ fresh=$(mktemp -d)
 trap 'rm -rf "$fresh"' EXIT
 
 cargo run --quiet --locked --package growthos-api --example openapi > "$fresh/openapi.json"
-(cd frontend && pnpm exec openapi-typescript "$fresh/openapi.json" --immutable --output "$fresh/schema.d.ts" > /dev/null)
+(cd frontend && pnpm exec openapi-typescript "$fresh/openapi.json" --output "$fresh/schema.d.ts" > /dev/null)
 
 case $mode in
   write)

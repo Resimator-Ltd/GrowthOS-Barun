@@ -3,16 +3,18 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
-import type { Facts, Inbox, WholeQuestion } from '../api/inbox-contract';
+import type { Facts, Inbox, WholeQuestion } from '../api/questions';
 import type { components } from '../api/schema';
 
 type Problem = components['schemas']['Problem'];
 type OwnerSettings = components['schemas']['OwnerSettings'];
 type SettingsChange = components['schemas']['SettingsChange'];
 
-export function problem(status: number, type: Problem['type']) {
-  // The words are not used: the page has its own. A test would show it if they were.
-  const body: Problem = { type, title: 'The server said', action: 'something else' };
+export function problem(status: number, type: Problem['type'], says?: [string, string]) {
+  // These words are not used: the page has its own, apart from refusals that the server explains. A test
+  // would show it if they were.
+  const [title, action] = says ?? ['The server said', 'something else'];
+  const body: Problem = { type, title, action };
   return HttpResponse.json(body, { status });
 }
 

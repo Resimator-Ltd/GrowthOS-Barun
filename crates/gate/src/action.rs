@@ -3,7 +3,7 @@
 use std::fmt;
 
 use growthos_domain::gate::{Act, MoneyAct};
-use growthos_domain::{ActionId, Money};
+use growthos_domain::{ActionId, Currency, Money};
 use growthos_store::Work;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -22,14 +22,15 @@ pub trait Action: Serialize + DeserializeOwned {
     /// What it is stored as, such as `calendar.add`. No two types share one.
     const KIND: &'static str;
 
+    /// Whether it can be taken back after it ran. Then the service that does it must be able to do
+    /// that too, or the program does not compile.
+    const REVERSIBLE: bool;
+
     /// What it does, for the policy. An ordinary one names [`Action::KIND`].
     fn act(&self) -> Act;
 
     /// What running it costs. Zero when it is free.
     fn cost(&self) -> Money;
-
-    /// Whether it can be taken back after it ran.
-    fn reversible(&self) -> bool;
 }
 
 /// An action that is ready to be stored.
@@ -89,7 +90,7 @@ impl Prepared {
             moved_cents,
             cost_cents: cost.cents,
             currency: cost.currency.to_string(),
-            reversible: action.reversible(),
+            reversible: A::REVERSIBLE,
         };
         Ok(Self { act, cost, facts })
     }
@@ -106,6 +107,34 @@ pub(crate) struct Facts {
     pub cost_cents: i64,
     pub currency: String,
     pub reversible: bool,
+}
+
+impl Facts {
+    /// What the policy needs to know, read back from the row. Nothing when the row makes no sense.
+    pub fn for_policy(&self) -> Option<(Act, Money)> {
+        let currency = Currency::parse(&self.currency)?;
+        let money = |cents| Money { cents, currency };
+        let act = match (self.class.as_str(), self.budget, self.moved_cents) {
+            ("money", Some(budget), Some(cents)) => Act::Money(MoneyAct::MoveInside {
+                budget: budget.into(),
+                amount: money(cents),
+            }),
+            ("money", Some(budget), None) => Act::Money(MoneyAct::RaiseBudget {
+                budget: budget.into(),
+            }),
+            ("money", None, None) => Act::Money(MoneyAct::Pay),
+            ("publish", ..) => Act::Publish,
+            ("message", ..) => Act::Message,
+            ("live_trade", ..) => Act::LiveTrade,
+            ("sign_up_or_pay", ..) => Act::SignUpOrPay,
+            ("accept_terms", ..) => Act::AcceptTerms,
+            ("secret_change", ..) => Act::SecretChange,
+            ("destructive", ..) => Act::Destructive,
+            ("other", ..) => Act::Ordinary(self.kind.clone()),
+            _ => return None,
+        };
+        Some((act, money(self.cost_cents)))
+    }
 }
 
 /// Who proposed an action, as its row holds it.
@@ -126,14 +155,23 @@ pub(crate) struct Stored {
 }
 
 impl Stored {
-    /// Stores the action, unless one with this key exists. Says whether it did.
-    pub async fn insert(&self, work: &mut Work, key: &str, state: &str) -> Result<bool, Error> {
+    /// Stores the action, unless one with this key exists. Says whether it did. A reversal names
+    /// the action that it reverses and the approval that was taken back.
+    pub async fn insert(
+        &self,
+        work: &mut Work,
+        key: &str,
+        state: &str,
+        reverses: Option<(Uuid, Uuid)>,
+    ) -> Result<bool, Error> {
         let Self { id, from, facts } = self;
         let added = sqlx::query(
             "insert into app.actions (id, agent_id, team_id, role, business_id, class, kind,
                                       payload, budget_id, moved_cents, cost_cents, currency,
-                                      reversible, idempotency_key, state)
-             values ($1, $2, $3, $4, $5, $6, $7, $8::text::json, $9, $10, $11, $12, $13, $14, $15)
+                                      reversible, idempotency_key, state,
+                                      reverses_action_id, reverses_approval_id)
+             values ($1, $2, $3, $4, $5, $6, $7, $8::text::json, $9, $10, $11, $12, $13, $14, $15,
+                     $16, $17)
              on conflict (workspace_id, idempotency_key) do nothing",
         )
         .bind(id)
@@ -151,6 +189,8 @@ impl Stored {
         .bind(facts.reversible)
         .bind(key)
         .bind(state)
+        .bind(reverses.map(|(action, _)| action))
+        .bind(reverses.map(|(_, approval)| approval))
         .execute(work.connection())
         .await?;
         Ok(added.rows_affected() == 1)
@@ -186,6 +226,19 @@ impl Stored {
     pub fn action(&self) -> ActionId {
         self.id.into()
     }
+}
+
+/// Reads an action, and holds it until the work ends.
+pub(crate) async fn stored(work: &mut Work, id: Uuid) -> Result<Stored, Error> {
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select {} from app.actions a where a.id = $1 for update",
+        Stored::COLUMNS
+    )))
+    .bind(id)
+    .fetch_optional(work.connection())
+    .await?
+    .ok_or(Error::Unknown)?;
+    Ok(Stored::read(&row)?)
 }
 
 /// The hash of everything in `shown`. Any other text, amount or receiver gives another one.

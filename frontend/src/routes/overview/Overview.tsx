@@ -4,7 +4,7 @@ import { useRef } from 'react';
 
 import { useChanges } from '../../api/changes';
 import { factsQuery, inboxQuery } from '../../api/inbox';
-import type { Choice, Facts, Inbox, OpenQuestion } from '../../api/inbox-contract';
+import type { Choice, Facts, Inbox, OpenQuestion } from '../../api/questions';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
@@ -237,7 +237,7 @@ function Waiting(props: {
           >
             {given.failed.connection
               ? en.inbox.notSavedText(timeOf(given.failed.at))
-              : en.inbox.stillHere}
+              : (given.failed.reason ?? en.inbox.stillHere)}
           </Banner>
         </div>
       )}
@@ -269,7 +269,7 @@ function NextQuestion(props: {
       why={why}
       name={agent.name}
       role={agent.role}
-      {...(agent.face !== null && { face: agent.face })}
+      {...(agent.face && { face: agent.face })}
       yes={yes}
       no={no}
       onYes={() => {
@@ -375,7 +375,7 @@ function Chief({ name, role, face }: NonNullable<Facts['chief']>) {
   return (
     <Section title={en.overview.chief}>
       <div className="question-who">
-        <Face name={name} size="md" {...(face !== null && { src: face })} />
+        <Face name={name} size="md" {...(face && { src: face })} />
         <div>
           <AgentName name={name} role={role} />
           <p className="ty-small inbox-soft">{en.overview.readyToPlan}</p>

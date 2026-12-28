@@ -5,8 +5,10 @@ mod body;
 mod connection;
 mod health;
 pub mod problem;
+mod questions;
 pub mod routing;
 mod settings;
+mod stop;
 mod visitor;
 
 use std::future::Future;
@@ -45,6 +47,12 @@ fn app() -> App {
             settings::settings,
             settings::change_settings
         )))
+        .route(Guarded::owner(routes!(stop::stop_state, stop::stop_all)))
+        .route(Guarded::owner(routes!(stop::start_team)))
+        .route(Guarded::owner(routes!(questions::inbox)))
+        .route(Guarded::owner(routes!(questions::question)))
+        .route(Guarded::owner(routes!(questions::answer)))
+        .route(Guarded::owner(routes!(questions::undo)))
         .finish()
 }
 

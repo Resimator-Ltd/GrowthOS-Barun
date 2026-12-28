@@ -6,8 +6,8 @@ mod gate_store {
     use growthos_domain::gate::{Act, MoneyAct, Permission};
     use growthos_domain::{ActionId, BudgetId, Currency, MemberId, Money, QuestionId, WorkspaceId};
     use growthos_gate::{
-        Action, Always, AlwaysFor, Answer, Deadline, Error, Filter, NewQuestion, NoAnswer, Outcome,
-        Prepared, Proof, Proposer, Step, answer, propose, start,
+        Action, Always, AlwaysFor, Answer, Deadline, Decided, Error, Filter, NewQuestion, NoAnswer,
+        Outcome, Prepared, Proof, Proposer, Step, answer, propose, start,
     };
     use growthos_runtime::records::{self, NewAgent, NewBusiness, NewTeam, Running, Stage};
     use growthos_store::Store;
@@ -38,9 +38,9 @@ mod gate_store {
 
             impl Action for $name {
                 const KIND: &'static str = $kind;
+        const REVERSIBLE: bool = $reversible;
                 fn act(&self) -> Act { let $this = self; let _ = $this; $act }
                 fn cost(&self) -> Money { let $this = self; let _ = $this; $cost }
-                fn reversible(&self) -> bool { $reversible }
             }
         };
     }
@@ -192,6 +192,15 @@ mod gate_store {
             cost: "€49, once.",
             yes: "Pay €49",
             no: "Keep it",
+            after_yes: Decided {
+                short: "The printer is paid",
+                text: "The printer is paid. Clara starts now.",
+            },
+            after_no: Decided {
+                short: "The printer is not paid",
+                text: "The printer is not paid.",
+            },
+            last_time: None,
             no_answer: NoAnswer {
                 text: "Nothing is paid.",
                 then: None,
@@ -245,6 +254,8 @@ mod gate_store {
         let team = NewTeam {
             business: Some(business),
             name: "Marketing",
+            note: None,
+            health: None,
             budget: eur(45_000),
         };
         let team = records::add_team(&mut work, team).await.unwrap();
@@ -729,6 +740,11 @@ mod gate_store {
             "questions set cost_text = 'x'",
             "questions set yes_label = 'x'",
             "questions set no_label = 'x'",
+            "questions set yes_short = 'x'",
+            "questions set yes_text = 'x'",
+            "questions set no_short = 'x'",
+            "questions set no_text = 'x'",
+            "questions set last_time = 'x'",
             "questions set if_no_answer = 'x'",
             "questions set no_answer_action_id = null",
             "questions set expires_at = expires_at + interval '1 second'",
@@ -819,14 +835,19 @@ mod gate_store {
         assert_eq!(
             allowed,
             [
+                "actions.finished_at UPDATE",
                 "actions.ran_at UPDATE",
+                "actions.refused_by_stop UPDATE",
                 "actions.run_after UPDATE",
                 "actions.state UPDATE",
                 "approvals.taken_back_at UPDATE",
                 "questions.answer UPDATE",
                 "questions.answered_at UPDATE",
                 "questions.answered_by UPDATE",
+                "questions.replaced_at UPDATE",
                 "questions.state UPDATE",
+                "questions.undone_at UPDATE",
+                "questions.undone_by UPDATE",
                 "standing_rules.revoked_at UPDATE",
             ]
         );
@@ -1153,6 +1174,8 @@ mod gate_store {
                 .is_none()
         );
 
+        let ran = NOW + Duration::minutes(10);
+        office.start::<Move>(first, ran).await.unwrap();
         // Taking the rules back and making a new one does not start the month again.
         office
             .tamper("update app.standing_rules set revoked_at = now()")
@@ -1166,8 +1189,7 @@ mod gate_store {
         );
 
         // What has not run counts for as long as it takes. What ran counts for a month.
-        let month = NOW + Duration::days(32);
-        office.start::<Move>(first, NOW).await.unwrap();
+        let month = ran + Duration::days(32);
         office
             .tamper("update app.actions set state = 'done' where ran_at is not null")
             .await
@@ -1188,7 +1210,11 @@ mod gate_store {
                 .await
                 .is_some()
         );
-        assert!(office.start::<Move>(second, NOW).await.is_ok());
+        // The rule that let it through is gone, so it is decided again before it runs.
+        assert!(matches!(
+            office.start::<Move>(second, ran).await,
+            Err(Error::TooLate)
+        ));
     }
 
     /// The month is about what rules let through, in this budget.
@@ -1240,6 +1266,10 @@ mod gate_store {
         always_moves(&office, budget, AlwaysFor::Agent).await;
         let first = datetime!(2026-10-01 00:05 +3);
         let last = datetime!(2026-10-31 23:30 +2);
+        office
+            .tamper("update app.standing_rules set made_at = '2026-09-01'")
+            .await
+            .unwrap();
         let moved = moves(&office, &office.clara, budget, 15_000, first).await;
         office.start::<Move>(moved.unwrap(), first).await.unwrap();
         office
@@ -1320,9 +1350,17 @@ mod gate_store {
         ));
         office.answer(question, YES, NOW).await.unwrap();
         assert_eq!(office.count("approvals").await, 2);
-        // Never two that count.
+        // What was taken back never counts again, and there are never two that count.
         let error = office
             .tamper("update app.approvals set taken_back_at = null")
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("stays taken back"), "{error}");
+        let error = office
+            .tamper(
+                "set session_replication_role = replica;
+                 update app.approvals set taken_back_at = null",
+            )
             .await
             .unwrap_err();
         assert!(

@@ -1,5 +1,5 @@
 import { useChanges } from '../../api/changes';
-import type { Inbox } from '../../api/inbox-contract';
+import type { Inbox } from '../../api/questions';
 import { en } from '../../messages/en';
 import { Banner, Section } from '../../ui';
 
@@ -12,7 +12,7 @@ export function NotUndone(props: { inbox: Inbox; now: Date; onUndo: (id: string)
       const answered = inbox.answeredToday.find((one) => one.id === id);
       return kind === 'undo' && answered && new Date(answered.undoUntil) > now;
     })
-    .map(({ id }) => (
+    .map(({ id, failed: why }) => (
       <Section key={id}>
         <Banner
           title={en.inbox.notUndone}
@@ -22,7 +22,7 @@ export function NotUndone(props: { inbox: Inbox; now: Date; onUndo: (id: string)
             onUndo(id);
           }}
         >
-          {en.inbox.notUndoneText}
+          {why?.reason ?? en.inbox.notUndoneText}
         </Banner>
       </Section>
     ));

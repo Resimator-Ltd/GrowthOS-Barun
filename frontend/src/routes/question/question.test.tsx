@@ -519,3 +519,19 @@ test('a question that is old says so, although the server answers', async () => 
   screen.getByText('Connection lost');
   screen.getByText('Showing what we knew at 10:15.');
 });
+
+test('a refusal says why here too (F44)', async () => {
+  await open();
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', () =>
+      problem(409, 'question-changed', [
+        'This question changed after it was asked',
+        'It cannot be answered. The agent has to ask again.',
+      ]),
+    ),
+  );
+  press('Raise to €600');
+  await screen.findByText(
+    'This question changed after it was asked. It cannot be answered. The agent has to ask again.',
+  );
+});

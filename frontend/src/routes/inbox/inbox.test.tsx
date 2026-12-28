@@ -689,3 +689,44 @@ test('questions that are old say so, although the server answers', async () => {
   screen.getByText('Connection lost');
   screen.getByText('Showing what we knew at 10:15.');
 });
+
+test('a refusal says why, in the words of the server (F44)', async () => {
+  await open();
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', () =>
+      problem(409, 'agents-stopped', [
+        'The agents are stopped',
+        'Start the team again in Settings, then answer.',
+      ]),
+    ),
+  );
+  press('Raise to €600');
+  await screen.findByText('Your answer was not saved');
+  screen.getByText('The agents are stopped. Start the team again in Settings, then answer.');
+});
+
+test('an Undo that is refused says why', async () => {
+  await answered();
+  await pass(600);
+  server.use(
+    http.post('*/api/v1/questions/:id/undo', () =>
+      problem(409, 'cannot-be-taken-back', [
+        'This is being done right now',
+        'Wait a minute, then undo it.',
+      ]),
+    ),
+  );
+  fireEvent.click(undoHere());
+  await screen.findByText('Your answer was not taken back');
+  screen.getByText('This is being done right now. Wait a minute, then undo it.');
+  expect(screen.queryByText('It still counts.')).toBeNull();
+});
+
+test('a business that nothing measured shows no health and no empty words', async () => {
+  const [first, ...others] = state.inbox.open;
+  if (!first) throw new Error('no question');
+  state.inbox.open = [{ ...first, about: { name: 'New one', note: '', health: null } }, ...others];
+  await open();
+  const line = screen.getByText('New one').parentElement;
+  expect(line?.children).toHaveLength(1);
+});
