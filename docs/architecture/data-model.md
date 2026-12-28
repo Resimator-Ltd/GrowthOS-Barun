@@ -110,6 +110,7 @@ agents, €19,050 in and €8,120 out this month, four questions in the inbox, o
 25 December at 10:15. Phase 0 turns that into one seed file so that a screen test and its
 frame show the same thing. Example data never ships to production.
 
-`growthos example seed/example.json` puts it into an empty database, and `just dev` does that by itself.
+`growthos example seed/example.json` puts it into an empty database, and `just dev` does that by itself
+for its own database, never for one that was set outside.
 The program holds none of it: it reads the file, and only where `GROWTHOS_EXAMPLE_DATA` is `yes`. A
 database that has any business, team or industry stays as it is.
