@@ -8,8 +8,15 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use growthos_domain::WorkspaceId;
+use growthos_gate::{self as gate, Answer};
+use growthos_runtime::example;
+use growthos_store::jobs;
 use growthos_store::testing::TestDatabase;
+use sqlx::{AssertSqlSafe, Connection, PgConnection};
+use time::OffsetDateTime;
 use tokio::runtime::Runtime;
+use uuid::Uuid;
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -25,7 +32,7 @@ fn growthos() -> Command {
 struct Ready {
     database: TestDatabase,
     // The database works with this until the end of the test.
-    _runtime: Runtime,
+    runtime: Runtime,
 }
 
 impl Ready {
@@ -33,8 +40,42 @@ impl Ready {
         let runtime = Runtime::new().expect("a runtime");
         Self {
             database: runtime.block_on(TestDatabase::new()),
-            _runtime: runtime,
+            runtime,
         }
+    }
+
+    fn worker(&self) -> Command {
+        let mut command = growthos();
+        command
+            .arg("worker")
+            .env("GROWTHOS_DATABASE_URL", self.database.url());
+        command
+    }
+
+    /// Lets nobody else in while `meanwhile` runs, as when the database is away.
+    fn without_the_database(&self, meanwhile: impl FnOnce()) {
+        let url = self.database.url();
+        let name = url.rsplit('/').next().and_then(|end| end.split('?').next());
+        let name = name.expect("the address ends with the name").to_owned();
+        // From another database, because nobody can close the one they are in.
+        let other = url.replace(&name, "postgres");
+        self.runtime.block_on(async {
+            // Not through the store, whose role may do none of this.
+            let mut connection = PgConnection::connect(&other).await.expect("a database");
+            let mut run = async |command: String| {
+                sqlx::raw_sql(AssertSqlSafe(command))
+                    .execute(&mut connection)
+                    .await
+                    .expect("the database obeys");
+            };
+            run(format!("alter database {name} allow_connections false")).await;
+            run(format!(
+                "select pg_terminate_backend(pid) from pg_stat_activity where datname = '{name}'"
+            ))
+            .await;
+            meanwhile();
+            run(format!("alter database {name} allow_connections true")).await;
+        });
     }
 
     fn api(&self) -> Command {
@@ -48,6 +89,19 @@ impl Ready {
             .env("GROWTHOS_SMTP_URL", "smtp://127.0.0.1:1")
             .env("GROWTHOS_MAIL_FROM", "Growth OS <growthos@example.com>");
         command
+    }
+}
+
+/// Waits until the program connects.
+fn asked(listener: &TcpListener) -> TcpStream {
+    listener.set_nonblocking(true).expect("it can be asked");
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        if let Ok((connection, _)) = listener.accept() {
+            return connection;
+        }
+        assert!(Instant::now() < deadline, "it never asked the database");
+        thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -210,7 +264,7 @@ fn api_stops_while_it_waits_for_the_database() {
     let mut command = Ready::new().api();
     command.env("GROWTHOS_DATABASE_URL", format!("postgres://x@{address}/x"));
     let mut api = Running::start(command);
-    let _connection = silent.accept().expect("it asks the database");
+    let _connection = asked(&silent);
     let start = Instant::now();
     api.signal("TERM");
     assert_eq!(api.wait().code(), Some(0));
@@ -320,14 +374,219 @@ fn an_address_in_use_is_named() {
     assert!(String::from_utf8_lossy(&output.stderr).contains(&address));
 }
 
+/// What the worker finds: the example data as it was two hours ago, and three answers since then.
+struct Office {
+    ready: Ready,
+    /// Answered eleven minutes ago, so it can no longer be undone and is due.
+    due: Uuid,
+    /// Answered a moment ago.
+    fresh: Uuid,
+    /// Answered eleven minutes ago and taken back five minutes ago, so it is open.
+    open: Uuid,
+}
+
+impl Office {
+    fn new() -> Self {
+        let ready = Ready::new();
+        let store = ready.database.store();
+        let now = OffsetDateTime::now_utc();
+        let (due, fresh, open) = ready.runtime.block_on(async {
+            let mut work = store.begin(WorkspaceId::FIRST).await.expect("a database");
+            let owner = Uuid::now_v7();
+            sqlx::query("insert into app.workspaces (id, name) values ($1, 'One')")
+                .bind(Uuid::from(WorkspaceId::FIRST))
+                .execute(work.connection())
+                .await
+                .expect("a workspace");
+            sqlx::query(
+                "insert into app.members (id, email, role) values ($1, 'o@example.com', 'owner')",
+            )
+            .bind(owner)
+            .execute(work.connection())
+            .await
+            .expect("an owner");
+            let file = include_str!("../seed/example.json");
+            let before = now - time::Duration::hours(2);
+            assert!(example::add(&mut work, file, before).await.expect("data"));
+            let mut answered = Vec::new();
+            for (question, minutes) in [
+                ("Ask buyers for%", 11),
+                ("Sign in to%", 1),
+                ("Start with%", 11),
+            ] {
+                let id: Uuid =
+                    sqlx::query_scalar("select id from app.questions where question like $1")
+                        .bind(question)
+                        .fetch_one(work.connection())
+                        .await
+                        .expect("the question");
+                let yes = Answer::Yes { always: false };
+                let at = now - time::Duration::minutes(minutes);
+                gate::answer(&mut work, id.into(), owner.into(), yes, at)
+                    .await
+                    .expect("an answer that counts");
+                answered.push(id);
+            }
+            let at = now - time::Duration::minutes(5);
+            gate::undo(&mut work, answered[2].into(), owner.into(), at)
+                .await
+                .expect("it is taken back");
+            work.commit().await.expect("it is saved");
+            (answered[0], answered[1], answered[2])
+        });
+        Self {
+            ready,
+            due,
+            fresh,
+            open,
+        }
+    }
+
+    fn worker(&self) -> Running {
+        Running::start(self.ready.worker())
+    }
+
+    fn read(&self, query: &'static str, id: Uuid) -> String {
+        let store = self.ready.database.store();
+        self.ready.runtime.block_on(async {
+            let mut work = store.begin(WorkspaceId::FIRST).await.expect("a database");
+            sqlx::query_scalar(query)
+                .bind(id)
+                .fetch_one(work.connection())
+                .await
+                .expect("one answer")
+        })
+    }
+
+    /// The action of a question.
+    fn action(&self, question: Uuid) -> String {
+        self.read(
+            "select a.state from app.actions a join app.questions q on q.action_id = a.id
+              where q.id = $1",
+            question,
+        )
+    }
+
+    /// How many jobs wait although their time has come.
+    fn jobs_due(&self) -> String {
+        self.read(
+            "select count(*)::text from app.jobs
+              where done_at is null and run_at <= now() and id <> $1",
+            Uuid::nil(),
+        )
+    }
+
+    /// How many questions ran out.
+    fn expired(&self) -> String {
+        self.read(
+            "select count(*)::text from app.questions where state = 'expired' and id <> $1",
+            Uuid::nil(),
+        )
+    }
+}
+
+fn eventually(what: &str, is_so: impl Fn() -> bool) {
+    let deadline = Instant::now() + PATIENCE;
+    while !is_so() {
+        assert!(Instant::now() < deadline, "not in time: {what}");
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
 #[test]
 fn worker_starts_and_stops_cleanly() {
+    let ready = Ready::new();
     for signal in ["TERM", "INT"] {
-        let mut command = growthos();
-        command.arg("worker");
-        let mut worker = Running::start(command);
+        let mut worker = Running::start(ready.worker());
         worker.wait_for("worker started");
         worker.signal(signal);
         assert_eq!(worker.wait().code(), Some(0), "after {signal}");
     }
+}
+
+/// No service is connected yet, so what was approved is given up, and never called done.
+#[test]
+fn r04_the_worker_takes_up_what_is_due_and_nothing_else() {
+    let office = Office::new();
+    assert_eq!(office.action(office.due), "approved");
+    let _worker = office.worker();
+    eventually("the yes that is due", || {
+        office.action(office.due) == "refused"
+    });
+    let why = office.read(
+        "select l.detail->>'why' from app.audit_log l join app.questions q on q.action_id = l.action_id
+          where q.id = $1 and l.event = 'given_up'",
+        office.due,
+    );
+    assert_eq!(why, "no_service");
+    // The yes of a moment ago can still be undone.
+    assert_eq!(office.action(office.fresh), "approved");
+    // The jobs of an hour are done by now, and the one that was taken back is still a question (R-08).
+    eventually("the end of the queue", || office.jobs_due() == "0");
+    assert_eq!(office.action(office.open), "waiting");
+}
+
+/// One job that fails does not hold up the others.
+#[test]
+fn the_worker_does_not_wait_after_a_job_that_fails() {
+    let office = Office::new();
+    let store = office.ready.database.store();
+    office.ready.runtime.block_on(async {
+        let mut work = store.begin(WorkspaceId::FIRST).await.expect("a database");
+        for key in ["one", "two", "three"] {
+            let long_ago = OffsetDateTime::UNIX_EPOCH;
+            let nothing = Uuid::now_v7();
+            jobs::add(&mut work, gate::RUN, key, nothing, long_ago)
+                .await
+                .expect("a job about nothing");
+        }
+        work.commit().await.expect("it is saved");
+    });
+    let mut worker = office.worker();
+    worker.wait_for("worker started");
+    // Three pauses would take longer than the patience of this test.
+    eventually("the yes that is due", || {
+        office.action(office.due) == "refused"
+    });
+}
+
+#[test]
+fn r07_the_worker_ends_a_question_whose_time_is_over() {
+    let office = Office::new();
+    assert_eq!(office.expired(), "0");
+    let _worker = office.worker();
+    // The ad budget had 1 hour and 45 minutes, and the other two have no deadline or a later one.
+    eventually("the end of the question", || office.expired() == "1");
+}
+
+#[test]
+fn the_worker_goes_on_after_the_database_was_away() {
+    let ready = Ready::new();
+    let mut worker = Running::start(ready.worker());
+    worker.wait_for("worker started");
+    ready.without_the_database(|| {
+        worker.wait_for("the worker could not do its work");
+    });
+    worker.wait_for("the worker goes on");
+    worker.signal("TERM");
+    assert_eq!(worker.wait().code(), Some(0));
+}
+
+#[test]
+fn worker_stops_while_it_waits_for_the_database() {
+    let silent = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = silent.local_addr().expect("its address");
+    let mut command = Ready::new().worker();
+    command.env("GROWTHOS_DATABASE_URL", format!("postgres://x@{address}/x"));
+    let mut worker = Running::start(command);
+    let _connection = asked(&silent);
+    worker.signal("TERM");
+    assert_eq!(worker.wait().code(), Some(0));
+}
+
+#[test]
+fn a_worker_without_a_database_says_what_is_missing() {
+    let output = run(&["worker"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("GROWTHOS_DATABASE_URL"));
 }

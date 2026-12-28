@@ -1054,6 +1054,38 @@ mod gate_time {
     }
 
     #[tokio::test]
+    async fn r08_an_action_that_no_service_does_is_not_given_up_after_an_undo() {
+        let mut office = office().await;
+        office.worker.services = Services::default();
+        let (action, question) = office.asked(&pay(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.undo(question).await.unwrap();
+        // The job of the first yes comes, and the question is open.
+        office.at(NOW + TEN).await;
+        assert_eq!(office.action(action).await, "waiting");
+        assert!(!office.events(action).await.contains(&"given_up".to_owned()));
+        // The second yes has ten minutes of its own.
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW + TEN + TEN - MOMENT).await;
+        assert_eq!(office.action(action).await, "approved");
+        office.at(NOW + TEN + TEN).await;
+        assert_eq!(office.action(action).await, "refused");
+    }
+
+    #[tokio::test]
+    async fn r08_a_second_yes_is_not_given_up_by_the_job_of_the_first() {
+        let mut office = office().await;
+        office.worker.services = Services::default();
+        let (action, question) = office.asked(&pay(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.undo(question).await.unwrap();
+        *office.clock.0.lock().unwrap() = NOW + TEN - MOMENT;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW + TEN).await;
+        assert_eq!(office.action(action).await, "approved");
+    }
+
+    #[tokio::test]
     async fn r04_an_action_that_changed_after_the_yes_is_given_up() {
         let office = office().await;
         let (action, question) = office.asked(&pay(), &question()).await;
@@ -1397,6 +1429,26 @@ mod gate_time {
         // Starting it a second time changes nothing.
         office.start_again().await;
         assert_eq!(office.action(action).await, "done");
+    }
+
+    /// Between the stop and the moment when it is sure.
+    #[tokio::test]
+    async fn r09_what_no_service_does_is_stopped_and_not_given_up() {
+        let mut office = office().await;
+        office.worker.services = Services::default();
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        let mut work = office.begin().await;
+        gate::stop_all(&mut work, office.owner, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        office.at(NOW + TEN).await;
+        assert_eq!(office.action(action).await, "approved");
+        let mut work = office.begin().await;
+        gate::refuse_approved(&mut work, NOW + TEN).await.unwrap();
+        work.commit().await.unwrap();
+        office.start_again().await;
+        // Starting the team asks again.
+        assert_ne!(office.open_question().await, question);
     }
 
     #[tokio::test]
