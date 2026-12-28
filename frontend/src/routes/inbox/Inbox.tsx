@@ -198,6 +198,8 @@ function Loaded(props: { questions: Questions; filter: Filter; old: OldNews | nu
     >
       <div ref={page} className="go-withside">
         <div>
+          {/* The frames have no such heading. The questions below have one of the third level. */}
+          <h2 className="inbox-unseen">{en.overview.waiting}</h2>
           <NotUndone
             inbox={questions}
             now={now}
