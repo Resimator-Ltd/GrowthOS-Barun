@@ -1,7 +1,7 @@
 import { type QueryClient, useMutationState, useQueryClient } from '@tanstack/react-query';
 
 import { answerQuestion, inboxQuery, questionQuery, undoAnswer } from './inbox';
-import type { Choice, Inbox } from './inbox-contract';
+import type { Choice, Inbox, OpenQuestion } from './inbox-contract';
 import { isSignedOut, NoAnswer, settingsQuery } from './settings';
 
 /** The first part of the key of every answer and every Undo. The id of the question follows. */
@@ -65,15 +65,12 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
       const [inbox, question] = [inboxQuery.queryKey, questionQuery(id).queryKey];
       if (asked.kind === 'undo') {
         const now = await undoAnswer(id);
-        // Only this question is taken from it. Another one may have been answered in the meantime.
         queries.setQueryData(
           inbox,
           (old): Inbox | undefined =>
             old && {
               ...old,
-              open: now.open.filter(
-                (one) => one.id === id || old.open.some((o) => o.id === one.id),
-              ),
+              open: withOne(old.open, id, now.open),
               answeredToday: old.answeredToday.filter((one) => one.id !== id),
             },
         );
@@ -114,4 +111,14 @@ async function ask(queries: QueryClient, id: string, asked: Asked): Promise<bool
     // Told by `failed` above.
     return false;
   }
+}
+
+/** Puts one question back where `now` has it. Nothing else is taken from there, because another
+ * question can have changed in the meantime. */
+function withOne(open: OpenQuestion[], id: string, now: OpenQuestion[]): OpenQuestion[] {
+  const place = now.findIndex((one) => one.id === id);
+  const mine = now[place];
+  if (!mine || open.some((one) => one.id === id)) return open;
+  const before = now.slice(0, place).map((one) => open.findIndex((other) => other.id === one.id));
+  return open.toSpliced(Math.max(-1, ...before) + 1, 0, mine);
 }

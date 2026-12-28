@@ -1,8 +1,10 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { makeRouter } from '../router';
 import { renderAt } from '../testing/render';
 import { fakeServer, problem } from '../testing/server';
 import { menu } from './menu';
@@ -463,4 +465,19 @@ test('a server that fails at the start is no lost page', async () => {
   renderAt('/overview');
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy();
+});
+
+test('a page that is loaded again begins at the menu, and a link inside leads into the page', async () => {
+  const history = createMemoryHistory({ initialEntries: ['/map', '/overview'], initialIndex: 1 });
+  render(<RouterProvider router={makeRouter(history)} />);
+  await screen.findByText('Not built yet');
+  // The browser can go back from here, but nobody pressed anything on this page yet.
+  expect(document.activeElement).toBe(document.body);
+  act(() => {
+    history.push('/memory');
+  });
+  await screen.findByRole('heading', { level: 1, name: 'Memory' });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
 });

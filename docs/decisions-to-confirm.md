@@ -503,5 +503,7 @@ By this answer the words in F34 are used as recommended.
 6. A question whose time ran out shows the banner of `R1-Inbox-Expired` and takes no answer. An address
    of a question that does not exist opens the inbox, like F21.
 7. Without another open question, "Back to Overview" is the blue button.
+8. An answer with "Always do this" that did not arrive shows "Details" in the inbox in place of "Send
+   again". A rule is made only by a box that can be seen and is ticked at that moment (R-05).
 
 **Answer: used**, by F37.

@@ -339,16 +339,50 @@ test('the box still shows what was chosen after leaving and coming back', async 
   expect(always().checked).toBe(true);
 });
 
-test('"Send again" in the inbox keeps the rule that was chosen', async () => {
-  await open();
+test('R-05: an unticked box stays unticked after leaving and coming back', async () => {
+  const { follow } = await open();
+  fireEvent.click(always());
+  await loseOne('Raise to €600');
+  fireEvent.click(always());
+  press('Inbox');
+  await screen.findByText('Ask buyers for €190 a month?');
+  follow('/inbox/ad-budget');
+  await screen.findByText('What you are deciding');
+  expect(always().checked).toBe(false);
+  press('Send again');
+  await screen.findByText('This answer counts once.');
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('R-05: the inbox shows no box, so an answer with a rule is sent again only on its own page', async () => {
+  const { location } = await open();
   fireEvent.click(always());
   await loseOne('Raise to €600');
   press('Inbox');
-  await screen.findByText('Ask buyers for €190 a month?');
-  press('Send again');
-  await pass(300);
-  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes, always' }]);
+  await screen.findByText('Your answer was not saved');
+  expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  press('Details');
+  await screen.findByText('What you are deciding');
+  expect(location()).toBe('/inbox/ad-budget');
+  expect(always().checked).toBe(true);
+  expect(state.asked).toEqual([]);
 });
+
+test.each(['Raise to €600', 'Send again'])(
+  'R-05: "%s" makes no rule once the server no longer offers one',
+  async (button) => {
+    await open();
+    fireEvent.click(always());
+    if (button === 'Send again') await loseOne('Raise to €600');
+    const question = state.whole['ad-budget'];
+    if (question) question.always = null;
+    await pass(31_000);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    press(button);
+    await screen.findByText('This answer counts once.');
+    expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+  },
+);
 
 test('after Undo the box is empty again, as in the frame', async () => {
   await open();

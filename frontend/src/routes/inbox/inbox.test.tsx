@@ -580,3 +580,27 @@ test('an Undo of one question leaves the answer to another one alone', async () 
     expect(questions()).not.toContain('Ask buyers for €190 a month?');
   }
 });
+
+test('two Undos at once both open their question', async () => {
+  await answered();
+  press('Use €190');
+  await today().findByText('Shift swap asks €190 a month');
+  const without = (id: string) => ({
+    ...structuredClone(inbox),
+    open: inbox.open.filter((one) => one.id !== id),
+  });
+  server.use(
+    http.post<{ id: string }>('*/api/v1/questions/:id/undo', async ({ params: { id } }) => {
+      // Each was written down before the other one was made, and the first one arrives last.
+      await delay(id === 'price' ? 1000 : 300);
+      return HttpResponse.json(without(id === 'price' ? 'ad-budget' : 'price'));
+    }),
+    http.get('*/api/v1/questions', async () => {
+      await delay(5000);
+      return HttpResponse.json(inbox);
+    }),
+  );
+  for (const undo of document.querySelectorAll('.go-answered button')) fireEvent.click(undo);
+  await pass(1500);
+  expect(questions()).toEqual(inbox.open.map(({ question }) => question));
+});

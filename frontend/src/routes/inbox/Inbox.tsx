@@ -129,14 +129,14 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
   const waits = ({ question, answered }: Row) => !answered && !sending(question.id);
   const waiting = rows.filter(waits).length;
 
-  async function answer(question: OpenQuestion, choice: Choice, always = false) {
+  async function answer(question: OpenQuestion, choice: Choice) {
     const places = all.map((row) => row.question.id);
     const mine = { question, before: places.slice(0, places.indexOf(question.id)) };
     // The button that was pressed goes. Not to the next button: a key that is held down would press it.
     goOnAt(rowOf(question.id));
     setKept((before) => [...before.filter((one) => one.question.id !== question.id), mine]);
     setToast(null);
-    if (await changes.answer(question.id, choice, always)) setToast(question.id);
+    if (await changes.answer(question.id, choice)) setToast(question.id);
   }
 
   async function undo(id: string) {
@@ -208,8 +208,14 @@ function Loaded({ questions, filter }: { questions: Questions; filter: Filter })
               now={now}
               change={changes.of(row.question.id)}
               canUndo={canUndo}
-              onAnswer={(choice, always) => {
-                void answer(row.question, choice, always);
+              onOpen={() => {
+                void navigate({
+                  to: '/inbox/$questionId',
+                  params: { questionId: row.question.id },
+                });
+              }}
+              onAnswer={(choice) => {
+                void answer(row.question, choice);
               }}
               onUndo={() => {
                 void undo(row.question.id);
@@ -315,10 +321,11 @@ function QuestionRow(props: {
   now: Date;
   change: Change | undefined;
   canUndo: (answered: AnsweredQuestion) => boolean;
-  onAnswer: (choice: Choice, always?: boolean) => void;
+  onOpen: () => void;
+  onAnswer: (choice: Choice) => void;
   onUndo: () => void;
 }) {
-  const { row, now, change, canUndo, onAnswer, onUndo } = props;
+  const { row, now, change, canUndo, onOpen, onAnswer, onUndo } = props;
   const { question, answered } = row;
   const given = change?.kind === 'answer' ? change : null;
 
@@ -335,9 +342,11 @@ function QuestionRow(props: {
             <Banner
               title={en.inbox.notSaved}
               tone="act"
-              action={en.inbox.sendAgain}
+              // An answer with a rule goes out only where the box for it can be seen (R-05).
+              action={given.always ? en.inbox.details : en.inbox.sendAgain}
               onAction={() => {
-                onAnswer(given.choice, given.always);
+                if (given.always) onOpen();
+                else onAnswer(given.choice);
               }}
             >
               {given.failed.connection

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useRef, useState } from 'react';
 
@@ -76,8 +76,9 @@ function Loaded({ question }: { question: WholeQuestion }) {
   const change = changes.of(id);
   const given = change?.kind === 'answer' ? change : null;
   const sending = given?.under ? given.choice : null;
-  // An answer that did not arrive was given on this page or before it, and its box stays as it was.
-  const [always, setAlways] = useState(given?.failed ? given.always : false);
+  const [ticked, setTicked] = useTicked(id);
+  // A rule is made only by a box that is there and ticked at this moment (R-05).
+  const always = question.always !== null && ticked;
   const inTime = answered !== null && new Date(answered.undoUntil) > now;
   const canUndo = inTime && !change?.under;
 
@@ -87,7 +88,7 @@ function Loaded({ question }: { question: WholeQuestion }) {
     setToast(null);
     if (!(await changes.answer(id, choice, asRule))) return;
     setToast('answered');
-    setAlways(false);
+    setTicked(false);
   }
 
   async function undo() {
@@ -168,7 +169,6 @@ function Loaded({ question }: { question: WholeQuestion }) {
               tone="act"
               action={en.inbox.sendAgain}
               onAction={() => {
-                // The box can have changed since then, and what it says now counts (R-05).
                 void answer(given.choice, given.choice === 'yes' && always);
               }}
             >
@@ -222,7 +222,7 @@ function Loaded({ question }: { question: WholeQuestion }) {
                 note={question.always}
                 checked={always}
                 disabled={sending !== null}
-                onChange={setAlways}
+                onChange={setTicked}
               />
             </div>
           )}
@@ -300,6 +300,18 @@ function Loaded({ question }: { question: WholeQuestion }) {
       )}
     </Page>
   );
+}
+
+/** The box of a question, as it was left. It is kept beside the answers, so that it goes with them. */
+function useTicked(id: string) {
+  const queries = useQueryClient();
+  const key = ['ticked', id];
+  const [ticked, setTicked] = useState(() => queries.getQueryData<boolean>(key) ?? false);
+  const set = (on: boolean) => {
+    queries.setQueryData(key, on);
+    setTicked(on);
+  };
+  return [ticked, set] as const;
 }
 
 /** Why, cost, what happens with no answer, and by when: always shown (R-06). */
