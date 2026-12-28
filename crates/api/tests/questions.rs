@@ -63,7 +63,7 @@ mod questions_api {
             no: "Keep €450",
             after_yes: Decided {
                 short: "Ad budget raised to €600",
-                text: "Ad budget raised to €600. Clara starts at 12:25.",
+                text: "Ad budget raised to €600.",
             },
             after_no: Decided {
                 short: "Ad budget stays at €450",
@@ -218,6 +218,43 @@ mod questions_api {
             .unwrap();
             work.commit().await.unwrap();
         }
+
+        /// How far the reversal of an undone action is.
+        async fn reversal_is(&self, id: Uuid, state: &str) {
+            let mut work = self.begin().await;
+            let action: Uuid =
+                sqlx::query_scalar("select action_id from app.questions where id = $1")
+                    .bind(id)
+                    .fetch_one(work.connection())
+                    .await
+                    .unwrap();
+            sqlx::query(
+                "insert into app.actions (id, agent_id, team_id, role, business_id, class, kind,
+                                          payload, budget_id, moved_cents, cost_cents, currency,
+                                          reversible, idempotency_key, state, run_after, ran_at,
+                                          reverses_action_id, reverses_approval_id)
+                 select $2, a.agent_id, a.team_id, a.role, a.business_id, a.class, a.kind,
+                        a.payload, a.budget_id, a.moved_cents, 0, a.currency, false, $2::text,
+                        'approved', $3, $3, a.id,
+                        (select p.id from app.approvals p where p.action_id = a.id limit 1)
+                   from app.actions a
+                  where a.id = $1
+                    and not exists (select from app.actions r where r.reverses_action_id = a.id)",
+            )
+            .bind(action)
+            .bind(Uuid::now_v7())
+            .bind(NOW)
+            .execute(work.connection())
+            .await
+            .unwrap();
+            sqlx::query("update app.actions set state = $2 where reverses_action_id = $1")
+                .bind(action)
+                .bind(state)
+                .execute(work.connection())
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+        }
     }
 
     const YES: &str = r#"{"choice":"yes"}"#;
@@ -273,6 +310,7 @@ mod questions_api {
                 "askedAt": "2026-12-25T10:15:00Z",
                 "expiresAt": "2026-12-25T12:15:00Z",
                 "ifNoAnswer": "Clara keeps €450 and asks again on Monday.",
+                "earlier": null,
             }])
         );
         let one = desk.one(id).await;
@@ -312,6 +350,15 @@ mod questions_api {
             })
         );
         assert_eq!(desk.one(Uuid::now_v7()).await.status, 404);
+        // Neither is an id that was cut off or mistyped.
+        for id in ["abc", "%ff"] {
+            for (method, rest) in [("GET", ""), ("POST", "/answer"), ("POST", "/undo")] {
+                let path = format!("/api/v1/questions/{id}{rest}");
+                let answer = desk.app.ask(method, &path, &desk.cookie, YES).await;
+                assert_eq!(answer.status, 404, "{method} {path}");
+                assert_eq!(answer.body["type"], "not-found", "{method} {path}");
+            }
+        }
     }
 
     /// "No deadline" first, then the shortest time, then the oldest. One business stands together.
@@ -355,14 +402,16 @@ mod questions_api {
     async fn r08_an_answer_is_told_in_its_own_words_and_can_be_undone() {
         let desk = Desk::new().await;
         let clara = desk.clara().await;
-        let id = desk.asked(&clara, NOW, &question()).await;
+        let mut asks = question();
+        asks.starts_at = Some(datetime!(2026-12-25 11:00 UTC));
+        let id = desk.asked(&clara, NOW, &asks).await;
         let said = desk.say(id, YES).await;
         assert_eq!(said.status, 200, "{}", said.body);
         let told = json!({
             "id": id,
             "about": { "name": "Invoice check", "note": "Finance tech", "health": "Good" },
             "short": "Ad budget raised to €600",
-            "text": "Ad budget raised to €600. Clara starts at 12:25.",
+            "text": "Ad budget raised to €600. Clara starts at 13:00.",
             "answeredAt": "2026-12-25T10:15:00Z",
             "undoUntil": "2026-12-25T10:25:00Z",
         });
@@ -480,7 +529,10 @@ mod questions_api {
                 json!({ "at": "2026-12-25T12:15:00Z", "text": text })
             );
             let late = desk.say(id, YES).await;
-            assert_eq!(late.status, 409);
+            assert_eq!(
+                (late.status, &late.body["type"]),
+                (409, &json!("question-expired"))
+            );
             let mut work = desk.begin().await;
             let question = QuestionId::from(id);
             let at = NOW + Duration::hours(2);
@@ -556,7 +608,7 @@ mod questions_api {
             ),
             (
                 "state = 'refused'".to_owned(),
-                "You said yes, and it changed before it started.",
+                "You said yes, and it was given up before it started.",
                 "next",
             ),
         ] {
@@ -574,6 +626,71 @@ mod questions_api {
     }
 
     /// Nothing says "undone" when it was not (R-08).
+    #[tokio::test]
+    async fn an_answer_says_when_it_really_starts() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let mut asks = question();
+        asks.starts_at = Some(datetime!(2026-12-27 22:30 UTC));
+        let id = desk.asked(&clara, NOW, &asks).await;
+        let said = desk.say(id, YES).await;
+        assert_eq!(
+            said.body["text"],
+            "Ad budget raised to €600. Clara starts on 28 December at 00:30."
+        );
+        desk.undo(id).await;
+        // Later than the question said.
+        desk.app.clock.pass(Duration::days(3));
+        let said = desk.say(id, YES).await;
+        assert!(
+            said.body["text"]
+                .as_str()
+                .unwrap()
+                .starts_with("Ad budget raised to €600. Clara starts at 12:"),
+            "{}",
+            said.body
+        );
+        let said = desk.asked(&clara, NOW, &asks).await;
+        assert_eq!(
+            desk.say(said, NO).await.body["text"],
+            "The ad budget stays at €450. Clara asks again on Monday."
+        );
+    }
+
+    /// Done, undone, and not gone. Nobody may read that the budget is €450 again.
+    #[tokio::test]
+    async fn r08_an_undo_that_did_not_work_is_told() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let id = desk.asked(&clara, NOW, &question()).await;
+        desk.say(id, YES).await;
+        let undone = desk.undo(id).await.body;
+        assert_eq!(undone["open"][0]["earlier"], Value::Null);
+        for (state, text) in [
+            (
+                "approved",
+                "You said yes before and took it back. It is not taken back yet.",
+            ),
+            (
+                "lost",
+                "You said yes before and took it back. Nobody knows if that worked. Check it yourself.",
+            ),
+            (
+                "failed",
+                "You said yes before and took it back, but that did not work. It is still done.",
+            ),
+        ] {
+            desk.reversal_is(id, state).await;
+            assert_eq!(desk.inbox().await["open"][0]["earlier"], text);
+            assert_eq!(desk.one(id).await.body["lastTime"], text);
+            assert_eq!(desk.say(id, NO).await.body["text"], text);
+            // Also what the Undo answers with.
+            assert_eq!(desk.undo(id).await.body["open"][0]["earlier"], text);
+        }
+        desk.reversal_is(id, "done").await;
+        assert_eq!(desk.inbox().await["open"][0]["earlier"], Value::Null);
+    }
+
     #[tokio::test]
     async fn r08_undo_says_when_it_cannot_take_something_back() {
         let desk = Desk::new().await;

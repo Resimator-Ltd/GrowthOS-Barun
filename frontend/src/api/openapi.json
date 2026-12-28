@@ -665,6 +665,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "earlier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is not taken back of an earlier yes that was undone, in whole sentences. Null when\nnothing is left of it. Only then is an Undo finished."
+          },
           "expiresAt": {
             "type": [
               "string",

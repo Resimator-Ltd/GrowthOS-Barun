@@ -511,8 +511,15 @@ the place of the others:
 | It was tried and failed | You said yes, and it did not work | You said yes, and it did not work. It is not tried again by itself. |
 | Nobody heard whether it was done | You said yes, and nobody knows if it was done | You said yes, and it was started. Nobody knows if it was done. Check it yourself. |
 | The emergency stop came first | Stopped before it started | Everything was stopped before this started. You are asked again when the team starts. |
-| It changed before it started | You said yes, and it did not happen | You said yes, and it changed before it started. So it did not happen. |
+| It was given up before it started | You said yes, and it did not happen | You said yes, and it was given up before it started. So it did not happen. |
+| An Undo that is not carried out yet | It is not taken back yet | You said yes before and took it back. It is not taken back yet. |
+| An Undo of which nobody heard whether it worked | Nobody knows if it was taken back | You said yes before and took it back. Nobody knows if that worked. Check it yourself. |
 | An Undo that did not work | It is still done | You said yes before and took it back, but that did not work. It is still done. |
+
+The last three also stand with the question itself, for as long as they are true. And no agent writes
+down when something starts: the server says "Clara starts at 11:00.", or "Clara starts on 28 December
+at 09:00." for another day, with the time at which it really does. After a stop or a late answer, that
+is not the time the agent had in mind.
 
 A question that ran out says who asked, and repeats the line the owner was shown: Clara (Ads manager)
 asked: "Raise the ad budget from €450 to €600?" With no answer, Clara keeps €450 and asks again on
@@ -527,8 +534,10 @@ An answer or an Undo that is refused has a title and an action of its own:
 - The agents are stopped. Start the team again in Settings, then answer.
 - This question has no answer to undo. Load the page again to see the question.
 - This can no longer be undone. An answer can be undone for 10 minutes.
-- This is being done right now. Wait a minute, then undo it.
-- Nobody knows if this was done. Check it yourself. Growth OS cannot take it back.
+- This is being done right now. Wait a minute, then undo it. If you also said "Always do this", that
+  has ended.
+- Nobody knows if this was done. Check it yourself. Growth OS cannot take it back. If you also said
+  "Always do this", that has ended.
 - This is done and cannot be taken back. If you also said "Always do this", that has ended.
 
 A business shows its industry, or how far it is when it has none, such as "Validating". `R1-Inbox`
