@@ -2,11 +2,12 @@
 #![allow(clippy::unwrap_used)]
 
 use growthos_domain::gate::Permission;
+use growthos_gate::{Filter, State, inbox};
 use growthos_runtime::example::{self, Error};
 use growthos_runtime::records::{self, Health, Running, Stage};
 use growthos_store::testing::TestDatabase;
-use time::OffsetDateTime;
 use time::macros::datetime;
+use time::{Duration, OffsetDateTime};
 
 const NOW: OffsetDateTime = datetime!(2026-12-25 08:15 UTC);
 const EXAMPLE: &str = include_str!("../../../seed/example.json");
@@ -105,6 +106,80 @@ async fn a_workspace_with_something_in_it_stays_as_it_is() {
     assert!(records::businesses(&mut work).await.unwrap().is_empty());
 }
 
+/// As in `R1-Inbox` and `R1-Question`, however long after the day of the frames it is loaded.
+#[tokio::test]
+async fn the_example_questions_wait_for_the_owner() {
+    let database = TestDatabase::new().await;
+    let store = database.store();
+    let workspace = store.create_workspace("One").await.unwrap();
+    let mut work = store.begin(workspace).await.unwrap();
+    let later = Duration::hours(200);
+    let now = NOW + later;
+    assert!(example::add(&mut work, EXAMPLE, now).await.unwrap());
+
+    let agents = records::agents(&mut work).await.unwrap();
+    let questions = inbox(&mut work, now, now).await.unwrap();
+    let shown: Vec<_> = questions
+        .iter()
+        .map(|one| {
+            assert_eq!(one.state, State::Open);
+            let agent = agents.iter().find(|agent| agent.id == one.agent).unwrap();
+            assert_eq!(one.business, agent.business);
+            (
+                agent.name.as_str(),
+                one.question.as_str(),
+                one.filter,
+                one.asked_at - later,
+                one.expires_at.map(|at| at - later),
+                one.always.is_some(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (
+                "Diego",
+                "Sign in to the price data again?",
+                Some(Filter::Access),
+                datetime!(2026-12-24 12:12 UTC),
+                None,
+                false
+            ),
+            (
+                "John",
+                "Ask buyers for €190 a month?",
+                Some(Filter::Money),
+                datetime!(2026-12-24 14:05 UTC),
+                None,
+                false
+            ),
+            (
+                "Clara",
+                "Raise the ad budget from €450 to €600?",
+                Some(Filter::Money),
+                datetime!(2026-12-25 06:40 UTC),
+                Some(datetime!(2026-12-25 10:00 UTC)),
+                true
+            ),
+            (
+                "Karin",
+                "Start with \"Late supplier orders\"?",
+                Some(Filter::Start),
+                datetime!(2026-12-25 07:10 UTC),
+                Some(datetime!(2026-12-28 07:00 UTC)),
+                false
+            ),
+        ]
+    );
+    // Nothing may run before the owner said yes.
+    let states: Vec<String> = sqlx::query_scalar("select distinct state::text from app.actions")
+        .fetch_all(work.connection())
+        .await
+        .unwrap();
+    assert_eq!(states, ["waiting"]);
+}
+
 /// Two starts at the same moment, or a business the owner adds meanwhile.
 #[tokio::test]
 async fn nothing_is_added_beside_the_example_data_while_it_loads() {
@@ -133,7 +208,7 @@ async fn data_that_makes_no_sense_is_refused() {
     let mut work = store.begin(workspace).await.unwrap();
     let result = example::add(&mut work, "{}", NOW).await;
     assert!(matches!(result, Err(Error::Unreadable(_))));
-    let nobody = r#"{"industries":[],"businesses":[],"teams":[
+    let nobody = r#"{"day":"2026-12-25T10:15:00+02:00","industries":[],"businesses":[],"questions":[],"teams":[
         {"name":"Ads","business":"Nothing","budgetCents":0,"agents":[]}]}"#;
     let result = example::add(&mut work, nobody, NOW).await;
     assert!(matches!(result, Err(Error::Unknown(name)) if name == "Nothing"));

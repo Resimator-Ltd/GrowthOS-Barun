@@ -534,3 +534,21 @@ An answer or an Undo that is refused has a title and an action of its own:
 A business shows its industry, or how far it is when it has none, such as "Validating". `R1-Inbox`
 has "In production" for Shift swap, which is in no list of the brief.
 **Answer: used as recommended**, by F37.
+
+**F45. What do the example questions say where no frame has the words?** Found on 28 December 2026 in
+step 1.6. The four questions of `R1-Inbox` go into the example data. `R1-Question` has every word for
+the ad budget, and `R1-Question-Next` nearly every word for the price. The page of the other two is in
+no frame, so these words are new. They are only in the invented data, never in the program:
+
+- The price, after "Change price": "Said no to €190 a month".
+- "Late supplier orders": the recommendation repeats the question. The cost and the plan are from
+  `R4-Idea`. After a yes: "Late supplier orders" starts with 15 talks. You can stop it any day. After
+  a no: Said not now to "Late supplier orders". The idea stays scored and nothing starts.
+- The price data: "Nothing. These books hold paper money only." as the cost. After a yes: "You sign in
+  to the price data again. New paper trades start after that." After a no: "Trading is paused. Open
+  trades keep their stops."
+
+The times move to the moment of loading, so the ad budget still has its 1 hour and 45 minutes. Times
+and days inside a sentence, such as "Clara starts at 11:00", stay as in the frames. No service does
+what these questions are about. So a yes to one starts nothing, and the inbox says that.
+**Answer: used as recommended**, by F37.
