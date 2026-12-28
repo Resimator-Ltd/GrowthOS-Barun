@@ -3,6 +3,11 @@
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub mod gate;
+mod money;
+
+pub use money::{Currency, Money};
+
 /// Whose data something is. There is one workspace now, and the id is everywhere for later (D7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct WorkspaceId(Uuid);
@@ -30,3 +35,41 @@ impl From<WorkspaceId> for Uuid {
         id.0
     }
 }
+
+/// Makes a type for the id of one kind of thing, so that one id cannot stand in for another.
+macro_rules! id {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub struct $name(Uuid);
+
+        impl From<Uuid> for $name {
+            fn from(id: Uuid) -> Self {
+                Self(id)
+            }
+        }
+
+        impl From<$name> for Uuid {
+            fn from(id: $name) -> Self {
+                id.0
+            }
+        }
+    };
+}
+
+id!(
+    /// One agent.
+    AgentId
+);
+id!(
+    /// One business.
+    BusinessId
+);
+id!(
+    /// One budget that the owner approved.
+    BudgetId
+);
+id!(
+    /// One "Always do this" of the owner.
+    RuleId
+);
