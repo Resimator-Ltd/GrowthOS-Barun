@@ -1,49 +1,13 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 
-import type { components } from '../../api/schema';
 import { renderAt } from '../../testing/render';
+import { fakeServer, problem } from '../../testing/server';
 
-type Problem = components['schemas']['Problem'];
-
-/** What the server was asked, in order. */
-let asked: { path: string; body: unknown }[] = [];
-let signedIn = false;
-
-function problem(status: number, type: Problem['type']) {
-  // The words are not used: the page has its own. A test would show it if they were.
-  const body: Problem = { type, title: 'The server said', action: 'something else' };
-  return HttpResponse.json(body, { status });
-}
-
-const server = setupServer(
-  http.get('*/api/v1/settings', () =>
-    signedIn ? HttpResponse.json({ look: 'day', language: 'en' }) : problem(401, 'not-signed-in'),
-  ),
-  http.post('*/api/v1/auth/link', async ({ request }) => {
-    asked.push({ path: 'link', body: await request.json() });
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.post('*/api/v1/auth/session', async ({ request }) => {
-    asked.push({ path: 'session', body: await request.json() });
-    signedIn = true;
-    return new HttpResponse(null, { status: 204 });
-  }),
-);
-
-beforeAll(() => {
-  server.listen({ onUnhandledFrame: 'error' });
-});
-afterEach(() => {
-  cleanup();
-  server.resetHandlers();
-  asked = [];
-  signedIn = false;
-});
-afterAll(() => {
-  server.close();
+const { server, state } = fakeServer();
+beforeEach(() => {
+  state.signedIn = false;
 });
 
 const token = 'a1'.repeat(32);
@@ -73,7 +37,7 @@ test('R8-SignIn-Sent: says the same whoever asked, and offers another address', 
     ),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Open the city' })).toBeNull();
-  expect(asked).toEqual([{ path: 'link', body: { email: 'stranger@example.com' } }]);
+  expect(state.asked).toEqual([{ path: 'link', body: { email: 'stranger@example.com' } }]);
 
   fireEvent.click(screen.getByText('Use another address'));
   expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy();
@@ -132,13 +96,13 @@ test('F20: opening the link does not use it, pressing the button does', async ()
   const open = await screen.findByRole('button', { name: 'Open the city' });
   expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy();
   expect(screen.queryByLabelText('Email')).toBeNull();
-  expect(asked).toEqual([]);
+  expect(state.asked).toEqual([]);
 
   fireEvent.click(open);
   await waitFor(() => {
-    expect(location()).toBe('/');
+    expect(location()).toBe('/overview');
   });
-  expect(asked).toEqual([{ path: 'session', body: { token } }]);
+  expect(state.asked).toEqual([{ path: 'session', body: { token } }]);
 });
 
 test('F20: a link that no longer works offers a new one', async () => {
@@ -167,7 +131,7 @@ test.each([
   expect((await screen.findByRole('alert')).textContent).toBe(words);
   fireEvent.click(screen.getByRole('button', { name: 'Open the city' }));
   await waitFor(() => {
-    expect(location()).toBe('/');
+    expect(location()).toBe('/overview');
   });
 });
 
@@ -178,10 +142,10 @@ test('every other page sends someone who is not signed in to sign in', async () 
 });
 
 test('someone who is signed in goes straight in', async () => {
-  signedIn = true;
+  state.signedIn = true;
   const { location } = renderAt('/sign-in');
   await waitFor(() => {
-    expect(location()).toBe('/');
+    expect(location()).toBe('/overview');
   });
 });
 
@@ -249,17 +213,17 @@ test('pressing twice asks once', async () => {
   fireEvent.submit(form);
   fireEvent.submit(form);
   await screen.findByText('Check your email');
-  expect(asked).toHaveLength(1);
+  expect(state.asked).toHaveLength(1);
 });
 
 test('the used link does not stay in the way back', async () => {
   const { steps } = renderAt(`/sign-in#${token}`);
   fireEvent.click(await screen.findByRole('button', { name: 'Open the city' }));
   await waitFor(() => {
-    expect(asked).toHaveLength(1);
+    expect(state.asked).toHaveLength(1);
   });
   await waitFor(() => {
-    expect(steps()).toEqual({ address: '/', behind: false });
+    expect(steps()).toEqual({ address: '/overview', behind: false });
   });
 });
 
@@ -289,9 +253,9 @@ test('the browser tab does not keep the name of the sign-in card', async () => {
   const { location } = renderAt(`/sign-in#${token}`);
   fireEvent.click(await screen.findByRole('button', { name: 'Open the city' }));
   await waitFor(() => {
-    expect(location()).toBe('/');
+    expect(location()).toBe('/overview');
   });
   await waitFor(() => {
-    expect(document.title).toBe('Growth OS');
+    expect(document.title).toBe('Overview | Growth OS');
   });
 });

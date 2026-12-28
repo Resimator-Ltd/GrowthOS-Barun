@@ -73,7 +73,8 @@ export interface paths {
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
-        readonly patch?: never;
+        /** Changes the settings of the signed in owner, at once. */
+        readonly patch: operations["change_settings"];
         readonly trace?: never;
     };
 }
@@ -115,6 +116,11 @@ export interface components {
         readonly SessionRequest: {
             /** @description The part of the link after the #. */
             readonly token: string;
+        };
+        /** @description What should change. What is not named stays as it is. */
+        readonly SettingsChange: {
+            readonly language?: components["schemas"]["Language"] | null;
+            readonly look?: components["schemas"]["Look"] | null;
         };
     };
     responses: never;
@@ -247,6 +253,38 @@ export interface operations {
             readonly cookie?: never;
         };
         readonly requestBody?: never;
+        readonly responses: {
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OwnerSettings"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_settings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["SettingsChange"];
+            };
+        };
         readonly responses: {
             readonly 200: {
                 headers: {

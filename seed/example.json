@@ -1,0 +1,131 @@
+{
+  "about": "The invented example data of docs/product/design-brief.md. For this machine, tests and staging, never for production. Money is in euro cents.",
+  "day": "2026-12-25T10:15:00+02:00",
+  "currency": "EUR",
+  "industries": [
+    "Finance tech",
+    "Health tech",
+    "Home services tech",
+    "Restaurant & hospitality tech"
+  ],
+  "businesses": [
+    {
+      "name": "Late payments",
+      "industry": "Finance tech",
+      "stage": "live",
+      "health": "Good",
+      "note": "Fully running",
+      "inCents": 912000,
+      "customers": 48
+    },
+    {
+      "name": "Invoice check",
+      "industry": "Finance tech",
+      "stage": "live",
+      "health": "Good",
+      "note": "Fully running, selling",
+      "inCents": 406000,
+      "customers": 14
+    },
+    {
+      "name": "Clinic reminders",
+      "industry": "Health tech",
+      "stage": "live",
+      "health": "Good",
+      "note": "Fully running",
+      "inCents": 308000,
+      "customers": 22
+    },
+    {
+      "name": "Quote maker",
+      "industry": "Home services tech",
+      "stage": "live",
+      "health": "Good",
+      "note": "Partly running",
+      "inCents": 279000,
+      "customers": 31
+    },
+    {
+      "name": "Table notes",
+      "industry": "Restaurant & hospitality tech",
+      "stage": "launching",
+      "health": "Watch",
+      "note": "Launching Tuesday",
+      "costsCents": 64000
+    },
+    {
+      "name": "Route day",
+      "stage": "in production",
+      "health": "Act",
+      "note": "3 talks in 20 days",
+      "costsCents": 29000
+    },
+    {
+      "name": "Shift swap",
+      "stage": "in production",
+      "note": "Needs a price decision",
+      "suggestedPriceCents": 19000
+    },
+    {
+      "name": "Expense notes",
+      "stage": "in production"
+    },
+    {
+      "name": "Stock count",
+      "stage": "in production"
+    },
+    {
+      "name": "Job photos",
+      "stage": "in production"
+    },
+    {
+      "name": "Care rota",
+      "stage": "in production"
+    }
+  ],
+  "month": {
+    "inCents": 1905000,
+    "outCents": 812000,
+    "profitCents": 1093000
+  },
+  "agents": {
+    "working": 46,
+    "inLiveBusinesses": 17,
+    "revenuePerAgentCents": 41400
+  },
+  "goal": {
+    "dollarsAYear": 1000000,
+    "percent": 27,
+    "dollarsPerEuro": "1.17"
+  },
+  "questions": [
+    {
+      "agent": "Clara",
+      "role": "Ads manager",
+      "about": "Invoice check",
+      "question": "Raise the ad budget from €450 to €600?",
+      "why": "Search ads brought 4 of the last 6 customers, at about €112 each."
+    },
+    {
+      "agent": "John",
+      "role": "Manager",
+      "about": "Shift swap",
+      "question": "Ask buyers for €190 a month?",
+      "why": "They lose about six hours a month on this today."
+    },
+    {
+      "agent": "Karin",
+      "role": "Judge",
+      "about": "Pains and ideas",
+      "question": "Start with \"Late supplier orders\"?",
+      "why": "It is the best of 31 pains today. Nine people described it this week."
+    },
+    {
+      "agent": "Diego",
+      "role": "Data",
+      "about": "Trading",
+      "question": "Sign in to the price data again?",
+      "why": "The sign-in expired at 14:10 yesterday. Open trades keep their stops."
+    }
+  ]
+}

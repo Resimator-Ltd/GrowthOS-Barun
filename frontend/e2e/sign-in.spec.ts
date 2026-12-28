@@ -1,21 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-const mailbox = 'http://localhost:8025/api/v1';
-
-/** The link in the newest mail, from the mail catcher that stands in for the owner's inbox. */
-async function linkFromMail(request: APIRequestContext): Promise<string> {
-  await expect
-    .poll(async () => {
-      const list = (await (await request.get(`${mailbox}/messages`)).json()) as { total: number };
-      return list.total;
-    })
-    .toBe(1);
-  const mail = (await (await request.get(`${mailbox}/message/latest`)).json()) as { Text: string };
-  const link = /http\S+/.exec(mail.Text);
-  if (!link) throw new Error('the mail holds no link');
-  return link[0];
-}
+import { emptyMailbox, linkFromMail } from './owner';
 
 async function expectNoAccessibilityProblem(page: Page) {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -25,7 +11,7 @@ test('the owner signs in by keyboard, with the link from a real mail', async ({
   page,
   request,
 }) => {
-  await request.delete(`${mailbox}/messages`);
+  await emptyMailbox(request);
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
 
@@ -69,11 +55,11 @@ test('the owner signs in by keyboard, with the link from a real mail', async ({
   await expectNoAccessibilityProblem(page);
   await page.unroute('**/api/v1/auth/session');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/overview');
 
   // The session lasts, and the browser keeps it from every script.
   await page.reload();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/overview');
   expect(await page.evaluate(() => document.cookie)).toBe('');
 
   // The link is used up, also for the owner.

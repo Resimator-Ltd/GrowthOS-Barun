@@ -6,6 +6,8 @@ const { CI, GROWTHOS_CHROMIUM } = process.env;
 
 export default defineConfig({
   testDir: 'e2e',
+  // One after the other, because the tests share one owner and one mailbox.
+  workers: 1,
   // A test that needs a second try is a fault to find, so there is none.
   retries: 0,
   forbidOnly: CI !== undefined,

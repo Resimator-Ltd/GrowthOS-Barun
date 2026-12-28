@@ -1,7 +1,9 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
+  Navigate,
   redirect,
   type RouterHistory,
   useLocation,
@@ -11,11 +13,17 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ask } from './api/ask';
 import { api } from './api/client';
-import { App } from './App';
+import { isSignedOut, settingsQuery } from './api/settings';
 import { en } from './messages/en';
-import { Card } from './routes/sign-in/Card';
+import { Card, City } from './routes/sign-in/Card';
 import { SignIn } from './routes/sign-in/SignIn';
+import { pages } from './shell/menu';
+import { NotBuilt } from './shell/Page';
+import { Shell, ShellLoading } from './shell/Shell';
 import { Button } from './ui';
+
+/** How long a page may be empty before it says that it is loading. */
+const PATIENCE = 300;
 
 async function isSignedIn(): Promise<boolean> {
   const answer = await ask(api.GET('/api/v1/settings'));
@@ -24,7 +32,11 @@ async function isSignedIn(): Promise<boolean> {
   throw new Error(`the server did not say who is here: ${answer.failure}`);
 }
 
-const root = createRootRoute({ errorComponent: ServerAway });
+const root = createRootRouteWithContext<{ queries: QueryClient }>()({
+  errorComponent: ServerAway,
+  // An address that leads nowhere opens Overview (F21).
+  notFoundComponent: () => <Navigate to="/overview" replace />,
+});
 
 /** The page could not find out who is here. No frame shows this: see F36. */
 function ServerAway() {
@@ -73,8 +85,15 @@ const signIn = createRoute({
   path: '/sign-in',
   beforeLoad: async ({ location }) => {
     // Someone with a link is here to use it, whoever is signed in.
-    if (location.hash === '' && (await isSignedIn())) redirect({ to: '/', throw: true });
+    if (location.hash === '' && (await isSignedIn())) {
+      redirect({ to: '/overview', throw: true });
+    }
   },
+  // Whoever comes next starts with nothing of the one before.
+  onEnter: ({ context }) => {
+    context.queries.clear();
+  },
+  pendingComponent: City,
   component: SignInPage,
 });
 
@@ -84,20 +103,46 @@ function SignInPage() {
   return <SignIn key={token} token={token} />;
 }
 
-/** Everything that is only for the owner hangs under this, so no page can forget to ask. */
+/** Everything that is only for the owner hangs under this, so no page can forget to ask. The answer
+ * is kept, and the shell asks again while the page is open. */
 const owner = createRoute({
   getParentRoute: () => root,
   id: 'owner',
-  beforeLoad: async () => {
-    if (!(await isSignedIn())) redirect({ to: '/sign-in', throw: true });
+  beforeLoad: async ({ context }) => {
+    try {
+      await context.queries.query({ ...settingsQuery, staleTime: 'static' });
+    } catch (error) {
+      if (isSignedOut(error)) redirect({ to: '/sign-in', throw: true });
+      throw error;
+    }
+  },
+  pendingComponent: ShellLoading,
+  component: Shell,
+});
+
+const home = createRoute({
+  getParentRoute: () => owner,
+  path: '/',
+  beforeLoad: () => {
+    redirect({ to: '/overview', throw: true });
   },
 });
 
-const home = createRoute({ getParentRoute: () => owner, path: '/', component: App });
+const ownerPages = pages.map(({ path, title, icon }) =>
+  createRoute({
+    getParentRoute: () => owner,
+    path,
+    component: () => <NotBuilt title={title} icon={icon} />,
+  }),
+);
 
 export function makeRouter(history?: RouterHistory) {
+  const queries = new QueryClient();
   return createRouter({
-    routeTree: root.addChildren([signIn, owner.addChildren([home])]),
+    routeTree: root.addChildren([signIn, owner.addChildren([home, ...ownerPages])]),
+    context: { queries },
+    defaultPendingMs: PATIENCE,
+    Wrap: ({ children }) => <QueryClientProvider client={queries}>{children}</QueryClientProvider>,
     ...(history && { history }),
   });
 }

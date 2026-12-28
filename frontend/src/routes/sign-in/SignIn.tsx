@@ -150,7 +150,7 @@ function OpenTheCity({ token, onOldLink }: { token: string; onOldLink: () => voi
     const { failure } = await ask(api.POST('/api/v1/auth/session', { body: { token } }));
     if (failure === null) {
       // The link is used up, so it does not stay in the way back.
-      await navigate({ to: '/', replace: true });
+      await navigate({ to: '/overview', replace: true });
       return;
     }
     setBusy(false);

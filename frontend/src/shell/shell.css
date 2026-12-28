@@ -1,0 +1,13 @@
+/* The page around every page, from the frames. Sizes are those of R1-Overview-FirstDay. */
+.shell {
+  display: flex;
+  gap: 14px;
+  height: 100vh;
+  padding: 20px;
+  background: var(--air);
+}
+/* In a low window the menu scrolls by itself, and its last lines stay in reach. */
+.shell .go-side {
+  flex: none;
+  overflow-y: auto;
+}

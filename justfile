@@ -20,6 +20,7 @@ frontend: install check-design-system
     cd frontend && pnpm lint
     cd frontend && pnpm test
     cd frontend && pnpm build
+    scripts/check-page.sh
 
 # What must not compile does not, and the released program holds nothing made for tests
 types: install
