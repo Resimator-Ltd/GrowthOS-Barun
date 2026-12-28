@@ -108,8 +108,11 @@ rest of `GET /overview` comes with the phases that have the data.
 GET /overview → { businesses: how many, agentsWorking: how many, chief: { name, role, face | null } | null }
 ```
 
+- `businesses` leaves out the dropped ones. `agentsWorking` leaves out paused agents, those of a
+  dropped business, and after an emergency stop those of every team that was not started again. One that waits for its next task counts.
 - The parts of a first day show only while `businesses` is 0.
-- `chief` is the agent that plans the owner's day, and null until there is one.
+- `chief` is the agent with the role Chief at headquarters, and null until there is one that is not
+  paused.
 
 ### What one question needs
 

@@ -83,16 +83,17 @@ export function oldNews(...known: Known[]): OldNews | null {
 
 /** In this time, in milliseconds, nobody has read what is new on the page. */
 const UNREAD = 500;
-/** How far a hand moves within a double click, in pixels. */
-const SAME_PLACE = 10;
+/** How far apart two taps of one finger land, in pixels. Two buttons are further apart. */
+const SAME_PLACE = 40;
 
 /** Takes away the second half of a double click, and what comes after it. By then something else can
  * stand in that place, such as the next question, or the Undo of an answer. */
 export function useSinglePresses() {
   const last = useRef({ time: -Infinity, x: 0, y: 0 });
   return (event: MouseEvent) => {
-    // A press by keyboard has no place. A box is pressed by its label, which was looked at already.
-    if (event.detail === 0 || event.target instanceof HTMLInputElement) return;
+    // A press by keyboard has no place. A box stays what it is, and so does the menu.
+    if (event.detail === 0 || !(event.target instanceof Element)) return;
+    if (event.target.closest('input, nav')) return;
     const { time, x, y } = last.current;
     const now = performance.now();
     last.current = { time: now, x: event.clientX, y: event.clientY };

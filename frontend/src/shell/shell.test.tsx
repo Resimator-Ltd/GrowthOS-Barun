@@ -5,6 +5,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { makeRouter } from '../router';
+import { mouse } from '../testing/mouse';
 import { renderAt } from '../testing/render';
 import { fakeServer, problem } from '../testing/server';
 import { menu } from './menu';
@@ -480,4 +481,14 @@ test('a page that is loaded again begins at the menu, and a link inside leads in
   await waitFor(() => {
     expect(document.activeElement).toBe(screen.getByRole('main'));
   });
+});
+
+test('the switch in the menu takes every press', async () => {
+  await openInbox();
+  mouse(menuButton('Night'), [100, 880]);
+  await pass(100);
+  expect(look()).toBe('dark');
+  mouse(menuButton('Day'), [100, 880]);
+  await pass(100);
+  expect(look()).toBe('light');
 });

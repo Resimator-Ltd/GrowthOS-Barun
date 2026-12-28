@@ -730,3 +730,38 @@ test('a business that nothing measured shows no health and no empty words', asyn
   const line = screen.getByText('New one').parentElement;
   expect(line?.children).toHaveLength(1);
 });
+
+test.each([12, 25, 35])('a double tap is one press, also %i px apart', async (apart) => {
+  await open();
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }), [700, 530]);
+  await pass(120);
+  mouse(undoHere(), [700, 530 - apart]);
+  await pass(600);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('answers at the side that have just moved take no Undo', async () => {
+  const [mine, older] = [answers['ad-budget yes'], answers['price yes']];
+  if (!mine || !older) throw new Error('no answers');
+  state.inbox.answeredToday = [older];
+  await open();
+  // Another one was given somewhere else, and stands where the older one was.
+  state.inbox.answeredToday = [mine, older];
+  await pass(29_000);
+  const undos = () => today().getAllByRole('button', { name: /^Undo/ });
+  for (let step = 0; step < 40 && undos().length < 2; step += 1) await pass(50);
+  mouse(undos()[0], [1300, 200]);
+  await pass(300);
+  expect(state.asked).toEqual([]);
+});
+
+test('an Undo makes the rest of the page no newer', async () => {
+  await answered();
+  server.use(http.get('*/api/v1/questions', away));
+  await pass(120_000);
+  screen.getByText('Showing what we knew at 10:15.');
+  fireEvent.click(undoHere());
+  await pass(31_000);
+  expect(questions()).toHaveLength(4);
+  screen.getByText('Showing what we knew at 10:15.');
+});

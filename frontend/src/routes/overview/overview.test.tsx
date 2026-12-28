@@ -476,3 +476,15 @@ test('a refusal is not called a lost connection', async () => {
   await screen.findByText('Your choice is still here.');
   expect(screen.queryByText(/The connection dropped/)).toBeNull();
 });
+
+test('when the page comes after all, the keyboard goes on in it', async () => {
+  server.use(http.get('*/api/v1/questions', away));
+  await open();
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  again.focus();
+  server.use(http.get('*/api/v1/questions', () => HttpResponse.json(state.inbox)));
+  // By itself, and not by a press.
+  await pass(31_000);
+  screen.getByText('Your city is empty');
+  expect(document.activeElement).toBe(screen.getByRole('main'));
+});

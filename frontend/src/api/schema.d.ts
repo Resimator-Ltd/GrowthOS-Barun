@@ -59,6 +59,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much there is. */
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/questions": {
         parameters: {
             query?: never;
@@ -213,6 +230,11 @@ export interface components {
         };
         /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
+        Chief: {
+            face: string | null;
+            name: string;
+            role: string;
+        };
         /** @enum {string} */
         Choice: "yes" | "no";
         ExpiredQuestion: {
@@ -276,6 +298,20 @@ export interface components {
             question: string;
             why: string;
             yes: string;
+        };
+        Overview: {
+            /**
+             * Format: int64
+             * @description Without those that are paused, those of a dropped business, and after an emergency stop those of
+             *     every team that was not started again.
+             */
+            agentsWorking: number;
+            /**
+             * Format: int64
+             * @description Without those that were dropped.
+             */
+            businesses: number;
+            chief: components["schemas"]["Chief"] | null;
         };
         /** @description What the owner says to a question. */
         OwnerAnswer: {
@@ -493,6 +529,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

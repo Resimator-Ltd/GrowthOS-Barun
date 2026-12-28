@@ -519,8 +519,8 @@ F37.
 2. "Your first day" becomes the date and the time, as in `R1-Overview`, as soon as a question was asked.
 3. "Open the calendar" is quiet (F7), and "Ask Victoria" waits for phase 2 (F16).
 4. After an answer the next question takes its place, and Undo stands in the toast and in the inbox.
-   On every page a second click in the same place within half a second is part of the first one, and an
-   answer counts only when its question has stood still for half a second. A double click would otherwise
+   On every page a second click within half a second and 40 pixels is part of the first one, apart from
+   the menu. After the server has moved the questions, an answer counts only half a second later. A double click would otherwise
    answer a question that nobody has read, or take the answer back.
 5. "Agents carry on with today's plan" is left out on a first day, when there is no plan. "You answered 5
    questions today" is left out when it was none.

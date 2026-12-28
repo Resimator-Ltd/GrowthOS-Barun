@@ -535,3 +535,23 @@ test('a refusal says why here too (F44)', async () => {
     'This question changed after it was asked. It cannot be answered. The agent has to ask again.',
   );
 });
+
+test('a question that has just come takes no press here either', async () => {
+  renderAt('/inbox/ad-budget');
+  mouse(await screen.findByRole('button', { name: 'Raise to €600' }));
+  await pass(300);
+  expect(state.asked).toEqual([]);
+  await pass(400);
+  mouse(screen.getByRole('button', { name: 'Raise to €600' }));
+  await pass(300);
+  expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes' }]);
+});
+
+test('the box can be ticked and unticked as quickly as anyone likes', async () => {
+  await open();
+  for (const ticked of [true, false, true]) {
+    mouse(always(), [230, 370]);
+    expect(always().checked).toBe(ticked);
+    await pass(80);
+  }
+});
