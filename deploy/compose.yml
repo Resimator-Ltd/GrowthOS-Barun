@@ -14,7 +14,7 @@ services:
   # On the network of the server itself, so that it sees the true address of every visitor.
   web:
     <<: *safe
-    image: "${GROWTHOS_WEB_IMAGE:?names the image of the page, by digest}"
+    image: "${GROWTHOS_WEB_IMAGE:?names the image of the page}"
     network_mode: host
     # DAC_OVERRIDE is for its own certificate: the workers write it for themselves, and the first process
     # reads it at the next start. Without it, every start would ask for a new one.
@@ -35,9 +35,11 @@ services:
 
   api:
     <<: *safe
-    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program, by digest}"
+    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program}"
     command: [api]
-    env_file: ["${GROWTHOS_SETTINGS:-/etc/growthos/settings}"]
+    env_file:
+      # As it is written: a $ or a quote in a password is part of it.
+      - { path: "${GROWTHOS_SETTINGS:-/etc/growthos/settings}", format: raw }
     environment:
       GROWTHOS_ADDRESS: 0.0.0.0:8080
       # The front door comes in from the server, which has this address here.
@@ -49,7 +51,7 @@ services:
 
   worker:
     <<: *safe
-    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program, by digest}"
+    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program}"
     command: [worker]
     networks: [inside]
 

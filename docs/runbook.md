@@ -29,17 +29,55 @@ The owner does these, because they are accounts, money, terms and keys:
 5. Read the terms of Let's Encrypt, which gives out the certificates, and say yes or no to them.
    Without a yes nothing starts.
 
-Then on the server:
+Then on the server, once:
 
-1. Install Docker. Turn on automatic security updates. Let in only 80, 443 and SSH with a key.
-2. Write `/etc/growthos/settings` with the names of `.env.example`. It belongs to `root`, mode 600:
-   - `GROWTHOS_DATABASE_URL` ends with `?sslmode=verify-full&sslrootcert=/database-ca.pem`
-   - `GROWTHOS_SMTP_URL` begins with `smtps://`
-   - `GROWTHOS_ADDRESS` and `GROWTHOS_TRUSTED_PROXIES` are not in it, `compose.yml` sets them
+1. Install Docker with its compose plugin, 2.30 or newer. Turn on automatic security updates. Let in
+   only 80, 443 and SSH with a key.
+2. Write `/etc/growthos/settings`, which belongs to `root`, mode 600. One `NAME=value` in a line, without
+   quotes, with these names of `.env.example`:
+   - `GROWTHOS_DATABASE_URL`, which ends with `?sslmode=verify-full&sslrootcert=/database-ca.pem`. Signs
+     such as `@` or `/` in the password are written as `%40` and `%2F`
+   - `GROWTHOS_PUBLIC_URL`, which begins with `https://`
+   - `GROWTHOS_OWNER_EMAIL` and `GROWTHOS_MAIL_FROM`
+   - `GROWTHOS_SMTP_URL`, which begins with `smtps://`
+
+   `GROWTHOS_ADDRESS` and `GROWTHOS_TRUSTED_PROXIES` are not in it, because `compose.yml` sets them.
 3. Save the host's own authority for the database as `/etc/growthos/database-ca.pem`, mode 644.
-4. Set `GROWTHOS_HOST`, both images by digest, and `GROWTHOS_ACME_TERMS=accept_terms_of_service` once
-   the owner said yes. Then `docker compose --file deploy/compose.yml up --detach`.
-5. From another machine: `just smoke https://ADDRESS`. It must end with "All is well."
+4. Make the folder `/srv/growthos` and write `/srv/growthos/.env`, which compose reads by itself:
+
+   ```
+   GROWTHOS_HOST=the name of step 4 above, without https
+   GROWTHOS_ACME_TERMS=accept_terms_of_service
+   GROWTHOS_PROGRAM_IMAGE=growthos-program:COMMIT
+   GROWTHOS_WEB_IMAGE=growthos-web:COMMIT
+   ```
+
+   The second line only once the owner said yes to the terms.
+
+## A new version
+
+The pipeline will do this from `main` once the host is known. Until then it is done by hand, from a
+clean checkout of the commit on `main`:
+
+```bash
+commit=$(git rev-parse --short HEAD)
+docker build --target program --tag growthos-program:$commit .
+docker build --target web --tag growthos-web:$commit .
+docker save growthos-program:$commit growthos-web:$commit | gzip | ssh SERVER 'gunzip | docker load'
+scp deploy/compose.yml SERVER:/srv/growthos/compose.yml
+```
+
+On the server, write the commit into both images in `/srv/growthos/.env`, and then:
+
+```bash
+cd /srv/growthos && docker compose up --detach
+```
+
+The program brings the tables up to date before it answers. From another machine,
+`just smoke https://ADDRESS` must end with "All is well."
+
+`docker compose up --detach` also takes a changed setting. `docker compose restart` does not: it starts
+again with the old ones. Every `docker compose` command on the server is given in `/srv/growthos`.
 
 ## Check once on a new host
 
@@ -55,8 +93,10 @@ To do once before the first real data, and to write down here with its date and 
 
 1. Note the time. Then change the look in the app, so that there is something to lose.
 2. In the host's panel, restore the database to the noted minute. That makes a second database.
-3. Point `GROWTHOS_DATABASE_URL` at the second one and start `api` again.
-4. The look must be the old one. Then go back to the first database and remove the second.
+3. Point `GROWTHOS_DATABASE_URL` in `/etc/growthos/settings` at the second one, then
+   `docker compose up --detach`. The name in the certificate is the one of the second database.
+4. The look must be the old one. Then go back to the first database in the same way, see that the look is
+   the new one, and remove the second.
 
 Not done yet: it needs the host.
 
@@ -64,9 +104,9 @@ Not done yet: it needs the host.
 
 | What you see | Look at | Then |
 | --- | --- | --- |
-| The page does not open at all | `docker compose ps`, then the log of `web` | A certificate that could not be had names the reason there |
-| "Connection lost" on every page | The log of `api` | It names the setting that is missing or wrong, never its value |
+| The page does not open at all | `docker compose ps`, then `docker compose logs web` | A certificate that could not be had names the reason there |
+| "Connection lost" on every page | `docker compose logs api` | It names the setting that is missing or wrong, never its value |
 | "a database on another machine needs sslmode=verify-full" | `GROWTHOS_DATABASE_URL` | Add it. Do not go around it |
 | "invalid peer certificate" | `database-ca.pem` and the name of the database | The file must be the host's, and the name the one in its panel |
 | No mail arrives | The log of `api`, then the panel of the mail service | |
-| Something broke with a new version | | Set the image back to the digest before it, and `up --detach` |
+| Something broke with a new version | | Write the commit before it into both images in `.env`, then `docker compose up --detach` |

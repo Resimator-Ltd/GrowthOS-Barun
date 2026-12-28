@@ -23,6 +23,7 @@ fi
 server() { docker compose --project-name growthos-rehearsal --file deploy/compose.yml --file deploy/rehearsal.yml "$@"; }
 end() {
   local code=$?
+  if [[ -n ${crowd:-} ]]; then kill "$crowd" 2>/dev/null || true; fi
   if [[ $code -ne 0 ]]; then server logs --no-color --tail 40 >&2 || true; fi
   server down --volumes --timeout 3 >/dev/null 2>&1 || true
   rm -rf "$here"
@@ -97,8 +98,27 @@ for try in $(seq 12); do
 done
 echo "Twelve tries under twelve made-up addresses: $answers"
 [[ $answers == *"204 "* && $answers == *"429 " ]] || { echo "A made-up address is believed." >&2; exit 1; }
+other=$(ask --interface 127.0.0.3 --header "Origin: $page" --json '{"email":"stranger@example.com"}' \
+  "$page/api/v1/auth/link")
+echo "Another visitor after that: $other"
+[[ $other == 204 ]] || { echo "All visitors count as one." >&2; exit 1; }
 
-# Too many at once are held back, and the page is well again after that.
+# One visitor opens thousands of connections and never finishes a word on them. The others still get in.
+(ulimit -n "$(ulimit -Hn)"; exec node scripts/rehearse-crowd.mjs 127.0.0.4 24685 24686) > "$here/held" & crowd=$!
+sleep 4
+others=
+for try in $(seq 40); do
+  others+="$(ask --interface 127.0.0.5 "$page/api/v1/health") "
+  sleep 0.2
+done
+echo "Forty visits of another one while the first crowds the door: $(tr ' ' '\n' <<< "$others" | sort | uniq -c | tr '\n' ' ')"
+kill "$crowd" 2>/dev/null || true
+wait "$crowd" 2>/dev/null || true
+held=$(cat "$here/held")
+echo "Connections that the first one could hold: $held"
+[[ -z ${others//200 /} && $held -gt 0 && $held -le 64 ]] || { echo "One visitor shuts the others out." >&2; exit 1; }
+
+# Too many requests at once are held back, and the page is well again after that.
 many=$(seq 400 | xargs -P 60 -I{} curl --silent --cacert "$here/authority.pem" --output /dev/null \
   --write-out '%{http_code}\n' "$page/api/v1/health" | sort | uniq -c | tr '\n' ' ')
 echo "Four hundred requests at once: $many"

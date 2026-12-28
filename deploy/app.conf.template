@@ -6,10 +6,8 @@ upstream api {
 }
 
 server {
-  listen ${GROWTHOS_HTTP_PORT};
-  listen [::]:${GROWTHOS_HTTP_PORT};
+  listen unix:/tmp/http.sock proxy_protocol;
   server_name ${GROWTHOS_HOST};
-  limit_conn connections 32;
   location / {
     return 301 https://$host$request_uri;
   }
@@ -17,17 +15,14 @@ server {
 
 # Whoever asks for another name gets nothing, not even a certificate.
 server {
-  listen ${GROWTHOS_HTTP_PORT} default_server;
-  listen [::]:${GROWTHOS_HTTP_PORT} default_server;
-  listen ${GROWTHOS_HTTPS_PORT} ssl default_server;
-  listen [::]:${GROWTHOS_HTTPS_PORT} ssl default_server;
+  listen unix:/tmp/http.sock proxy_protocol default_server;
+  listen unix:/tmp/https.sock ssl proxy_protocol default_server;
   ssl_reject_handshake on;
   return 444;
 }
 
 server {
-  listen ${GROWTHOS_HTTPS_PORT} ssl;
-  listen [::]:${GROWTHOS_HTTPS_PORT} ssl;
+  listen unix:/tmp/https.sock ssl proxy_protocol;
   http2 on;
   server_name ${GROWTHOS_HOST};
 
@@ -37,13 +32,7 @@ server {
   ssl_session_cache shared:sessions:1m;
   ssl_session_tickets off;
 
-  # For each visitor: so many at once, so many a second, and so long without a word.
-  limit_conn connections 32;
   limit_req zone=requests burst=60 nodelay;
-  client_header_timeout 10s;
-  client_body_timeout 10s;
-  send_timeout 10s;
-  keepalive_timeout 30s;
   client_max_body_size 64k;
 
   root /page;

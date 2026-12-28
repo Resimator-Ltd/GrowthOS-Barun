@@ -8,6 +8,8 @@
 set -euo pipefail
 
 page=${1:?the address of the page, with https}
+host=${page#https://}
+host=${host%%[:/]*}
 plain=${2:-http://${page#https://}}
 body=$(mktemp)
 head=$(mktemp)
@@ -43,9 +45,11 @@ check "and is the same page" holds '<title>Growth OS</title>'
 
 check "the api is well" is "$(ask "$page/api/v1/health")" 200
 check "and its answers are not kept" says '^cache-control: no-store'
+check "with the same rules as the page" says "frame-ancestors 'none'"
+check "and never taken for something else" says '^x-content-type-options: nosniff'
 check "a stranger gets nothing" is "$(ask "$page/api/v1/settings")" 401
 check "http leads to https" is "$(ask "$plain/overview")" 301
-check "on the same address" says '^location: https://'
+check "on the same address" says "^location: https://${host//./\\.}/overview"
 
 if [[ $wrong -ne 0 ]]; then
   echo "The server does not answer as it should." >&2

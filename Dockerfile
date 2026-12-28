@@ -31,8 +31,9 @@ ENTRYPOINT ["/growthos"]
 
 # nginx:1.30.9-alpine
 FROM nginx@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS web
-COPY deploy/nginx.conf deploy/headers.conf /etc/nginx/
-COPY deploy/app.conf.template deploy/certificate.conf.template /etc/nginx/templates/
+COPY deploy/nginx.conf deploy/headers.conf deploy/place.conf /etc/nginx/
+COPY deploy/app.conf.template deploy/certificate.conf.template deploy/door.stream.template \
+  /etc/nginx/templates/
 # After 20, which writes the file that it changes.
 COPY deploy/without-ipv6.sh /docker-entrypoint.d/25-without-ipv6.sh
 COPY --from=page /work/frontend/dist /page

@@ -11,6 +11,8 @@
 !deploy/app.conf.template
 !deploy/certificate.conf.template
 !deploy/headers.conf
+!deploy/place.conf
+!deploy/door.stream.template
 !deploy/without-ipv6.sh
 frontend/node_modules
 frontend/dist
