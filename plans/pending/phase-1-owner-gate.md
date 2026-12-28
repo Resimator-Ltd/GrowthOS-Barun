@@ -234,11 +234,13 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | What an ordinary action that costs money does | Asks, also when an "Always do this" covers its kind (step 1.3) | R-01, and R-05 lets a rule cover money only inside a budget. |
 | "A month" in "up to €150 a month" | The last 32 days, for the whole budget (step 1.3) | It keeps the promise in every calendar month and time zone, also in one with an extra hour when summer time ends. It may ask a little sooner than needed. |
 | What may happen with no answer | Nothing, or what the agent may do by its permission level alone (step 1.3) | Silence is never a yes. |
-| An action that was started when its worker went away | It is `lost`: nobody knows whether it was done, so it never starts again by itself (step 1.4) | Trying again could pay twice. |
-| An undo after the action ran | The question is open at once. A new yes waits until the first run is really taken back, and does not run if that failed (step 1.4) | `R1-Question-Undone` shows the question open. |
+| An action that was started when its worker went away, or whose service gave no clear answer | It is `lost`: nobody knows whether it was done, so it never starts again by itself (step 1.4) | Trying again could pay twice. |
+| An undo after the action ran | The question is open at once. A new yes waits until the first run is really taken back, and does not run if that failed. A second undo then says that it is still there (step 1.4) | `R1-Question-Undone` shows the question open. |
 | How long an undo may take to reverse something | As long as it needs (step 1.4) | The 24 hours of F13 are for a yes. The owner was already told that it is undone. |
 | A question that is asked again | The same words, with as long to answer it as the first time (step 1.4) | Nobody but the agent may write new words, and there is no agent in phase 1. |
 | What an "Always do this" let through and has not run when the rule ends | Is decided again (step 1.4) | A rule that was taken back lets nothing through. |
+| When the first action that a new "Always do this" covers runs | After the 10 minutes in which the answer that made the rule can be undone (step 1.4) | F12 says so for the yes itself. This is the same yes. |
+| What an action that says it can be taken back needs | A service that takes it back, or the program does not compile (step 1.4) | An undo must not promise what nobody does. |
 | Standing rules stored in the gate, shown in Memory | Yes | The gate must not depend on the memory module to decide. |
 
 ## Not yet specified
@@ -254,7 +256,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.1 Policy | Merged, 28 December | #13 | `just test-one gate_policy` exits 0. Twenty-one faults put in one at a time, each caught by a test. |
 | 1.2 Types | Merged, 28 December | #14 | `just test-one gate_types` exits 0. An open field, a copy, an approval that can be spent twice, the test-only way without its feature, and a service that takes the bare action each made it fail. `just types` failed with the test-only feature in the release. |
 | 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
-| 1.4 Time and once | Being reviewed, 28 December | #22 | `just test-one gate_time` exits 0: 25 tests against a real Postgres, with a clock that the test moves. Thirty-eight faults put in one at a time: 37 caught by a test. The last one takes away a check that a second one stands behind. |
+| 1.4 Time and once | Being reviewed, 28 December | #22 | `just test-one gate_time` exits 0: 30 tests against a real Postgres, with a clock that the test moves. Forty-six faults put in one at a time: 45 caught by a test. The last one takes away a check that a second one stands behind. |
 | 1.5 Stop | Not started | | |
 | 1.6 API | Not started | | |
 | 1.7 Inbox | The screen is taken by the session that built phase 0, 28 December. It is built on example data in the shapes of the handoff notes, and joined to the api when 1.6 is merged | | |

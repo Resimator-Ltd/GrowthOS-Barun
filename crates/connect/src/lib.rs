@@ -11,12 +11,22 @@ use growthos_gate::Approved;
 pub trait Does<A> {
     /// What the service answers when it is done.
     type Done;
-    /// Why it was not done.
+    /// What went wrong.
     type Failure;
 
     /// Does it, once.
     fn run(
         &self,
         approved: Approved<A>,
-    ) -> impl Future<Output = Result<Self::Done, Self::Failure>> + Send;
+    ) -> impl Future<Output = Result<Self::Done, Trouble<Self::Failure>>> + Send;
+}
+
+/// How an action went wrong. Only [`Trouble::NotDone`] may be tried again after a new yes, so a
+/// service that is not certain says so.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trouble<F> {
+    /// It is certain that nothing was done, for example because the service said no.
+    NotDone(F),
+    /// It may have been done: the service did not answer in time, or not clearly.
+    Unsure(F),
 }

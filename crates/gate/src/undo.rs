@@ -14,9 +14,9 @@ use crate::{DEADLINE, Error, question};
 /// What taking an answer back did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Undone {
-    /// Nothing had happened yet.
+    /// Nothing of it is there.
     Before,
-    /// It had been done. This action takes it back.
+    /// It had been done, by this yes or by one before it. This action takes it back.
     Reversing(ActionId),
 }
 
@@ -52,6 +52,18 @@ pub async fn undo(
         "lost" => return Err(Error::Unsure),
         "done" if !asked.facts.reversible => return Err(Error::CannotReverse),
         _ => {}
+    }
+    // Of an earlier undo. It may still have to run, or it did not work.
+    let earlier: Option<(Uuid, String)> = sqlx::query_as(
+        "select id, state from app.actions where reverses_action_id = $1 and state <> 'done'",
+    )
+    .bind(action)
+    .fetch_optional(work.connection())
+    .await?;
+    if let Some((_, state)) = &earlier
+        && !matches!(state.as_str(), "approved" | "running")
+    {
+        return Err(Error::StillThere);
     }
     let approval: Option<Uuid> = sqlx::query_scalar(
         "update app.approvals set taken_back_at = $2
@@ -102,7 +114,7 @@ pub async fn undo(
             let reversal = reverse(work, asked, approval, member, now).await?;
             Ok(Undone::Reversing(reversal))
         }
-        _ => Ok(Undone::Before),
+        _ => Ok(earlier.map_or(Undone::Before, |(id, _)| Undone::Reversing(id.into()))),
     }
 }
 

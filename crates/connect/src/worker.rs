@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use growthos_domain::gate::Permission;
 use growthos_domain::{ActionId, AgentId, Clock, WorkspaceId};
-use growthos_gate::{self as gate, Action, Error, Reversal};
+use growthos_gate::{self as gate, Action, Ended, Error, Reversal};
 use growthos_store::jobs::{self, Job};
 use growthos_store::{Store, Work};
 use time::Duration;
 
-use crate::Does;
+use crate::{Does, Trouble};
 
 /// How long until a job that came too early is tried again.
 const SOON: Duration = Duration::seconds(30);
@@ -26,7 +26,7 @@ pub trait Permissions: Send + Sync {
     fn of<'a>(&'a self, work: &'a mut Work, agent: AgentId) -> Later<'a, Option<Permission>>;
 }
 
-/// Runs one kind of action. Says whether it worked.
+/// Runs one kind of action. Says how it ended.
 trait Runs: Send + Sync {
     fn run<'a>(
         &'a self,
@@ -34,7 +34,15 @@ trait Runs: Send + Sync {
         workspace: WorkspaceId,
         action: ActionId,
         clock: &'a dyn Clock,
-    ) -> Later<'a, bool>;
+    ) -> Later<'a, Ended>;
+}
+
+fn ended<D, F>(result: &Result<D, Trouble<F>>) -> Ended {
+    match result {
+        Ok(_) => Ended::Done,
+        Err(Trouble::NotDone(_)) => Ended::Failed,
+        Err(Trouble::Unsure(_)) => Ended::Lost,
+    }
 }
 
 struct Doing<A, S>(Arc<S>, PhantomData<fn() -> A>);
@@ -53,10 +61,10 @@ where
         workspace: WorkspaceId,
         action: ActionId,
         clock: &'a dyn Clock,
-    ) -> Later<'a, bool> {
+    ) -> Later<'a, Ended> {
         Box::pin(async move {
             let approved = gate::start::<A>(store, workspace, action, clock.now()).await?;
-            Ok(self.0.run(approved).await.is_ok())
+            Ok(ended(&self.0.run(approved).await))
         })
     }
 }
@@ -74,10 +82,10 @@ where
         workspace: WorkspaceId,
         action: ActionId,
         clock: &'a dyn Clock,
-    ) -> Later<'a, bool> {
+    ) -> Later<'a, Ended> {
         Box::pin(async move {
             let approved = gate::start_reversal::<A>(store, workspace, action, clock.now()).await?;
-            Ok(self.0.run(approved).await.is_ok())
+            Ok(ended(&self.0.run(approved).await))
         })
     }
 }
@@ -90,29 +98,42 @@ pub struct Services {
 }
 
 impl Services {
-    /// Adds a service that does an action. It must answer or give up well within [`jobs::LEASE`].
+    /// Adds a service that does an action which cannot be taken back. It must answer or give up well
+    /// within [`jobs::LEASE`].
     #[must_use]
     pub fn does<A, S>(mut self, service: &Arc<S>) -> Self
     where
         A: Action + Send + 'static,
         S: Does<A> + Send + Sync + 'static,
-        S::Done: Send,
-        S::Failure: Send,
+        <S as Does<A>>::Done: Send,
+        <S as Does<A>>::Failure: Send,
     {
+        const {
+            assert!(
+                !A::REVERSIBLE,
+                "this action needs a service that reverses it"
+            )
+        }
         let runs = Doing::<A, S>(service.clone(), PhantomData);
         self.by_kind.insert((A::KIND, false), Box::new(runs));
         self
     }
 
-    /// Adds a service that takes an action back.
+    /// Adds a service that does an action and can take it back. Both must answer or give up well
+    /// within [`jobs::LEASE`].
     #[must_use]
-    pub fn reverses<A, S>(mut self, service: &Arc<S>) -> Self
+    pub fn does_and_reverses<A, S>(mut self, service: &Arc<S>) -> Self
     where
         A: Action + Send + 'static,
-        S: Does<Reversal<A>> + Send + Sync + 'static,
-        S::Done: Send,
-        S::Failure: Send,
+        S: Does<A> + Does<Reversal<A>> + Send + Sync + 'static,
+        <S as Does<A>>::Done: Send,
+        <S as Does<A>>::Failure: Send,
+        <S as Does<Reversal<A>>>::Done: Send,
+        <S as Does<Reversal<A>>>::Failure: Send,
     {
+        const { assert!(A::REVERSIBLE, "this action cannot be taken back") }
+        let runs = Doing::<A, S>(service.clone(), PhantomData);
+        self.by_kind.insert((A::KIND, false), Box::new(runs));
         let runs = Reversing::<A, S>(service.clone(), PhantomData);
         self.by_kind.insert((A::KIND, true), Box::new(runs));
         self
@@ -187,10 +208,10 @@ impl Worker {
         let now = self.clock.now();
         let mut work = self.store.begin(self.workspace).await?;
         match ran {
-            Ok(worked) => gate::finish(&mut work, action, worked, now).await?,
+            Ok(how) => gate::finish(&mut work, action, how, now).await?,
             Err(Error::NotApproved) => {
-                // It was taken back, or it ran before. If it still runs after the lease, then
-                // whoever ran it is gone.
+                // It was taken back, or it ran before. While it runs this job stays, to notice
+                // when whoever runs it is gone.
                 match gate::lost(&mut work, action, now).await {
                     Ok(()) | Err(Error::NotApproved) => {}
                     Err(error) => return Err(error),

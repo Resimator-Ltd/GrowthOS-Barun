@@ -38,9 +38,9 @@ mod gate_store {
 
             impl Action for $name {
                 const KIND: &'static str = $kind;
+        const REVERSIBLE: bool = $reversible;
                 fn act(&self) -> Act { let $this = self; let _ = $this; $act }
                 fn cost(&self) -> Money { let $this = self; let _ = $this; $cost }
-                fn reversible(&self) -> bool { $reversible }
             }
         };
     }
@@ -1157,7 +1157,8 @@ mod gate_store {
                 .is_none()
         );
 
-        office.start::<Move>(first, NOW).await.unwrap();
+        let ran = NOW + Duration::minutes(10);
+        office.start::<Move>(first, ran).await.unwrap();
         // Taking the rules back and making a new one does not start the month again.
         office
             .tamper("update app.standing_rules set revoked_at = now()")
@@ -1171,7 +1172,7 @@ mod gate_store {
         );
 
         // What has not run counts for as long as it takes. What ran counts for a month.
-        let month = NOW + Duration::days(32);
+        let month = ran + Duration::days(32);
         office
             .tamper("update app.actions set state = 'done' where ran_at is not null")
             .await
@@ -1194,7 +1195,7 @@ mod gate_store {
         );
         // The rule that let it through is gone, so it is decided again before it runs.
         assert!(matches!(
-            office.start::<Move>(second, NOW).await,
+            office.start::<Move>(second, ran).await,
             Err(Error::TooLate)
         ));
     }
@@ -1248,6 +1249,10 @@ mod gate_store {
         always_moves(&office, budget, AlwaysFor::Agent).await;
         let first = datetime!(2026-10-01 00:05 +3);
         let last = datetime!(2026-10-31 23:30 +2);
+        office
+            .tamper("update app.standing_rules set made_at = '2026-09-01'")
+            .await
+            .unwrap();
         let moved = moves(&office, &office.clara, budget, 15_000, first).await;
         office.start::<Move>(moved.unwrap(), first).await.unwrap();
         office

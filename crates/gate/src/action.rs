@@ -22,14 +22,15 @@ pub trait Action: Serialize + DeserializeOwned {
     /// What it is stored as, such as `calendar.add`. No two types share one.
     const KIND: &'static str;
 
+    /// Whether it can be taken back after it ran. Then the service that does it must be able to do
+    /// that too, or the program does not compile.
+    const REVERSIBLE: bool;
+
     /// What it does, for the policy. An ordinary one names [`Action::KIND`].
     fn act(&self) -> Act;
 
     /// What running it costs. Zero when it is free.
     fn cost(&self) -> Money;
-
-    /// Whether it can be taken back after it ran.
-    fn reversible(&self) -> bool;
 }
 
 /// An action that is ready to be stored.
@@ -89,7 +90,7 @@ impl Prepared {
             moved_cents,
             cost_cents: cost.cents,
             currency: cost.currency.to_string(),
-            reversible: action.reversible(),
+            reversible: A::REVERSIBLE,
         };
         Ok(Self { act, cost, facts })
     }

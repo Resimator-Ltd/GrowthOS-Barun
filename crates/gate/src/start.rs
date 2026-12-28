@@ -1,6 +1,7 @@
 //! The only way from a stored yes to an action that runs, and what became of it.
 
 use growthos_domain::{ActionId, AgentId, WorkspaceId};
+use growthos_store::jobs::LEASE;
 use growthos_store::{Store, Work};
 use serde_json::json;
 use sqlx::Row;
@@ -191,6 +192,17 @@ async fn run(mut work: Work, id: Uuid, now: OffsetDateTime) -> Result<(), Error>
     Ok(work.commit().await?)
 }
 
+/// How an action that was started ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    Done,
+    /// It is certain that nothing was done.
+    Failed,
+    /// Nobody knows whether it was done. It never starts again by itself, because it could then
+    /// happen twice.
+    Lost,
+}
+
 /// Says how an action that was started ended. The news may come late, after it was thought lost.
 ///
 /// # Errors
@@ -199,38 +211,51 @@ async fn run(mut work: Work, id: Uuid, now: OffsetDateTime) -> Result<(), Error>
 pub async fn finish(
     work: &mut Work,
     action: ActionId,
-    worked: bool,
+    how: Ended,
     now: OffsetDateTime,
 ) -> Result<(), Error> {
-    let state = if worked { "done" } else { "failed" };
-    end(work, action, &["running", "lost"], state, now).await
+    let state = match how {
+        Ended::Done => "done",
+        Ended::Failed => "failed",
+        Ended::Lost => "lost",
+    };
+    end(work, action, state, now).await
 }
 
-/// Says that whoever ran an action is gone, and nobody knows whether it was done. It never starts
-/// again by itself, because it could then happen twice.
+/// Looks whether whoever ran an action is gone, because it runs for longer than anyone has a job.
+/// Then nobody knows whether it was done.
 ///
 /// # Errors
 ///
-/// It was not running.
+/// It is not running, or somebody may still be at it.
 pub async fn lost(work: &mut Work, action: ActionId, now: OffsetDateTime) -> Result<(), Error> {
-    end(work, action, &["running"], "lost", now).await
+    let ran_at: OffsetDateTime = sqlx::query_scalar(
+        "select ran_at from app.actions where id = $1 and state = 'running' for update",
+    )
+    .bind(Uuid::from(action))
+    .fetch_optional(work.connection())
+    .await?
+    .ok_or(Error::NotApproved)?;
+    if ran_at + LEASE > now {
+        return Err(Error::TooEarly);
+    }
+    finish(work, action, Ended::Lost, now).await
 }
 
 async fn end(
     work: &mut Work,
     action: ActionId,
-    from: &[&str],
     state: &str,
     now: OffsetDateTime,
 ) -> Result<(), Error> {
     let id = Uuid::from(action);
     let ended = sqlx::query(
-        "update app.actions set state = $2, finished_at = $3 where id = $1 and state = any($4)",
+        "update app.actions set state = $2, finished_at = $3
+          where id = $1 and state in ('running', 'lost') and state <> $2",
     )
     .bind(id)
     .bind(state)
     .bind(now)
-    .bind(from)
     .execute(work.connection())
     .await?;
     if ended.rows_affected() == 0 {
