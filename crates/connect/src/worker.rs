@@ -207,8 +207,25 @@ impl Worker {
         };
         let now = self.clock.now();
         let mut work = self.store.begin(self.workspace).await?;
+        let ran = match ran {
+            Err(Error::Changed | Error::Payload) => {
+                gate::give_up_due(&mut work, action, "changed", now).await
+            }
+            Err(Error::StillThere) => {
+                gate::give_up_due(&mut work, action, "still_there", now).await
+            }
+            Err(Error::Unknown) => gate::give_up_due(&mut work, action, "no_service", now).await,
+            Err(Error::TooLate) => {
+                let permission = self.permission(&mut work, look.agent).await?;
+                gate::ask_again(&mut work, action, permission, now)
+                    .await
+                    .map(|_| ())
+            }
+            Ok(how) => gate::finish(&mut work, action, how, now).await,
+            Err(error) => Err(error),
+        };
         match ran {
-            Ok(how) => gate::finish(&mut work, action, how, now).await?,
+            Ok(()) => {}
             Err(Error::NotApproved) => {
                 // It was taken back, or it ran before. While it runs this job stays, to notice
                 // when whoever runs it is gone.
@@ -216,19 +233,6 @@ impl Worker {
                     Ok(()) | Err(Error::NotApproved) => {}
                     Err(error) => return Err(error),
                 }
-            }
-            Err(Error::TooLate) => {
-                let permission = self.permission(&mut work, look.agent).await?;
-                gate::ask_again(&mut work, action, permission, now).await?;
-            }
-            Err(Error::Changed | Error::Payload) => {
-                gate::give_up(&mut work, action, "changed", now).await?;
-            }
-            Err(Error::StillThere) => {
-                gate::give_up(&mut work, action, "still_there", now).await?;
-            }
-            Err(Error::Unknown) => {
-                gate::give_up(&mut work, action, "no_service", now).await?;
             }
             Err(error) => return Err(error),
         }

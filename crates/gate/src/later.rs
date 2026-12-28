@@ -136,12 +136,9 @@ pub async fn ask_again(
     Ok(Outcome::Refused(action))
 }
 
-/// Ends an action that cannot run any more, and logs why.
-///
-/// # Errors
-///
-/// The database refuses or cannot be reached.
-pub async fn give_up(
+/// Ends an action that cannot run any more, and logs why. Whether it has a yes that counts is for the
+/// caller to know.
+pub(crate) async fn give_up(
     work: &mut Work,
     action: ActionId,
     why: &str,

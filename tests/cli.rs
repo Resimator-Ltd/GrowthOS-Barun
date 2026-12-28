@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use growthos_domain::WorkspaceId;
 use growthos_gate::{self as gate, Answer};
 use growthos_runtime::example;
+use growthos_store::jobs;
 use growthos_store::testing::TestDatabase;
 use sqlx::{AssertSqlSafe, Connection, PgConnection};
 use time::OffsetDateTime;
@@ -373,13 +374,15 @@ fn an_address_in_use_is_named() {
     assert!(String::from_utf8_lossy(&output.stderr).contains(&address));
 }
 
-/// What the worker finds: the example data as it was two hours ago, and two answers since then.
+/// What the worker finds: the example data as it was two hours ago, and three answers since then.
 struct Office {
     ready: Ready,
     /// Answered eleven minutes ago, so it can no longer be undone and is due.
     due: Uuid,
     /// Answered a moment ago.
     fresh: Uuid,
+    /// Answered eleven minutes ago and taken back five minutes ago, so it is open.
+    open: Uuid,
 }
 
 impl Office {
@@ -387,7 +390,7 @@ impl Office {
         let ready = Ready::new();
         let store = ready.database.store();
         let now = OffsetDateTime::now_utc();
-        let (due, fresh) = ready.runtime.block_on(async {
+        let (due, fresh, open) = ready.runtime.block_on(async {
             let mut work = store.begin(WorkspaceId::FIRST).await.expect("a database");
             let owner = Uuid::now_v7();
             sqlx::query("insert into app.workspaces (id, name) values ($1, 'One')")
@@ -406,7 +409,11 @@ impl Office {
             let before = now - time::Duration::hours(2);
             assert!(example::add(&mut work, file, before).await.expect("data"));
             let mut answered = Vec::new();
-            for (question, minutes) in [("Ask buyers for%", 11), ("Sign in to%", 1)] {
+            for (question, minutes) in [
+                ("Ask buyers for%", 11),
+                ("Sign in to%", 1),
+                ("Start with%", 11),
+            ] {
                 let id: Uuid =
                     sqlx::query_scalar("select id from app.questions where question like $1")
                         .bind(question)
@@ -420,10 +427,19 @@ impl Office {
                     .expect("an answer that counts");
                 answered.push(id);
             }
+            let at = now - time::Duration::minutes(5);
+            gate::undo(&mut work, answered[2].into(), owner.into(), at)
+                .await
+                .expect("it is taken back");
             work.commit().await.expect("it is saved");
-            (answered[0], answered[1])
+            (answered[0], answered[1], answered[2])
         });
-        Self { ready, due, fresh }
+        Self {
+            ready,
+            due,
+            fresh,
+            open,
+        }
     }
 
     fn worker(&self) -> Running {
@@ -448,6 +464,15 @@ impl Office {
             "select a.state from app.actions a join app.questions q on q.action_id = a.id
               where q.id = $1",
             question,
+        )
+    }
+
+    /// How many jobs wait although their time has come.
+    fn jobs_due(&self) -> String {
+        self.read(
+            "select count(*)::text from app.jobs
+              where done_at is null and run_at <= now() and id <> $1",
+            Uuid::nil(),
         )
     }
 
@@ -496,6 +521,33 @@ fn r04_the_worker_takes_up_what_is_due_and_nothing_else() {
     assert_eq!(why, "no_service");
     // The yes of a moment ago can still be undone.
     assert_eq!(office.action(office.fresh), "approved");
+    // The jobs of an hour are done by now, and the one that was taken back is still a question (R-08).
+    eventually("the end of the queue", || office.jobs_due() == "0");
+    assert_eq!(office.action(office.open), "waiting");
+}
+
+/// One job that fails does not hold up the others.
+#[test]
+fn the_worker_does_not_wait_after_a_job_that_fails() {
+    let office = Office::new();
+    let store = office.ready.database.store();
+    office.ready.runtime.block_on(async {
+        let mut work = store.begin(WorkspaceId::FIRST).await.expect("a database");
+        for key in ["one", "two", "three"] {
+            let long_ago = OffsetDateTime::UNIX_EPOCH;
+            let nothing = Uuid::now_v7();
+            jobs::add(&mut work, gate::RUN, key, nothing, long_ago)
+                .await
+                .expect("a job about nothing");
+        }
+        work.commit().await.expect("it is saved");
+    });
+    let mut worker = office.worker();
+    worker.wait_for("worker started");
+    // Three pauses would take longer than the patience of this test.
+    eventually("the yes that is due", || {
+        office.action(office.due) == "refused"
+    });
 }
 
 #[test]

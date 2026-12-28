@@ -9,7 +9,7 @@ use growthos_domain::gate::Permission;
 use growthos_domain::{AgentId, Clock, WorkspaceId};
 use growthos_gate::Error;
 use growthos_runtime::records;
-use growthos_store::{Store, Work};
+use growthos_store::{Store, Work, jobs};
 use tracing::{error, info};
 
 /// How long until the queue is looked at again after nothing was due.
@@ -47,13 +47,22 @@ pub async fn run(store: Store, clock: Arc<dyn Clock>, stop: impl Future<Output =
     let mut stop = pin!(stop);
     let mut trouble = false;
     loop {
-        let wait = match worker.next().await {
-            Ok(found) => {
+        let wait = match jobs::take(&worker.store, worker.workspace, worker.clock.now()).await {
+            Ok(job) => {
                 if trouble {
                     info!("the worker goes on");
                 }
                 trouble = false;
-                if found { Duration::ZERO } else { IDLE }
+                match job {
+                    None => IDLE,
+                    Some(job) => {
+                        // It comes back later by itself, and the others do not wait for it.
+                        if let Err(problem) = worker.deliver(&job).await {
+                            error!("a job could not be done: {problem}");
+                        }
+                        Duration::ZERO
+                    }
+                }
             }
             Err(problem) => {
                 error!("the worker could not do its work: {problem}");

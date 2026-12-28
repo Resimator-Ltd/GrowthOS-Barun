@@ -9,6 +9,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::action::{Action, Prepared, Stored, hash, stored};
+use crate::later::give_up;
 use crate::log::{self, Actor};
 use crate::{Approved, Error, question, stop};
 
@@ -120,6 +121,22 @@ pub async fn start_reversal<A: Action>(
     let action = read(&done)?;
     run(work, held.stored.id, now).await?;
     Ok(Approved::new(Reversal(action)))
+}
+
+/// Gives up an approved action that cannot be carried out, and logs why. Only one that could start
+/// now: what was undone meanwhile is a question again, and is not touched.
+///
+/// # Errors
+///
+/// There is no yes that counts now, its time has not come, or its team is stopped.
+pub async fn give_up_due(
+    work: &mut Work,
+    action: ActionId,
+    why: &str,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    hold(work, action, now).await?;
+    give_up(work, action, why, now).await
 }
 
 /// An action with a yes, held until the work ends.
