@@ -298,6 +298,22 @@ pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
         .collect()
 }
 
+/// Whether there is no industry, business, team or agent at all.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn is_empty(work: &mut Work) -> Result<bool, Error> {
+    // An agent always has a team.
+    Ok(sqlx::query_scalar(
+        "select not exists (select from app.industries)
+            and not exists (select from app.businesses)
+            and not exists (select from app.teams)",
+    )
+    .fetch_one(work.connection())
+    .await?)
+}
+
 /// All teams, the oldest first.
 ///
 /// # Errors

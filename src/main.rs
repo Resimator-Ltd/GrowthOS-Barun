@@ -3,16 +3,19 @@
 use std::env;
 use std::error::Error;
 use std::ffi::OsString;
+use std::fs;
 use std::future::Future;
 use std::io::{self, IsTerminal};
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use growthos_api::auth::mail::Smtp;
 use growthos_api::{Prepared, Server, Settings};
-use growthos_domain::Clock;
+use growthos_domain::{Clock, WorkspaceId};
+use growthos_runtime::example;
 use growthos_store::Store;
 use time::OffsetDateTime;
 use tokio::net::TcpListener;
@@ -28,14 +31,18 @@ const OWNER_EMAIL: &str = "GROWTHOS_OWNER_EMAIL";
 const PROXIES: &str = "GROWTHOS_TRUSTED_PROXIES";
 const SMTP_URL: &str = "GROWTHOS_SMTP_URL";
 const MAIL_FROM: &str = "GROWTHOS_MAIL_FROM";
+const EXAMPLE: &str = "GROWTHOS_EXAMPLE_DATA";
 
 const USAGE: &str = "Say which mode to start:
   growthos api      answers the browser
-  growthos worker   runs jobs and agents";
+  growthos worker   runs jobs and agents
+  growthos example FILE
+                    adds example data to an empty database, never to the one of production";
 
 enum Mode {
     Api,
     Worker,
+    Example(PathBuf),
 }
 
 fn main() -> ExitCode {
@@ -65,6 +72,10 @@ fn mode(mut args: impl Iterator<Item = OsString>) -> Result<Mode, String> {
     let mode = match first.to_str() {
         Some("api") => Mode::Api,
         Some("worker") => Mode::Worker,
+        Some("example") => match args.next() {
+            Some(file) => Mode::Example(file.into()),
+            None => return Err("The file with the example data is missing. ".to_owned()),
+        },
         _ => return Err(format!("There is no mode {first:?}. ")),
     };
     match args.next() {
@@ -106,8 +117,29 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
             info!("worker started");
             stop.await;
         }
+        Mode::Example(file) => return add_example(file).await,
     }
     info!("stopped");
+    Ok(())
+}
+
+/// Fills an empty database with invented data, for this machine and for staging.
+async fn add_example(file: &Path) -> Result<(), Box<dyn Error>> {
+    // Whoever sets up production never sets this.
+    if setting(EXAMPLE)? != "yes" {
+        return Err(format!("{EXAMPLE} is not \"yes\"").into());
+    }
+    let example = fs::read_to_string(file)
+        .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+    let store = Store::connect(&setting(DATABASE_URL)?).await?;
+    store.migrate().await?;
+    let mut work = store.begin(WorkspaceId::FIRST).await?;
+    if example::add(&mut work, &example, SystemClock.now()).await? {
+        work.commit().await?;
+        info!("example data added");
+    } else {
+        info!("there is data already, so no example data was added");
+    }
     Ok(())
 }
 
