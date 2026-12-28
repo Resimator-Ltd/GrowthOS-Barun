@@ -579,7 +579,6 @@ mod gate_time {
         }
     }
 
-    /// A service that did not answer in time may have done it.
     #[tokio::test]
     async fn r08_an_undo_that_no_service_can_do_is_not_called_undone() {
         let mut office = office().await;
@@ -648,6 +647,7 @@ mod gate_time {
         assert_eq!(office.raises.calls().len(), 2);
     }
 
+    /// A service that did not answer in time may have done it.
     #[tokio::test]
     async fn r04_what_may_have_been_done_does_not_run_again() {
         let office = office().await;

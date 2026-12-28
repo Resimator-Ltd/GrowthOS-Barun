@@ -99,8 +99,11 @@ pub(crate) struct ExpiredQuestion {
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
     expired_at: OffsetDateTime,
-    /// Who asked what, and what happens with no answer.
+    /// Who asked what, and what happens with no answer. When something is left of an earlier yes, it
+    /// says that instead.
     text: String,
+    /// As for an open question.
+    earlier: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -272,10 +275,15 @@ impl Names {
 
 /// What happened with no answer, in the words that the owner was shown before (R-07).
 fn expiry(shown: &gate::Shown, agent: &AskingAgent) -> String {
-    format!(
-        "{} ({}) asked: \"{}\" With no answer, {}",
-        agent.name, agent.role, shown.question, shown.if_no_answer
-    )
+    let asked = format!(
+        "{} ({}) asked: \"{}\"",
+        agent.name, agent.role, shown.question
+    );
+    match shown.earlier {
+        // What was shown before the first yes is not how things are now.
+        Some(earlier) => format!("{asked} {}", left(earlier).1),
+        None => format!("{asked} With no answer, {}", shown.if_no_answer),
+    }
 }
 
 /// What an undo left behind, in a few words and in whole sentences.
@@ -296,7 +304,7 @@ const fn left(earlier: Earlier) -> (&'static str, &'static str) {
     }
 }
 
-/// When the actions of these questions start, such as "at 11:00" or "on 28 December at 09:00".
+/// When the actions of these questions start, such as "at 11:00" or "on Monday 28 December at 09:00".
 async fn starts<'a>(
     work: &mut Work,
     shown: impl Iterator<Item = &'a gate::Shown>,
@@ -311,7 +319,7 @@ async fn starts<'a>(
     let words: Vec<String> = sqlx::query_scalar(
         "select to_char(local, case when local::date = ($2 at time zone 'Europe/Helsinki')::date
                                     then '\"at\" HH24:MI'
-                                    else '\"on\" FMDD FMMonth \"at\" HH24:MI' end)
+                                    else '\"on\" FMDay FMDD FMMonth \"at\" HH24:MI' end)
            from unnest($1::timestamptz[]) with ordinality as given (at, place),
                 lateral (select given.at at time zone 'Europe/Helsinki' as local) as there
           order by place",
@@ -393,6 +401,7 @@ async fn read_inbox(work: &mut Work, now: OffsetDateTime) -> Result<Inbox, Probl
                 id: shown.id.into(),
                 expired_at: *at,
                 text: expiry(&shown, &names.agent(&shown)?),
+                earlier: shown.earlier.map(|earlier| left(earlier).1.to_owned()),
                 about,
             }),
             State::Answered(answer) => answers.push(answered(

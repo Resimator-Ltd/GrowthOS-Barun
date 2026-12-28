@@ -240,3 +240,34 @@ async fn r09_the_stop_does_not_need_the_page() {
     }
     panic!("nothing was stopped");
 }
+
+/// The page is closed while the server is not sure yet.
+#[tokio::test]
+async fn r09_a_stop_becomes_sure_without_the_page() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    team(&app, "Ads").await;
+    let store = app.database.store();
+    let mut slow = store.begin(WorkspaceId::FIRST).await.unwrap();
+    sqlx::query(
+        "select pg_advisory_xact_lock_shared(
+                  hashtextextended('stop ' || app.current_workspace(), 0))",
+    )
+    .execute(slow.connection())
+    .await
+    .unwrap();
+    let ask = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM);
+    let gone = tokio::time::timeout(Duration::from_millis(500), ask).await;
+    assert!(gone.is_err(), "it was answered before the page was closed");
+    // Longer than all its first tries.
+    tokio::time::sleep(Duration::from_millis(3500)).await;
+    drop(slow);
+    for _ in 0..100 {
+        let answer = app.ask("GET", "/api/v1/stop-all", &cookie, "").await;
+        if answer.body["stopped"] == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("it never became sure");
+}

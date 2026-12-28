@@ -217,10 +217,15 @@ export interface components {
         readonly Choice: "yes" | "no";
         readonly ExpiredQuestion: {
             readonly about: components["schemas"]["About"];
+            /** @description As for an open question. */
+            readonly earlier?: string | null;
             /** Format: date-time */
             readonly expiredAt: string;
             readonly id: string;
-            /** @description Who asked what, and what happens with no answer. */
+            /**
+             * @description Who asked what, and what happens with no answer. When something is left of an earlier yes, it
+             *     says that instead.
+             */
             readonly text: string;
         };
         /** @description When the time of a question ran out, and what happens then. */

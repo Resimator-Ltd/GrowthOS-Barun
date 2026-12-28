@@ -530,6 +530,13 @@
           "about": {
             "$ref": "#/components/schemas/About"
           },
+          "earlier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "As for an open question."
+          },
           "expiredAt": {
             "type": "string",
             "format": "date-time"
@@ -539,7 +546,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Who asked what, and what happens with no answer."
+            "description": "Who asked what, and what happens with no answer. When something is left of an earlier yes, it\nsays that instead."
           }
         }
       },

@@ -102,9 +102,7 @@ pub(crate) async fn stop_all(
     }
     // In a task of its own: it goes on when the page is closed at this moment.
     let stopping = tokio::spawn(stop(shared.clone(), owner));
-    if !stopping.await.map_err(|_| Problem::server_error())?? {
-        shared.unsure.notify_one();
-    }
+    stopping.await.map_err(|_| Problem::server_error())??;
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     Ok(Json(state(&mut work).await?))
 }
@@ -115,8 +113,9 @@ const TRIES: u8 = 3;
 const PAUSE: Duration = Duration::from_secs(1);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 
-/// Stops everything. Says whether what was approved is refused, too.
-async fn stop(shared: Shared, owner: Owner) -> Result<bool, Problem> {
+/// Stops everything, and refuses what was approved. When that does not work now, it goes on in the
+/// background.
+async fn stop(shared: Shared, owner: Owner) -> Result<(), Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     gate::stop_all(&mut work, owner.member.into(), now).await?;
@@ -125,10 +124,11 @@ async fn stop(shared: Shared, owner: Owner) -> Result<bool, Problem> {
     // said to stand still.
     for _ in 0..TRIES {
         if refuse(&shared.store, now).await {
-            return Ok(true);
+            return Ok(());
         }
     }
-    Ok(false)
+    shared.unsure.notify_one();
+    Ok(())
 }
 
 /// Goes on refusing what a stop left approved, for as long as it takes, so that the page does not say
