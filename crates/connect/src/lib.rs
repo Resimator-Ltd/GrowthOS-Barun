@@ -1,5 +1,9 @@
 //! The secret vault, connections and one adapter per outside service.
 
+#[cfg(feature = "testing")]
+pub mod fake;
+pub mod worker;
+
 use growthos_gate::Approved;
 
 /// An outside service that can do one kind of action. Every function of an adapter that changes

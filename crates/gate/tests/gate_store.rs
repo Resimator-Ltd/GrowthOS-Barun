@@ -819,6 +819,7 @@ mod gate_store {
         assert_eq!(
             allowed,
             [
+                "actions.finished_at UPDATE",
                 "actions.ran_at UPDATE",
                 "actions.run_after UPDATE",
                 "actions.state UPDATE",
@@ -826,7 +827,10 @@ mod gate_store {
                 "questions.answer UPDATE",
                 "questions.answered_at UPDATE",
                 "questions.answered_by UPDATE",
+                "questions.replaced_at UPDATE",
                 "questions.state UPDATE",
+                "questions.undone_at UPDATE",
+                "questions.undone_by UPDATE",
                 "standing_rules.revoked_at UPDATE",
             ]
         );
@@ -1153,6 +1157,7 @@ mod gate_store {
                 .is_none()
         );
 
+        office.start::<Move>(first, NOW).await.unwrap();
         // Taking the rules back and making a new one does not start the month again.
         office
             .tamper("update app.standing_rules set revoked_at = now()")
@@ -1167,7 +1172,6 @@ mod gate_store {
 
         // What has not run counts for as long as it takes. What ran counts for a month.
         let month = NOW + Duration::days(32);
-        office.start::<Move>(first, NOW).await.unwrap();
         office
             .tamper("update app.actions set state = 'done' where ran_at is not null")
             .await
@@ -1188,7 +1192,11 @@ mod gate_store {
                 .await
                 .is_some()
         );
-        assert!(office.start::<Move>(second, NOW).await.is_ok());
+        // The rule that let it through is gone, so it is decided again before it runs.
+        assert!(matches!(
+            office.start::<Move>(second, NOW).await,
+            Err(Error::TooLate)
+        ));
     }
 
     /// The month is about what rules let through, in this budget.
@@ -1320,9 +1328,17 @@ mod gate_store {
         ));
         office.answer(question, YES, NOW).await.unwrap();
         assert_eq!(office.count("approvals").await, 2);
-        // Never two that count.
+        // What was taken back never counts again, and there are never two that count.
         let error = office
             .tamper("update app.approvals set taken_back_at = null")
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("stays taken back"), "{error}");
+        let error = office
+            .tamper(
+                "set session_replication_role = replica;
+                 update app.approvals set taken_back_at = null",
+            )
             .await
             .unwrap_err();
         assert!(

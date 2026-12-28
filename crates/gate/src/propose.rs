@@ -6,19 +6,19 @@ use growthos_domain::gate::{
 };
 use growthos_domain::{ActionId, AgentId, BudgetId, BusinessId, Currency, MemberId, Money};
 use growthos_domain::{QuestionId, RuleId, TeamId};
-use growthos_store::Work;
+use growthos_store::{Work, jobs};
 use serde_json::json;
 use sqlx::Row;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::Error;
 use crate::action::{Action, From, Prepared, Stored, hash};
 use crate::log::{self, Actor};
 use crate::question::{self, AlwaysFor, NewQuestion, rule_for};
+use crate::{Error, RUN};
 
 /// How long the owner can take an answer back (R-08).
-const UNDO: Duration = Duration::minutes(10);
+pub(crate) const UNDO: Duration = Duration::minutes(10);
 /// How long a yes lasts if the action has not run (F13).
 const VALID: Duration = Duration::hours(24);
 /// No month is longer, not even one with an extra hour when summer time ends. Counting back this
@@ -37,6 +37,20 @@ pub struct Proposer {
     pub permission: Permission,
 }
 
+impl Proposer {
+    /// Whoever proposed a stored action, with what the agent may do now.
+    pub(crate) fn of(action: &Stored, permission: Permission) -> Self {
+        let from = &action.from;
+        Self {
+            agent: from.agent.into(),
+            team: from.team.into(),
+            role: from.role.clone(),
+            business: from.business.map(BusinessId::from),
+            permission,
+        }
+    }
+}
+
 /// What became of an action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -52,6 +66,8 @@ pub enum Outcome {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Yes {
     Owner(MemberId),
+    /// The owner took an answer back, which is the yes to reversing what was done.
+    Undo(MemberId),
     Rule(RuleId),
     Permission,
 }
@@ -86,7 +102,7 @@ pub async fn propose<A: Action>(
         from: from.clone(),
         facts: prepared.facts.clone(),
     };
-    if !stored.insert(work, key, "waiting").await? {
+    if !stored.insert(work, key, "waiting", None).await? {
         return existing(work, &stored, key).await;
     }
     let agent = Actor::Agent(from.agent);
@@ -101,13 +117,8 @@ pub async fn propose<A: Action>(
     .await?;
 
     let rules = rules(work, proposer).await?;
-    let decision = decision(work, proposer, &prepared, &rules, now).await?;
-    let detail = match decision {
-        Decision::Run { rule } => json!({ "decision": "run", "rule": rule.map(Uuid::from) }),
-        Decision::Ask => json!({ "decision": "ask" }),
-        Decision::Refuse(_) => json!({ "decision": "refuse" }),
-    };
-    log::write(work, now, Actor::System, "decided", stored.id, &detail).await?;
+    let decision = decision(work, proposer, &prepared.act, prepared.cost, &rules, now).await?;
+    log_decision(work, &stored, decision, now).await?;
     match decision {
         Decision::Run { rule } => {
             let yes = rule.map_or(Yes::Permission, Yes::Rule);
@@ -143,6 +154,42 @@ pub async fn propose<A: Action>(
     }
 }
 
+async fn log_decision(
+    work: &mut Work,
+    action: &Stored,
+    decision: Decision,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    let detail = match decision {
+        Decision::Run { rule } => json!({ "decision": "run", "rule": rule.map(Uuid::from) }),
+        Decision::Ask => json!({ "decision": "ask" }),
+        Decision::Refuse(_) => json!({ "decision": "refuse" }),
+    };
+    log::write(work, now, Actor::System, "decided", action.id, &detail).await
+}
+
+/// Decides again about a stored action, and approves it if it may run without the owner. Says
+/// whether it may.
+pub(crate) async fn settle(
+    work: &mut Work,
+    proposer: &Proposer,
+    action: &Stored,
+    rules: &[RuleInUse],
+    now: OffsetDateTime,
+) -> Result<bool, Error> {
+    let Some((act, cost)) = action.facts.for_policy() else {
+        return Ok(false);
+    };
+    let decision = decision(work, proposer, &act, cost, rules, now).await?;
+    log_decision(work, action, decision, now).await?;
+    let Decision::Run { rule } = decision else {
+        return Ok(false);
+    };
+    let yes = rule.map_or(Yes::Permission, Yes::Rule);
+    approve(work, action, yes, &hash(action)?, None, now).await?;
+    Ok(true)
+}
+
 /// Stores what happens with no answer. It may only be something that the agent's permission level
 /// allows by itself, so that silence is never a yes.
 async fn no_answer(
@@ -154,7 +201,9 @@ async fn no_answer(
     now: OffsetDateTime,
 ) -> Result<Stored, Error> {
     // Without the rules. One may be taken back before the deadline.
-    if decision(work, proposer, then, &[], now).await? != (Decision::Run { rule: None }) {
+    if decision(work, proposer, &then.act, then.cost, &[], now).await?
+        != (Decision::Run { rule: None })
+    {
         return Err(Error::DefaultNeedsYes);
     }
     let stored = Stored {
@@ -163,7 +212,7 @@ async fn no_answer(
         facts: then.facts.clone(),
     };
     if !stored
-        .insert(work, &format!("{key} with no answer"), "proposed")
+        .insert(work, &format!("{key} with no answer"), "proposed", None)
         .await?
     {
         return Err(Error::KeyReused);
@@ -176,6 +225,7 @@ async fn existing(work: &mut Work, again: &Stored, key: &str) -> Result<Outcome,
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "select {}, a.state, q.id as question_id, q.state as question_state
            from app.actions a left join app.questions q on q.action_id = a.id
+                and q.replaced_at is null
           where a.idempotency_key = $1",
         Stored::COLUMNS
     )))
@@ -190,7 +240,7 @@ async fn existing(work: &mut Work, again: &Stored, key: &str) -> Result<Outcome,
     let question: Option<Uuid> = row.try_get("question_id")?;
     Ok(match (state, question) {
         ("waiting", Some(question)) => Outcome::Asked(first.action(), question.into()),
-        ("refused" | "undone", _) => Outcome::Refused(first.action()),
+        ("refused", _) => Outcome::Refused(first.action()),
         ("proposed" | "waiting", _) => return Err(Error::KeyReused),
         _ => Outcome::Approved(first.action()),
     })
@@ -200,11 +250,12 @@ async fn existing(work: &mut Work, again: &Stored, key: &str) -> Result<Outcome,
 async fn decision(
     work: &mut Work,
     proposer: &Proposer,
-    prepared: &Prepared,
+    act: &Act,
+    cost: Money,
     rules: &[RuleInUse],
     now: OffsetDateTime,
 ) -> Result<Decision, Error> {
-    let moved_this_month = match &prepared.act {
+    let moved_this_month = match act {
         Act::Money(MoneyAct::MoveInside { budget, amount }) => {
             moved(work, *budget, amount.currency, now).await?
         }
@@ -221,8 +272,8 @@ async fn decision(
         agent: proposer.agent,
         role: proposer.role.clone(),
         business: proposer.business,
-        act: prepared.act.clone(),
-        cost: prepared.cost,
+        act: act.clone(),
+        cost,
     };
     Ok(decide(&policy, &proposal))
 }
@@ -243,7 +294,7 @@ async fn moved(
     let (cents, mixed): (i64, bool) = sqlx::query_as(
         "select coalesce(sum(a.moved_cents), 0)::bigint, coalesce(bool_or(a.currency <> $2), false)
            from app.approvals p join app.actions a on a.id = p.action_id
-          where p.given_by = 'rule' and a.budget_id = $1
+          where p.given_by = 'rule' and p.taken_back_at is null and a.budget_id = $1
             and (a.state in ('approved', 'running') or a.ran_at > $3)",
     )
     .bind(Uuid::from(budget))
@@ -258,7 +309,7 @@ async fn moved(
 }
 
 /// The "Always do this" of the owner that count for this agent, without those taken back.
-async fn rules(work: &mut Work, proposer: &Proposer) -> Result<Vec<RuleInUse>, Error> {
+pub(crate) async fn rules(work: &mut Work, proposer: &Proposer) -> Result<Vec<RuleInUse>, Error> {
     let rows = sqlx::query(
         "select id, scope, agent_id, business_id, role, kind, budget_id, up_to_cents,
                 currency::text as currency
@@ -316,6 +367,10 @@ pub(crate) async fn approve(
             let member = Uuid::from(member);
             ("owner", Some(member), None, Actor::Owner(member))
         }
+        Yes::Undo(member) => {
+            let member = Uuid::from(member);
+            ("owner", Some(member), None, Actor::Owner(member))
+        }
         Yes::Rule(rule) => ("rule", None, Some(Uuid::from(rule)), Actor::System),
         Yes::Permission => ("permission", None, None, Actor::System),
     };
@@ -325,13 +380,14 @@ pub(crate) async fn approve(
     } else {
         start
     };
+    let id = Uuid::now_v7();
     let valid_until = start.checked_add(VALID).ok_or(Error::TooLate)?;
     sqlx::query(
         "insert into app.approvals (id, action_id, given_by, member_id, standing_rule_id,
                                     payload_hash, approved_at, valid_until)
          values ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
-    .bind(Uuid::now_v7())
+    .bind(id)
     .bind(action.id)
     .bind(by)
     .bind(member)
@@ -346,6 +402,7 @@ pub(crate) async fn approve(
         .bind(run_after)
         .execute(work.connection())
         .await?;
+    jobs::add(work, RUN, &format!("run {id}"), action.id, run_after).await?;
     log::write(
         work,
         now,

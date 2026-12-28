@@ -1,0 +1,897 @@
+//! Undo, deadlines and running once, with a real Postgres, a service that only remembers what it
+//! was told, and a clock that the test moves.
+#![allow(clippy::unwrap_used)]
+
+/// In a module, so that `just test-one gate_time` finds them.
+mod gate_time {
+    use std::pin::Pin;
+    use std::sync::{Arc, Mutex};
+
+    use growthos_connect::fake::Fake;
+    use growthos_connect::worker::{Permissions, Services, Worker};
+    use growthos_domain::gate::{Act, MoneyAct, Permission};
+    use growthos_domain::{ActionId, AgentId, Clock, Currency, MemberId, Money, QuestionId};
+    use growthos_gate::{
+        self as gate, Action, Always, AlwaysFor, Answer, Deadline, Error, NewQuestion, NoAnswer,
+        Outcome, Prepared, Proposer, Reversal, Undone,
+    };
+    use growthos_runtime::records::{self, NewAgent, NewTeam};
+    use growthos_store::testing::TestDatabase;
+    use growthos_store::{Work, jobs};
+    use serde::{Deserialize, Serialize};
+    use sqlx::{AssertSqlSafe, Connection, PgConnection};
+    use time::macros::datetime;
+    use time::{Duration, OffsetDateTime};
+    use uuid::Uuid;
+
+    const NOW: OffsetDateTime = datetime!(2026-12-25 10:15 UTC);
+    const YES: Answer = Answer::Yes { always: false };
+    const MOMENT: Duration = Duration::microseconds(1);
+    const TEN: Duration = Duration::minutes(10);
+    const DAY: Duration = Duration::hours(24);
+
+    const fn eur(cents: i64) -> Money {
+        Money {
+            cents,
+            currency: Currency::EUR,
+        }
+    }
+
+    /// Cannot be taken back.
+    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    struct Pay {
+        to: String,
+    }
+
+    impl Action for Pay {
+        const KIND: &'static str = "pay";
+        fn act(&self) -> Act {
+            Act::Money(MoneyAct::Pay)
+        }
+        fn cost(&self) -> Money {
+            eur(4_900)
+        }
+        fn reversible(&self) -> bool {
+            false
+        }
+    }
+
+    /// Can be taken back.
+    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    struct Raise {
+        budget: Uuid,
+        cents: i64,
+    }
+
+    impl Action for Raise {
+        const KIND: &'static str = "raise";
+        fn act(&self) -> Act {
+            Act::Money(MoneyAct::RaiseBudget {
+                budget: self.budget.into(),
+            })
+        }
+        fn cost(&self) -> Money {
+            eur(self.cents)
+        }
+        fn reversible(&self) -> bool {
+            true
+        }
+    }
+
+    /// Moves money inside a budget. A rule may cover it.
+    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    struct Move {
+        budget: Uuid,
+        cents: i64,
+    }
+
+    impl Action for Move {
+        const KIND: &'static str = "move";
+        fn act(&self) -> Act {
+            Act::Money(MoneyAct::MoveInside {
+                budget: self.budget.into(),
+                amount: eur(self.cents),
+            })
+        }
+        fn cost(&self) -> Money {
+            eur(0)
+        }
+        fn reversible(&self) -> bool {
+            true
+        }
+    }
+
+    /// Ordinary, so an agent may do it alone.
+    #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    struct Note {
+        text: String,
+    }
+
+    impl Action for Note {
+        const KIND: &'static str = "note";
+        fn act(&self) -> Act {
+            Act::Ordinary("note".to_owned())
+        }
+        fn cost(&self) -> Money {
+            eur(0)
+        }
+        fn reversible(&self) -> bool {
+            true
+        }
+    }
+
+    fn pay() -> Pay {
+        Pay {
+            to: "Printer".to_owned(),
+        }
+    }
+
+    fn raise() -> Raise {
+        Raise {
+            budget: Uuid::nil(),
+            cents: 15_000,
+        }
+    }
+
+    fn note() -> Note {
+        Note {
+            text: "Keep the budget".to_owned(),
+        }
+    }
+
+    fn question() -> NewQuestion<'static> {
+        NewQuestion {
+            question: "Raise the ad budget from €450 to €600?",
+            recommendation: "Raise it.",
+            why: "Search ads brought 4 of the last 6 customers.",
+            cost: "€150 more a month.",
+            yes: "Raise to €600",
+            no: "Keep €450",
+            no_answer: NoAnswer {
+                text: "Clara keeps €450.",
+                then: None,
+            },
+            deadline: Deadline::At(NOW + Duration::hours(2)),
+            starts_at: None,
+            filter: None,
+            plan: &[],
+            proof: &[],
+            always: None,
+        }
+    }
+
+    struct TestClock(Mutex<OffsetDateTime>);
+
+    impl Clock for TestClock {
+        fn now(&self) -> OffsetDateTime {
+            *self.0.lock().unwrap()
+        }
+    }
+
+    /// What the runtime knows about its agents.
+    struct Staff;
+
+    impl Permissions for Staff {
+        fn of<'a>(
+            &'a self,
+            work: &'a mut Work,
+            agent: AgentId,
+        ) -> Pin<Box<dyn Future<Output = Result<Option<Permission>, Error>> + Send + 'a>> {
+            Box::pin(async move {
+                Ok(records::agent(work, agent)
+                    .await?
+                    .map(|agent| agent.permission))
+            })
+        }
+    }
+
+    struct Office {
+        database: TestDatabase,
+        owner: MemberId,
+        clara: Proposer,
+        clock: Arc<TestClock>,
+        worker: Worker,
+        pays: Arc<Fake<Pay>>,
+        raises: Arc<Fake<Raise>>,
+        lowers: Arc<Fake<Reversal<Raise>>>,
+        moves: Arc<Fake<Move>>,
+        notes: Arc<Fake<Note>>,
+    }
+
+    async fn office() -> Office {
+        let database = TestDatabase::new().await;
+        let store = database.store().clone();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let owner = Uuid::now_v7();
+        sqlx::query(
+            "insert into app.members (id, email, role) values ($1, 'o@example.com', 'owner')",
+        )
+        .bind(owner)
+        .execute(work.connection())
+        .await
+        .unwrap();
+        let team = NewTeam {
+            business: None,
+            name: "Marketing",
+            budget: eur(45_000),
+        };
+        let team = records::add_team(&mut work, team).await.unwrap();
+        let agent = NewAgent {
+            team,
+            name: "Clara",
+            role: "Ads manager",
+            permission: Permission::Act,
+            reports_to: None,
+            checker: None,
+            monthly_limit: eur(5_000),
+        };
+        let agent = records::add_agent(&mut work, agent, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        let clock = Arc::new(TestClock(Mutex::new(NOW)));
+        let pays = Arc::new(Fake::<Pay>::default());
+        let raises = Arc::new(Fake::<Raise>::default());
+        let lowers = Arc::new(Fake::<Reversal<Raise>>::default());
+        let moves = Arc::new(Fake::<Move>::default());
+        let notes = Arc::new(Fake::<Note>::default());
+        let worker = Worker {
+            store,
+            workspace,
+            clock: clock.clone(),
+            services: Services::default()
+                .does::<Pay, _>(&pays)
+                .does::<Raise, _>(&raises)
+                .reverses::<Raise, _>(&lowers)
+                .does::<Move, _>(&moves)
+                .does::<Note, _>(&notes),
+            permissions: Arc::new(Staff),
+        };
+        Office {
+            database,
+            owner: owner.into(),
+            clara: Proposer {
+                agent,
+                team,
+                role: "Ads manager".to_owned(),
+                business: None,
+                permission: Permission::Act,
+            },
+            clock,
+            worker,
+            pays,
+            raises,
+            lowers,
+            moves,
+            notes,
+        }
+    }
+
+    impl Office {
+        async fn begin(&self) -> Work {
+            let Worker {
+                store, workspace, ..
+            } = &self.worker;
+            store.begin(*workspace).await.unwrap()
+        }
+
+        async fn propose<A: Action>(
+            &self,
+            action: &A,
+            key: &str,
+            asks: &NewQuestion<'_>,
+        ) -> Outcome {
+            let now = self.clock.now();
+            let mut work = self.begin().await;
+            let outcome = gate::propose(&mut work, &self.clara, action, key, Some(asks), now)
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+            outcome
+        }
+
+        async fn asked<A: Action>(
+            &self,
+            action: &A,
+            asks: &NewQuestion<'_>,
+        ) -> (ActionId, QuestionId) {
+            let outcome = self.propose(action, "one", asks).await;
+            let Outcome::Asked(action, question) = outcome else {
+                unreachable!("it was not asked: {outcome:?}")
+            };
+            (action, question)
+        }
+
+        async fn answer(&self, question: QuestionId, said: Answer) -> Result<Outcome, Error> {
+            let now = self.clock.now();
+            let mut work = self.begin().await;
+            let outcome = gate::answer(&mut work, question, self.owner, said, now).await?;
+            work.commit().await?;
+            Ok(outcome)
+        }
+
+        async fn undo(&self, question: QuestionId) -> Result<Undone, Error> {
+            let now = self.clock.now();
+            let mut work = self.begin().await;
+            let undone = gate::undo(&mut work, question, self.owner, now).await?;
+            work.commit().await?;
+            Ok(undone)
+        }
+
+        /// Moves the clock, and lets the worker do all that is due then.
+        async fn at(&self, time: OffsetDateTime) {
+            *self.clock.0.lock().unwrap() = time;
+            while self.worker.next().await.unwrap() {}
+        }
+
+        async fn one<T>(&self, query: &str) -> T
+        where
+            T: Send + Unpin + for<'r> sqlx::Decode<'r, sqlx::Postgres> + sqlx::Type<sqlx::Postgres>,
+        {
+            let mut work = self.begin().await;
+            sqlx::query_scalar(AssertSqlSafe(query.to_owned()))
+                .fetch_one(work.connection())
+                .await
+                .unwrap()
+        }
+
+        async fn action(&self, action: ActionId) -> String {
+            let id = Uuid::from(action);
+            self.one(&format!("select state from app.actions where id = '{id}'"))
+                .await
+        }
+
+        async fn question(&self, question: QuestionId) -> String {
+            let id = Uuid::from(question);
+            self.one(&format!(
+                "select state from app.questions where id = '{id}'"
+            ))
+            .await
+        }
+
+        async fn events(&self, action: ActionId) -> Vec<String> {
+            let mut work = self.begin().await;
+            sqlx::query_scalar("select event from app.audit_log where action_id = $1 order by id")
+                .bind(Uuid::from(action))
+                .fetch_all(work.connection())
+                .await
+                .unwrap()
+        }
+
+        /// Runs a command as the owner of the database.
+        async fn tamper(&self, command: &str) {
+            let mut connection = PgConnection::connect(&self.database.url()).await.unwrap();
+            let done = sqlx::raw_sql(AssertSqlSafe(command.to_owned()))
+                .execute(&mut connection)
+                .await
+                .unwrap();
+            assert!(done.rows_affected() > 0, "{command}");
+        }
+    }
+
+    #[tokio::test]
+    async fn r08_a_yes_can_be_undone_for_ten_minutes() {
+        let office = office().await;
+        let (action, question) = office.asked(&pay(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        // It cannot be taken back once it ran, so nothing happens in the meantime (F12).
+        office.at(NOW + TEN - MOMENT).await;
+        assert!(office.pays.calls().is_empty());
+        assert_eq!(office.undo(question).await.unwrap(), Undone::Before);
+        assert_eq!(office.question(question).await, "open");
+        assert_eq!(office.action(action).await, "waiting");
+        assert!(matches!(
+            office.undo(question).await,
+            Err(Error::NotAnswered)
+        ));
+        office.at(NOW + Duration::minutes(30)).await;
+        assert!(office.pays.calls().is_empty());
+
+        // The owner may say yes again. The 10 minutes start again as well.
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW + Duration::minutes(40) - MOMENT).await;
+        assert!(office.pays.calls().is_empty());
+        office.at(NOW + Duration::minutes(40)).await;
+        assert_eq!(office.pays.calls(), [pay()]);
+        assert!(matches!(office.undo(question).await, Err(Error::UndoOver)));
+        assert_eq!(office.action(action).await, "done");
+        assert_eq!(
+            office.events(action).await,
+            [
+                "proposed", "decided", "asked", "approved", "undone", "approved", "started", "done"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn r08_a_no_can_be_undone_for_ten_minutes() {
+        for (wait, undone) in [(TEN - MOMENT, true), (TEN, false)] {
+            let office = office().await;
+            let mut asks = question();
+            asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+            let (action, question) = office.asked(&pay(), &asks).await;
+            office.answer(question, Answer::No).await.unwrap();
+            office.at(NOW + wait).await;
+            let result = office.undo(question).await;
+            assert_eq!(result.is_ok(), undone, "{result:?}");
+            let state = if undone { "waiting" } else { "refused" };
+            assert_eq!(office.action(action).await, state);
+            // It is open again, so its deadline does what it said. Otherwise it was answered.
+            office.at(NOW + Duration::hours(2)).await;
+            assert_eq!(office.notes.calls().len(), usize::from(undone));
+        }
+    }
+
+    /// Answered just before the deadline and undone just after it: nobody answered in time.
+    #[tokio::test]
+    async fn r07_an_undo_after_the_deadline_leaves_no_answer() {
+        let office = office().await;
+        let mut asks = question();
+        asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+        let (_, question) = office.asked(&pay(), &asks).await;
+        let end = NOW + Duration::hours(2);
+        office.at(end - Duration::minutes(1)).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(end + Duration::minutes(1)).await;
+        assert_eq!(office.question(question).await, "answered");
+        office.undo(question).await.unwrap();
+        office.at(end + Duration::minutes(1)).await;
+        assert_eq!(office.question(question).await, "expired");
+        assert_eq!(office.notes.calls(), [note()]);
+        office.at(end + DAY).await;
+        assert!(office.pays.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn r08_undoing_what_was_done_reverses_it_once() {
+        let office = office().await;
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        assert_eq!(office.raises.calls(), [raise()]);
+        let Undone::Reversing(reversal) = office.undo(question).await.unwrap() else {
+            unreachable!("it was done")
+        };
+        // The owner changes their mind at once. It waits until the first one is really gone.
+        office.answer(question, YES).await.unwrap();
+        let early = gate::start::<Raise>(
+            &office.worker.store,
+            office.worker.workspace,
+            action,
+            office.clock.now(),
+        )
+        .await;
+        assert!(matches!(early, Err(Error::TooEarly)));
+        // The approval of the reversal is for nothing else.
+        let as_new = gate::start::<Raise>(
+            &office.worker.store,
+            office.worker.workspace,
+            reversal,
+            office.clock.now(),
+        )
+        .await;
+        assert!(matches!(as_new, Err(Error::Changed)));
+        let as_reversal = gate::start_reversal::<Raise>(
+            &office.worker.store,
+            office.worker.workspace,
+            action,
+            office.clock.now(),
+        )
+        .await;
+        assert!(matches!(as_reversal, Err(Error::Changed)));
+
+        office.at(NOW + Duration::minutes(1)).await;
+        assert_eq!(office.lowers.calls(), [Reversal(raise())]);
+        assert_eq!(office.action(reversal).await, "done");
+        assert_eq!(
+            office.events(reversal).await,
+            ["approved", "started", "done"]
+        );
+        office.at(NOW + Duration::minutes(2)).await;
+        assert_eq!(office.raises.calls(), [raise(), raise()]);
+        assert_eq!(office.lowers.calls().len(), 1);
+    }
+
+    /// The program may be down for days. The owner was told that it is undone, so it still is.
+    #[tokio::test]
+    async fn r08_an_undo_does_not_become_too_old() {
+        let office = office().await;
+        let mut asks = question();
+        asks.deadline = Deadline::None;
+        let (_, question) = office.asked(&raise(), &asks).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        office.undo(question).await.unwrap();
+        office.at(NOW + 3 * DAY).await;
+        assert_eq!(office.lowers.calls().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn r08_what_could_not_be_reversed_is_not_done_twice() {
+        let office = office().await;
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        office.undo(question).await.unwrap();
+        office.lowers.fail(true);
+        office.at(NOW).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW + Duration::hours(1)).await;
+        assert_eq!(office.raises.calls().len(), 1);
+        assert_eq!(office.action(action).await, "refused");
+        assert_eq!(
+            office.events(action).await.last().map(String::as_str),
+            Some("given_up")
+        );
+    }
+
+    #[tokio::test]
+    async fn r08_an_undo_says_when_it_cannot() {
+        let office = office().await;
+        let (action, question) = office.asked(&raise(), &question()).await;
+        assert!(matches!(
+            office.undo(question).await,
+            Err(Error::NotAnswered)
+        ));
+        office.answer(question, YES).await.unwrap();
+        let approved =
+            gate::start::<Raise>(&office.worker.store, office.worker.workspace, action, NOW)
+                .await
+                .unwrap();
+        assert!(matches!(office.undo(question).await, Err(Error::Running)));
+        drop(approved);
+        // Whoever ran it is gone.
+        office.at(NOW).await;
+        assert_eq!(office.action(action).await, "lost");
+        assert!(matches!(office.undo(question).await, Err(Error::Unsure)));
+        assert!(office.raises.calls().is_empty());
+        // The news came late.
+        let mut work = office.begin().await;
+        gate::finish(&mut work, action, true, NOW).await.unwrap();
+        assert!(gate::finish(&mut work, action, true, NOW).await.is_err());
+        work.commit().await.unwrap();
+        // If it were something that cannot be taken back, it says so instead of pretending.
+        office
+            .tamper("update app.actions set reversible = false")
+            .await;
+        assert!(matches!(
+            office.undo(question).await,
+            Err(Error::CannotReverse)
+        ));
+        assert_eq!(office.question(question).await, "answered");
+    }
+
+    /// A rule made by a slip ends with the answer, and what it let through does not run.
+    #[tokio::test]
+    async fn r05_undoing_an_answer_ends_the_rule_that_came_with_it() {
+        let office = office().await;
+        let budget = Uuid::now_v7();
+        let mut asks = question();
+        asks.deadline = Deadline::None;
+        asks.always = Some(Always {
+            text: "Move up to €150 a month.",
+            scope: AlwaysFor::Agent,
+            moves: Some((budget.into(), eur(15_000))),
+        });
+        let raise = Raise {
+            budget,
+            cents: 15_000,
+        };
+        let (_, question) = office.asked(&raise, &asks).await;
+        office
+            .answer(question, Answer::Yes { always: true })
+            .await
+            .unwrap();
+        let small = Move { budget, cents: 100 };
+        let outcome = office.propose(&small, "two", &asks).await;
+        let Outcome::Approved(moved) = outcome else {
+            unreachable!("{outcome:?}")
+        };
+        office.undo(question).await.unwrap();
+        assert!(matches!(
+            office.propose(&small, "three", &asks).await,
+            Outcome::Asked(..)
+        ));
+        office.at(NOW).await;
+        assert!(office.moves.calls().is_empty());
+        assert_eq!(office.action(moved).await, "refused");
+    }
+
+    #[tokio::test]
+    async fn r07_at_the_deadline_what_was_said_happens() {
+        for then in [None, Some(note())] {
+            let office = office().await;
+            let mut asks = question();
+            asks.no_answer.then = then.as_ref().map(|then| Prepared::new(then).unwrap());
+            let (action, question) = office.asked(&pay(), &asks).await;
+            let end = NOW + Duration::hours(2);
+            office.at(end - MOMENT).await;
+            assert_eq!(office.question(question).await, "open");
+            assert!(office.notes.calls().is_empty());
+            office.at(end).await;
+            assert_eq!(office.question(question).await, "expired");
+            assert_eq!(office.action(action).await, "refused");
+            assert_eq!(office.notes.calls(), then.into_iter().collect::<Vec<_>>());
+            assert_eq!(
+                office.events(action).await.last().map(String::as_str),
+                Some("expired")
+            );
+            office.at(end + 3 * DAY).await;
+            assert!(office.notes.calls().len() < 2);
+            assert!(office.pays.calls().is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn r07_a_question_without_a_deadline_never_ends() {
+        let office = office().await;
+        let mut asks = question();
+        asks.deadline = Deadline::None;
+        let (_, question) = office.asked(&pay(), &asks).await;
+        office.at(NOW + 400 * DAY).await;
+        assert_eq!(office.question(question).await, "open");
+        let mut work = office.begin().await;
+        let ended = gate::expire(&mut work, question, Permission::Act, office.clock.now()).await;
+        assert!(matches!(ended, Err(Error::TooEarly)));
+    }
+
+    /// Silence is never a yes, also when things changed since the question was asked.
+    #[tokio::test]
+    async fn r07_no_answer_does_only_what_was_shown_and_is_still_allowed() {
+        for change in [
+            // Clara must ask before everything now.
+            "update app.agents set permission = 'ask'",
+            r#"update app.actions set payload = '{"text":"x"}' where kind = 'note'"#,
+            "update app.questions set if_no_answer = 'x'",
+        ] {
+            let office = office().await;
+            let mut asks = question();
+            asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+            let (_, question) = office.asked(&pay(), &asks).await;
+            office.tamper(change).await;
+            office.at(NOW + Duration::hours(3)).await;
+            assert_eq!(office.question(question).await, "expired", "{change}");
+            assert!(office.notes.calls().is_empty(), "{change}");
+            let refused: i64 = office
+                .one("select count(*) from app.actions where state = 'refused'")
+                .await;
+            assert_eq!(refused, 2, "{change}");
+        }
+    }
+
+    #[tokio::test]
+    async fn r04_a_job_that_is_delivered_twice_runs_the_action_once() {
+        let office = office().await;
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        let worker = &office.worker;
+        let job = jobs::take(&worker.store, worker.workspace, NOW)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(job.kind, gate::RUN);
+        // One worker has it, so no other gets it.
+        let other = jobs::take(&worker.store, worker.workspace, NOW).await;
+        assert_eq!(other.unwrap(), None);
+        let (one, two) = tokio::join!(worker.deliver(&job), worker.deliver(&job));
+        one.unwrap();
+        two.unwrap();
+        worker.deliver(&job).await.unwrap();
+        office.at(NOW + Duration::hours(1)).await;
+        assert_eq!(office.raises.calls(), [raise()]);
+        assert_eq!(office.action(action).await, "done");
+    }
+
+    #[tokio::test]
+    async fn r04_a_worker_that_is_gone_leaves_its_job_to_another() {
+        let office = office().await;
+        let (_, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        let worker = &office.worker;
+        jobs::take(&worker.store, worker.workspace, NOW)
+            .await
+            .unwrap()
+            .unwrap();
+        office.at(NOW + jobs::LEASE - MOMENT).await;
+        assert!(office.raises.calls().is_empty());
+        office.at(NOW + jobs::LEASE).await;
+        assert_eq!(office.raises.calls(), [raise()]);
+    }
+
+    #[tokio::test]
+    async fn an_action_that_fails_is_not_tried_again_by_itself() {
+        let office = office().await;
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.raises.fail(true);
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        assert_eq!(office.action(action).await, "failed");
+        office.at(NOW + Duration::minutes(5)).await;
+        assert_eq!(office.raises.calls().len(), 1);
+        // Nothing was done, so there is nothing to reverse, and the owner may say yes again.
+        assert_eq!(office.undo(question).await.unwrap(), Undone::Before);
+        office.raises.fail(false);
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW + Duration::minutes(5)).await;
+        assert_eq!(office.raises.calls().len(), 2);
+        assert!(office.lowers.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_action_that_no_service_does_is_given_up() {
+        let mut office = office().await;
+        office.worker.services = Services::default();
+        let (action, question) = office.asked(&raise(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office.at(NOW).await;
+        assert_eq!(office.action(action).await, "refused");
+    }
+
+    #[tokio::test]
+    async fn r04_an_action_that_changed_after_the_yes_is_given_up() {
+        let office = office().await;
+        let (action, question) = office.asked(&pay(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        office
+            .tamper(r#"update app.actions set payload = '{"to":"Me"}'"#)
+            .await;
+        office.at(NOW + TEN).await;
+        assert_eq!(office.action(action).await, "refused");
+        assert!(office.pays.calls().is_empty());
+    }
+
+    /// What a careless change of the row could make of an undo.
+    #[tokio::test]
+    async fn r04_a_reversal_reverses_only_what_was_done() {
+        let office = office().await;
+        for (number, change) in [
+            r#"update app.actions set payload = '{"budget":"00000000-0000-0000-0000-000000000000","cents":1}'
+                where reverses_action_id is not null"#,
+            r#"update app.actions set payload = '{"budget":"00000000-0000-0000-0000-000000000000","cents":1}'
+                where reverses_action_id is null"#,
+            "update app.actions set role = 'x' where reverses_action_id is not null",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            *office.clock.0.lock().unwrap() = NOW;
+            let outcome = office.propose(&raise(), &number.to_string(), &question()).await;
+            let Outcome::Asked(_, question) = outcome else {
+                unreachable!("{outcome:?}")
+            };
+            office.answer(question, YES).await.unwrap();
+            office.at(NOW).await;
+            office.undo(question).await.unwrap();
+            office.tamper(change).await;
+            office.at(NOW).await;
+            assert!(office.lowers.calls().is_empty(), "{change}");
+        }
+    }
+
+    #[tokio::test]
+    async fn r04_a_yes_that_became_too_old_is_asked_again() {
+        let office = office().await;
+        let mut asks = question();
+        asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+        let (action, first) = office.asked(&pay(), &asks).await;
+        office.answer(first, YES).await.unwrap();
+        // Nothing worked for a day.
+        let late = NOW + DAY;
+        office.at(late).await;
+        assert!(office.pays.calls().is_empty());
+        assert_eq!(office.action(action).await, "waiting");
+        let second: Uuid = office
+            .one("select id from app.questions where replaced_at is null")
+            .await;
+        let second = QuestionId::from(second);
+        assert_ne!(first, second);
+        // It is the same question, with as long to answer it.
+        let same: bool = office
+            .one(
+                "select count(distinct (question, recommendation, why, cost_text, yes_label,
+                        no_label, if_no_answer, no_answer_action_id, expires_at - asked_at)) = 1
+                    and count(*) = 2 from app.questions",
+            )
+            .await;
+        assert!(same);
+        // The first one is over.
+        assert!(matches!(
+            office.answer(first, YES).await,
+            Err(Error::NotOpen)
+        ));
+        assert!(matches!(office.undo(first).await, Err(Error::NotAnswered)));
+        // Proposing it again finds the new question.
+        assert_eq!(
+            office.propose(&pay(), "one", &asks).await,
+            Outcome::Asked(action, second)
+        );
+        office.answer(second, YES).await.unwrap();
+        office.at(late + TEN).await;
+        assert_eq!(office.pays.calls(), [pay()]);
+        assert!(office.notes.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn r07_a_question_that_is_asked_again_has_a_deadline_again() {
+        let office = office().await;
+        let mut asks = question();
+        asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+        let (action, first) = office.asked(&pay(), &asks).await;
+        office.answer(first, YES).await.unwrap();
+        let late = NOW + DAY;
+        office.at(late).await;
+        office.at(late + Duration::hours(2) - MOMENT).await;
+        assert!(office.notes.calls().is_empty());
+        office.at(late + Duration::hours(2)).await;
+        assert_eq!(office.notes.calls(), [note()]);
+        assert_eq!(office.action(action).await, "refused");
+        assert!(office.pays.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn f13_an_action_that_is_due_in_three_days_runs_in_three_days() {
+        for (late, runs) in [(Duration::ZERO, true), (DAY - MOMENT, true), (DAY, false)] {
+            let office = office().await;
+            let start = NOW + 3 * DAY;
+            let mut asks = question();
+            asks.starts_at = Some(start);
+            let (_, question) = office.asked(&raise(), &asks).await;
+            office.answer(question, YES).await.unwrap();
+            office.at(start - MOMENT).await;
+            assert!(office.raises.calls().is_empty());
+            office.at(start + late).await;
+            assert_eq!(office.raises.calls().len(), usize::from(runs), "{late}");
+        }
+    }
+
+    /// There is no question to ask again, so the policy decides again.
+    #[tokio::test]
+    async fn f13_what_an_agent_may_do_alone_is_decided_again_when_it_is_late() {
+        for (permission, runs) in [("act", true), ("ask", false)] {
+            let office = office().await;
+            let outcome = office.propose(&note(), "one", &question()).await;
+            let Outcome::Approved(action) = outcome else {
+                unreachable!("{outcome:?}")
+            };
+            office
+                .tamper(&format!(
+                    "update app.agents set permission = '{permission}'"
+                ))
+                .await;
+            office.at(NOW + DAY).await;
+            assert_eq!(office.notes.calls().len(), usize::from(runs));
+            let state = if runs { "done" } else { "refused" };
+            assert_eq!(office.action(action).await, state);
+        }
+    }
+
+    /// A yes that is not too old is not asked again.
+    #[tokio::test]
+    async fn f13_a_yes_that_counts_stays() {
+        let office = office().await;
+        let (action, question) = office.asked(&pay(), &question()).await;
+        office.answer(question, YES).await.unwrap();
+        let mut work = office.begin().await;
+        let end = NOW + DAY - MOMENT;
+        let again = gate::ask_again(&mut work, action, Permission::Act, end).await;
+        assert!(matches!(again, Err(Error::NotApproved)));
+    }
+
+    #[tokio::test]
+    async fn a_job_for_a_newer_program_waits() {
+        let office = office().await;
+        let mut work = office.begin().await;
+        jobs::add(&mut work, "new", "new", Uuid::now_v7(), NOW)
+            .await
+            .unwrap();
+        // The same key adds nothing.
+        jobs::add(&mut work, "new", "new", Uuid::now_v7(), NOW)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        office.at(NOW).await;
+        let waits: bool = office
+            .one("select count(*) = 1 and bool_and(done_at is null) from app.jobs")
+            .await;
+        assert!(waits);
+    }
+}

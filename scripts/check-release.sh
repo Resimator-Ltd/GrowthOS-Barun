@@ -17,6 +17,8 @@ fi
 marks=(
   # The test databases of the store
   growthos_template_
+  # The service that only remembers what it was told
+  growthos_fake_service
 )
 for mark in "${marks[@]}"; do
   # The text must still be in the source, or this check would pass by looking for nothing.
