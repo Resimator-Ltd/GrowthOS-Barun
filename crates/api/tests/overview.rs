@@ -49,6 +49,8 @@ async fn overview_a_business_and_the_chief() {
         business: None,
         name: "Headquarters",
         budget: zero,
+        health: None,
+        note: None,
     };
     let team = records::add_team(&mut work, team).await.unwrap();
     let chief = NewAgent {
@@ -103,6 +105,8 @@ async fn r09_overview_nobody_works_after_a_stop_until_a_team_starts() {
             business: None,
             name,
             budget: zero,
+            health: None,
+            note: None,
         };
         let team = records::add_team(&mut work, team).await.unwrap();
         let agent = NewAgent {
