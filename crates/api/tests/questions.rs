@@ -439,6 +439,17 @@ mod questions_api {
         );
         assert_eq!(desk.say(offered, ALWAYS).await.status, 200);
         assert_eq!(desk.one(offered).await.body["answered"]["always"], true);
+        // No longer while the rule has ended.
+        for (ended, kept) in [(Some(NOW), false), (None, true)] {
+            let mut work = desk.begin().await;
+            sqlx::query("update app.standing_rules set revoked_at = $1")
+                .bind(ended)
+                .execute(work.connection())
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+            assert_eq!(desk.one(offered).await.body["answered"]["always"], kept);
+        }
         assert_eq!(desk.inbox().await["rules"], 1);
         assert_eq!(desk.undo(offered).await.body["rules"], 0);
     }
