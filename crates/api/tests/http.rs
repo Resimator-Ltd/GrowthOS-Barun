@@ -43,5 +43,12 @@ async fn an_error_says_what_happened_and_what_to_do() {
 
 #[test]
 fn a_route_without_a_guard_does_not_compile() {
-    trybuild::TestCases::new().compile_fail("tests/compile-fail/*.rs");
+    trybuild::TestCases::new().compile_fail("tests/compile-fail/route_without_a_guard.rs");
+}
+
+/// Here and not in `gate`, because the tests of a whole workspace share their features. This crate
+/// has the gate as the program has it.
+#[test]
+fn r04_gate_types_an_approval_without_the_owner_does_not_compile() {
+    trybuild::TestCases::new().compile_fail("tests/compile-fail/approval_without_the_owner.rs");
 }
