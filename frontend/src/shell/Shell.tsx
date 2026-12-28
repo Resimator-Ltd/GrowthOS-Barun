@@ -1,0 +1,86 @@
+import { useQuery } from '@tanstack/react-query';
+import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { useEffect, useMemo } from 'react';
+
+import { isSignedOut, settingsQuery } from '../api/settings';
+import { en } from '../messages/en';
+import { PageHeader, Sidebar, Skeleton } from '../ui';
+import { type Connection, ConnectionContext } from './connection';
+import { useLook } from './look';
+import { menu, pageAt, pages, settings } from './menu';
+import './shell.css';
+
+/** How often the page asks whether the server is still there. */
+const ASK_EVERY = 30_000;
+
+/** The menu, and the page beside it. It stays the same one while pages load and change. */
+export function Shell() {
+  const page = usePage();
+  const navigate = useNavigate();
+  const { data, dataUpdatedAt, error, refetch } = useQuery({
+    ...settingsQuery,
+    refetchInterval: ASK_EVERY,
+  });
+  const { night, change, failed } = useLook(data);
+
+  // The last thing that was asked of the server decides, whether it was a question or a change.
+  const problem = error ?? (failed && failed.at >= dataUpdatedAt ? failed.error : null);
+  const lost = problem !== null;
+  const connection = useMemo<Connection>(
+    () => ({
+      lostSince: lost ? new Date(dataUpdatedAt) : null,
+      tryAgain: () => {
+        void refetch();
+      },
+    }),
+    [lost, dataUpdatedAt, refetch],
+  );
+
+  const signedOut = isSignedOut(problem);
+  useEffect(() => {
+    if (signedOut) void navigate({ to: '/sign-in' });
+  }, [signedOut, navigate]);
+  useEffect(() => {
+    document.title = en.tab(page.title);
+  }, [page]);
+
+  return (
+    <div className="go shell" data-theme={night ? 'dark' : undefined}>
+      <Sidebar
+        items={menu.map(({ id, icon, label }) => ({ id, icon, label }))}
+        foot={[
+          night
+            ? { id: 'mode', icon: 'day', label: en.menu.day }
+            : { id: 'mode', icon: 'night', label: en.menu.night },
+          { id: settings.id, icon: settings.icon, label: settings.label },
+        ]}
+        current={page.id}
+        onGo={(id) => {
+          if (id === 'mode') change();
+          const next = pages.find((item) => item.id === id);
+          if (next) void navigate({ to: next.path });
+        }}
+      />
+      <ConnectionContext.Provider value={connection}>
+        <Outlet />
+      </ConnectionContext.Provider>
+    </div>
+  );
+}
+
+/** Stands there while the server has not said yet who is here (R1-Overview-Loading). */
+export function PageLoading() {
+  const { title } = usePage();
+  return (
+    <main className="go-panel go-screen" aria-busy>
+      <PageHeader title={title} />
+      <div className="go-section">
+        <Skeleton />
+      </div>
+    </main>
+  );
+}
+
+function usePage() {
+  return pageAt(useLocation({ select: (location) => location.pathname }));
+}

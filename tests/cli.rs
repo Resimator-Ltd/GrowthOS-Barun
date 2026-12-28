@@ -253,7 +253,7 @@ fn r19_a_setting_that_makes_no_sense_is_not_repeated() {
         ),
         (
             "GROWTHOS_DATABASE_URL",
-            "postgres://name:canary-4711@127.0.0.1:5432/none",
+            "postgres://name:canary-4711@127.0.0.1:24682/none",
         ),
         ("GROWTHOS_PUBLIC_URL", "canary-4711"),
         (

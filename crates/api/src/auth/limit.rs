@@ -1,10 +1,12 @@
 //! How often one place may try to sign in.
 
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv6Addr};
+use std::net::IpAddr;
 use std::sync::{Mutex, PoisonError};
 
 use time::{Duration, OffsetDateTime};
+
+use crate::visitor::one_place;
 
 /// How many tries one place has, within how long.
 const LIMITS: [(usize, Duration); 2] = [(10, Duration::minutes(15)), (20, Duration::DAY)];
@@ -27,7 +29,7 @@ impl Limit {
         if tries.len() >= PLACES {
             make_room(&mut tries, now);
         }
-        let times = tries.entry(network(place)).or_default();
+        let times = tries.entry(one_place(place)).or_default();
         times.retain(|time| now - *time < MEMORY);
         let full = |(most, within): (usize, Duration)| {
             times.iter().filter(|time| now - **time < within).count() >= most
@@ -51,14 +53,6 @@ fn make_room(tries: &mut HashMap<IpAddr, Vec<OffsetDateTime>>, now: OffsetDateTi
     last.sort_unstable();
     let middle = last.get(last.len() / 2).copied().unwrap_or(now);
     tries.retain(|_, times| times.last().is_some_and(|last| *last > middle));
-}
-
-/// One home or server usually has a whole /64 of IPv6 addresses, so they count as one place.
-fn network(place: IpAddr) -> IpAddr {
-    match place.to_canonical() {
-        IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) & (u128::MAX << 64))),
-        v4 @ IpAddr::V4(_) => v4,
-    }
 }
 
 #[cfg(test)]

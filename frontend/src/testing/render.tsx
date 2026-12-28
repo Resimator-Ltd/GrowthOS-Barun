@@ -8,6 +8,10 @@ export function renderAt(address: string) {
   const router = makeRouter(createMemoryHistory({ initialEntries: [address] }));
   render(<RouterProvider router={router} />);
   return {
+    /** Follows a link, as one from a mail that opens in the same tab. */
+    follow: (link: string) => {
+      router.history.push(link);
+    },
     location: () => router.state.location.pathname,
     /** Where the page is, and whether the browser could go back from there. */
     steps: () => ({

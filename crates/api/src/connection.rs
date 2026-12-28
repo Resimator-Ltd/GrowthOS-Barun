@@ -15,7 +15,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::{Instant, Sleep, sleep};
 
-use crate::visitor::Proxies;
+use crate::visitor::{Proxies, one_place};
 
 /// How much the api gives away before anyone has said who they are.
 #[derive(Clone, Copy)]
@@ -62,23 +62,23 @@ impl Limited {
             callers: Callers::default(),
         }
     }
+}
 
-    /// Counts one more connection of this caller, unless it has its share.
-    fn place(&self, address: SocketAddr) -> Option<Place> {
-        let caller = address.ip().to_canonical();
-        if self.proxies.know(caller) {
-            return Some(Place { counted: None });
-        }
-        let mut callers = lock(&self.callers);
-        let held = callers.entry(caller).or_default();
-        if *held >= self.limits.of_one_caller {
-            return None;
-        }
-        *held += 1;
-        Some(Place {
-            counted: Some((caller, Arc::clone(&self.callers))),
-        })
+/// Counts one more connection of this caller, unless it has its share.
+fn place(callers: &Callers, proxies: &Proxies, share: usize, address: SocketAddr) -> Option<Place> {
+    if proxies.know(address.ip().to_canonical()) {
+        return Some(Place { counted: None });
     }
+    let caller = one_place(address.ip());
+    let mut counts = lock(callers);
+    let held = counts.entry(caller).or_default();
+    if *held >= share {
+        return None;
+    }
+    *held += 1;
+    Some(Place {
+        counted: Some((caller, Arc::clone(callers))),
+    })
 }
 
 fn lock(callers: &Callers) -> MutexGuard<'_, HashMap<IpAddr, usize>> {
@@ -115,13 +115,15 @@ impl Listener for Limited {
         loop {
             let (stream, address) = Listener::accept(&mut self.listener).await;
             // One too many of a caller is closed at once.
-            let Some(place) = self.place(address) else {
+            let share = self.limits.of_one_caller;
+            let Some(place) = place(&self.callers, &self.proxies, share, address) else {
                 continue;
             };
             let connection = Connection {
                 stream,
                 longest: self.limits.silence,
                 silence: Box::pin(sleep(self.limits.silence)),
+                answered: true,
                 _place: place,
                 _permit: permit,
             };
@@ -148,6 +150,8 @@ pub(crate) struct Connection {
     stream: TcpStream,
     longest: Duration,
     silence: Pin<Box<Sleep>>,
+    /// Nothing came in since the last answer went out.
+    answered: bool,
     _place: Place,
     _permit: Option<OwnedSemaphorePermit>,
 }
@@ -161,6 +165,11 @@ impl Connection {
             .map(|()| io::ErrorKind::TimedOut.into())
     }
 
+    fn start_again(&mut self) {
+        let until = Instant::now() + self.longest;
+        self.silence.as_mut().reset(until);
+    }
+
     /// An answer went out, or it could not yet.
     fn wrote(
         &mut self,
@@ -170,8 +179,8 @@ impl Connection {
         if written.is_pending() {
             return self.still_open(context).map(Err);
         }
-        let until = Instant::now() + self.longest;
-        self.silence.as_mut().reset(until);
+        self.answered = true;
+        self.start_again();
         written
     }
 }
@@ -186,7 +195,15 @@ impl AsyncRead for Connection {
         if let Poll::Ready(error) = self.still_open(context) {
             return Poll::Ready(Err(error));
         }
-        Pin::new(&mut self.stream).poll_read(context, buffer)
+        let before = buffer.filled().len();
+        let read = Pin::new(&mut self.stream).poll_read(context, buffer);
+        // The first word of a request gives it the whole time, also when it came late. The words
+        // after it do not, or a slow one would never end.
+        if self.answered && buffer.filled().len() > before {
+            self.answered = false;
+            self.start_again();
+        }
+        read
     }
 }
 
@@ -246,6 +263,13 @@ mod tests {
         let limited = Limited::with(listener, Proxies::new(proxies).unwrap(), limits);
         let service = Router::new()
             .route("/", get(async || "hello"))
+            .route(
+                "/slow",
+                get(async || {
+                    sleep(Duration::from_millis(300)).await;
+                    "hello"
+                }),
+            )
             .into_make_service_with_connect_info::<Caller>();
         tokio::spawn(async move { axum::serve(limited, service).await });
         address
@@ -312,5 +336,35 @@ mod tests {
             held.push(TcpStream::connect(address).await.unwrap());
         }
         assert!(answers(address, Duration::from_millis(200)).await);
+    }
+
+    #[tokio::test]
+    async fn a_request_at_the_end_of_a_silence_still_gets_its_answer() {
+        let address = start("127.0.0.1").await;
+        let mut connection = TcpStream::connect(address).await.unwrap();
+        for _ in 0..2 {
+            sleep(Duration::from_millis(400)).await;
+            connection
+                .write_all(b"GET /slow HTTP/1.1\r\nHost: x\r\n\r\n")
+                .await
+                .unwrap();
+            let mut answer = [0; 512];
+            assert!(connection.read(&mut answer).await.unwrap() > 0);
+        }
+    }
+
+    #[test]
+    fn one_home_with_many_ipv6_addresses_has_one_share() {
+        let callers = Callers::default();
+        let mut held = Vec::new();
+        for last in 0..5 {
+            let address = format!("[2001:db8:1:2::{last}]:1000").parse().unwrap();
+            held.extend(place(&callers, &Proxies::default(), 5, address));
+        }
+        assert_eq!(held.len(), 5);
+        let sixth = "[2001:db8:1:2:ffff::1]:1000".parse().unwrap();
+        assert!(place(&callers, &Proxies::default(), 5, sixth).is_none());
+        let neighbour = "[2001:db8:1:3::1]:1000".parse().unwrap();
+        assert!(place(&callers, &Proxies::default(), 5, neighbour).is_some());
     }
 }

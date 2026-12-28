@@ -1,6 +1,6 @@
 //! Which place a request comes from, also behind the proxy that a host puts in front of the api.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 use axum::http::HeaderMap;
 
@@ -54,6 +54,14 @@ impl Proxies {
             }
         }
         nearest
+    }
+}
+
+/// One home or server usually has a whole /64 of IPv6 addresses, so they count as one place.
+pub(crate) fn one_place(place: IpAddr) -> IpAddr {
+    match place.to_canonical() {
+        IpAddr::V6(address) => IpAddr::V6(Ipv6Addr::from(u128::from(address) & (u128::MAX << 64))),
+        v4 @ IpAddr::V4(_) => v4,
     }
 }
 

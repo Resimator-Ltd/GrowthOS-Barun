@@ -1,0 +1,22 @@
+/* The page around every page, from the frames. Sizes are those of R1-Overview-FirstDay. */
+.shell {
+  display: flex;
+  gap: 14px;
+  height: 100vh;
+  padding: 20px;
+  background: var(--air);
+}
+/* In a low window the menu scrolls by itself, and its last lines stay in reach. */
+.shell .go-side {
+  flex: none;
+  overflow-y: auto;
+}
+/* The page takes the focus when its banner goes. It is no control, so it shows no ring. */
+.shell main:focus {
+  box-shadow: none;
+}
+/* The design system draws small buttons 36 px high. R-39 asks for 44, and a rule beats a frame. */
+.shell .go-banner .go-btn {
+  height: auto;
+  min-height: 44px;
+}

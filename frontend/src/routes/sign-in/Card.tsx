@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 
+import { en } from '../../messages/en';
 import { Wordmark } from '../../ui';
 import city from './city.jpg';
 import './sign-in.css';
@@ -16,15 +17,14 @@ interface CardProps {
 export function Card({ title, text, replaced = false, children }: CardProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    document.title = `${title} | Growth OS`;
+    document.title = en.tab(title);
     if (replaced) heading.current?.focus();
     return () => {
-      document.title = 'Growth OS';
+      document.title = en.name;
     };
   }, [title, replaced]);
   return (
-    <div className="go sign-in">
-      <img className="sign-in-city" src={city} alt="" />
+    <City>
       <main className="go-panel">
         <div className="go-section">
           <Wordmark size={22} symbol />
@@ -35,6 +35,16 @@ export function Card({ title, text, replaced = false, children }: CardProps) {
           {children}
         </div>
       </main>
+    </City>
+  );
+}
+
+/** The city behind the card. Alone while the page waits for the server. */
+export function City({ children }: { children?: ReactNode }) {
+  return (
+    <div className="go sign-in">
+      <img className="sign-in-city" src={city} alt="" />
+      {children}
     </div>
   );
 }

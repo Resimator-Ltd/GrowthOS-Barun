@@ -61,7 +61,9 @@ frame `System-Additions` and are not in the component bundle.
   from the frames of sign-in, the "Connection lost" banner and Settings is in F20 and F21 there.
 - **Known leftovers:** in a few frames a toast sits over table text (for example
   `R5-Growth-Stopped`, `R5-Contact-Talk`, `R5-Messages-Sent`). The design system's Suggestion
-  component labels its confirm button "Save". Follow rule R-38 in the app, not these.
+  component labels its confirm button "Save". Follow rule R-38 in the app, not these. Its EmptyState
+  has a third-level heading, so a page with nothing else skips the second level. A screen reader
+  still reads it, and the browser tests leave out that one check.
 - **Checked:** every frame was checked for contrast and for links that lead nowhere. The 15
   listing frames of part 2 were checked in a local render only, not in the canvas viewer.
 

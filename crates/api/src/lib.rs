@@ -41,7 +41,10 @@ fn app() -> App {
         .route(Guarded::open(routes!(auth::send_link)))
         .route(Guarded::open(routes!(auth::start_session)))
         .route(Guarded::owner(routes!(auth::end_session)))
-        .route(Guarded::owner(routes!(settings::settings)))
+        .route(Guarded::owner(routes!(
+            settings::settings,
+            settings::change_settings
+        )))
         .finish()
 }
 

@@ -2,15 +2,16 @@
 
 use axum::{Extension, Json};
 use growthos_domain::WorkspaceId;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::Shared;
 use crate::auth::Owner;
+use crate::body::Body;
 use crate::problem::Problem;
 
 /// Day, night, or whichever it is outside.
-#[derive(Clone, Copy, Serialize, sqlx::Type, ToSchema)]
+#[derive(Clone, Copy, Deserialize, Serialize, sqlx::Type, ToSchema)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
 pub(crate) enum Look {
@@ -19,7 +20,7 @@ pub(crate) enum Look {
     Auto,
 }
 
-#[derive(Clone, Copy, Serialize, sqlx::Type, ToSchema)]
+#[derive(Clone, Copy, Deserialize, Serialize, sqlx::Type, ToSchema)]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
 pub(crate) enum Language {
@@ -44,5 +45,34 @@ pub(crate) async fn settings(
         .bind(owner.member)
         .fetch_one(work.connection())
         .await?;
+    Ok(Json(OwnerSettings { look, language }))
+}
+
+/// What should change. What is not named stays as it is.
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct SettingsChange {
+    look: Option<Look>,
+    language: Option<Language>,
+}
+
+/// Changes the settings of the signed in owner, at once.
+#[utoipa::path(patch, path = "/settings", request_body = SettingsChange, responses((status = 200, body = OwnerSettings)))]
+pub(crate) async fn change_settings(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Body(change): Body<SettingsChange>,
+) -> Result<Json<OwnerSettings>, Problem> {
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let (look, language) = sqlx::query_as(
+        "update app.members set look = coalesce($2, look), language = coalesce($3, language)
+          where id = $1 returning look, language",
+    )
+    .bind(owner.member)
+    .bind(change.look)
+    .bind(change.language)
+    .fetch_one(work.connection())
+    .await?;
+    work.commit().await?;
     Ok(Json(OwnerSettings { look, language }))
 }

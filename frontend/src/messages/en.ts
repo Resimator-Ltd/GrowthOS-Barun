@@ -3,6 +3,34 @@
  * them, it is named here.
  */
 export const en = {
+  /** The name of the browser tab. */
+  tab: (title: string) => `${title} | Growth OS`,
+  name: 'Growth OS',
+  // The menu of every frame. It is fixed (R-40).
+  menu: {
+    overview: 'Overview',
+    map: 'Map',
+    inbox: 'Inbox',
+    calendar: 'Calendar',
+    private: 'Private',
+    ideas: 'Ideas',
+    lab: 'R&D',
+    trading: 'Trading',
+    finances: 'Finances',
+    memory: 'Memory',
+    world: 'World map',
+    settings: 'Settings',
+    night: 'Night',
+    day: 'Day',
+  },
+  // The titles of pages that differ from the menu: R4-Ideas and R4-Lab.
+  pages: {
+    ideas: 'Idea factory',
+    lab: 'R&D lab',
+    // F5
+    notBuiltTitle: 'Not built yet',
+    notBuiltText: 'This page comes in a later phase.',
+  },
   signIn: {
     title: 'Sign in',
     intro: 'One owner, one city. No password: we send a link.',
@@ -28,5 +56,7 @@ export const en = {
     // R1-Overview-Offline
     connectionLost: 'Connection lost',
     tryAgain: 'Try again',
+    /** Without the promise that answers are sent later (F21). */
+    knownAt: (time: string) => `Showing what we knew at ${time}.`,
   },
 } as const;
