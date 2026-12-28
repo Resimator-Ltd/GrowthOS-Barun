@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import type { Facts, Inbox, WholeQuestion } from '../api/questions';
 import type { components } from '../api/schema';
+import type { OneTask } from '../api/tasks';
 import { FakeEvents } from './events';
 
 type Problem = components['schemas']['Problem'];
@@ -43,6 +44,8 @@ export function fakeServer() {
     inbox: nothing(),
     facts: firstDay(),
     whole: {} as Record<string, WholeQuestion>,
+    /** The only task there is. */
+    task: null as OneTask | null,
     /** How long an answer to a question takes. */
     slow: 0,
     /** What the server was asked, in order, apart from the settings. */
@@ -62,6 +65,10 @@ export function fakeServer() {
       if (!state.signedIn) return problem(401, 'not-signed-in');
       const question = state.whole[id];
       return question ? HttpResponse.json(question) : problem(404, 'not-found');
+    }),
+    http.get<{ id: string }>('*/api/v1/tasks/:id', ({ params: { id } }) => {
+      if (!state.signedIn) return problem(401, 'not-signed-in');
+      return state.task?.id === id ? HttpResponse.json(state.task) : problem(404, 'not-found');
     }),
     http.patch('*/api/v1/settings', async ({ request }) => {
       const { look, language } = (await request.json()) as SettingsChange;
@@ -108,6 +115,7 @@ export function fakeServer() {
     state.inbox = nothing();
     state.facts = firstDay();
     state.whole = {};
+    state.task = null;
     state.slow = 0;
     state.asked = [];
   });

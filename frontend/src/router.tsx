@@ -19,6 +19,7 @@ import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
+import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
 import { Settings } from './routes/settings/Settings';
 import { SignIn } from './routes/sign-in/SignIn';
@@ -167,6 +168,16 @@ const question = createRoute({
   },
 });
 
+const task = createRoute({
+  getParentRoute: () => owner,
+  path: '/task/$taskId',
+  component: function TaskPage() {
+    const { taskId } = task.useParams();
+    // Another task is another page, with nothing left of the one before.
+    return <OneTask key={taskId} id={taskId} />;
+  },
+});
+
 const settings = createRoute({
   getParentRoute: () => owner,
   path: '/settings',
@@ -190,7 +201,7 @@ export function makeRouter(history?: RouterHistory) {
     routeTree: root.addChildren([
       signIn,
       shell.addChildren([
-        owner.addChildren([home, overview, inbox, question, settings, ...ownerPages]),
+        owner.addChildren([home, overview, inbox, question, task, settings, ...ownerPages]),
       ]),
     ]),
     context: { queries },

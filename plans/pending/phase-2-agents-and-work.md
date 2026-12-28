@@ -395,7 +395,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.3 Model router | Not started | | |
 | 2.4 Tools | Not started | | |
 | 2.5 Public pages | Not started | | |
-| 2.6 One task | The screen is taken by the session that built the screens of phase 1, 28 December. What the server sends for it is free to take | branch `step/2.6-one-task` | |
+| 2.6 One task | In review. Built before 2.3, so the cost of the models is 0 until then | [39](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/39) | `just test-one task_screen` exits 0: 9 tests over HTTP with a real Postgres, and 21 of the page, each frame among them. Fourteen faults put in one at a time, each caught |
 | 2.7 One agent | Not started | | |
 | 2.8 First provider | Not started | | |
 | 2.9 First real task | Not started | | |

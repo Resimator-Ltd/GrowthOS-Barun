@@ -1,0 +1,37 @@
+/* What the frames of one task set beside the design system. Sizes are those of R2-Task-Done. */
+.task-main:focus {
+  outline: none;
+}
+.task-proof {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.task-card {
+  padding: 20px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius-lg);
+}
+/* The words of a picture stand where the picture would. */
+.task-picture {
+  display: grid;
+  place-items: center;
+  min-height: 148px;
+  padding: 12px;
+  text-align: center;
+  background: var(--tray);
+  border-radius: var(--radius-md);
+}
+/* The line under the field of the dialog. */
+.task-after {
+  margin-top: 8px;
+}
+/* The rows of the design system have their own space at the sides. */
+.task-who {
+  margin: 0 -10px;
+}
+/* R-39: the small button of the design system has 36 px. */
+.shell .task-card .go-btn {
+  height: auto;
+  min-height: 44px;
+}

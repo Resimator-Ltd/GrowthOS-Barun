@@ -5,7 +5,7 @@ import { api } from './client';
 import type { AnsweredQuestion, Choice, Facts, Inbox, WholeQuestion } from './questions';
 import { NoAnswer } from './settings';
 
-function use<Data>(
+export function use<Data>(
   answer: { failure: null; data: Data | undefined } | { failure: Failure; reason: string | null },
 ): Data {
   if (answer.failure !== null) throw new NoAnswer(answer.failure, answer.reason);
