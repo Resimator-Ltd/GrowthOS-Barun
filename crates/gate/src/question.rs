@@ -473,13 +473,15 @@ pub async fn answer(
     if read.id() != Uuid::from(question) || read.state != "open" {
         return Err(Error::NotOpen);
     }
-    if read.expires_at.is_some_and(|at| at <= now) {
+    // Its deadline does not count while its team stands still.
+    let stopped = stop::is_stopped(work, asked.from.team).await?;
+    if !stopped && read.expires_at.is_some_and(|at| at <= now) {
         return Err(Error::Expired);
     }
     if read.hash != read.asked_hash {
         return Err(Error::Changed);
     }
-    if answer != Answer::No && stop::is_stopped(work, asked.from.team).await? {
+    if stopped && answer != Answer::No {
         return Err(Error::Stopped);
     }
     sqlx::query(

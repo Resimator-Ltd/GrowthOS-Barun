@@ -1388,6 +1388,8 @@ mod gate_time {
         office.stop().await;
         office.at(NOW + Duration::hours(3)).await;
         assert_eq!(office.question(question).await, "open");
+        let yes = office.answer(question, YES).await;
+        assert!(matches!(yes, Err(Error::Stopped)));
         // The owner could not say yes, so it does not simply run now. It is asked again.
         office.start_again().await;
         let started = NOW + Duration::hours(3);
@@ -1398,6 +1400,94 @@ mod gate_time {
         office.at(started + Duration::hours(3)).await;
         assert_eq!(office.question(again).await, "expired");
         assert_eq!(office.notes.calls(), [note()]);
+    }
+
+    #[tokio::test]
+    async fn r09_a_no_is_taken_while_stopped_also_past_the_deadline() {
+        let office = office().await;
+        let mut asks = question();
+        asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+        let (action, question) = office.asked(&pay(), &asks).await;
+        office.stop().await;
+        office.at(NOW + Duration::hours(3)).await;
+        office.answer(question, Answer::No).await.unwrap();
+        assert_eq!(office.action(action).await, "refused");
+        office.start_again().await;
+        office.at(NOW + DAY).await;
+        assert!(office.notes.calls().is_empty() && office.pays.calls().is_empty());
+    }
+
+    /// The answer is asked again, so nobody could undo the rule that came with it.
+    #[tokio::test]
+    async fn r08_a_rule_that_could_still_be_undone_ends_when_its_question_is_asked_again() {
+        for (after, ends) in [(TEN - MOMENT, true), (TEN, false)] {
+            let office = office().await;
+            let budget = Uuid::now_v7();
+            let mut asks = question();
+            asks.deadline = Deadline::None;
+            asks.always = Some(Always {
+                text: "Move up to €150 a month.",
+                scope: AlwaysFor::Agent,
+                moves: Some((budget.into(), eur(15_000))),
+            });
+            let (_, question) = office.asked(&Raise { budget, ..raise() }, &asks).await;
+            let always = Answer::Yes { always: true };
+            office.answer(question, always).await.unwrap();
+            office.stop().await;
+            *office.clock.0.lock().unwrap() = NOW + after;
+            office.start_again().await;
+            let act = Move { budget, cents: 100 };
+            let outcome = office.propose(&act, "move", &asks).await;
+            assert_eq!(matches!(outcome, Outcome::Asked(..)), ends, "{after}");
+        }
+    }
+
+    /// Whatever may give a yes or use one waits while a stop is at work.
+    #[tokio::test]
+    async fn r09_nothing_is_decided_while_a_stop_is_at_work() {
+        let act = Permission::Act;
+        for what in ["propose", "answer", "undo", "expire", "ask_again", "start"] {
+            // One each, because a call that is given up still waits in the database.
+            let office = office().await;
+            let (action, question) = office.asked(&pay(), &question()).await;
+            let mut stop = office.begin().await;
+            sqlx::query(
+            "select pg_advisory_xact_lock(hashtextextended('stop ' || app.current_workspace(), 0))",
+        )
+        .execute(stop.connection())
+        .await
+        .unwrap();
+            let mut work = office.begin().await;
+            let work = &mut work;
+            let calling = async {
+                match what {
+                    "propose" => {
+                        let act = note();
+                        let new = gate::propose(work, &office.clara, &act, "n", None, NOW);
+                        new.await.map(drop)
+                    }
+                    "answer" => {
+                        let no = gate::answer(work, question, office.owner, Answer::No, NOW);
+                        no.await.map(drop)
+                    }
+                    "undo" => gate::undo(work, question, office.owner, NOW)
+                        .await
+                        .map(drop),
+                    "expire" => gate::expire(work, question, act, NOW).await.map(drop),
+                    "ask_again" => gate::ask_again(work, action, act, NOW).await.map(drop),
+                    _ => gate::start::<Pay>(
+                        &office.worker.store,
+                        office.worker.workspace,
+                        action,
+                        NOW,
+                    )
+                    .await
+                    .map(drop),
+                }
+            };
+            let waited = tokio::time::timeout(std::time::Duration::from_millis(300), calling);
+            assert!(waited.await.is_err(), "{what} did not wait");
+        }
     }
 
     /// The last thing that the owner pressed counts, also when a start before it is still at it.

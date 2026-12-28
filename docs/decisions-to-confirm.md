@@ -245,7 +245,8 @@ R-09 refuses every agent action after a stop. R-07 says a question past its dead
 "with no answer" line said. No frame shows a deadline that passes during a stop.
 Recommendation: the question stays open and nothing runs. An action that was approved but had not
 run is refused, and is asked again after its team starts. A question whose deadline passed during the
-stop is then asked again too, with as much time as before, because the owner could not say yes to it.
+stop is then asked again too, with as much time as before, because the owner could not say yes to it. A
+rule that came with a yes ends when that yes is asked again within its ten minutes for undo.
 Undo still takes an answer back, but
 reversing something that already ran waits until its team starts.
 **Answer: open.** Working choice: as recommended.

@@ -7,7 +7,9 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::action::stored;
+use crate::later::give_up;
 use crate::log::{self, Actor};
+use crate::propose::UNDO;
 use crate::{Error, question};
 
 /// The stop that the owner pressed last. It counts for every team that was not started again.
@@ -200,19 +202,31 @@ pub async fn start_team(
     for action in refused {
         let asked = stored(work, action).await?;
         let read = question::about(work, &asked).await?;
-        let read = read.filter(|read| read.hash == read.asked_hash);
-        let state = if read.is_some() { "waiting" } else { "refused" };
         sqlx::query(
-            "update app.actions set state = $2, run_after = null, refused_by_stop = null
+            "update app.actions set state = 'waiting', run_after = null, refused_by_stop = null
               where id = $1",
         )
         .bind(action)
-        .bind(state)
         .execute(work.connection())
         .await?;
-        if let Some(read) = read {
-            question::again(work, &asked, read, now).await?;
+        let Some(read) = read.filter(|read| read.hash == read.asked_hash) else {
+            give_up(work, action.into(), "stopped", now).await?;
+            continue;
+        };
+        // The answer can no longer be undone, so a rule that could still be undone with it ends too.
+        let rule = sqlx::query(
+            "update app.standing_rules set revoked_at = $2
+              where made_from_question_id = $1 and revoked_at is null and made_at > $3",
+        )
+        .bind(read.id())
+        .bind(now)
+        .bind(now - UNDO)
+        .execute(work.connection())
+        .await?;
+        if rule.rows_affected() > 0 {
+            log::write(work, now, Actor::System, "rule_ended", action, &json!({})).await?;
         }
+        question::again(work, &asked, read, now).await?;
     }
     Ok(())
 }
