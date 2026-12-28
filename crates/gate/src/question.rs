@@ -43,8 +43,9 @@ pub struct NewQuestion<'a> {
     pub always: Option<Always<'a>>,
 }
 
-/// What an answer decides and what happens then, such as "Ad budget raised to €600. Clara starts at
-/// 11:00." The short words are for a list, without a full stop.
+/// What an answer decides, such as "Ad budget raised to €600." The short words are for a list,
+/// without a full stop. Neither says when the action starts, because an answer can come later than
+/// that. The owner is told the real time beside them.
 #[derive(Clone, Copy, Debug)]
 pub struct Decided<'a> {
     pub short: &'a str,
@@ -501,7 +502,7 @@ pub(crate) async fn about(work: &mut Work, asked: &Stored) -> Result<Option<Read
 ///
 /// # Errors
 ///
-/// The question is unknown, answered or expired, it is no longer what was shown, or "Always do
+/// The question is unknown, asked again since, answered or expired, it is no longer what was shown, or "Always do
 /// this" was not offered. While the team is stopped only a no is taken, because a yes could not do
 /// what it says. Then the caller must drop `work` without saving it.
 pub async fn answer(
@@ -517,8 +518,14 @@ pub async fn answer(
     // wait for the other.
     let asked = stored(work, action).await?;
     let read = about(work, &asked).await?.ok_or(Error::Unknown)?;
-    if read.id() != Uuid::from(question) || read.state != "open" {
-        return Err(Error::NotOpen);
+    if read.id() != Uuid::from(question) {
+        // It was asked again since, and that one counts.
+        return Err(Error::Unknown);
+    }
+    match read.state.as_str() {
+        "open" => {}
+        "expired" => return Err(Error::Expired),
+        _ => return Err(Error::NotOpen),
     }
     // Its deadline does not count while its team stands still.
     let stopped = stop::is_stopped(work, asked.from.team).await?;

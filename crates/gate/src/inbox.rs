@@ -34,11 +34,22 @@ pub struct Shown {
     pub always: Option<String>,
     /// What came of the same question before, as the agent told it.
     pub last_time: Option<String>,
-    /// An earlier yes was undone, but what it did is still there.
-    pub still_there: bool,
+    /// What an earlier yes did and an undo did not take back, or not yet.
+    pub earlier: Option<Earlier>,
     pub asked_at: OffsetDateTime,
     pub expires_at: Option<OffsetDateTime>,
     pub state: State,
+}
+
+/// An earlier yes was done and then undone, and it is not certain that it is gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Earlier {
+    /// It is still to be taken back, or that is going on. After a stop this waits for the team.
+    BeingTakenBack,
+    /// Nobody heard whether it was taken back.
+    Unsure,
+    /// It could not be taken back.
+    StillThere,
 }
 
 /// Where a question is.
@@ -63,9 +74,12 @@ pub struct Answered {
     pub short: String,
     /// The same in whole sentences, with what happens now.
     pub text: String,
+    /// When the action starts, if the question named a time and it did not start yet.
+    pub starts_at: Option<OffsetDateTime>,
 }
 
-/// What became of an answer. The words that were written before it are only true for the first two.
+/// What became of an answer. The words that were written before it are only true when
+/// it counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Became {
     /// It holds. After a yes, the action waits, runs or is done.
@@ -78,9 +92,8 @@ pub enum Became {
     Stopped,
     /// The action was given up before it started.
     GivenUp,
-    /// An earlier yes was undone, but what it did could not be taken back. So neither a no nor
-    /// another yes changes anything.
-    StillThere,
+    /// What an earlier yes did is not taken back, so this answer is not how things are.
+    Earlier(Earlier),
 }
 
 /// How far the action of a question is.
@@ -116,7 +129,7 @@ struct Row {
     plan: Json<Vec<PlanStep>>,
     always_text: Option<String>,
     last_time: Option<String>,
-    still_there: bool,
+    reversal: Option<String>,
     asked_at: OffsetDateTime,
     expires_at: Option<OffsetDateTime>,
     state: String,
@@ -125,6 +138,7 @@ struct Row {
     kept: bool,
     action_state: String,
     stopped: bool,
+    starts_at: Option<OffsetDateTime>,
     yes_short: String,
     yes_text: String,
     no_short: String,
@@ -136,22 +150,39 @@ const ROWS: &str = "select q.id, a.agent_id, a.team_id, a.business_id, q.filter,
         q.always_text, q.last_time, q.asked_at, q.expires_at, q.state, q.answer, q.answered_at,
         q.yes_short, q.yes_text, q.no_short, q.no_text,
         a.state as action_state, a.refused_by_stop is not null as stopped,
-        exists (select from app.actions r where r.reverses_action_id = a.id
-                                            and r.state in ('failed', 'lost')) as still_there,
+        case when q.starts_at is not null then a.run_after end as starts_at,
+        (select r.state from app.actions r
+          where r.reverses_action_id = a.id and r.state <> 'done'
+          order by r.id desc limit 1) as reversal,
         exists (select from app.standing_rules r where r.made_from_question_id = q.id
                                                    and r.revoked_at is null) as kept
    from app.questions q join app.actions a on a.id = q.action_id
   where q.replaced_at is null";
 
 impl Row {
+    fn earlier(&self) -> Result<Option<Earlier>, Error> {
+        Ok(match self.reversal.as_deref() {
+            None => None,
+            Some("approved" | "running") => Some(Earlier::BeingTakenBack),
+            Some("lost") => Some(Earlier::Unsure),
+            Some("failed" | "refused") => Some(Earlier::StillThere),
+            Some(_) => return Err(Error::Payload),
+        })
+    }
+
     fn into_shown(self, stands_still: bool, now: OffsetDateTime) -> Result<Shown, Error> {
+        let earlier = self.earlier()?;
         let state = match (self.state.as_str(), self.answered_at, self.expires_at) {
             ("answered", Some(at), _) => {
                 let yes = self.answer.as_deref() == Some("yes");
-                let became = if self.still_there {
-                    Became::StillThere
+                // A new yes waits until the old one is taken back, and then it counts.
+                let waits = yes && earlier == Some(Earlier::BeingTakenBack);
+                let became = if let Some(earlier) = earlier.filter(|_| !waits) {
+                    Became::Earlier(earlier)
                 } else if yes {
                     match self.action_state.as_str() {
+                        // The stop holds already, and the action is refused in a moment.
+                        "approved" if stands_still => Became::Stopped,
                         "approved" => Became::Counts(Step::Next),
                         "running" => Became::Counts(Step::Doing),
                         "done" => Became::Counts(Step::Done),
@@ -177,6 +208,9 @@ impl Row {
                     became,
                     short,
                     text,
+                    starts_at: self
+                        .starts_at
+                        .filter(|_| became == Became::Counts(Step::Next)),
                 })
             }
             ("expired", _, Some(at)) => State::Expired(at),
@@ -204,7 +238,7 @@ impl Row {
             plan: self.plan.0,
             always: self.always_text,
             last_time: self.last_time,
-            still_there: self.still_there,
+            earlier,
             asked_at: self.asked_at,
             expires_at: self.expires_at,
             state,

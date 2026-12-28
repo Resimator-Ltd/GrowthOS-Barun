@@ -202,7 +202,7 @@ impl Problem {
             status: StatusCode::CONFLICT,
             r#type: ProblemType::CannotBeTakenBack,
             title: "This is being done right now",
-            action: "Wait a minute, then undo it.",
+            action: "Wait a minute, then undo it. If you also said \"Always do this\", that has ended.",
         }
     }
 
@@ -213,7 +213,7 @@ impl Problem {
             status: StatusCode::CONFLICT,
             r#type: ProblemType::CannotBeTakenBack,
             title: "Nobody knows if this was done",
-            action: "Check it yourself. Growth OS cannot take it back.",
+            action: "Check it yourself. Growth OS cannot take it back. If you also said \"Always do this\", that has ended.",
         }
     }
 
@@ -275,7 +275,18 @@ impl From<growthos_gate::Error> for Problem {
             Error::NotOffered => Self::unreadable(),
             Error::NotAnswered => Self::not_answered(),
             Error::UndoOver => Self::undo_over(),
-            error => {
+            Error::Store(_)
+            | Error::Payload
+            | Error::KindDiffers
+            | Error::MixedCurrencies
+            | Error::KeyReused
+            | Error::NoQuestion
+            | Error::DefaultNeedsYes
+            | Error::NeverARule
+            | Error::NotApproved
+            | Error::TooEarly
+            | Error::TooLate
+            | Error::StillThere => {
                 tracing::error!("{error}");
                 Self::server_error()
             }

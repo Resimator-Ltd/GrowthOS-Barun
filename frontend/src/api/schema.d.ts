@@ -264,6 +264,11 @@ export interface components {
             /** Format: date-time */
             readonly askedAt: string;
             /**
+             * @description What is not taken back of an earlier yes that was undone, in whole sentences. Null when
+             *     nothing is left of it. Only then is an Undo finished.
+             */
+            readonly earlier?: string | null;
+            /**
              * Format: date-time
              * @description Null when it waits as long as it takes.
              */

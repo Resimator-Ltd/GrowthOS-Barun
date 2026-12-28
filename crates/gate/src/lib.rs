@@ -19,7 +19,7 @@ mod undo;
 pub use action::{Action, Prepared};
 pub use approved::Approved;
 pub use inbox::{
-    Answered, Became, Shown, Source, State, Step as Progress, count_rules, inbox, question,
+    Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox, question,
 };
 pub use later::{ask_again, asked_by, expire, give_up};
 pub use propose::{Outcome, Proposer, propose};
@@ -70,7 +70,7 @@ pub enum Error {
     /// There is none with this id in this workspace.
     #[error("there is no such question or action")]
     Unknown,
-    /// The question is no longer open.
+    /// The question was answered.
     #[error("the question was already answered")]
     NotOpen,
     /// The deadline has passed.

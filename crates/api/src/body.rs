@@ -2,9 +2,11 @@
 
 use std::time::Duration;
 
-use axum::extract::{FromRequest, Request};
+use axum::extract::{FromRequest, FromRequestParts, Path, Request};
+use axum::http::request::Parts;
 use serde::de::DeserializeOwned;
 use tokio::time::timeout;
+use uuid::Uuid;
 
 use crate::problem::Problem;
 
@@ -24,6 +26,20 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Body<T> {
             Ok(Ok(axum::Json(body))) => Ok(Self(body)),
             // It is not what was asked for, too large, or it never came in full.
             Ok(Err(_)) | Err(_) => Err(Problem::unreadable()),
+        }
+    }
+}
+
+/// The id in a path. Whatever cannot be one belongs to nothing, so it is answered like an unknown one.
+pub(crate) struct Id(pub(crate) Uuid);
+
+impl<S: Send + Sync> FromRequestParts<S> for Id {
+    type Rejection = Problem;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Problem> {
+        match Path::<Uuid>::from_request_parts(parts, state).await {
+            Ok(Path(id)) => Ok(Self(id)),
+            Err(_) => Err(Problem::not_found()),
         }
     }
 }
