@@ -73,6 +73,9 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
     What happens with no answer can never be an action that needs the owner's yes.
   - Answering yes creates an approval bound to the hash of what was shown. A changed payload
     does not match and needs a new question.
+  - An action is stored with its cost, and an ordinary one that costs money asks (R-01). What rules
+    moved this month is counted for the whole budget, over all agents and rules, also those taken
+    back (found in the review of step 1.1).
   - The audit log accepts inserts only. An update or a delete fails in the database.
 - Verification command: `just test-one gate_store`
 - Files likely touched: `crates/gate/src/*`, `migrations/*`.
@@ -239,7 +242,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
 | 1.0 Records | Not started | | |
-| 1.1 Policy | Being reviewed, 28 December | branch `claude/project-thread-hzr3we` | `just test-one gate_policy` exits 0. Twenty faults put in one at a time, each caught by a test. |
+| 1.1 Policy | Being reviewed, 28 December | branch `claude/project-thread-hzr3we` | `just test-one gate_policy` exits 0. Twenty-one faults put in one at a time, each caught by a test. |
 | 1.2 Types | Not started | | |
 | 1.3 Store | Not started | | |
 | 1.4 Time and once | Not started | | |

@@ -62,7 +62,8 @@ pub enum Act {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MoneyAct {
     /// From one place to another inside one budget that the owner approved. The budget stays as
-    /// large as it was, and nobody new is paid.
+    /// large as it was, and nobody new is paid. The code that moves it checks that both places
+    /// belong to this budget.
     MoveInside { budget: BudgetId, amount: Money },
     /// Makes a budget larger.
     RaiseBudget,
@@ -109,14 +110,11 @@ enum Covers {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NeverARule;
 
-/// A rule that the owner has not taken back, and what was already done with it.
+/// A rule that the owner has not taken back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleInUse {
     pub id: RuleId,
     pub rule: StandingRule,
-    /// All that this rule let through this month, also what is still to run. Nothing for a rule
-    /// that is not about money.
-    pub moved_this_month: Option<Money>,
 }
 
 /// What the owner has set, for the agent that proposes.
@@ -126,6 +124,11 @@ pub struct Policy<'a> {
     /// The emergency stop, or the agent's team has not started again after it (R-09).
     pub stopped: bool,
     pub rules: &'a [RuleInUse],
+    /// For a move inside a budget: all that rules let through in that budget this month, for every
+    /// agent, by rules taken back as well, and also what is still to run. It is one amount for all
+    /// rules together, because the owner was promised a limit for the month and not for each rule.
+    /// Nothing when it is not known, and then the owner is asked.
+    pub moved_this_month: Option<Money>,
 }
 
 /// What the gate does with a proposal.
@@ -192,7 +195,7 @@ impl Scope {
 
 impl RuleInUse {
     /// Whether the owner's "Always do this" is a yes to this proposal too.
-    fn covers(&self, proposal: &Proposal) -> bool {
+    fn covers(&self, proposal: &Proposal, moved_this_month: Option<Money>) -> bool {
         self.rule.scope.includes(proposal)
             && match (&self.rule.covers, &proposal.act) {
                 (
@@ -207,8 +210,7 @@ impl RuleInUse {
                 ) => {
                     budget == from
                         && amount.cents > 0
-                        && self
-                            .moved_this_month
+                        && moved_this_month
                             .filter(|moved| moved.cents >= 0)
                             .and_then(|moved| moved.plus(*amount))
                             .is_some_and(|total| {
@@ -228,7 +230,11 @@ pub fn decide(policy: &Policy<'_>, proposal: &Proposal) -> Decision {
     if policy.stopped {
         return Decision::Refuse(Refusal::Stopped);
     }
-    if let Some(rule) = policy.rules.iter().find(|rule| rule.covers(proposal)) {
+    if let Some(rule) = policy
+        .rules
+        .iter()
+        .find(|rule| rule.covers(proposal, policy.moved_this_month))
+    {
         return Decision::Run {
             rule: Some(rule.id),
         };
