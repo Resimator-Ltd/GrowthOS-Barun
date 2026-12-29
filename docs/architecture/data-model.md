@@ -62,7 +62,7 @@ question names an agent and a business, and the stop starts one team at a time.
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
 | `industries` | runtime | `name`, `icon` |
-| `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (none, partly, fully), `health null` (good, watch, act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until` |
+| `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (none, partly, fully), `health null` (good, watch, act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until`, `sites text[]` (the public sites that agents may read for it, F26) |
 | `teams` | runtime | `business_id null` (null for shared teams and headquarters), `name`, `note null`, `health null`, `budget_cents`, `spent_cents`, `currency` |
 | `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `currency`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` (when it came), `paused_at null`, `limit_reached_at null`, `limit_reached_cents null` and `limit_action_id null` (when it reached its monthly limit, which one that was, and what it asked the owner) |
 | `agent_models` | runtime | `agent_id`, `task_kind`, `model_id`, `backup_model_id`, `personal_data boolean`. The checker's kind is "checking". `decision jsonb null` (researches, decides, sure_enough, when_less_sure, fallback) comes with decision models |
@@ -96,7 +96,7 @@ because most calls cost less than a cent and rounding each one would be wrong by
 number and exact, never a float. `tasks.ai_cost_cents` is the sum of its calls, rounded up. A check refuses a
 model outside the EU that is allowed for personal data, and a call with personal data outside the EU (R-20).
 
-`agent_tools` (runtime: `agent_id`, `tool`) says what an agent may read (F26). The addresses that a business allows come in step 2.5.
+`agent_tools` (runtime: `agent_id`, `tool`) says what an agent may read (F26).
 
 `goals` (runtime: `business_id`, `team_id null` for the whole business, `text`, `target`, `reached`, `reached_source` and
 `reached_at` all null until something measured it, `set_at`, `set_by null` for the owner, `replaced_at null`) has one that
