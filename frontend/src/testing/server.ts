@@ -7,10 +7,12 @@ import type { Facts, Inbox, WholeQuestion } from '../api/questions';
 import type { OneAgent } from '../api/agents';
 import type { components } from '../api/schema';
 import type { OneTask } from '../api/tasks';
+import { routeDay } from './business';
 import { chart } from './chart';
 import type { MemoryPage } from '../api/memory';
 import { FakeEvents } from './events';
 import { city } from './map';
+import { allModels, modelsOfClara } from './models';
 
 type Problem = components['schemas']['Problem'];
 type OwnerSettings = components['schemas']['OwnerSettings'];
@@ -55,6 +57,7 @@ export function fakeServer() {
     chart: chart,
     map: city,
     memory: { all: [], conflicts: [], deleted: [] } as MemoryPage,
+    models: allModels,
     /** How long an answer to a question takes. */
     slow: 0,
     /** What the server was asked, in order, apart from the settings. */
@@ -75,12 +78,24 @@ export function fakeServer() {
       const question = state.whole[id];
       return question ? HttpResponse.json(question) : problem(404, 'not-found');
     }),
+    http.get('*/api/v1/questions/:id/ask', () => HttpResponse.json({ talk: null })),
     http.get<{ id: string }>('*/api/v1/tasks/:id', ({ params: { id } }) => {
       if (!state.signedIn) return problem(401, 'not-signed-in');
       return state.task?.id === id ? HttpResponse.json(state.task) : problem(404, 'not-found');
     }),
     http.get('*/api/v1/memory', () => HttpResponse.json(state.memory)),
+    http.get('*/api/v1/models', () => HttpResponse.json(state.models)),
+    http.get('*/api/v1/agents/:id/models', () => HttpResponse.json(modelsOfClara)),
     http.get('*/api/v1/map', () => HttpResponse.json(state.map)),
+    // A business that is on the map and has no plan yet.
+    http.get<{ id: string }>('*/api/v1/businesses/:id/plan', ({ params: { id } }) => {
+      const { production, industries, others } = state.map;
+      const all = [...production, ...others, ...industries.flatMap((one) => one.businesses)];
+      const business = all.find((one) => one.id === id);
+      return business
+        ? HttpResponse.json({ ...routeDay, id, name: business.name })
+        : problem(404, 'not-found');
+    }),
     http.get('*/api/v1/agents/chart', () => HttpResponse.json(state.chart)),
     http.get<{ id: string }>('*/api/v1/agents/:id', ({ params: { id } }) => {
       if (!state.signedIn) return problem(401, 'not-signed-in');
@@ -132,6 +147,7 @@ export function fakeServer() {
     state.facts = firstDay();
     state.whole = {};
     state.task = null;
+    state.models = allModels;
     state.agent = null;
     state.slow = 0;
     state.asked = [];

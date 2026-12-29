@@ -50,6 +50,16 @@ pub async fn add(
     Ok(())
 }
 
+/// Which jobs to take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Which<'a> {
+    Any,
+    /// Of this kind.
+    Only(&'a str),
+    /// Of any kind but these.
+    Except(&'a [&'a str]),
+}
+
 /// Takes the job that has waited longest, if one is due. Two workers never get the same one, unless
 /// the first does not finish it in time.
 ///
@@ -61,17 +71,39 @@ pub async fn take(
     workspace: WorkspaceId,
     now: OffsetDateTime,
 ) -> Result<Option<Job>, Error> {
+    take_one(store, workspace, Which::Any, now).await
+}
+
+/// As [`take`], but only of some kinds. So work that takes long does not hold up the rest.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn take_one(
+    store: &Store,
+    workspace: WorkspaceId,
+    which: Which<'_>,
+    now: OffsetDateTime,
+) -> Result<Option<Job>, Error> {
+    let (kinds, wanted): (&[&str], _) = match &which {
+        Which::Any => (&[], false),
+        Which::Only(kind) => (std::slice::from_ref(kind), true),
+        Which::Except(kinds) => (kinds, false),
+    };
     let mut work = store.begin(workspace).await?;
     let job: Option<(Uuid, String, Uuid, i32, OffsetDateTime)> = sqlx::query_as(
         "update app.jobs set leased_until = $2, attempts = attempts + 1
           where id = (select id from app.jobs
                        where done_at is null and run_at <= $1
                          and (leased_until is null or leased_until <= $1)
+                         and (kind = any($3)) = $4
                        order by run_at, id for update skip locked limit 1)
          returning id, kind, subject_id, attempts, leased_until",
     )
     .bind(now)
     .bind(now + LEASE)
+    .bind(kinds)
+    .bind(wanted)
     .fetch_optional(work.connection())
     .await?;
     work.commit().await?;

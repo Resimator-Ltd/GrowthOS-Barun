@@ -284,6 +284,30 @@ pub async fn inbox(
     Ok(all)
 }
 
+/// The questions about a business that are open, or were asked or answered after `since`. The oldest comes
+/// first. One whose time is over can be among them until that is written down.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn of_business(
+    work: &mut Work,
+    business: BusinessId,
+    since: OffsetDateTime,
+    now: OffsetDateTime,
+) -> Result<Vec<Shown>, Error> {
+    let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{ROWS} and a.business_id = $1
+            and (q.state = 'open' or q.asked_at >= $2 or q.answered_at >= $2)
+          order by q.asked_at, q.id"
+    )))
+    .bind(Uuid::from(business))
+    .bind(since)
+    .fetch_all(work.connection())
+    .await?;
+    shown(work, rows, now).await
+}
+
 /// One question, whatever became of it, with where its claims come from. Nothing when there is
 /// none with this id, or when it was asked again since.
 ///

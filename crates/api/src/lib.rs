@@ -1,6 +1,7 @@
 //! HTTP routes, sign-in, sessions and live events.
 
 mod agents;
+mod asking;
 pub mod auth;
 mod body;
 mod chart;
@@ -9,7 +10,9 @@ mod events;
 mod health;
 mod map;
 mod memory;
+mod models;
 mod overview;
+mod plan;
 pub mod problem;
 mod questions;
 pub mod routing;
@@ -25,6 +28,7 @@ use std::time::Duration;
 
 use axum::http::Uri;
 use growthos_domain::Clock;
+use growthos_domain::models::Models;
 use growthos_store::Store;
 use tokio::net::TcpListener;
 use tokio::sync::{Notify, mpsc, oneshot};
@@ -65,6 +69,14 @@ fn app() -> App {
         .route(Guarded::owner(routes!(questions::undo)))
         .route(Guarded::owner(routes!(chart::chart)))
         .route(Guarded::owner(routes!(map::map)))
+        .route(Guarded::owner(routes!(plan::business_plan)))
+        .route(Guarded::owner(routes!(plan::set_goal)))
+        .route(Guarded::owner(routes!(models::models)))
+        .route(Guarded::owner(routes!(
+            models::agent_models,
+            models::change_models
+        )))
+        .route(Guarded::owner(routes!(models::undo_models)))
         .route(Guarded::owner(routes!(memory::memory)))
         .route(Guarded::owner(routes!(memory::correct, memory::delete)))
         .route(Guarded::owner(routes!(memory::restore)))
@@ -74,6 +86,12 @@ fn app() -> App {
         .route(Guarded::owner(routes!(agents::agent, agents::change_agent)))
         .route(Guarded::owner(routes!(agents::pause)))
         .route(Guarded::owner(routes!(agents::resume)))
+        .route(Guarded::owner(routes!(asking::who_answers, asking::ask)))
+        .route(Guarded::owner(routes!(asking::talk)))
+        .route(Guarded::owner(routes!(
+            asking::asked_back,
+            asking::ask_back
+        )))
         .route(Guarded::owner(routes!(tasks::task)))
         .route(Guarded::owner(routes!(tasks::send_back)))
         .route(Guarded::owner(routes!(tasks::undo_send_back)))
@@ -142,6 +160,8 @@ pub struct Server {
     pub clock: Arc<dyn Clock>,
     /// Sends the sign-in link.
     pub mailer: Arc<dyn Mailer>,
+    /// The models that the owner can choose from. No route asks one of them.
+    pub models: Arc<dyn Models>,
     /// What differs from one place to another.
     pub settings: Settings,
 }
@@ -152,6 +172,7 @@ type Shared = Arc<Inner>;
 struct Inner {
     store: Store,
     clock: Arc<dyn Clock>,
+    models: Arc<dyn Models>,
     limit: Limit,
     proxies: Proxies,
     links: mpsc::Sender<String>,
@@ -216,6 +237,7 @@ impl Prepared {
         let shared = Arc::new(Inner {
             store: server.store,
             clock: server.clock,
+            models: server.models,
             limit: Limit::default(),
             proxies: server.settings.proxies,
             links,

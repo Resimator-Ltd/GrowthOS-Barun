@@ -43,6 +43,10 @@ impl State {
             Self::SentBack => "sent_back",
         }
     }
+
+    pub(crate) fn read(row: &PgRow) -> Result<Self, Error> {
+        read(row, "state", Self::ALL, Self::stored)
+    }
 }
 
 /// Where a step is.
@@ -78,6 +82,11 @@ pub enum Change<'a> {
         by: AgentId,
     },
     Fail {
+        why: &'a str,
+    },
+    /// It fails for a reason that says nothing about the work. What was wrong with that is known again in
+    /// the next try.
+    GiveUp {
         why: &'a str,
     },
     /// The checker looked at it, and it is not good enough.
@@ -133,6 +142,8 @@ pub struct NewTask<'a> {
     pub agent: AgentId,
     /// Nothing for work that is for no single business.
     pub business: Option<BusinessId>,
+    /// Which kind of work it is, such as "ad copy". The agent has a model for each.
+    pub kind: &'a str,
     pub title: &'a str,
     pub why: &'a str,
     pub steps: &'a [NewStep<'a>],
@@ -163,11 +174,15 @@ pub struct Task {
     pub agent: AgentId,
     pub business: Option<BusinessId>,
     pub checker: AgentId,
+    /// Which kind of work it is.
+    pub kind: String,
     pub title: String,
     pub why: String,
     pub state: State,
     /// What was wrong, when it failed or was sent back. Known until it is done.
     pub remark: Option<String>,
+    /// It failed for a reason that says nothing about the work.
+    pub gave_up: bool,
     /// What the owner wrote when sending it back. Known until it is done, also when a try failed since.
     pub owner_said: Option<String>,
     /// The checker, when it was the one who sent it back.
@@ -179,6 +194,8 @@ pub struct Task {
     /// Which try this is, counted from 1.
     pub round: i32,
     pub started_at: OffsetDateTime,
+    /// When this try began.
+    pub tried_at: OffsetDateTime,
     pub finished_at: Option<OffsetDateTime>,
     /// Known until it is done or failed, so also while the work goes on.
     pub sent_back_at: Option<OffsetDateTime>,
@@ -229,8 +246,10 @@ pub async fn start(
 ) -> Result<TaskId, Error> {
     let id = Uuid::now_v7();
     sqlx::query(
-        "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at)
-         values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6)",
+        "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at, kind,
+                                currency)
+         values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6, $7,
+                 coalesce((select currency from app.agents where id = $2), 'EUR'))",
     )
     .bind(id)
     .bind(Uuid::from(new.agent))
@@ -238,6 +257,7 @@ pub async fn start(
     .bind(new.title)
     .bind(new.why)
     .bind(now)
+    .bind(new.kind)
     .execute(work.connection())
     .await?;
     for (position, step) in (1_i32..).zip(new.steps) {
@@ -532,6 +552,7 @@ pub async fn change(
     hold(work, id, round).await?;
     // Where it starts is part of a change: finishing and taking back both end at done, and only the
     // owner takes back what the owner sent back.
+    let gives_up = matches!(change, Change::GiveUp { .. });
     let (from, state, remark, by): (&[State], _, _, _) = match change {
         Change::Wait => (&[State::Running], State::Waiting, None, None),
         Change::GoOn => (
@@ -541,7 +562,9 @@ pub async fn change(
             None,
         ),
         Change::Finish { by } => (&[State::Running], State::Done, None, Some(by)),
-        Change::Fail { why } => (&[State::Running], State::Failed, Some(why), None),
+        Change::Fail { why } | Change::GiveUp { why } => {
+            (&[State::Running], State::Failed, Some(why), None)
+        }
         Change::Return { by, text } => (&[State::Running], State::SentBack, Some(text), Some(by)),
         Change::SendBack { text } => (&[State::Done], State::SentBack, Some(text), None),
         Change::TakeBack => (&[State::SentBack], State::Done, None, None),
@@ -551,7 +574,11 @@ pub async fn change(
     sqlx::query(concat!(
         "update app.tasks
             set state = $2,
-                remark = case when $2 = 'done' then null else coalesce($3, remark) end,
+                remark = case when $2 = 'done' then null
+                              when gave_up then remark_before
+                              else coalesce($3, remark) end,
+                gave_up = $7,
+                remark_before = case when $7 then remark end,
                 finished_at = case when $2 in ('running', 'waiting') then null
                                    when state in ('done', 'sent_back') then finished_at
                                    else $4 end,
@@ -565,6 +592,13 @@ pub async fn change(
                 owner_said = case when $2 = 'done' then null
                                   when $2 = 'sent_back' and state = 'done' then $3
                                   else owner_said end,
+                tried_at = case when $2 = 'running' and state in ('failed', 'sent_back') then $4
+                                else tried_at end,
+                owner_sent_back = case
+                  when $2 = 'sent_back' and state = 'done' then array_append(owner_sent_back, $4)
+                  when $2 = 'done' and state = 'sent_back' and sent_back_by is null
+                       and cardinality(owner_sent_back) > 0 then trim_array(owner_sent_back, 1)
+                  else owner_sent_back end,
                 returned = case when $2 = 'sent_back' and state = 'running' then returned + 1
                                 when $2 in ('running', 'waiting') then returned
                                 else 0 end,
@@ -583,6 +617,7 @@ pub async fn change(
     .bind(now)
     .bind(from)
     .bind(by.map(Uuid::from))
+    .bind(gives_up)
     .fetch_one(work.connection())
     .await?;
     tell(work, id).await
@@ -592,6 +627,9 @@ pub async fn change(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Brief {
     pub id: TaskId,
+    pub agent: AgentId,
+    /// Who checks it, and may have written the remark.
+    pub checker: AgentId,
     pub title: String,
     pub state: State,
     pub remark: Option<String>,
@@ -601,7 +639,7 @@ pub struct Brief {
     pub proof: Option<Proof>,
 }
 
-const BRIEF: &str = "select t.id as task_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
+const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
         p.kind, p.value, p.label, p.source, p.fetched_at, p.url, p.alt_text
    from app.tasks t
    left join lateral (select * from app.task_proof p
@@ -611,6 +649,8 @@ fn read_brief(row: &PgRow) -> Result<Brief, Error> {
     let kind: Option<&str> = row.try_get("kind")?;
     Ok(Brief {
         id: row.try_get::<Uuid, _>("task_id")?.into(),
+        agent: row.try_get::<Uuid, _>("agent_id")?.into(),
+        checker: row.try_get::<Uuid, _>("checker_id")?.into(),
         title: row.try_get("title")?,
         state: read(row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,
@@ -618,6 +658,54 @@ fn read_brief(row: &PgRow) -> Result<Brief, Error> {
         finished_at: row.try_get("finished_at")?,
         proof: kind.map(|_| read_proof(row)).transpose()?,
     })
+}
+
+/// The tasks for a business that are not finished, or were after `since`. The newest first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn of_business(
+    work: &mut Work,
+    business: BusinessId,
+    since: OffsetDateTime,
+) -> Result<Vec<Brief>, Error> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
+        "{BRIEF} where t.business_id = $1
+                   and (t.state in ('running', 'waiting', 'sent_back') or t.finished_at >= $2)
+          order by t.started_at desc, t.id desc"
+    )))
+    .bind(Uuid::from(business))
+    .bind(since)
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter().map(read_brief).collect()
+}
+
+/// Notes that this task has seen personal data. From then on only models that may see such data go on
+/// with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub(crate) async fn has_seen_personal_data(work: &mut Work, id: TaskId) -> Result<(), Error> {
+    sqlx::query(
+        "update app.tasks set has_personal_data = true where id = $1 and not has_personal_data",
+    )
+    .bind(Uuid::from(id))
+    .execute(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// Whether this task has seen personal data.
+pub(crate) async fn seen_personal_data(work: &mut Work, id: TaskId) -> Result<bool, Error> {
+    Ok(
+        sqlx::query_scalar("select has_personal_data from app.tasks where id = $1")
+            .bind(Uuid::from(id))
+            .fetch_one(work.connection())
+            .await?,
+    )
 }
 
 /// The task that an agent is at: the one it does or checks at this moment, or else the last one that it
@@ -700,8 +788,8 @@ pub async fn says_something(work: &mut Work, text: &str) -> Result<bool, Error> 
 /// Returns an error if the database cannot answer.
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
-        "select agent_id, business_id, checker_id, title, why, state, round, remark, started_at,
-                finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
+        "select agent_id, business_id, checker_id, kind, title, why, state, round, remark, gave_up, started_at,
+                coalesce(tried_at, started_at) as tried_at, finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
                 at_work_since
            from app.tasks where id = $1",
     )
@@ -732,16 +820,19 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
         agent: row.try_get::<Uuid, _>("agent_id")?.into(),
         business: optional_id(&row, "business_id")?,
         checker: row.try_get::<Uuid, _>("checker_id")?.into(),
+        kind: row.try_get("kind")?,
         title: row.try_get("title")?,
         why: row.try_get("why")?,
         state: read(&row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,
+        gave_up: row.try_get("gave_up")?,
         owner_said: row.try_get("owner_said")?,
         sent_back_by: optional_id(&row, "sent_back_by")?,
         returned: row.try_get("returned")?,
         at_work: optional_id(&row, "at_work")?,
         round,
         started_at: row.try_get("started_at")?,
+        tried_at: row.try_get("tried_at")?,
         finished_at: row.try_get("finished_at")?,
         sent_back_at: row.try_get("sent_back_at")?,
         ai_cost: Money {

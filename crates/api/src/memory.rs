@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use axum::{Extension, Json};
 use growthos_domain::{AgentId, BusinessId, MemoryId, WorkspaceId};
+use growthos_gate::{self as gate, Ending, Rule};
 use growthos_runtime::memory::{self, Kind, Memory, NewMemory, Restored, Scope, Side, Source};
 use growthos_runtime::{records, tasks};
 use growthos_store::Work;
@@ -13,6 +14,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::Shared;
+use crate::auth::Owner;
 use crate::body::{Body, Id};
 use crate::problem::Problem;
 
@@ -37,6 +39,9 @@ pub(crate) struct OneMemory {
     text: String,
     source: MemorySource,
     used_by: Audience,
+    /// A rule that the owner gave with "Always do this". It cannot be corrected, only deleted, and then
+    /// it ends at once (F33).
+    is_rule: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -162,14 +167,26 @@ pub(crate) async fn correct(
     save(work, done, now).await
 }
 
-/// Deletes a memory. No agent uses it from now on, and it can come back for seven days.
+/// Deletes a memory. No agent uses it from now on, and it can come back for seven days. A rule ends, and
+/// comes back only as a note that says so (F33).
 #[utoipa::path(delete, path = "/memory/{id}", params(("id" = String, Path)), responses((status = 200, body = MemoryPage)))]
 pub(crate) async fn delete(
     Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
     Id(id): Id,
 ) -> Result<Json<MemoryPage>, Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    match gate::end_rule(&mut work, id.into(), owner.member.into(), now).await {
+        Ok(Ending::Ended(rule)) => {
+            keep_as_note(&mut work, rule, now).await?;
+            return save(work, true, now).await;
+        }
+        // In another window, or with the answer that made it.
+        Ok(Ending::Before) => return save(work, true, now).await,
+        Err(gate::Error::Unknown) => {}
+        Err(other) => return Err(other.into()),
+    }
     let done = memory::delete(&mut work, id.into(), now).await?;
     // Deleted already, in another window, is what the owner wants.
     let done = done || memory::exists(&mut work, id.into()).await?;
@@ -274,6 +291,36 @@ pub(crate) async fn lesson(
     Ok(Json(LessonSaved { used_by }))
 }
 
+/// Puts a rule that has ended among what was deleted. Nothing makes it a rule again but a new yes, so its
+/// words say what it is, to the owner and to an agent that reads it later.
+async fn keep_as_note(work: &mut Work, rule: Rule, now: OffsetDateTime) -> Result<(), Problem> {
+    let names = Names::read(work).await?;
+    let new = NewMemory {
+        kind: Kind::You,
+        text: &format!("No longer a rule: {}", rule.text),
+        source: Source {
+            label: &names.answer_to(rule.asked_by)?,
+            url: None,
+            date: rule.made_at,
+        },
+        by: None,
+        scope: &for_whom(&rule.scope),
+        side: Side::Work,
+    };
+    if let Some(note) = memory::remember(work, new).await? {
+        memory::delete(work, note, now).await?;
+    }
+    Ok(())
+}
+
+fn for_whom(scope: &gate::Scope) -> Scope {
+    match scope {
+        gate::Scope::Agent(id) => Scope::Agent(*id),
+        gate::Scope::Business(id) => Scope::Business(*id),
+        gate::Scope::Role(role) => Scope::Role(role.clone()),
+    }
+}
+
 async fn save(
     mut work: Work,
     done: bool,
@@ -319,6 +366,27 @@ impl Names {
         Ok(Audience { kind, name })
     }
 
+    fn answer_to(&self, agent: AgentId) -> Result<String, Problem> {
+        let (name, role) = self.agents.get(&agent).ok_or_else(Problem::server_error)?;
+        Ok(format!("Your answer to {name} ({role})"))
+    }
+
+    fn rule(&self, rule: Rule) -> Result<OneMemory, Problem> {
+        Ok(OneMemory {
+            id: rule.id.into(),
+            kind: MemoryKind::You,
+            text: rule.text,
+            source: MemorySource {
+                label: self.answer_to(rule.asked_by)?,
+                url: None,
+                date: rule.made_at,
+                by: None,
+            },
+            used_by: self.audience(&for_whom(&rule.scope))?,
+            is_rule: true,
+        })
+    }
+
     fn show(&self, one: Memory) -> Result<OneMemory, Problem> {
         let by = one.by.and_then(|id| self.agents.get(&id));
         Ok(OneMemory {
@@ -341,6 +409,7 @@ impl Names {
                     role: role.clone(),
                 }),
             },
+            is_rule: false,
         })
     }
 }
@@ -353,10 +422,18 @@ pub(crate) fn plain(label: &str) -> String {
 async fn show(work: &mut Work, now: OffsetDateTime) -> Result<MemoryPage, Problem> {
     let names = Names::read(work).await?;
     let all = memory::all(work).await?.into_iter();
+    let mut all = all
+        .map(|one| names.show(one))
+        .collect::<Result<Vec<_>, _>>()?;
+    // What counts is what the gate says. Memory only shows it.
+    for rule in gate::rules_given(work).await? {
+        all.push(names.rule(rule)?);
+    }
+    all.sort_by_key(|one| std::cmp::Reverse(one.source.date));
     let conflicts = memory::conflicts(work).await?.into_iter();
     let deleted = memory::deleted(work, now).await?.into_iter();
     Ok(MemoryPage {
-        all: all.map(|one| names.show(one)).collect::<Result<_, _>>()?,
+        all,
         conflicts: conflicts
             .map(|(one, other)| [one.id.into(), other.id.into()])
             .collect(),

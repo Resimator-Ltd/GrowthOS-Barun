@@ -4,7 +4,7 @@ use axum::{Extension, Json};
 use growthos_domain::{AgentId, TaskId, WorkspaceId};
 use growthos_gate as gate;
 use growthos_runtime::tasks::{self, Change, Proof, State, StepState, Task};
-use growthos_runtime::{records, run};
+use growthos_runtime::{limit, records, run};
 use growthos_store::{Error, Work};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use crate::Shared;
 use crate::body::{Body, Id};
+use crate::models::WorkPlace;
 use crate::problem::Problem;
 
 /// A task as its page shows it.
@@ -31,7 +32,7 @@ pub(crate) struct OneTask {
     round: i32,
     /// The business, when it is for one.
     #[schema(required)]
-    about: Option<String>,
+    business: Option<WorkPlace>,
     /// Whether the agent works in that business. One of a shared team does not.
     is_in_business: bool,
     agent: Worker,
@@ -252,24 +253,38 @@ async fn save(
 
 async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTask, Problem> {
     let of_agent = records::agent(work, task.agent).await?;
-    let is_in_business =
-        task.business.is_some() && of_agent.and_then(|agent| agent.business) == task.business;
     let agent = worker(work, task.agent).await?;
     let checker = worker(work, task.checker).await?;
-    let about = match task.business {
+    let business = match task.business {
         Some(id) => {
             let businesses = records::businesses(work).await?;
-            businesses.into_iter().find(|one| one.id == id)
+            // A dropped one has no page to go back to.
+            let mut there = businesses.into_iter().filter(|one| !one.dropped);
+            there.find(|one| one.id == id)
         }
         None => None,
     };
+    let is_in_business =
+        business.is_some() && of_agent.and_then(|agent| agent.business) == task.business;
     let can_undo = run::can_undo(&task);
     // The agent also waits while an action that nobody has to answer for has not run yet.
     let current = task.steps.iter().find(|one| one.state == StepState::Doing);
-    let question = match (task.state, current.and_then(|one| one.action)) {
+    let mut question = match (task.state, current.and_then(|one| one.action)) {
         (State::Waiting, Some(action)) => gate::open_question(work, action, now).await?,
         _ => None,
     };
+    // Whoever is next at it may stand still at its monthly limit (R-26).
+    if matches!(task.state, State::Waiting | State::SentBack) && question.is_none() {
+        let is_checked = task.steps.iter().all(|one| one.state == StepState::Done);
+        let next = if is_checked && task.state == State::Waiting {
+            task.checker
+        } else {
+            task.agent
+        };
+        if let Some(action) = limit::reached(work, next, now).await? {
+            question = gate::open_question(work, action, now).await?;
+        }
+    }
     let minutes = task.minutes(now);
     let failed = task.remark.clone().filter(|_| task.state == State::Failed);
     // What the owner wrote is kept through every later try. What the checker wrote is the remark.
@@ -283,7 +298,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         title: task.title,
         why: task.why,
         state: match task.state {
-            State::Waiting if question.is_some() => TaskState::Waiting,
+            State::Waiting | State::SentBack if question.is_some() => TaskState::Waiting,
             State::Running | State::Waiting => TaskState::Running,
             State::Done => TaskState::Done,
             State::Failed => TaskState::Failed,
@@ -291,7 +306,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         },
         question: question.map(Uuid::from),
         round: task.round,
-        about: about.map(|business| business.name),
+        business: business.map(WorkPlace::from),
         is_in_business,
         agent,
         checker,

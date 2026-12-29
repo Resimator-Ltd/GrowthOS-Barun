@@ -23,7 +23,7 @@ const running: OneTask = {
   state: 'running',
   question: null,
   round: 1,
-  about: 'Invoice check',
+  business: { id: 'invoice-check', name: 'Invoice check' },
   isInBusiness: true,
   agent: { id: 'erik', name: 'Erik', role: 'Developer', face: null },
   checker: { id: 'maya', name: 'Maya', role: 'Manager', face: null },

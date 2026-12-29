@@ -13,6 +13,12 @@ const businessCount = (count: number) =>
 const partOf = (count: number, of: number) =>
   `${String(count)} of ${questions(of)} ${count === 1 ? 'is' : 'are'}`;
 
+/** What somebody wrote, as a whole sentence, because our own words follow it. */
+function stopped(text: string): string {
+  const words = text.trim();
+  return /[.!?…]$/.test(words) ? words : `${words}.`;
+}
+
 /**
  * Every word on screen (D11). The words come from the frames in design/. Where a decision changed
  * them, it is named here.
@@ -161,7 +167,7 @@ export const en = {
     seeRules: 'See them in Memory',
     yourTurn: 'Always your turn',
     yourTurnText:
-      'Money, publishing, messages to real people and live trades wait for you, whatever an agent may do alone.',
+      'Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a rule.',
     emptyTitle: 'Nothing waits for you',
     emptyText: "Agents carry on with today's plan. New questions arrive here and on Overview.",
     backToOverview: 'Back to Overview',
@@ -198,11 +204,13 @@ export const en = {
     ifYes: 'If you say yes',
     lastTime: 'Last time',
     openInMemory: 'Open in Memory',
+    askFirst: 'Ask before you answer',
     saidYes: 'You said yes',
     saidNo: 'You said no',
     // F17
     countsOnce: 'This answer counts once.',
-    isRule: 'This is now a rule. You can change it in Memory.',
+    isRule: 'This is now a rule. You can take it back in Memory.',
+    ruleNote: (rule: string) => `${stopped(rule)} You can take this back in Memory.`,
     next: 'Next question',
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
@@ -256,14 +264,18 @@ export const en = {
     maybeNotSaved: (what: string) => `It may not be saved. ${what}`,
     deleteIt: 'Delete',
     deleteAsk: 'Delete this memory?',
-    quoted: (text: string) => {
-      const words = text.trim();
-      return /[.!?…]$/.test(words) ? `"${words}"` : `"${words}."`;
-    },
+    quoted: (text: string) => `"${stopped(text)}"`,
     deleteText: 'Agents stop using it at once. This cannot be undone after 7 days.',
     delete: 'Delete the memory',
     keep: 'Keep it',
     deleted: 'Deleted. Agents no longer use it.',
+    ruleAsk: 'Take this rule back?',
+    ruleText: 'It ends at once. It can come back for 7 days, but only as a note.',
+    ruleEnd: 'Take the rule back',
+    ruleKeep: 'Keep the rule',
+    ruleEnded: 'The rule has ended.',
+    ruleCounts: 'The rule still counts',
+    ruleMayCount: 'The rule may still count',
     notDeleted: 'It was not deleted',
     maybeNotDeleted: 'It may not be deleted',
     gone: 'This memory was deleted meanwhile',
@@ -301,6 +313,171 @@ export const en = {
     nothing: 'Nothing is called that.',
     loading: 'Loading businesses and agents',
     missing: 'Not all businesses and agents are here. Check your connection.',
+  },
+  // R7-Models, R2-Agent-Model and R2-Agent-Model-Switched
+  models: {
+    note: 'Which model does which work, and what it costs.',
+    counts: (writing: number, deciding: number, providers: number) =>
+      [
+        writing === 1 ? '1 language model' : `${String(writing)} language models`,
+        ...(deciding === 0
+          ? []
+          : [deciding === 1 ? '1 decision model' : `${String(deciding)} decision models`]),
+      ].join(' and ') +
+      ` from ${providers === 1 ? '1 provider' : `${String(providers)} providers`}`,
+    total: (counts: string, cost: string) => `${counts}, ${cost} this month.`,
+    under: (one: string) => `Under ${one}`,
+    and: (...amounts: string[]) => (amounts.length === 0 ? '€0' : amounts.join(' and ')),
+    quiet: (provider: string, since: string) => `${provider} has not answered since ${since}`,
+    dayAt: (day: string, time: string) => `${day}, ${time}`,
+    onBackup: (count: number) => {
+      if (count === 0) return 'No agent works with its backup.';
+      return count === 1
+        ? '1 agent works with its backup.'
+        : `${agentCount(count)} work with their backups.`;
+    },
+    byModel: 'By model',
+    byModelText: 'Models hosted outside the EU never see personal data.',
+    modelColumns: ['Model', 'Provider and place', 'Used for', 'Agents', 'This month'],
+    place: (provider: string, inEu: boolean) =>
+      `${provider}, ${inEu ? 'in the EU' : 'outside the EU'}`,
+    doesNotAnswer: 'Does not answer',
+    unused: 'Nothing yet',
+    onlyBackup: 'Only as a backup',
+    andBackup: (work: string) => `${work}, and as a backup`,
+    decides: (does: string) => `${does}. A decision model, not a language model`,
+    /** The table can be wider than its place. */
+    scrolls: (table: string) => `${table}, table`,
+    byAgent: 'By agent',
+    byAgentText: (business: string, count: number) =>
+      `${business}. ${count === 1 ? '1 kind' : `${String(count)} kinds`} of work. Open an agent to change a model.`,
+    agentColumns: ['Agent', 'Work', 'Model', 'Backup', 'This month'],
+    business: 'Business',
+    noBusiness: 'No single business',
+    noWork: 'No agent has a model yet.',
+    rules: 'Rules',
+    ruleTexts: [
+      {
+        title: 'Personal data stays in the EU',
+        text: 'A model that is hosted elsewhere is refused for work with personal data.',
+      },
+      {
+        title: 'Always keep a backup',
+        text: 'If a model does not answer, the backup takes over.',
+      },
+    ],
+    providers: 'Providers',
+    provider: (inUse: number, cost: string) =>
+      `${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use. ${cost} this month.`,
+    empty: 'No model provider is connected',
+    emptyText: 'Agents need a model to do any work. Connecting one here comes in a later phase.',
+    notLoaded: 'The models could not be loaded',
+    notLoadedText: 'The agents keep working with the models they have. Only this page is missing.',
+    oneForEach: 'One for each kind of work.',
+    pair: (model: string, backup: string) => `${model}. Backup: ${backup}.`,
+    gone: 'A model that is gone',
+    thisMonth: (cost: string) => `${cost} this month.`,
+    forEvery: 'Models for every agent',
+    noneSet: (name: string) => `No AI model is set for ${name} yet, so no work can start.`,
+    askFor: (kind: string) => `A model for ${kind}`,
+    answers: 'answers to your questions',
+    checking: 'checking the work of others',
+    personal:
+      'This work holds personal data, so only models in the EU that are allowed to see it may do it.',
+    notPersonal: 'This work holds no personal data, so every connected model may do it.',
+    notPersonalAtAll: 'This work holds no personal data.',
+    notPersonalNotAll: 'This work holds no personal data, so models outside the EU may do it too.',
+    model: 'Model',
+    inUse: (cost: string) => `In use now. ${cost} this month.`,
+    wouldCost: (cost: string) =>
+      `${cost.startsWith('Under') ? cost : `About ${cost}`} for the work of this month.`,
+    mayNot: 'May not do this work',
+    outside: 'It runs outside the EU.',
+    notAllowed: 'It is not allowed to see personal data.',
+    otherCurrency: (name: string) => `It is paid in another currency than the limit of ${name}.`,
+    backup: 'Backup',
+    backupText: 'Takes over if the first model does not answer.',
+    noBackup: 'No other model may do this work, so there is no backup. Nothing can be changed.',
+    use: 'Use this model',
+    keep: 'Keep it as it is',
+    uses: (name: string, model: string, kind: string) =>
+      `${name} uses ${model} for ${kind} from the next task.`,
+    hasBackup: (name: string, model: string, kind: string) =>
+      `${name} has ${model} as the backup for ${kind} from the next task.`,
+    meanwhile: 'Another model was chosen meanwhile',
+    notChanged: (what: string) => `Nothing was changed. ${what}`,
+    maybeNot: (what: string) => `It may not be changed. ${what}`,
+    notUndone: 'The model was not changed back',
+    maybeNotUndone: 'The model may not be changed back',
+  },
+  // R2-Biz-Plan, R2-Biz-Goal and R2-Biz-NoPlan
+  business: {
+    parts: 'Parts of this business',
+    tabs: {
+      now: 'Now',
+      plan: 'Plan and results',
+      product: 'Product',
+      growth: 'Growth',
+      ops: 'Operations',
+      finance: 'Finance',
+    },
+    inProduction: 'In production',
+    about: (place: string | null, does: string, still: number) =>
+      `${place === null ? does : `${place}, ${inSentence(does)}`}${
+        still === 0 ? '' : `, ${agentCount(still)} stopped or paused`
+      }`,
+    loading: ['Team goals', 'Today', 'Results'],
+    // The mark says how it goes, with a comma after it.
+    health: (stage: string) => inSentence(stage),
+    noPlan: 'No plan for today yet',
+    noPlanText: 'The work of an agent stands here as soon as it has a task.',
+    nothingToday: 'No work today.',
+    work: (
+      who: string,
+      state: 'doing' | 'next' | 'waiting' | 'sent-back' | 'still' | 'done' | 'failed',
+    ) =>
+      `${who}, ${
+        {
+          doing: 'doing now',
+          next: 'next',
+          waiting: 'waits for you',
+          'sent-back': 'sent back',
+          still: 'stopped or paused',
+          done: 'done',
+          failed: 'failed',
+        }[state]
+      }`,
+    wentWell: 'What went well',
+    wentWrong: 'What went wrong',
+    nothing: 'Nothing so far.',
+    learned: (what: string) => `Learned: ${what}`,
+    teamGoal: 'Team goal',
+    noGoal: 'No goal yet.',
+    notMeasured: (target: number) =>
+      `Target ${target.toLocaleString('en-GB')}. Nothing has measured it yet.`,
+    from: (source: string, day: string | null, time: string) =>
+      day === null ? `From ${source}, ${time}.` : `From ${source}, ${day} at ${time}.`,
+    changeGoal: 'Change the goal',
+    setGoal: 'Set a goal',
+    changeTitle: 'Change the team goal',
+    setTitle: 'Set the team goal',
+    goal: 'Goal',
+    target: 'Target',
+    nowAt: (amount: number) => `Now ${amount.toLocaleString('en-GB')}.`,
+    saveGoal: 'Save the goal',
+    keepGoal: 'Keep the goal',
+    noGoalNow: 'Not now',
+    sayGoal: 'Say what the team should reach.',
+    wholeNumber: 'Write a whole number above 0.',
+    tooLarge: 'Use at most 1,000,000,000.',
+    meanwhile: (goal: string, target: number) =>
+      `Meanwhile the goal is "${goal}" with the target ${target.toLocaleString('en-GB')}. Save again to replace it.`,
+    saved: 'The goal is saved.',
+    notSaved: (what: string) => `The goal was not saved. ${what}`,
+    maybeNot: (what: string) => `The goal may not be saved. ${what}`,
+    thisWeek: 'This week',
+    withProof: 'Tasks with proof',
+    sentBack: 'Sent back by you',
   },
   // R2-Map-List, without money, goals and what waits for later phases
   map: {
@@ -438,9 +615,10 @@ export const en = {
       report: 'It does the work and tells you.',
       act: 'It does the work and logs it.',
     },
-    always: 'Money, publishing, messages to real people and live trades always wait for you.',
+    always:
+      'Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a rule.',
     alwaysAll:
-      'Money, publishing, messages to real people and live trades always wait for you, at every level.',
+      'Money, publishing, messages to real people and live trades wait for you at every level, except money moves you allowed in a rule.',
     changePermission: 'Change permission',
     doAlone: (name: string) => `What may ${name} do alone?`,
     level: 'Permission level',
@@ -465,6 +643,35 @@ export const en = {
     notStarted: (name: string) => `${name} did not start again`,
     mayWorkAgain: (name: string) => `${name} may be working again`,
     worksWith: 'Works with',
+  },
+  // R3-Ask and the frames after it, without what waits for later steps (F65)
+  asking: {
+    title: 'Ask',
+    who: 'Who answers',
+    best: 'Whoever knows best',
+    agent: (name: string, role: string, about: string | null) =>
+      `${name} (${role})${about === null ? '' : `, ${about}`}`,
+    bestAnswers: (name: string, role: string) =>
+      `${name} (${role}) answers, or passes it to whoever knows best.`,
+    answers: (name: string, role: string) => `${name} (${role}) answers.`,
+    askChief: 'Ask the Chief',
+    ask: (name: string) => `Ask ${name}`,
+    anything: 'Ask anything about the company',
+    anythingText:
+      'The answer shows who looked it up, the steps they took and where the numbers come from.',
+    nobody: 'Nobody is there to ask.',
+    nobodyText: 'You can ask as soon as an agent works here.',
+    lately: 'Asked lately',
+    wouldYouDo: 'What would you do?',
+    looking: 'Looking it up',
+    from: 'Where this comes from',
+    updated: (day: string | null, time: string) =>
+      `Updated ${day === null ? '' : `${day}, `}${time}`,
+    guessFree: 'This is a guess-free answer',
+    guessFreeText: 'When agents do not know, they say so. They do not fill the gap.',
+    noAnswer: 'There is no answer',
+    notSent: 'Your question was not sent',
+    maybeNotSent: 'Your question may not be sent',
   },
   // R2-Task and the frames after it
   task: {

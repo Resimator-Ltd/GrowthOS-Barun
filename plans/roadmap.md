@@ -56,5 +56,5 @@ person, on the narrowest path. Money that can be lost comes after everything tha
 | --- | --- | --- | --- |
 | 0 Foundation | In progress | `plans/pending/phase-0-foundation.md` | |
 | 1 The owner's yes | Finished, 28 December 2026 | `plans/archive/phase-1-owner-gate.md` | The same file |
-| 2 Agents and work | Draft plan, waits for F24 to F33 | `plans/pending/phase-2-agents-and-work.md` | |
+| 2 Agents and work | In progress. The first real model waits for F24 | `plans/pending/phase-2-agents-and-work.md` | |
 | 3 to 10 | Not planned | | |

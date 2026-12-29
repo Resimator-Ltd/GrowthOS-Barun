@@ -115,6 +115,7 @@ mod r15 {
         NewTask {
             agent,
             business: None,
+            kind: "fixing",
             title: "Fix the PDF import for scanned invoices",
             why: "Three customers reported it this week.",
             steps: &[
@@ -243,9 +244,9 @@ mod r15 {
         assert_eq!(
             past_the_program(
                 &mut work,
-                "insert into app.tasks (id, agent_id, title, why, state, checker_id, started_at,
+                "insert into app.tasks (id, kind, agent_id, title, why, state, checker_id, started_at,
                                         finished_at)
-                 select gen_random_uuid(), agent_id, title, why, 'done', checker_id, now(), now()
+                 select gen_random_uuid(), kind, agent_id, title, why, 'done', checker_id, now(), now()
                    from app.tasks where id = $1",
                 id
             )
@@ -1121,8 +1122,8 @@ mod r15 {
         assert_eq!(
             past_the_program(
                 &mut work,
-                "insert into app.tasks (id, agent_id, title, why, checker_id, started_at)
-                 select gen_random_uuid(), agent_id, title, why, agent_id, now()
+                "insert into app.tasks (id, kind, agent_id, title, why, checker_id, started_at)
+                 select gen_random_uuid(), kind, agent_id, title, why, agent_id, now()
                    from app.tasks where id = $1",
                 id
             )

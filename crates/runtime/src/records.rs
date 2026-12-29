@@ -4,7 +4,7 @@
 //! Everything works inside a [`Work`], so that it is saved together with what the caller does.
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, BusinessId, IndustryId, Money, TeamId};
+use growthos_domain::{AgentId, BusinessId, Currency, IndustryId, Money, TeamId};
 use growthos_store::events::{self, Event};
 use growthos_store::{Error, Work};
 use sqlx::Row;
@@ -165,6 +165,8 @@ pub struct Agent {
     pub reports_to: Option<AgentId>,
     /// Who checks its work.
     pub checker: Option<AgentId>,
+    /// What it may spend on models in a month.
+    pub monthly_limit: Money,
     /// Since when it works here.
     pub since: OffsetDateTime,
     /// Since when the owner lets it stand still.
@@ -217,6 +219,40 @@ pub async fn add_business(work: &mut Work, new: NewBusiness<'_>) -> Result<Busin
     .execute(work.connection())
     .await?;
     Ok(id.into())
+}
+
+/// Sets the public sites that agents may read for a business, such as "example.com", instead of those before.
+/// Only what the owner listed belongs here. No agent and no model may lead to this.
+///
+/// # Errors
+///
+/// One of them is no name of a site, the business is not known here, or the database cannot be reached.
+pub async fn set_sites(
+    work: &mut Work,
+    business: BusinessId,
+    sites: &[String],
+) -> Result<(), Error> {
+    sqlx::query(
+        "update app.businesses set sites = $2, updated_at = now() where id = $1 returning id",
+    )
+    .bind(Uuid::from(business))
+    .bind(sites)
+    .fetch_one(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// The public sites that agents may read for a business.
+///
+/// # Errors
+///
+/// The business is not known here, or the database cannot be reached.
+pub async fn sites(work: &mut Work, business: BusinessId) -> Result<Vec<String>, Error> {
+    let sites = sqlx::query_scalar("select sites from app.businesses where id = $1")
+        .bind(Uuid::from(business))
+        .fetch_one(work.connection())
+        .await?;
+    Ok(sites)
 }
 
 /// Adds a team.
@@ -282,7 +318,8 @@ pub async fn add_agent(
 pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error> {
     let row = sqlx::query(
         "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission,
-                a.reports_to, a.checker_id, a.since, a.paused_at
+                a.reports_to, a.checker_id, a.since, a.paused_at,
+                a.monthly_limit_cents, a.currency
            from app.agents a join app.teams t on t.id = a.team_id
           where a.id = $1",
     )
@@ -300,7 +337,8 @@ pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error>
 pub async fn agents(work: &mut Work) -> Result<Vec<Agent>, Error> {
     let rows = sqlx::query(
         "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission,
-                a.reports_to, a.checker_id, a.since, a.paused_at
+                a.reports_to, a.checker_id, a.since, a.paused_at,
+                a.monthly_limit_cents, a.currency
            from app.agents a join app.teams t on t.id = a.team_id
           order by a.id",
     )
@@ -320,6 +358,11 @@ fn read_agent(row: &PgRow) -> Result<Agent, Error> {
         permission: read(row, "permission", Permission::ALL, stored)?,
         reports_to: optional_id(row, "reports_to")?,
         checker: optional_id(row, "checker_id")?,
+        monthly_limit: Money {
+            cents: row.try_get("monthly_limit_cents")?,
+            currency: Currency::parse(row.try_get("currency")?)
+                .ok_or_else(|| unknown("currency"))?,
+        },
         since: row.try_get("since")?,
         paused_at: row.try_get("paused_at")?,
     })
@@ -600,6 +643,23 @@ pub async fn is_above(work: &mut Work, manager: AgentId, other: AgentId) -> Resu
     .bind(Uuid::from(other))
     .fetch_one(work.connection())
     .await?)
+}
+
+/// Everybody who stands still, because the agent or the business of its team is paused.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn paused(work: &mut Work) -> Result<Vec<AgentId>, Error> {
+    let paused: Vec<Uuid> = sqlx::query_scalar(
+        "select a.id from app.agents a
+           join app.teams t on t.id = a.team_id
+           left join app.businesses b on b.id = t.business_id
+          where a.state = 'paused' or b.paused_at is not null",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    Ok(paused.into_iter().map(AgentId::from).collect())
 }
 
 /// Whether an agent, the business of its team, or `business` is paused. It stays so until `work`

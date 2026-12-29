@@ -49,7 +49,8 @@ is asked again under a new id, or one that is open again after Undo. `question.a
 answered or its time is over, with its `id`. `stop.changed`
 after a stop or when a team starts again, with nothing in it. `task.step` when a task or one of its
 steps is somewhere else, with the `id` of the task. `agent.state` when an agent is
-paused, goes on or may do something else, with its `id`. The others come with what they are
+paused, goes on or may do something else, with its `id`. `talk.line` when an agent that looks for an answer
+says what it does, or is over, with the `id` of the answer. The others come with what they are
 about. An event is not kept (F47). So the stream ends when one may have been missed, and the page
 opens it again and asks for everything. The server finds out within 12 seconds when it no longer hears
 the database. The stream also ends within 5 seconds after the session does. Only a
@@ -71,15 +72,24 @@ stop".
 | `GET /questions/:id` | One question with recommendation, why, proof, cost, what happens with no answer, plan, history and talk. |
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
-| `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
-| `GET /memory` | What the company knows, the newest first, with its source and who uses it, the pairs that disagree, and what was deleted and can still come back. |
-| `PATCH /memory/:id` | `{ text }`. Other words; the old ones are kept. Like every change here it answers with the whole page. |
-| `DELETE /memory/:id`, `POST /memory/:id/restore` | Deletes it for the agents at once, and brings it back for seven days (R-08). After that `undo-over`. |
+| `GET /questions/:id/ask` | `{ talk }`: what the owner asked about it before answering, or null. |
+| `POST /questions/:id/ask` | `{ text }`: asks whoever asked, and answers nothing. Answers with the talk as it is then, and the rest comes as `talk.line`. A question that is over takes none (409). |
+| `GET /ask` | Whom the owner can ask, the Chief apart, and the last five questions. |
+| `POST /ask` | `{ text, to, after }`: asks one agent, or whoever knows best when `to` is null. `after` is the answer that the owner asks more about, or null. Answers with the talk as it is then. |
+| `GET /ask/:id` | One question with its steps, its answer and its sources, after the last ones before it in the same talk, 20 in all. |
+| `GET /memory` | What the company knows and the rules that count, the newest first, with its source and who uses it, the pairs that disagree, and what was deleted and can still come back. |
+| `PATCH /memory/:id` | `{ text }`. Other words; the old ones are kept. Not for a rule. Like every change here it answers with the whole page. |
+| `DELETE /memory/:id`, `POST /memory/:id/restore` | Deletes it for the agents at once, and brings it back for seven days (R-08). After that `undo-over`. A rule of "Always do this" (`isRule`) ends at once, and comes back only as a note (F33). |
 | `POST /memory/:id/right`, `POST /memory/:id/both-right` | `{ other }`. Settles two that disagree: the first deletes the other one, the second keeps both. `memory-changed` when they do not disagree any more or one is gone. |
 | `POST /tasks/:id/lesson` | `{ text, who }`, where `who` is `agent`, `business` or `role`. Answers with who follows it. |
 | `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are not stopped or paused; one that finishes a step still works, as in `/stop-all`. A business has a `health` or a `line` of null until something measured or somebody wrote it. |
+| `GET /businesses/:id/plan` | One business: how it goes, its goal, and for each team its goal, its work of today, and the last three things that went well and wrong. `reached` is null until something measured the goal. A win names its task. |
+| `PUT /businesses/:id/goal` | `{ text, target }`. The goal of the whole business. The old one is kept. Answers with the whole page. |
 | `GET /agents/chart` | Who reports to whom: headquarters, auditors, shared teams and businesses, each agent once. A unit's `reportsTo` is null when that is the owner, and `mixed` is true when they report to different people. |
 | `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
+| `GET /models` | Every model with who runs it, what it does and costs this month, the providers, and which model does which work. Costs are lists of `{ millionths, currency }`, in millionths of a cent. `quietSince` is null when the last call was answered. |
+| `GET /agents/:id/models` | The models of one agent by the kind of work, and all that it could have, each with `refused` when it may not do this work. `choice` names what is shown. |
+| `PUT /agents/:id/models`, `POST /agents/:id/models/undo` | `{ choice, model, backup }` takes other models from the next task on, and `{ choice }` takes that back for ten minutes (`undo-over`). `models-changed` when another choice counts since, `model-refused` for R-20. |
 | `PATCH /agents/:id` | `{ permission }`: suggest, ask, report or act. It counts from the next step, and is in the log. |
 | `POST /agents/:id/pause` | No new step begins. A second time changes nothing. |
 | `POST /agents/:id/resume` | `{ pausedAt }`: the agent goes on. It ends only that pause, so a start that comes late ends no newer one. |
@@ -116,8 +126,10 @@ Built in step 2.6, from the notes of `R2-Task`.
 - `proof` is that of this try. A number has `source` and `updatedAt` (R-16, R-17).
 - `state` is `waiting` only when `question` names one that the owner can answer now. An agent that waits
   for anything else is `running` for the page.
-- `cost.minutes` counts the time in which an agent was at it, and nothing else. `cost.ai` stays 0 until the model router counts
-  calls (step 2.3).
+- `cost.minutes` counts the time in which an agent was at it, and nothing else. `cost.ai` is the sum of
+  the calls of models for this task, also those of the checker, rounded up to a cent.
+- `question` is what the current step asks, or the question about the monthly limit of whoever is next at
+  the task (R-26).
 - Every answer to a `POST` is the task as it is then.
 
 ### What the inbox needs

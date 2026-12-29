@@ -29,6 +29,12 @@ lettre = { version = "0.11", default-features = false, features = [
     "webpki-roots",
 ] }
 rand = "0.10"
+# Without the protocols and helpers that nobody here uses. It takes a proxy from the environment all the same, unless
+# it is told not to.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+# Only named to give reqwest the encryption that mail and the database already use.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

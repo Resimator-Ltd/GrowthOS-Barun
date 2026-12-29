@@ -11,7 +11,7 @@ const working: OneAgent = {
   name: 'Clara',
   role: 'Ads manager',
   face: null,
-  about: 'Invoice check',
+  business: { id: 'invoice-check', name: 'Invoice check' },
   team: 'Marketing',
   since: '2026-10-02T09:00:00+03:00',
   state: 'working',

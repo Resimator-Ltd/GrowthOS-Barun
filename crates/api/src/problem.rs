@@ -42,6 +42,10 @@ pub enum ProblemType {
     /// The task is no longer where it was when the owner looked at it.
     TaskChanged,
     MemoryChanged,
+    /// Another choice of models counts since the owner looked at it.
+    ModelsChanged,
+    /// The model may not do this work (R-20).
+    ModelRefused,
     /// The agent was started and paused again since the owner looked at it.
     PausedAgain,
 }
@@ -230,6 +234,38 @@ impl Problem {
             r#type: ProblemType::TaskChanged,
             title: "This task has moved on",
             action: "Look at it again, then decide.",
+        }
+    }
+
+    /// Another choice counts since the owner looked, perhaps from another page.
+    #[must_use]
+    pub fn models_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::ModelsChanged,
+            title: "This has changed meanwhile",
+            action: "Look at it again, then decide.",
+        }
+    }
+
+    /// The page does not offer it. It can have been taken off the list since (R-20).
+    #[must_use]
+    pub fn model_refused() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::ModelRefused,
+            title: "This model may not do this work",
+            action: "Choose another one.",
+        }
+    }
+
+    #[must_use]
+    pub fn choice_stays() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::UndoOver,
+            title: "This can no longer be undone",
+            action: "Choose the model again.",
         }
     }
 

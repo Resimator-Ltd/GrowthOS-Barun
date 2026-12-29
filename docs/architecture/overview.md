@@ -128,6 +128,54 @@ paused. The task hears what became of an action when the owner can no longer und
 been, the step asks for nothing more until the owner wants a new try. After three proposals of one step that led to nothing, or three times "not
 good enough" from the checker, the task fails and the owner sees why (F49).
 
+The router is `crates/runtime/src/router/`. It is the only code that asks a model, and it knows models only
+through the trait `Models` in `domain`, which `connect` fulfils. For each step it looks up the model for this
+agent and kind of work, and its backup. One that may not see the data of the task is never asked, whatever
+was chosen earlier. The checker reads the same data, so the same holds for its model. Before a call it holds
+the agent and counts what the month has cost and what this call can cost at most. When that would pass the
+limit, no call is made. The agent asks the owner through the gate for a higher limit, once for each limit and
+month, and stands still. A yes changes the limit, and the agent goes on by itself. When the yes could not be
+carried out, it asks again. When the owner keeps the limit, the work fails and says so. When only calls that
+still go on are in the way, the agent waits for them and asks nobody. An agent whose models give no answer for more than an hour fails its task too.
+None of this says anything about the work (`gave_up`), so the next try keeps what was wrong with it before, and
+only checks it when all steps were done.
+
+What a model is told is in `router/mind.rs`. What others wrote is given as data beside our own words, never
+among them.
+
+What an agent may read is in `crates/runtime/src/tools/`. Each agent has a short list in `agent_tools`. A model
+is told only about the tools on it, and answers that it wants to use one. The router looks at the list again,
+reads the arguments into a strict type whose schema the model was given, reads, and asks the model once more with
+what came of it, at most eight times in one step. A model that was silent is not asked again in that step. A step
+that takes too long, meets the monthly limit or waits for another call begins again later, and what it read is read
+and paid for again. A tool that is not on the list, or arguments that do not fit,
+fail the work. A tool only reads: there is none that acts, and what an agent wants to do goes to the gate. A model
+proves nothing by what it writes. It names a number that a tool counted in this step, and the proof is made from
+what the tool said, with its source and time (R-15 to R-17). Whoever checks sees the same proof.
+
+Once a task has seen personal data (`has_personal_data`), only models that may see such data go on with it, also
+when the kind of work is marked otherwise later. What Growth OS's own records say counts as personal.
+
+The owner can ask an agent (`router/asking.rs`, table `answers`). A job of the kind `answer.look` asks the agent, or
+the Chief, who may pass it on once to an agent of a list that the model is shown. It reads with the same tools, the same
+limit and the same rule for personal data as a task, and proposes nothing. It ends in one of three ways: an answer, "nobody
+knows" with a way to find out, or the reason why there is none. An answer names its sources by number, and
+the source is taken from the memory or the count behind that number. One with a number in it and no source is thrown away, and the
+database refuses it too (R-16). A question waits until the one before it is over. What the agent is told
+about that one brings its mark for personal data along, and leaves the answer out when the agent may not read it (R-10). All who
+look for one answer share the time, and pause, stop and time are looked at before every call and every read. After three tries it ends.
+Before answering a question of an agent, the owner can ask that agent about it. That is an answer with a `question_id`: the agent is
+told its own question and proof, the question itself is a source only for the numbers in it, and all of it counts as personal.
+
+`crates/connect/src/fetch/` holds the one function that reads from the web, and `domain::pages` its trait. It
+takes only `https` addresses of a site that is on the list of the business (`businesses.sites`), each name in full.
+It looks the name up itself at the moment of connecting, and refuses when one of the machines behind it is not
+public. It follows no redirect and says where the page is said to be now. A page has 20 seconds and 2 MB, and one
+try of a step 40 pages, those that were refused included. What it brings back is the words of a stranger.
+
+`src/worker.rs` is the one place that hands out jobs. Tasks run beside the actions of the gate, so that a
+model that thinks for minutes does not hold up what the owner approved.
+
 A task marked as a decision uses two models: a language model returns prospects, and a
 decision model picks one and says how sure it is. Below the bar it researches again, asks, or
 goes to the manager, as set for that task.

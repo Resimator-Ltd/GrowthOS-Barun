@@ -1,7 +1,7 @@
 //! The audit log. It only grows: the database refuses anything else.
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, MemberId};
+use growthos_domain::{AgentId, ChoiceId, MemberId};
 use growthos_store::Work;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -50,9 +50,17 @@ pub(crate) async fn write(
 /// log later has to know what an agent could do then.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Noted {
-    Permission { from: Permission, to: Permission },
+    Permission {
+        from: Permission,
+        to: Permission,
+    },
     Paused,
     Resumed,
+    /// Other models do one kind of its work.
+    Models {
+        from: ChoiceId,
+        to: ChoiceId,
+    },
 }
 
 const fn word(permission: Permission) -> &'static str {
@@ -84,6 +92,10 @@ pub async fn note(
         ),
         Noted::Paused => ("agent_paused", json!({ "agent": agent })),
         Noted::Resumed => ("agent_resumed", json!({ "agent": agent })),
+        Noted::Models { from, to } => (
+            "models_changed",
+            json!({ "agent": agent, "from": Uuid::from(from), "to": Uuid::from(to) }),
+        ),
     };
     let owner = Actor::Owner(member.into());
     write(work, now, owner, event, None, &detail).await

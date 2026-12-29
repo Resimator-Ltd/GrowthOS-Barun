@@ -72,13 +72,29 @@ function useBack() {
 function Loaded({ chart, old }: { chart: Chart; old: OldNews }) {
   const { headquarters, auditors, shared, businesses } = chart;
   const [all, setAll] = useState(false);
+  const navigate = useNavigate();
   const shown = all ? businesses : businesses.slice(0, FEW);
   const more = businesses.length > FEW;
   // With one business the frame says of each agent to whom it reports.
   const only = businesses.length === 1;
   const allToOwner = headquarters.every(({ reportsTo }) => reportsTo === null);
   return (
-    <Page title={en.pages.chart} note={en.chart.note(chart.agents)} back={useBack()} old={old}>
+    <Page
+      title={en.pages.chart}
+      note={en.chart.note(chart.agents)}
+      back={useBack()}
+      old={old}
+      actions={
+        <Button
+          icon="list"
+          onClick={() => {
+            void navigate({ to: '/agents/models', search: {} });
+          }}
+        >
+          {en.pages.models}
+        </Button>
+      }
+    >
       <Section title={en.chart.you}>
         <div className="chart-owner">
           <Face name={en.chart.you} size="md" />

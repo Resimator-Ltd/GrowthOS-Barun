@@ -84,6 +84,7 @@ mod map_screen {
             let new = NewTask {
                 agent,
                 business: Some(BusinessId::from(business)),
+                kind: "fixing",
                 title,
                 why: "It is the next thing to do.",
                 steps: &[NewStep {

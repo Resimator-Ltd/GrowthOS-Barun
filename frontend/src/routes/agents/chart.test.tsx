@@ -63,7 +63,8 @@ test('R7-Chart: who reports to whom, as named lists in order', async () => {
   ]);
   screen.getByText('Showing 4 of 5, the largest first.');
   // What waits for the hiring form and for later phases is not there.
-  for (const name of ['Hire an agent', 'Copy an agent', 'Hire', 'Performance', 'Models']) {
+  screen.getByRole('button', { name: 'Models' });
+  for (const name of ['Hire an agent', 'Copy an agent', 'Hire', 'Performance']) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
 });

@@ -1,0 +1,91 @@
+/* What R7-Models sets beside the design system. The table is addition 3 (System-Additions). */
+.shell .models-title {
+  margin-bottom: 10px;
+}
+.models-scroll {
+  overflow-x: auto;
+}
+.models-scroll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.models-table {
+  width: 100%;
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 22px;
+  border-collapse: collapse;
+}
+.models-table th,
+.models-table td {
+  padding: 10px 14px 10px 0;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.models-table thead th {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.models-table tbody tr {
+  border-top: 1px solid var(--seam);
+}
+/* R-39: the whole cell opens the agent. */
+.models-table tbody th {
+  font-weight: 600;
+  position: relative;
+  height: 44px;
+}
+.models-table tbody th .go-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.models-table .models-number {
+  padding-inline-end: 0;
+  padding-inline-start: 14px;
+  text-align: end;
+  white-space: nowrap;
+}
+.models-quiet {
+  display: block;
+  margin-top: 4px;
+}
+.models-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.models-business {
+  width: 220px;
+}
+.models-rule {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.models-rule + .models-rule {
+  margin-top: 16px;
+}
+.models-refused {
+  padding: 0;
+  margin: 4px 0 14px;
+  list-style: none;
+}
+.models-refused li + li {
+  margin-top: 8px;
+}
+.models-legend {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shell .models-dialog > * + * {
+  margin-top: 14px;
+}
+.models-sum {
+  margin-top: 10px;
+}

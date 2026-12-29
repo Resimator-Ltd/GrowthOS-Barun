@@ -451,7 +451,7 @@
       ],
       "lastTime": "On 3 December you raised it from €300 to €450. It brought 3 customers in three weeks.",
       "always": {
-        "text": "Let Clara move up to €150 a month between ad channels without asking. You can change this in Memory.",
+        "text": "Let Clara move up to €150 a month between ad channels without asking.",
         "upToCents": 15000
       }
     },
@@ -547,6 +547,41 @@
           "who": "You"
         }
       ]
+    }
+  ],
+  "goals": [
+    {
+      "business": "Invoice check",
+      "text": "Paying customers by 31 January",
+      "target": 20,
+      "reached": 14,
+      "source": "Stripe",
+      "measuredAt": "2026-12-25T09:50:00+02:00"
+    },
+    {
+      "business": "Invoice check",
+      "team": "Invoice check",
+      "text": "Customers from ads this month",
+      "target": 6,
+      "reached": 4,
+      "source": "Google Ads",
+      "measuredAt": "2026-12-25T09:40:00+02:00"
+    }
+  ],
+  "misses": [
+    {
+      "team": "Invoice check",
+      "business": "Invoice check",
+      "text": "Social ads brought nobody in 30 days.",
+      "learned": "bookkeepers search, they do not scroll.",
+      "at": "2026-12-18T12:00:00+02:00"
+    },
+    {
+      "team": "Invoice check",
+      "business": "Invoice check",
+      "text": "The first fix broke Swedish invoices.",
+      "learned": "test with one invoice from each country first.",
+      "at": "2026-12-24T15:00:00+02:00"
     }
   ],
   "memory": [

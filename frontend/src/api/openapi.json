@@ -114,6 +114,135 @@
         }
       }
     },
+    "/api/v1/agents/{id}/models": {
+      "get": {
+        "summary": "The models of one agent, and the ones that it could have.",
+        "operationId": "agent_models",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Takes other models for one kind of work, from the agent's next task on. It can be undone for ten minutes.",
+        "operationId": "change_models",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtherModels"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agents/{id}/models/undo": {
+      "post": {
+        "summary": "Brings back the models before this choice, within ten minutes.",
+        "operationId": "undo_models",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents/{id}/pause": {
       "post": {
         "summary": "Pauses an agent. It finishes the step that it is at, and begins no other.",
@@ -181,6 +310,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OneAgent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ask": {
+      "get": {
+        "summary": "Whom the owner can ask, and what was asked lately.",
+        "operationId": "who_answers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Asks. The answer comes later: `talk.line` tells of each step and of the end, by the id.",
+        "operationId": "ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ask/{id}": {
+      "get": {
+        "summary": "One question with its answer, and what was asked before it in the same talk.",
+        "operationId": "talk",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
                 }
               }
             }
@@ -273,9 +501,93 @@
         }
       }
     },
+    "/api/v1/businesses/{id}/goal": {
+      "put": {
+        "summary": "Sets the goal of the whole business. The one before is kept.",
+        "operationId": "set_goal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalToSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{id}/plan": {
+      "get": {
+        "summary": "One business, with its plan and its results. A business that was dropped has none.",
+        "operationId": "business_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events": {
       "get": {
-        "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered`,\n`task.step`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been\nmissed, so the page opens it again and asks for everything.",
+        "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered`,\n`task.step`, `talk.line`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the\nstream ends, something may have been missed, so the page opens it again and asks for everything.",
         "operationId": "events",
         "responses": {
           "200": {
@@ -383,7 +695,7 @@
     },
     "/api/v1/memory/{id}": {
       "delete": {
-        "summary": "Deletes a memory. No agent uses it from now on, and it can come back for seven days.",
+        "summary": "Deletes a memory. No agent uses it from now on, and it can come back for seven days. A rule ends, and\ncomes back only as a note that says so (F33).",
         "operationId": "delete",
         "parameters": [
           {
@@ -594,6 +906,33 @@
         }
       }
     },
+    "/api/v1/models": {
+      "get": {
+        "summary": "Every model with what it does and costs.",
+        "operationId": "models",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/overview": {
       "get": {
         "summary": "How much there is.",
@@ -715,6 +1054,88 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnsweredQuestion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/questions/{id}/ask": {
+      "get": {
+        "summary": "What the owner asked about a question, and what the agent said.",
+        "operationId": "asked_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutQuestion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Asks whoever asked, before the owner answers. It is no answer, and the deadline stays where it is.",
+        "operationId": "ask_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskedBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
                 }
               }
             }
@@ -1196,6 +1617,26 @@
           }
         }
       },
+      "AboutQuestion": {
+        "type": "object",
+        "description": "What was said about a question before it is answered.",
+        "required": [
+          "talk"
+        ],
+        "properties": {
+          "talk": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Talk",
+                "description": "Null when nothing was asked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "AgentChange": {
         "type": "object",
         "required": [
@@ -1204,6 +1645,29 @@
         "properties": {
           "permission": {
             "$ref": "#/components/schemas/PermissionLevel"
+          }
+        }
+      },
+      "AgentModels": {
+        "type": "object",
+        "description": "The models of one agent.",
+        "required": [
+          "cost",
+          "work"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this month."
+          },
+          "work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindOfWork"
+            }
           }
         }
       },
@@ -1238,6 +1702,96 @@
           "idle"
         ]
       },
+      "AgentWork": {
+        "type": "object",
+        "required": [
+          "agent",
+          "name",
+          "role",
+          "business",
+          "kind",
+          "model",
+          "backup",
+          "cost"
+        ],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "backup": {
+            "type": "string"
+          },
+          "business": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace",
+                "description": "Null for an agent of no single business."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this kind of work, with whatever model."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "AllModels": {
+        "type": "object",
+        "description": "Everything on the page of all models. What they cost is of this month.",
+        "required": [
+          "cost",
+          "models",
+          "providers",
+          "work"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Nothing yet is an empty list. Each currency stands by itself, because nobody can add them."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OneModel"
+            },
+            "description": "By provider and name."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OneProvider"
+            }
+          },
+          "work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentWork"
+            },
+            "description": "Which model does which work, by agent and kind."
+          }
+        }
+      },
       "Amount": {
         "type": "object",
         "description": "In whole cents (R-25).",
@@ -1254,6 +1808,39 @@
             "type": "string"
           }
         }
+      },
+      "AnswerSource": {
+        "type": "object",
+        "required": [
+          "label",
+          "url",
+          "updatedAt"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "In words, without a full stop."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AnswerState": {
+        "type": "string",
+        "enum": [
+          "looking",
+          "answered",
+          "unknown",
+          "failed"
+        ]
       },
       "AnsweredQuestion": {
         "type": "object",
@@ -1287,6 +1874,75 @@
           "undoUntil": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AskPage": {
+        "type": "object",
+        "description": "Whom the owner can ask, and what was asked.",
+        "required": [
+          "chief",
+          "others",
+          "lately"
+        ],
+        "properties": {
+          "chief": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CanAnswer",
+                "description": "Knows who knows. Null when there is none, and then the owner has to choose somebody."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lately": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskedLately"
+            },
+            "description": "The newest first."
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CanAnswer"
+            },
+            "description": "Everybody else, those of headquarters first."
+          }
+        }
+      },
+      "AskedBack": {
+        "type": "object",
+        "description": "What the owner asks an agent about its question.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AskedLately": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "askedAt"
+        ],
+        "properties": {
+          "askedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
           }
         }
       },
@@ -1428,6 +2084,90 @@
           "Act"
         ]
       },
+      "BusinessPlan": {
+        "type": "object",
+        "description": "Everything on the page of a business, on its tab \"Plan and results\".",
+        "required": [
+          "id",
+          "name",
+          "industry",
+          "launched",
+          "health",
+          "stage",
+          "running",
+          "agents",
+          "working",
+          "goal",
+          "teams",
+          "week"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanGoal",
+                "description": "What the whole business wants to reach. Null until somebody said it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "health": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessHealth",
+                "description": "Null until something measured it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "industry": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null while it is in no industry."
+          },
+          "launched": {
+            "type": "boolean",
+            "description": "Whether it was launched."
+          },
+          "name": {
+            "type": "string"
+          },
+          "running": {
+            "$ref": "#/components/schemas/BusinessRunning"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/BusinessStage"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamPlan"
+            },
+            "description": "Its own teams, and shared ones that work for it today."
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekFigures"
+          },
+          "working": {
+            "type": "integer",
+            "description": "How many of them are not stopped or paused (R-09).",
+            "minimum": 0
+          }
+        }
+      },
       "BusinessRunning": {
         "type": "string",
         "enum": [
@@ -1448,13 +2188,40 @@
           "Growing"
         ]
       },
+      "CanAnswer": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "about"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The business it works for, when it works for one."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
       "Changed": {
         "type": "object",
         "description": "What an event carries: which one changed, and nothing about it.",
         "properties": {
           "id": {
             "type": "string",
-            "description": "The question, the task or the agent, when the event is about one."
+            "description": "The question, the task, the agent or the answer, when the event is about one."
           }
         }
       },
@@ -1775,6 +2542,45 @@
           "role"
         ]
       },
+      "GoalReached": {
+        "type": "object",
+        "description": "How far a goal is, who says so and when that was (R-17).",
+        "required": [
+          "amount",
+          "source",
+          "updatedAt"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "GoalToSet": {
+        "type": "object",
+        "description": "What the owner wants the business to reach.",
+        "required": [
+          "text",
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "Headquarters": {
         "type": "object",
         "description": "The team of the Chief, with the auditors.",
@@ -1881,6 +2687,59 @@
           }
         }
       },
+      "KindOfWork": {
+        "type": "object",
+        "required": [
+          "choice",
+          "kind",
+          "personalData",
+          "model",
+          "backup",
+          "cost",
+          "options",
+          "undoUntil"
+        ],
+        "properties": {
+          "backup": {
+            "type": "string"
+          },
+          "choice": {
+            "type": "string",
+            "description": "Names what the owner looks at, so that nothing newer is changed."
+          },
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this month."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelOption"
+            },
+            "description": "Every model that writes, also the ones that may not do this work."
+          },
+          "personalData": {
+            "type": "boolean"
+          },
+          "undoUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Until when the owner can take this choice back. Null when it cannot be."
+          }
+        }
+      },
       "Language": {
         "type": "string",
         "enum": [
@@ -1950,6 +2809,15 @@
             "$ref": "#/components/schemas/Audience"
           }
         }
+      },
+      "LineKind": {
+        "type": "string",
+        "enum": [
+          "question",
+          "step",
+          "answer",
+          "failure"
+        ]
       },
       "LinkRequest": {
         "type": "object",
@@ -2188,6 +3056,107 @@
           }
         }
       },
+      "MissShown": {
+        "type": "object",
+        "required": [
+          "text",
+          "learned"
+        ],
+        "properties": {
+          "learned": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ModelOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "hostedInEu",
+          "refused",
+          "cost",
+          "wouldCost"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "What it cost for this kind of work this month."
+          },
+          "hostedInEu": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "refused": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WhyNot",
+                "description": "Why it may not do this work. Null when it may."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wouldCost": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Spent",
+                "description": "What this month's work of this kind would have cost with it. Null when there was none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NewQuestion": {
+        "type": "object",
+        "description": "A question, and whoever is to answer it.",
+        "required": [
+          "text",
+          "to",
+          "after"
+        ],
+        "properties": {
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The answer that the owner asks more about. Null at the beginning of a talk."
+          },
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent. Null for whoever knows best."
+          }
+        }
+      },
       "OneAgent": {
         "type": "object",
         "description": "An agent as its page shows it.",
@@ -2196,7 +3165,7 @@
           "name",
           "role",
           "face",
-          "about",
+          "business",
           "team",
           "since",
           "state",
@@ -2211,12 +3180,16 @@
           "checker"
         ],
         "properties": {
-          "about": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The business of its team, when it has one."
+          "business": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace",
+                "description": "The business of its team, when it has one."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "checker": {
             "oneOf": [
@@ -2326,11 +3299,16 @@
           "kind",
           "text",
           "source",
-          "usedBy"
+          "usedBy",
+          "isRule"
         ],
         "properties": {
           "id": {
             "type": "string"
+          },
+          "isRule": {
+            "type": "boolean",
+            "description": "A rule that the owner gave with \"Always do this\". It cannot be corrected, only deleted, and then\nit ends at once (F33)."
           },
           "kind": {
             "$ref": "#/components/schemas/MemoryKind"
@@ -2346,6 +3324,107 @@
           }
         }
       },
+      "OneModel": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "hostedInEu",
+          "writes",
+          "usedFor",
+          "isBackup",
+          "agents",
+          "cost",
+          "quietSince"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents work with it.",
+            "minimum": 0
+          },
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            }
+          },
+          "hostedInEu": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isBackup": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "quietSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when it does not answer. Null when it answered the last time."
+          },
+          "usedFor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The kinds of work that it does, without those for which it is the backup."
+          },
+          "writes": {
+            "type": "boolean",
+            "description": "False for a decision model, which only picks (R-21)."
+          }
+        }
+      },
+      "OneProvider": {
+        "type": "object",
+        "required": [
+          "name",
+          "inUse",
+          "cost",
+          "quietSince",
+          "onBackup"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            }
+          },
+          "inUse": {
+            "type": "integer",
+            "description": "How many of its models do work or are a backup.",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "onBackup": {
+            "type": "integer",
+            "description": "How many agents work with their backups because of that.",
+            "minimum": 0
+          },
+          "quietSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when none of those that were asked answers. Null when one answered the last time."
+          }
+        }
+      },
       "OneTask": {
         "type": "object",
         "description": "A task as its page shows it.",
@@ -2356,7 +3435,7 @@
           "state",
           "question",
           "round",
-          "about",
+          "business",
           "isInBusiness",
           "agent",
           "checker",
@@ -2369,15 +3448,19 @@
           "cost"
         ],
         "properties": {
-          "about": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The business, when it is for one."
-          },
           "agent": {
             "$ref": "#/components/schemas/Worker"
+          },
+          "business": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace",
+                "description": "The business, when it is for one."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "checker": {
             "$ref": "#/components/schemas/Worker",
@@ -2529,6 +3612,27 @@
           }
         }
       },
+      "OtherModels": {
+        "type": "object",
+        "description": "The models that the owner takes for one kind of work.",
+        "required": [
+          "choice",
+          "model",
+          "backup"
+        ],
+        "properties": {
+          "backup": {
+            "type": "string"
+          },
+          "choice": {
+            "type": "string",
+            "description": "The choice that the owner looked at."
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
       "Overview": {
         "type": "object",
         "required": [
@@ -2607,6 +3711,34 @@
           "act"
         ]
       },
+      "PlanGoal": {
+        "type": "object",
+        "required": [
+          "text",
+          "target",
+          "reached"
+        ],
+        "properties": {
+          "reached": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GoalReached",
+                "description": "Null until something measured it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "PlanLine": {
         "type": "object",
         "required": [
@@ -2633,6 +3765,42 @@
           "doing",
           "next"
         ]
+      },
+      "PlannedState": {
+        "type": "string",
+        "enum": [
+          "doing",
+          "next",
+          "waiting",
+          "sent-back",
+          "still",
+          "done",
+          "failed"
+        ]
+      },
+      "PlannedTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "who",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PlannedState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string",
+            "description": "The agent that does it."
+          }
+        }
       },
       "Problem": {
         "type": "object",
@@ -2676,6 +3844,8 @@
           "cannot-be-taken-back",
           "task-changed",
           "memory-changed",
+          "models-changed",
+          "model-refused",
           "paused-again"
         ]
       },
@@ -2773,6 +3943,46 @@
         },
         "additionalProperties": false
       },
+      "Speaker": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "face"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "Spent": {
+        "type": "object",
+        "description": "An exact amount.",
+        "required": [
+          "millionths",
+          "currency"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In millionths of a cent, because most calls cost less than one."
+          }
+        }
+      },
       "StartTeam": {
         "type": "object",
         "required": [
@@ -2848,6 +4058,79 @@
           },
           "why": {
             "type": "string"
+          }
+        }
+      },
+      "Talk": {
+        "type": "object",
+        "description": "A question with what came of it, after those before it in the same talk.",
+        "required": [
+          "id",
+          "state",
+          "to",
+          "lines",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The last question."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TalkLine"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerSource"
+            },
+            "description": "Where the answers come from (R-16), those of the last one first, each once."
+          },
+          "state": {
+            "$ref": "#/components/schemas/AnswerState",
+            "description": "Where the last question stands."
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who was asked last. Null for whoever knows best."
+          }
+        }
+      },
+      "TalkLine": {
+        "type": "object",
+        "required": [
+          "who",
+          "kind",
+          "text",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LineKind"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Speaker",
+                "description": "Null when the owner says it, or nobody was there to answer."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2974,6 +4257,55 @@
           "next"
         ]
       },
+      "TeamPlan": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "goal",
+          "plan",
+          "wins",
+          "misses"
+        ],
+        "properties": {
+          "goal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanGoal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "misses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissShown"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedTask"
+            },
+            "description": "What is not over, and then what ended today."
+          },
+          "wins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Win"
+            },
+            "description": "The last three, the newest first. As many as of what went wrong."
+          }
+        }
+      },
       "TeamState": {
         "type": "object",
         "required": [
@@ -3011,6 +4343,18 @@
           }
         }
       },
+      "ThisChoice": {
+        "type": "object",
+        "description": "The choice that the owner takes back.",
+        "required": [
+          "choice"
+        ],
+        "properties": {
+          "choice": {
+            "type": "string"
+          }
+        }
+      },
       "ThisPause": {
         "type": "object",
         "description": "Which pause is to end.",
@@ -3035,6 +4379,25 @@
           "round": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "WeekFigures": {
+        "type": "object",
+        "description": "Since Monday.",
+        "required": [
+          "doneWithProof",
+          "sentBack"
+        ],
+        "properties": {
+          "doneWithProof": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sentBack": {
+            "type": "integer",
+            "format": "int64",
+            "description": "By the owner, not by the checker."
           }
         }
       },
@@ -3185,6 +4548,45 @@
             "type": "string"
           },
           "yes": {
+            "type": "string"
+          }
+        }
+      },
+      "WhyNot": {
+        "type": "string",
+        "enum": [
+          "personal-data",
+          "currency"
+        ]
+      },
+      "Win": {
+        "type": "object",
+        "description": "What went well. Its task is done, with proof (R-15).",
+        "required": [
+          "text",
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkPlace": {
+        "type": "object",
+        "description": "A business, with what leads to its page.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         }

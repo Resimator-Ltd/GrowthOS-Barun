@@ -280,7 +280,7 @@ Recommendation: leave each part out until it works, so that no switch or button 
 Links to pages that are not built show the words of F5. New words for the header, which need the
 owner's yes: "Day or night, language, and one button that stops all agents." Until then the
 header shows the title only.
-**Answer: open.** Working choice: as recommended.
+**Answer: open.** Working choice: as recommended. Asking before you answer came with step 2.11 (F67).
 
 **F17. The line under "You said yes" asks for something the screen cannot do.**
 `R1-Question-Answered` says "This answer counts once. Tick "Always do this" to make it a rule."
@@ -288,7 +288,8 @@ There is no box to tick on that screen.
 Recommendation: when the box was not ticked, show only "This answer counts once.", the words of
 `R1-Question-Kept`. When it was ticked no frame has words. New words, which need the owner's yes:
 "This is now a rule. You can change it in Memory." Until then that place stays empty.
-**Answer: open.** Working choice: as recommended.
+**Answer: used as recommended**, by F37. Because a rule cannot be changed, only taken back (F33), the words are
+"This is now a rule. You can take it back in Memory."
 
 **F18. May passkeys leave phase 1?**
 F2 moved them to phase 1, with Settings. No frame shows how one is added, and a passkey belongs to
@@ -357,7 +358,7 @@ before that could not be changed. `R1-Inbox` also says money waits "whatever an 
 alone", which F9 makes slightly wrong once such a rule exists.
 Recommendation: build it in phase 1 and show it with example data only. Offer it for real when
 Memory is built, and settle the words in `R1-Inbox` then.
-**Answer: open.** Working choice: as recommended.
+**Answer: used as recommended.** The Memory screen is built, so the offer counts for real (F62).
 
 Found on 28 December 2026, when the phase 2 plan was drafted. All ten wait for the owner. None of
 them blocks phase 1.
@@ -377,20 +378,20 @@ Businesses start in the idea factory (phase 5), and agents through the hiring fo
 roadmap does not place in a phase. No frame adds a business that already exists.
 Recommendation: a file with the business, its team and its agents, read by the owner and entered
 once by a command on the server. The hiring form and the performance pages are built in phase 3.
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F26. What may the first agents read?** Needed before step 2.4.
 Recommendation: Growth OS's own records, and public web pages at addresses the owner lists for each
 business. Nothing behind a sign-in. This adds one function that reads from the web and one table,
 `agent_tools`, for what each agent may use.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F27. What do an industry and a business look like without the 3D scene?** Needed before step 2.14.
 `R2-Industry` and the `R2-Biz-Now` frames float their panels over the city and the room, which wait
 for the prototype (Q13). No frame shows them without a scene.
 Recommendation: the owner has the pages drawn without the scene. Until then the map is a list, a
 business opens on "Plan and results", and steps 2.14 (industry) and 2.15 wait.
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F28. What happens to figures whose source is not connected?** Needed before step 2.19.
 `R1-Overview` shows money in and out, revenue for each agent, best and worst, and keep or drop. The
@@ -398,26 +399,26 @@ money comes from Stripe (phase 6) and the talks with buyers from phases 4 and 5.
 keep or drop in phase 2.
 Recommendation: leave each section out until its source is connected. Keep or drop and "All key
 numbers" move to the phase that connects them.
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F29. What is the first real task?** Needed before step 2.9.
 Recommendation: an agent reads the public pages of the first business and lists what is broken or
 out of date, such as dead links and old dates. It only reads, and its proof is a number and links
 the owner can open.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F30. Which parts of the built screens wait?** Needed before step 2.7.
 Recommendation: as in F16, a part is left out until it works. That covers call buttons (phase 8),
 the team index and "Performance" (phase 3), testing a model on past work and the suggested changes
 (phase 3, when there is past work), decision models (after the spike of Q17), and adding a file or
 a voice note to Memory (phase 3).
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F31. May phase 2 add `reqwest`, `schemars`, `jsonschema` and `scraper`?** Needed before step 2.4.
 They call the provider, describe and check a tool's arguments, and read a web page. Their licences
 are MIT, Apache 2.0 or ISC (crates.io, 28 December 2026).
 Recommendation: yes. Each still passes the intake checklist in `docs/quality/security.md`.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F32. May phase 2 add the tables the design needs and the data model lacks?** Needed before step
 2.3. `R2-Biz-Plan` shows a goal, a plan, wins and misses. `R2-Biz-FocusSet` has a focus that can be
@@ -425,7 +426,7 @@ undone. An answer can become a task. No table holds these. `providers` and `mode
 phase 3, and the router needs them, without a key, to know where a model runs.
 Recommendation: yes. `goals`, `results`, `focuses` and `answers` belong to `runtime`. `providers` and
 `models` belong to `connect` and are created early.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F33. How does the owner see and take back a rule given with "Always do this"?** Needed before
 step 2.13. The notes say such answers are kept in Memory. `R7-Memory` shows answers the owner gave
@@ -435,7 +436,7 @@ cannot be corrected there: a different amount needs a new yes. Bringing the row 
 shows it as a note, and the rule itself stays off until the owner gives it again. The line in
 `R1-Inbox` becomes "Money, publishing, messages to real people and live trades wait for you, except
 money moves you allowed in a rule." These are new words.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F34. Which words do the errors of the server use?** Needed before a screen shows one, first in
 step 0.5.
@@ -537,7 +538,7 @@ Recommendation, already built and rehearsed, not merged before a yes:
    data in the handoff notes or in the gate's tables. They are left out until an agent can send them.
 2. "Ask Clara", "Ask John for another price" and "Ask before you answer" wait for phase 2 (F16). In place
    of the second one stands the no of the inbox, "Change price".
-3. After a yes that became a rule, the line is "This is now a rule. You can change it in Memory." (F17)
+3. After a yes that became a rule, the line is "This is now a rule. You can take it back in Memory." (F17)
 4. The toast after Undo says "Undone. The question is open again.", without what it was about.
 5. Every proof has a button of its own. The time is the one of the oldest proof, so that nothing looks
    newer than it is.
@@ -555,7 +556,7 @@ F37.
 1. The parts of `R1-Overview-FirstDay` show only while there is no business. After that only "Waiting for
    you" is there, until the phases that bring the numbers, the calendar and the agents at work.
 2. "Your first day" becomes the date and the time, as in `R1-Overview`, as soon as a question was asked.
-3. "Open the calendar" is quiet (F7), and "Ask Victoria" waits for phase 2 (F16).
+3. "Open the calendar" is quiet (F7), and "Ask Victoria" came with step 2.10 (F65).
 4. After an answer the next question takes its place, and Undo stands in the toast and in the inbox.
    On every page a second click within half a second and 40 pixels is part of the first one, apart from
    the menu. After the server has moved the questions, an answer counts only half a second later. A double click would otherwise
@@ -751,9 +752,9 @@ the emergency stop holds that up.
 
 **F51. Where does the page of one task differ from its frames?** Built in step 2.6, filled in by F37.
 
-1. **Left out until their steps:** "Ask Erik" (2.10), "Do this differently next time" (2.13), the call
+1. **Left out until their steps:** "Ask Erik" (came with 2.10), "Do this differently next time" (2.13), the call
    (phase 8), and "See the 3 reports" and "See what customers wrote", which have
-   no data. The page goes back to its agent until a business has its page (2.15).
+   no data.
 2. **The menu is the wide one**, as on every page so far. The frame has the narrow one.
 3. **A picture is not shown, only what it shows in words, with a link.** An agent gives the address, and
    loading it would tell a stranger's server when the owner looks. It is shown once Growth OS keeps
@@ -780,7 +781,7 @@ the emergency stop holds that up.
 **F52. Where does the page of one agent differ from its frames?** Built in step 2.7, filled in by F37 and
 with F30 as recommended.
 
-1. **Left out until they work:** "Ask" (2.10), "Call" (phase 8), "Models" (2.18), "What she learned"
+1. **Left out until they work:** "Ask" (came with 2.10), "Call" (phase 8), "Models" (2.18), "What she learned"
    (2.13), "Performance", "Suggest a tool" and "Monthly review" (phase 3). So are the figures without a
    source: customers, cost per customer, and what the agent costs until the router counts calls (2.3).
    "Part of today's plan" has no data. The page goes back to the company chart until a business has its
@@ -834,7 +835,8 @@ F25 and F30 as recommended.
 7. **Auditors stand apart by their role**, whatever team they are in (R-10).
 8. **New words:** "No agents yet", "They stand here as soon as there is one.", "0 agents" for a business
    without its own, and "One business so far." when shared teams are there already.
-9. **"Back"** leads from an agent to the chart, and from a task to its agent, until a business has its page.
+9. **"Back"** leads from an agent and from a task to the business, as in the frames. Without a single business it leads
+   from an agent to the chart, and from a task to its agent.
 
 **Answer: used**, by F37.
 
@@ -867,7 +869,7 @@ F27, F28 and F30 as recommended.
 **F56. Where does the command menu differ from its frame?** Built in step 2.20, filled in by F37 and with F30
 as recommended.
 
-1. **Calling someone and asking are left out** (phase 8 and step 2.10). So the field says "Go to a page, a
+1. **Calling someone and asking are left out** (phase 8, and step 2.10, which added "Ask" as a page). So the field says "Go to a page, a
    business or an agent", and when nothing fits "Nothing is called that.", without "Press Enter to ask the
    Chief instead."
 2. **Before anybody types** the inbox, the stop and the look come first, then every page, business, industry
@@ -918,7 +920,7 @@ and with F30 as recommended.
 
 1. **Left out until they work:** "Add" (phase 3), the lessons that agents use most (no agent uses its memory
    before step 2.3), and the team of Linnea and Henrik.
-2. **The rules of "Always do this" are not here yet.** They wait for F33, so nothing changes for them.
+2. **The rules of "Always do this"** are described in F62.
 3. **What was deleted stands at the end of the page for seven days**, with "Bring it back". R-08 gives the seven
    days, and no frame shows where.
 4. **The search finds while you type**, also in the source and in the names. So there is no button "Search".
@@ -946,3 +948,265 @@ and with F30 as recommended.
    has changed meanwhile. Look at it again, then decide." and "A memory can come back for 7 days."
 
 **Answer: used**, by F37.
+
+**F60. What does an agent do at its monthly limit, and what does the owner read?** Built in step 2.3. R-26 and
+`R7-Hire-4` say "At the limit she stops and asks." No frame shows the question itself.
+
+1. **The question** comes to the inbox under money: "Raise the monthly limit of Clara to €75?", "Raise it to €75,
+   or leave it until 1 January.", "Clara has used €49.98 of €50 for AI this month. The next step could pass the
+   limit.", "Up to €25 more a month." The buttons are "Raise the limit" and "Keep €50".
+2. **The new amount** is half as much again, in steps of €5, or more when the next call alone needs more. It
+   counts for later months too.
+3. **After a yes** the owner reads "Limit of Clara raised to €75" and "Clara goes on with the work." The agent goes
+   on within half a minute. "Undo" takes away what that yes added. What was spent stays spent. When something goes
+   wrong and the limit is not raised after a yes, the agent asks again about eleven minutes later.
+4. **After a no** the owner reads "Limit of Clara stays at €50" and "Clara stops until 1 January." Eleven minutes
+   later, when the no can no longer be undone, the open work of the agent ends as "Failed", with "The monthly
+   limit for AI is reached, and it was not raised." Otherwise it would say that it runs while nobody works on it.
+   From then on the agent does nothing until the next month. "Try again" fails at once, and it does not ask twice.
+5. **Without an answer** the question ends with the month: "the limit stays at €50, and Clara waits until 1 January."
+   Then the agent goes on with what the new month allows.
+6. **The month is that of Helsinki.** A call counts for the month in which it began. What a call can cost at most
+   counts until it is over, also when the provider never said how it ended. While a call goes on that is in the way of
+   the next one, the agent waits for it and the owner is not asked.
+7. **Other reasons why work fails:** "No AI model answered for more than an hour.", "No AI model is set for this kind of
+   work." and "This work holds personal data, and no AI model that may see it is set for it."
+   They say nothing about the work itself. So "Try again" goes on where the work was, and when only the check was
+   missing, only the check is done.
+8. **The checker** pays its own calls from its own limit, and also stops there. Then the task waits for that question.
+   Every open task of an agent at its limit says that it waits for the owner and leads to the question, also one
+   that was sent back.
+9. **What agents remember goes to their model.** Only the kind of work says whether it holds personal data. So a memory
+   with personal data can reach a model outside the EU when the work itself is marked as free of it. The
+   owner chooses the models (F66), and with one provider in the EU (F24) it cannot happen. Before a provider
+   outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
+   then only given to models that may see it. A task that began with personal data keeps
+   that, also when its kind of work is marked otherwise later (step 2.4).
+10. **A stop that lasts past the end of a month** brings back a question about the month before, beside a new one with
+   the same title. A yes to both raises the limit once, and the other says that it was not done. This is rare and does
+   no harm, so it is left.
+
+**Answer: used as recommended, not confirmed by the owner.**
+
+**F61. What do the first agents read, and what can they prove with it?** Built in step 2.4 with F26 as
+recommended.
+
+1. **An agent reads about its own business only.** One that belongs to no business reads about the business of its
+   task. Work for no single business reads nothing. Questions belong to the business of the agent who asks. What a
+   shared agent asks while it works for a business is not among them, and the words of the numbers say so.
+2. **It reads** the questions to the owner, the answers, the tasks, and what the AI models cost, of the last 24 hours, 7
+   days or 30 days.
+3. **What auditors asked and found is left out** for everybody but an auditor (R-10), also for managers. That includes
+   what was wrong with the work of others when an auditor checked it. What their
+   models cost is in the sum, because a sum without it would be wrong.
+4. **An agent can prove something only with a number that a tool counted.** It names the number, and Growth OS writes the
+   proof, with the source "Growth OS" and the time. The checker says whether that number shows the work.
+5. **Everything in these records counts as personal data**, because answers and tasks can name people. After reading,
+   only a model that may see personal data goes on with the task (R-20). The same holds after a checker whose work is
+   marked as personal, because what it says goes back to the agent.
+6. **Eight looks in one step are the most.** After that the work fails. A step whose models need more than four minutes
+   begins again, up to 15 times in one to two hours, and reads and pays again. The monthly limit counts all of it.
+7. **New words** for numbers that prove something: "Questions from agents of this business in the last 7 days", "Open
+   questions from agents of this business", "Answers to agents of this business in the last 7 days", "Tasks done in the
+   last 7 days", "Tasks that failed in the last 7 days", "Tasks that are not finished" and "Cost of AI in the last 7
+   days", also with "in the last 24 hours" and "in the last 30 days". A call that is still going on is not in the cost.
+8. **New words** when work fails: "The agent wanted to use something that it is not allowed to use.", "The agent looked
+   things up again and again and came to no result." and "The AI models were too slow to finish a step."
+9. **Nobody has a tool yet.** The first list comes with the first business (step 2.9), from a file that the owner reads.
+
+**Answer: used as recommended, not confirmed by the owner.**
+
+**F62. How do the rules of "Always do this" look in Memory?** Built in step 2.13 as F33 was answered. No frame shows
+a rule.
+
+1. **A rule stands under "About you"**, with "Your answer to Clara (Ads manager), 25 December." and for whom it counts.
+   Its menu has only "Delete". Other words would allow something else, and that needs a new yes.
+2. **Deleting asks first:** "Take this rule back?", "It ends at once. It can come back for 7 days, but only as a note.",
+   "Take the rule back" and "Keep the rule". Then "The rule has ended." It does not promise that you are asked from now
+   on, because another rule, or what the agent may do alone, can still cover it.
+   There is no "Undo", because it would not bring the rule back.
+3. **What the rule let through and what has not started yet does not run.** The agent has to ask for it again, and
+   then the question comes to you, unless another rule covers it. What was done stays done.
+4. **The note that can come back** says "No longer a rule: " and the old words, so that no agent takes it for a yes. A rule
+   that ends with "Undo" on its answer leaves no note.
+5. **Only the gate knows which rules count.** Memory shows what the gate says, and agents are not told about their rules.
+6. **"You can change this in Memory."** in `R1-Question` is "You can take this back in Memory.", because the amount cannot
+   be changed there.
+7. **"Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a
+   rule."** is the new line in `R1-Inbox` (F33). The page of an agent says the same, and where its level is chosen it says
+   "wait for you at every level, except money moves you allowed in a rule." Their old words, "always wait for you", were
+   no longer true with such a rule.
+8. **Only for repeats (R-05):** the gate refuses an offer without "Last time", so you always read what you decided before.
+   It does not check that this is true. The first agent that makes such an offer has to take it from the records.
+9. **When it is not certain:** "The rule still counts" and "The rule may still count".
+10. **Open: may a new "Always do this" take the place of the old one for the same thing?** Today both count, and each
+   stands in Memory with its own "Delete". So after €150 and later €50 a month, €150 still goes through until you take the
+   first one back. Recommendation: yes, your last word counts, also when it allows less. It makes the gate stricter, and what
+   the gate does is for you to decide.
+
+**Answer: points 1 to 9 are used**, by F33 and F37. **Point 10 is open.**
+
+**F63. How does an agent read public web pages?** Built in step 2.5 with F26 as recommended.
+
+1. **The owner lists sites, not single pages.** With "example.com" on the list, every public page of it can be read.
+   "www.example.com" is another site and is listed on its own.
+2. **Only `https` addresses.** A site that has none cannot be read.
+3. **An agent goes nowhere that a page points to.** It is told where the page is now, and can read that page when its
+   site is on the list too. So it cannot tell whether a link to a site that is not listed is dead.
+4. **The limits** are 20 seconds and 2 MB for a page, and 40 pages in one try of a step. Only pages in
+   UTF-8 or in western European letters are read as text. Of any other, an agent learns only its status and its kind.
+5. **Sites see "GrowthOS"** as the name of the reader. `robots.txt` is not looked at, because the owner lists the sites.
+6. **The list is a column of the business** and no new table. It is filled with the first business (step 2.9).
+7. **Turning a page into text** waits for the owner's answer about the package. `scraper`, which F31 allows, brings three
+   packages (`cssparser`, `selectors`, `dtoa-short`) under the MPL 2.0, which `deny.toml` does not allow. F31 did not say
+   so. Recommendation: `html5ever`, the reader inside `scraper`, on its own.
+8. **An address can carry words to a site.** An agent writes the address, and the site gets what it writes, for example
+   after a question mark. The next change closes this before any agent has the tool: an agent then opens only the front
+   page of a site and addresses that a page it read points to.
+
+**Answer: used as recommended, not confirmed by the owner. Point 7 is open.**
+
+**F64. Where does a business differ from its frames?** Built in step 2.16, filled in by F37 and with F5, F27, F28 and F32
+as recommended.
+
+1. **A business opens on "Plan and results"** (F27). "Now", "Product", "Growth", "Operations" and "Finance" keep their
+   place and say "Not built yet" (F5).
+2. **The page shows the teams that a business has.** The frame has four, the example data one for each business. A shared
+   team stands there too while it works for the business.
+3. **The plan of a team is its work:** what is not over, and what ended today. The frame knows "doing now", "next" and
+   "done". There is also "waits for you", "sent back", "failed" and "stopped or paused" (R-09).
+4. **Every figure of a goal names its source and time** (R-17): "From Stripe, 09:50." A goal that nothing measured says
+   "Target 8. Nothing has measured it yet." Nothing measures goals until their sources are connected (F28).
+5. **What went well always leads to a task that is done, with proof** (R-15). When you send that task back, it is no win any
+   more, also not when a later try is done. The last three of each are shown, so both have the same room. Agents write them from the first real task on (2.9).
+6. **When the words of a goal change, its figure goes**, because something else is counted then. With another target only,
+   it stays. The old goals are kept in the database.
+7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a
+   plan now". The page without a plan says "The work of an agent stands here as soon as it has a task."
+8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
+9. **"Back" leads to the map**, until the page of an industry is there (F27). An agent and a task go back to their business (F54).
+10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
+11. **While it loads**, the page has the name and the state that the map already knew. Opened by a link it says "Business"
+   until the answer is there. "Good, selling" is made of the health and the step, so the reason in "Act, too few talks" and
+   "day 20 of 28" are left out: nothing records them yet.
+12. **A target is a whole number.** "2,5" is refused, "12,500" and "12 500" are read as thousands.
+13. **When the goal was changed meanwhile**, by another window or later by an agent, the page says "Meanwhile the goal is
+   ... with the target ... Save again to replace it." and saves only then.
+   It knows of a change after half a minute at most. Until then the last one who saves wins, and the old goal is kept.
+14. **New words:** those above, "Parts of this business", "8 agents stopped or paused", "No goal yet.", "Set a goal", "Set the team goal", "Keep the goal" and "Not now" in place of
+   "Cancel" (R-38), "Say what the team should reach.", "Write a whole number above 0.", "Use at most 1,000,000,000.", "The
+   goal is saved.", "The goal was not saved.", "The goal may not be saved." and "No work today."
+
+**Answer: used**, by F37.
+
+**F65. How does asking an agent work, and where does it differ from its frames?** Built in step 2.10, filled in by F37.
+The picture is `docs/evidence/step-2.10-ask.jpg`.
+
+1. **Who answers.** "Whoever knows best" is the Chief, who answers or passes the question to one agent that is not paused or stopped.
+   It passes on once, and whoever gets it answers. Without a Chief you choose an agent.
+2. **A number names its source, or you do not see the answer.** An agent that gives a number without a source is told so and
+   has one more try. After that the page says that there is no answer, and why. A source is a memory that the agent was
+   shown, or something that Growth OS counted for this answer. "Nobody knows" with a number in it is refused in the same
+   way; only how to find out may have one, such as "ask ten customers". Whether a source fits the number is not checked: that is why
+   it stands there with its time. Numbers written as words, such as "four", are held to the same for the common ones.
+3. **The steps stay** above the answer. The frame drops them, but its own words promise "the steps they took".
+4. **"Clara knows this best, and looks it up now."** in place of "I am asking her."
+5. **A question costs money** like any work of an agent. It counts against the monthly limit of whoever answers, and of a
+   business when the agent works for one. The kind of work is called "answers", and each agent needs an AI model for it. Until
+   one is connected (F24), every question ends with "No AI model is set for this work."
+6. **After a stop or a pause nobody looks anything up**, and the page says so. That holds in the middle, too: no model is
+   asked and nothing is read any more. All agents who look for one answer share 4 minutes to begin something, and after three
+   tries that broke the page says that something went wrong.
+7. **Asking more stays in the same talk.** The agent is told the question and the answer before it, and waits until that one is
+   over. An answer goes on only to the agent who gave it, or to one of the same business. What an auditor found goes to
+   auditors alone (R-10). The others are told only what you asked, and the Chief also who answered. "Ask" above the title leads to a
+   new question, so there is no button "Ask more".
+8. **Left out until their steps:** "Turn this into a task", "Let Sofia ask ten customers" and "Leave it" (2.11), "Set the
+   focus" (2.15), and "Or talk" with "Call Victoria" (phase 8). In the command menu "Ask" is a page, and Enter does not ask
+   the Chief, because a slip would cost money.
+9. **The suggestions "What needs me today?", "Which business lost money this week?" and "Show it per week" are left out**,
+   because nobody could answer them yet: an agent reads only the records of its own business, and there is no money in them.
+   **Open: may the Chief read the records of every business?** Recommendation: yes, only to read, so that "What needs me
+   today?" can be answered. Until you say so, the Chief passes such questions on.
+10. **New words:** "There is no answer", "Your question was not sent", "Your question may not be sent", "Nobody is there to
+   ask.", "You can ask as soon as an agent works here.", "Maya (Manager) answers.", "Looking through the records of Growth
+   OS", and the reasons why there is no answer:
+   - "Nobody is there to ask."
+   - "Clara is paused, so nobody looks this up."
+   - "The business of Clara is paused, so nobody looks this up."
+   - "The team of Clara is stopped, so nobody looks this up."
+   - "No AI model is set for this work."
+   - "This work holds personal data, and no AI model that may see it is set for it."
+   - "The monthly limit for AI is reached. The question is in your inbox."
+   - "The monthly limit for AI is reached, and it was not raised."
+   - "The agent is busy with other work. Ask again in a few minutes."
+   - "The AI models gave no answer. Ask again in a few minutes."
+   - "The agent wanted to use something that it is not allowed to use."
+   - "The agent looked things up again and again and came to no result."
+   - "The agent gave an answer that cannot be used."
+   - "The agent gave a number and could not say where it is from, so it is not shown."
+   - "Something went wrong on our side. Ask again in a few minutes."
+11. **A question that is on its way** stands in the talk with "Looking it up", and the field waits until the server has it. If
+   you open another page meanwhile, you stay there, and find the question under "Asked lately" when it arrived. When it did not, only
+   the page "Ask" says so, and not after you left it. After "Your question may
+   not be sent", look there first: "Try again" can ask, and cost, a second time.
+
+**Answer: used as recommended, not confirmed by the owner. Point 9 is open.**
+
+**F66. Where do the models differ from their frames?** Built in step 2.18, filled in by F37 and with F30 as recommended.
+
+1. **Left out until they work (F30):** trying a model on past work, the suggested changes, decision models with their
+   table, "Try before a switch", who picks the model of a new agent, and "Add a provider". A decision model that a
+   provider offers is listed, and nobody can choose it.
+2. **Another model counts from the next task.** A task goes on with the model that it began with. Another try of a task
+   takes what is chosen by then, from its first question on, so a new model helps when the old one did not answer.
+3. **The old model becomes the backup**, as in the frame. You can take another backup, and never none.
+4. **"Undo" brings back both** for as long as its message is shown. The server allows it for ten minutes, like an answer
+   (R-08). It is in the log who changed what.
+5. **Whether work holds personal data is not asked here.** It comes with the agent (step 2.9). Models that may not see it
+   stand apart under "May not do this work", with the reason, and the server refuses them (R-20).
+6. **"About €7 for the work of this month."** is what the words of this month would have cost with that model. The frame
+   says "About €7 a month", which nobody knows before the month is over. Without work there is no figure.
+7. **What the models cost adds up to the stored calls.** A call that is still going on is left out. Less than one euro is
+   "Under €1". Amounts in two currencies stand side by side.
+8. **A provider "has not answered since 09:50"** when a call had no answer and none of its models that are in use answered
+   since. When only one of its models is silent, that one says "Does not answer". It says how many agents work with their
+   backups because of that, or "No agent works with its backup." "Costs and access" and what the backups cost more are left out.
+9. **The monthly limit of a provider** is left out, because the limits are those of the agents (R-26).
+10. **"Rules" are two sentences and no switches:** personal data stays in the EU, and there is always a backup.
+11. **Kinds of work have their short name**, such as "Ad copy", because that is what is stored. The frame has "Write ad copy".
+12. **New words:** those above, "Models hosted outside the EU never see personal data.", "Does not answer", "Nothing yet",
+   "Only as a backup", "and as a backup", "No single business", "No agent has a model yet.", "Agents need a model to do any
+   work. Connecting one here comes in a later phase.", "No AI model is set for Clara yet, so no work can start.", "This work
+   holds personal data, so only models in the EU that are allowed to see it may do it.", "It runs outside the EU.", "It is
+   not allowed to see personal data.", "It is paid in another currency than the limit of Clara.", "No other model may do
+   this work, so there is no backup. Nothing can be changed.", "Keep it as it is", "Clara uses ... for ad copy from the next
+   task.", "Clara has ... as the backup for ad copy from the next
+   task.", "Another model was chosen meanwhile", "A model that is gone", "This work holds no personal data, so models outside
+   the EU may do it too.", "This work holds no personal data.", "Answers to your questions", "Checking the work of others", "Nothing was changed.", "It may not be changed.", "The model was not changed back", "The model may not be changed
+   back", "This model may not do this work. Choose another one." and "Choose the model again."
+
+**Answer: used**, by F37.
+
+**F67. How does asking before you answer work, and where does it differ from its frame?** Built in step 2.11, filled in by F37.
+The frame is `R1-Question-AskBack`, and the picture is `docs/evidence/step-2.11-ask-back.jpg`.
+
+1. **You ask whoever asked you**, and nobody else. It is told its own question with the proof, and answers by the same rules as
+   on the page "Ask" (F65). Asking answers nothing, moves no deadline, and changes nothing that you decide about.
+2. **"Ask Clara" beside yes and no** leads to the field. Both are there while the question is open. After your answer, or when the
+   time is over, the talk can still be read, without a field.
+3. **"Where this comes from"** stands under the talk, as on the page "Ask", because each number names its source (R-16). The frame has
+   none. A number that already stands in the question may name "The question of Clara" or a proof of it as its source. No other
+   number may, because Clara is not shown again what the proof says. It needs a memory or something she looks up, and then only
+   that is shown as its source.
+4. **What an agent wrote into a question counts as personal data.** Nobody can tell whether it holds a name, so only AI models
+   that may see personal data answer here (R-20).
+5. **Left out:** the first line of Clara, who says nothing before she is asked, and the suggestions "What if it stops working?" and
+   "Show the cost per week", because no agent writes suggestions yet. "Set the focus" waits for 2.15, as in F65.
+6. **When Clara has reached her monthly limit for AI** and asks you to raise it, she cannot answer about that question either. The page
+   says that the limit is reached.
+7. **A question that failed stays in the talk** when you ask something else. Asked again right after that, in the same words, it
+   takes the place of the one that failed. If you answer Clara while she still looks something up, she finishes that, and it can be read afterwards.
+8. **New words:** "The question of Clara". All others are those of F65.
+
+**Answer: used as recommended, not confirmed by the owner.**

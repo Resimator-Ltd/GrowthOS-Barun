@@ -43,7 +43,7 @@ columns for the key and the counter may not fit.
 | `question_proof` | gate | `question_id`, `label`, `url`, `fetched_at` |
 | `question_talk` | gate | `question_id`, `from` (owner, agent), `text`, `step boolean`, `at`. Made in phase 2, with "Ask back". |
 | `approvals` | gate | `action_id` (one that counts for each action), `given_by` (owner, rule, permission), `member_id null`, `standing_rule_id null`, `payload_hash`, `approved_at`, `valid_until`, `taken_back_at null` (the owner undid the answer) |
-| `standing_rules` | gate | `scope` (agent, business, role) with `agent_id`, `business_id` or `role`, then `kind`, or `budget_id`, `up_to_cents` and `currency`, `text`, `made_from_question_id`, `made_at`, `revoked_at` |
+| `standing_rules` | gate | `scope` (agent, business, role) with `agent_id`, `business_id` or `role`, then `kind`, or `budget_id`, `up_to_cents` and `currency`, `text`, `made_from_question_id`, `made_at`, `revoked_at`. Memory shows those that count, and has no copy of them (F62) |
 | `jobs` | store | `kind`, `subject_id`, `key unique`, `run_at`, `leased_until null`, `attempts`, `done_at null` |
 | `stops` | gate | `stopped_at`, `stopped_by`, `number` (counted by the database, because a clock can go back), `started_teams` (the teams that the owner started again), `settled_at` (from then on nothing is just being started any more), `over` (every team works again). Each press is a row. It is for every team, and the highest number counts. |
 | `audit_log` | gate | `at`, `actor` (owner, agent, system), `actor_id`, `event`, `action_id null`, `detail json`. Append-only: no update, no delete, enforced by a trigger. |
@@ -62,15 +62,18 @@ question names an agent and a business, and the stop starts one team at a time.
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
 | `industries` | runtime | `name`, `icon` |
-| `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (none, partly, fully), `health null` (good, watch, act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until` |
+| `businesses` | runtime | `industry_id null`, `name`, `stage` (1 to 7), `running` (none, partly, fully), `health null` (good, watch, act), `health_text`, `summary`, `paused_at`, `dropped_at`, `undo_until`, `sites text[]` (the public sites that agents may read for it, F26) |
 | `teams` | runtime | `business_id null` (null for shared teams and headquarters), `name`, `note null`, `health null`, `budget_cents`, `spent_cents`, `currency` |
-| `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `currency`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` (when it came), `paused_at null` |
-| `agent_models` | runtime | `agent_id`, `task_kind`, `model_id`, `backup_model_id`, `personal_data boolean`, `decision jsonb null` (researches, decides, sure_enough, when_less_sure, fallback) |
+| `agents` | runtime | `team_id`, `name`, `role`, `face`, `permission` (suggest, ask, report, act), `reports_to null`, `checker_id null`, `monthly_limit_cents`, `currency`, `schedule jsonb`, `judged_on text`, `state` (working, talking, looking, walking, waiting, stuck, paused), `since` (when it came), `paused_at null`, `limit_reached_at null`, `limit_reached_cents null` and `limit_action_id null` (when it reached its monthly limit, which one that was, and what it asked the owner) |
+| `agent_models` | runtime | `agent_id`, `task_kind`, `model_id`, `backup_model_id`, `personal_data boolean`, `chosen_at`, `replaced_at null`, `instead_of null` (the choice before, when the owner made this one). One counts for each agent and kind, and a choice never changes: another one takes its place. A task goes on with the one that counted when its try began (`tasks.tried_at`). The checker's kind is "checking". `decision jsonb null` (researches, decides, sure_enough, when_less_sure, fallback) comes with decision models |
 | `agent_services` | runtime | `agent_id`, `connection_id`, `right` |
-| `tasks` | runtime | `agent_id`, `business_id null`, `title`, `why`, `state` (running, done, failed, sent_back, waiting), `round`, `checker_id`, `remark null` (what was wrong), `owner_said null`, `started_at`, `finished_at`, `sent_back_at`, `sent_back_by null` (the checker, empty when it was the owner), `returned` (how often in a row the checker sent it back), `checked_by null`, `at_work null` (the agent that is thinking about it now), `ai_cost_cents`, `currency`, `worked_ms` (of the turns that are over), `at_work_since null` |
+| `tasks` | runtime | `agent_id`, `business_id null`, `kind` (of work, such as "ad copy"), `title`, `why`, `state` (running, done, failed, sent_back, waiting), `round`, `checker_id`, `remark null` (what was wrong), `gave_up` (it failed for a reason that says nothing about the work), `remark_before null` (what was wrong with the work then), `has_personal_data` (never taken back), `owner_said null`, `started_at`, `finished_at`, `sent_back_at`, `sent_back_by null` (the checker, empty when it was the owner), `returned` (how often in a row the checker sent it back), `checked_by null`, `at_work null` (the agent that is thinking about it now), `ai_cost_cents`, `currency`, `worked_ms` (of the turns that are over), `at_work_since null` |
 | `task_steps` | runtime | `task_id`, `position`, `text`, `who`, `state` (done, doing, next), `found null` (what it found or did), `action_id null`, `earlier_action_id null` (one that was done before that, or may have been), `proposals` (how often it asked the gate, in this try) |
 | `task_proof` | runtime | `task_id`, `round`, `kind` (number, link, picture), `value`, `label`, `source`, `fetched_at`, `url`, `alt_text` |
-| `model_calls` | runtime | `agent_id`, `task_id`, `model_id`, `input_tokens`, `output_tokens`, `cost_cents`, `ms`, `region`, `at` |
+| `answers` | runtime | `question`, `asked_agent_id null` (nothing for whoever knows best), `after_id null` (the one before it in the talk), `question_id null` (the question of an agent that it is about, and then only that agent is asked), `asked_at`, `agent_id null` (who answers), `state` (looking, answered, unknown, failed), `steps jsonb`, `text null`, `way null` (how to find out, when nobody knows), `sources jsonb`, `has_personal_data`, `over_at null`. A number without a source is refused (R-16), and one that is over never changes |
+| `model_calls` | runtime | `agent_id`, `task_id null` or `answer_id null` (one of the two), `model_id`, `instead_of_model_id null` (this is its backup), `personal_data`, `region` (eu, outside_eu), `at`, `state` (asked, answered, silent, unsure), `input_tokens null`, `output_tokens null`, `cost_millionths`, `currency`, `ms null` |
+| `providers` | connect | `name`, `hosted_in_eu`. The rest comes in phase 3, see below. |
+| `models` | connect | `provider_id`, `name`, `kind` (language, decision), `hosted_in_eu`, `allowed_for_personal_data`, `input_cents` and `output_cents` (for a million tokens), `currency` |
 | `memory` | runtime | `kind` (you, fact, event, method, lesson), `text`, `source_label`, `source_url null`, `source_date`, `by_agent_id null` (empty when the owner said it), `scope` (agent, business, role, all) with `agent_id`, `business_id` or `role`, `disagrees_with` (a list of facts that say something else), `changed_at null`, `changed_by null`, `deleted_at null`, `undo_until null` (seven days later) |
 | `memory_history` | runtime | `memory_id`, `text`, `changed_at`, `changed_by null`. Append-only. |
 
@@ -88,9 +91,19 @@ each of them is there. The program refuses to bring one back after `undo_until`;
 clock. Nothing from the private side is stored (R-14): whoever
 remembers something says on which side it was said.
 
-`agent_tools` (runtime: `agent_id`, `tool`, `allowed jsonb`) is proposed for phase 2 (F26). So are
-`goals`, `results`, `focuses` and `answers` in `runtime`, and creating `providers` and `models`
-below early, without a key (F32).
+A call is written before the model is asked, with the most that it can cost, and corrected once when it is
+over. So a call whose end nobody saw still counts against the limit. Its cost is in millionths of a cent,
+because most calls cost less than a cent and rounding each one would be wrong by many times. It is a whole
+number and exact, never a float. `tasks.ai_cost_cents` is the sum of its calls, rounded up. A check refuses a
+model outside the EU that is allowed for personal data, and a call with personal data outside the EU (R-20).
+
+`agent_tools` (runtime: `agent_id`, `tool`) says what an agent may read (F26).
+
+`goals` (runtime: `business_id`, `team_id null` for the whole business, `text`, `target`, `reached`, `reached_source` and
+`reached_at` all null until something measured it, `set_at`, `set_by null` for the owner, `replaced_at null`) has one that
+counts for each place. `results` (runtime: `business_id`, `team_id`, `went_well`, `text`, `learned null`, `task_id null`,
+`round null`, `at`) keeps what went well and wrong. A win always names its task and the try that it came from. `tasks.owner_sent_back` keeps when the owner sent work
+back, because the other columns forget it. `focuses` comes in a later step (F32).
 
 ## Phase 3: access
 
@@ -98,8 +111,7 @@ below early, without a key (F32).
 | --- | --- | --- |
 | `secrets` | connect | `ciphertext bytea`, `data_key_wrapped bytea`, `key_version`, `kind`. No other table stores a secret. |
 | `connections` | connect | `service`, `group`, `state` (connected, expired, off, trial), `secret_id null`, `limit_cents null`, `used_cents`, `last_used_at`, `hosted_in_eu`, `trial_ends_at null`, `may text[]`, `may_not text[]` |
-| `providers` | connect | `name`, `kind` (key, plan), `secret_id`, `hosted_in_eu`, `limit_cents`, `spent_cents`, `state` |
-| `models` | connect | `provider_id`, `name`, `kind` (language, decision), `hosted_in_eu`, `allowed_for_personal_data` |
+| `providers` | connect | Made in phase 2. Phase 3 adds `kind` (key, plan), `secret_id`, `limit_cents`, `spent_cents`, `state` |
 | `service_requests` | connect | `service`, `asked_by` (agent, owner), `agent_id null`, `business_id`, `why`, `cost_text`, `checks jsonb`, `advice` (fits, against), `state`, `question_id` |
 | `webhook_events` | connect | `connection_id`, `external_id unique`, `received_at`, `handled_at`, `payload jsonb` |
 

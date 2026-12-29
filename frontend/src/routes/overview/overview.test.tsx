@@ -57,8 +57,6 @@ test('R1-Overview-FirstDay: what is good to do first, and what will be here', as
     expect(strip).toContain(text);
   }
   screen.getByText('Ready to plan your first day');
-  // F16: asking needs a model, which comes in phase 2.
-  expect(screen.queryByText('Ask Victoria')).toBeNull();
 });
 
 test('F7 and R-35: one blue button, and nothing pink while nothing waits', async () => {

@@ -1,7 +1,13 @@
-//! Agents, tasks, proof, the model router and memory.
+//! Agents, tasks, proof, the model router, memory, and the plan of a business.
 
+pub mod asking;
+pub mod choices;
 pub mod example;
+pub mod limit;
 pub mod memory;
+pub mod plan;
 pub mod records;
+pub mod router;
 pub mod run;
 pub mod tasks;
+pub mod tools;

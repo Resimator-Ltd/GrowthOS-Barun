@@ -117,8 +117,9 @@ Say these out loud before relying on them.
 
 ## Blockers
 
-- The steps after 2.2 wait for the answers F24 to F33. The owner still confirms F12 to F18, F22, F23 and F47 to F50 in
-  `docs/decisions-to-confirm.md`.
+- The first real model waits for a provider, its monthly limit and its key (F24), and with it staging. The page of
+  one industry and the tab "Now" of a business wait for drawings without the 3D scene (F27). The owner still confirms F12 to
+  F16, F18, F22, F47 to F50, F60 and point 10 of F62 in `docs/decisions-to-confirm.md`.
 - GitHub settings, needed before step 0.6. Only the owner can change them: protect `main` (a pull
   request is required, no approving review, see F6), and turn on secret scanning with push
   protection.

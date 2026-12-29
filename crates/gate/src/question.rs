@@ -39,6 +39,7 @@ pub struct NewQuestion<'a> {
     pub plan: &'a [Step<'a>],
     pub proof: &'a [Proof<'a>],
     /// What came of the same question before, when it was ever asked.
+    /// Without it there is no "Always do this", because the first time is no repeat (R-05).
     pub last_time: Option<&'a str>,
     /// "Always do this", when it is offered.
     pub always: Option<Always<'a>>,

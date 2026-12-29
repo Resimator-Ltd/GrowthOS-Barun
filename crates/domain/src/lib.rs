@@ -4,7 +4,9 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 pub mod gate;
+pub mod models;
 mod money;
+pub mod pages;
 
 pub use money::{Currency, Money};
 
@@ -98,6 +100,26 @@ id!(
     TaskId
 );
 id!(
+    /// One question of the owner to an agent, with its answer.
+    AnswerId
+);
+id!(
     /// Something that agents remember.
     MemoryId
+);
+id!(
+    /// What a business or a team wants to reach.
+    GoalId
+);
+id!(
+    /// Somebody who runs models.
+    ProviderId
+);
+id!(
+    /// Which model does one kind of work of an agent, as somebody chose it once.
+    ChoiceId
+);
+id!(
+    /// One model.
+    ModelId
 );

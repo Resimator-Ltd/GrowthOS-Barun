@@ -192,6 +192,7 @@ async fn r09_an_agent_that_works_on_a_step_is_not_counted_as_stopped() {
     let new = NewTask {
         agent: bruno,
         business: None,
+        kind: "fixing",
         title: "Fix the PDF import",
         why: "Three customers reported it.",
         steps: &[],

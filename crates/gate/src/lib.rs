@@ -13,16 +13,18 @@ mod later;
 mod log;
 mod propose;
 mod question;
+mod rules;
 mod start;
 mod stop;
 mod undo;
 
 pub use action::{Action, Prepared};
-pub use after::{End, end_of, may_begin, open_question};
+pub use after::{End, end_of, is_refused, may_begin, open_question};
 pub use approved::Approved;
+pub use growthos_domain::gate::Scope;
 pub use inbox::{
     Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox,
-    oldest_question, question,
+    of_business, oldest_question, question,
 };
 pub use later::{ask_again, asked_by, expire};
 pub use log::{Noted, note};
@@ -31,6 +33,7 @@ pub use question::{
     Always, AlwaysFor, Answer, Deadline, Decided, Filter, NewQuestion, NoAnswer, PlanStep, Proof,
     Step, answer,
 };
+pub use rules::{Ending, Rule, end_rule, rules_given};
 pub use start::{Ended, Look, Reversal, finish, give_up_due, look, lost, start, start_reversal};
 pub use stop::{Stop, busy, last_stop, refuse_approved, start_team, stop_all};
 pub use undo::{Stands, Undone, undo};

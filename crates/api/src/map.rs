@@ -259,7 +259,7 @@ const fn urgency(health: Option<Health>) -> u8 {
     }
 }
 
-const fn stage(stage: Stage) -> BusinessStage {
+pub(crate) const fn stage(stage: Stage) -> BusinessStage {
     match stage {
         Stage::Brief => BusinessStage::Brief,
         Stage::Validating => BusinessStage::Validating,
@@ -271,7 +271,7 @@ const fn stage(stage: Stage) -> BusinessStage {
     }
 }
 
-const fn running(running: records::Running) -> BusinessRunning {
+pub(crate) const fn running(running: records::Running) -> BusinessRunning {
     match running {
         records::Running::None => BusinessRunning::None,
         records::Running::Partly => BusinessRunning::Partly,

@@ -10,16 +10,17 @@ publish.workspace = true
 growthos-domain.workspace = true
 growthos-gate.workspace = true
 growthos-store.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 time.workspace = true
+tokio.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
 growthos-store = { workspace = true, features = ["testing"] }
-tokio.workspace = true
 
 [lints]
 workspace = true

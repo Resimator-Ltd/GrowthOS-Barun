@@ -21,6 +21,7 @@ import {
   Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
+import { AskBack } from './AskBack';
 import { NotSaved } from '../inbox/NotSaved';
 import {
   goOnAt,
@@ -84,6 +85,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews }) {
   const [toast, setToast] = useToast<'answered' | 'undone'>();
   const top = useRef<HTMLDivElement>(null);
   const stoodStill = useStoodStill(id);
+  const bar = useRef<HTMLDivElement>(null);
 
   const change = changes.of(id);
   const given = change?.kind === 'answer' ? change : null;
@@ -217,6 +219,15 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews }) {
             >
               {question.no}
             </Button>
+            <Button
+              variant="quiet"
+              icon="ask"
+              onClick={() => {
+                goOnAt(bar.current?.querySelector('input'));
+              }}
+            >
+              {en.asking.ask(agent.name)}
+            </Button>
           </div>
           {/* A button that is busy shows no words, so they are said here. */}
           {sending && (
@@ -228,7 +239,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews }) {
             <div className="question-always">
               <Checkbox
                 label={en.question.always}
-                note={question.always}
+                note={en.question.ruleNote(question.always)}
                 checked={always}
                 disabled={sending !== null}
                 onChange={(on) => {
@@ -290,6 +301,14 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews }) {
               </p>
             </Section>
           )}
+          <AskBack
+            key={id}
+            id={id}
+            name={agent.name}
+            isOpen={!answered && !expired}
+            now={now}
+            bar={bar}
+          />
         </div>
       </div>
       {toast && (

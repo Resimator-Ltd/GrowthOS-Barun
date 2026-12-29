@@ -15,7 +15,7 @@ export function Lesson(props: {
   onClose: () => void;
 }) {
   const { task, onSaved, onClose } = props;
-  const { agent, about } = task;
+  const { agent, business } = task;
   const [text, setText] = useState('');
   // Everyone in the business is not the agent of a shared team, who did the work.
   const [who, setWho] = useState<Follower>(task.isInBusiness ? 'business' : 'agent');
@@ -24,7 +24,9 @@ export function Lesson(props: {
   const close = useCarefulClose(busy, onClose);
   const followers: { value: Follower; label: string }[] = [
     { value: 'agent', label: agent.name },
-    ...(about === null ? [] : [{ value: 'business' as const, label: en.memory.everyoneIn(about) }]),
+    ...(business === null
+      ? []
+      : [{ value: 'business' as const, label: en.memory.everyoneIn(business.name) }]),
     { value: 'role', label: en.task.everyRole(agent.role) },
   ];
 

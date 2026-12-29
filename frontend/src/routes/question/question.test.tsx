@@ -44,6 +44,10 @@ async function open(id = 'ad-budget') {
   return page;
 }
 
+/** Those that the owner sees. The field for asking first waits hidden for an undo. */
+const brand = () =>
+  [...document.querySelectorAll('.go-btn-brand')].filter((one) => one.closest('[hidden]') === null);
+
 test('R1-Question: everything there is to decide it, in the order of the frame', async () => {
   await open();
   screen.getByText('Clara (Ads manager), Invoice check. Asked today at 08:40.');
@@ -53,6 +57,7 @@ test('R1-Question: everything there is to decide it, in the order of the frame',
     'Proof',
     'If you say yes',
     'Last time',
+    'Ask before you answer',
   ]);
   screen.getByText('needs your answer by 12:00');
   screen.getByText('Raise search ads from €450 to €600 a month, starting today.');
@@ -72,11 +77,9 @@ test('R1-Question: everything there is to decide it, in the order of the frame',
   ]);
   part('If you say yes').getByText('Pause the two weakest social ads');
   part('Last time').getByText(/It brought 3 customers in three weeks\./);
-  // F16: what needs a model comes in phase 2.
-  expect(screen.queryByText('Ask Clara')).toBeNull();
-  expect(screen.queryByText('Ask before you answer')).toBeNull();
   expect(document.querySelectorAll('.go-btn-turn')).toHaveLength(1);
-  expect(document.querySelectorAll('.go-btn-brand')).toHaveLength(0);
+  // "Ask" at the field, as in the frame.
+  expect(brand()).toHaveLength(1);
 });
 
 test('the answers come first by keyboard, after the way back', async () => {
@@ -91,7 +94,12 @@ test('R1-Question-Next: no deadline, nothing to prove, and nothing to repeat', a
   screen.getByText('John (Manager), Shift swap. Asked yesterday at 16:05.');
   screen.getByText('needs your answer');
   expect(card('Answer by')).toBe('Answer byNo deadlineAsked 18 hours ago');
-  expect(parts()).toEqual(['John suggests yes', 'What you are deciding', 'If you say yes']);
+  expect(parts()).toEqual([
+    'John suggests yes',
+    'What you are deciding',
+    'If you say yes',
+    'Ask before you answer',
+  ]);
   // R-05: only when the server offers it.
   expect(screen.queryByRole('checkbox')).toBeNull();
 });
@@ -101,6 +109,10 @@ test.each([
   ['R1-Question-Kept', 'Keep €450', 'no', 'You said no', 'Ad budget stays at €450.'],
 ] as const)('%s', async (_, button, choice, title, toast) => {
   const { location } = await open();
+  const next = whole.price;
+  if (!next) throw new Error('no question');
+  const question = 'Sign in to the price data again?';
+  state.whole['price-data'] = { ...next, id: 'price-data', question };
   screen.getByRole('button', { name: button }).focus();
   press(button);
   await screen.findByRole('heading', { name: title });
@@ -112,10 +124,10 @@ test.each([
   expect(document.activeElement).toBe(decision());
   expect(document.activeElement?.textContent).toContain(title);
   expect(document.querySelector('.go-btn-turn')).toBeNull();
-  expect(document.querySelectorAll('.go-btn-brand')).toHaveLength(1);
+  expect(brand()).toHaveLength(1);
   press('Next question');
-  await pass(200);
   // The first of those that still wait.
+  await screen.findByRole('heading', { level: 1, name: question });
   expect(location()).toBe('/inbox/price-data');
 });
 
@@ -123,7 +135,7 @@ test('"Always do this" is sent only when it was ticked, and says that it is a ru
   await open();
   fireEvent.click(screen.getByRole('checkbox', { name: /^Always do this/ }));
   press('Raise to €600');
-  await screen.findByText('This is now a rule. You can change it in Memory.');
+  await screen.findByText('This is now a rule. You can take it back in Memory.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes, always' }]);
   expect(screen.queryByText('This answer counts once.')).toBeNull();
 });
@@ -143,7 +155,7 @@ test('without another question the way on is Overview', async () => {
   await screen.findByText('You said yes');
   await pass(100);
   expect(screen.queryByRole('button', { name: 'Next question' })).toBeNull();
-  expect(document.querySelectorAll('.go-btn-brand')).toHaveLength(1);
+  expect(brand()).toHaveLength(1);
   press('Back to Overview');
   await pass(100);
   expect(location()).toBe('/overview');
@@ -472,9 +484,12 @@ test('R-05: a tick counts for the words that were ticked, and for no others', as
   await open();
   fireEvent.click(always());
   const question = state.whole['ad-budget'];
-  if (question) question.always = 'Let Clara move up to €5,000 a month without asking.';
+  // Without a full stop, which the page adds.
+  if (question) question.always = 'Let Clara move up to €5,000 a month without asking';
   await pass(31_000);
-  screen.getByText('Let Clara move up to €5,000 a month without asking.');
+  screen.getByText(
+    'Let Clara move up to €5,000 a month without asking. You can take this back in Memory.',
+  );
   expect(always().checked).toBe(false);
   press('Raise to €600');
   await screen.findByText('This answer counts once.');

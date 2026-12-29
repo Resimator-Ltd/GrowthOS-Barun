@@ -19,10 +19,14 @@ import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
+import { Ask } from './routes/ask/Ask';
 import { CompanyChart } from './routes/agents/CompanyChart';
+import { Business } from './routes/business/Business';
+import { type Tab, tabOf } from './routes/business/tabs';
 import { CityMap } from './routes/map/CityMap';
 import { Memory } from './routes/memory/Memory';
-import { NotBuiltPlace } from './routes/map/NotBuiltPlace';
+import { Models } from './routes/models/Models';
+import { NotBuiltIndustry } from './routes/map/NotBuiltIndustry';
 import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
@@ -193,6 +197,20 @@ const agent = createRoute({
   },
 });
 
+const asking = createRoute({
+  getParentRoute: () => owner,
+  path: '/ask',
+  /** `to` is "best" or the id of an agent. `talk` is the last question of a talk. */
+  validateSearch: (search: Record<string, unknown>): { to?: string; talk?: string } => ({
+    ...(typeof search.to === 'string' && { to: search.to }),
+    ...(typeof search.talk === 'string' && { talk: search.talk }),
+  }),
+  component: function AskPage() {
+    const search: { to?: string; talk?: string } = asking.useSearch();
+    return <Ask to={search.to ?? null} talk={search.talk ?? null} />;
+  },
+});
+
 const settings = createRoute({
   getParentRoute: () => owner,
   path: '/settings',
@@ -232,17 +250,22 @@ const industry = createRoute({
   component: function IndustryPage() {
     const { industryId } = industry.useParams();
     // Another one is another page, so that the keyboard begins there.
-    return <NotBuiltPlace key={industryId} kind="industry" id={industryId} />;
+    return <NotBuiltIndustry key={industryId} id={industryId} />;
   },
 });
 
 const business = createRoute({
   getParentRoute: () => owner,
   path: '/business/$businessId',
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
+    const tab = tabOf(search.tab);
+    return tab === 'plan' ? {} : { tab };
+  },
   component: function BusinessPage() {
     const { businessId } = business.useParams();
     // Another one is another page, so that the keyboard begins there.
-    return <NotBuiltPlace key={businessId} kind="business" id={businessId} />;
+    const search: { tab?: Tab } = business.useSearch();
+    return <Business key={businessId} id={businessId} tab={tabOf(search.tab)} />;
   },
 });
 
@@ -252,7 +275,26 @@ const memory = createRoute({
   component: Memory,
 });
 
-const built: string[] = ['/overview', '/map', '/memory', '/inbox', '/settings', '/agents'];
+const models = createRoute({
+  getParentRoute: () => owner,
+  path: '/agents/models',
+  validateSearch: (search: Record<string, unknown>): { business?: string } =>
+    typeof search.business === 'string' ? { business: search.business } : {},
+  component: function ModelsPage() {
+    const search: { business?: string } = models.useSearch();
+    return <Models business={search.business} />;
+  },
+});
+
+const built: string[] = [
+  '/agents/models',
+  '/overview',
+  '/map',
+  '/memory',
+  '/inbox',
+  '/settings',
+  '/agents',
+];
 const ownerPages = [...pages, ...beyondSettings]
   .filter(({ path }) => !built.includes(path))
   .map(({ path, title, icon }) =>
@@ -276,12 +318,14 @@ export function makeRouter(history?: RouterHistory) {
           question,
           task,
           agent,
+          asking,
           chart,
           map,
           memory,
           production,
           industry,
           business,
+          models,
           settings,
           ...ownerPages,
         ]),
