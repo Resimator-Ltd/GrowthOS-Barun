@@ -20,9 +20,11 @@ import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
 import { CompanyChart } from './routes/agents/CompanyChart';
+import { Business } from './routes/business/Business';
+import { type Tab, tabOf } from './routes/business/tabs';
 import { CityMap } from './routes/map/CityMap';
 import { Memory } from './routes/memory/Memory';
-import { NotBuiltPlace } from './routes/map/NotBuiltPlace';
+import { NotBuiltIndustry } from './routes/map/NotBuiltIndustry';
 import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
@@ -232,17 +234,22 @@ const industry = createRoute({
   component: function IndustryPage() {
     const { industryId } = industry.useParams();
     // Another one is another page, so that the keyboard begins there.
-    return <NotBuiltPlace key={industryId} kind="industry" id={industryId} />;
+    return <NotBuiltIndustry key={industryId} id={industryId} />;
   },
 });
 
 const business = createRoute({
   getParentRoute: () => owner,
   path: '/business/$businessId',
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
+    const tab = tabOf(search.tab);
+    return tab === 'plan' ? {} : { tab };
+  },
   component: function BusinessPage() {
     const { businessId } = business.useParams();
     // Another one is another page, so that the keyboard begins there.
-    return <NotBuiltPlace key={businessId} kind="business" id={businessId} />;
+    const search: { tab?: Tab } = business.useSearch();
+    return <Business key={businessId} id={businessId} tab={tabOf(search.tab)} />;
   },
 });
 

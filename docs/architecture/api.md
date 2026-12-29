@@ -78,6 +78,8 @@ stop".
 | `POST /memory/:id/right`, `POST /memory/:id/both-right` | `{ other }`. Settles two that disagree: the first deletes the other one, the second keeps both. `memory-changed` when they do not disagree any more or one is gone. |
 | `POST /tasks/:id/lesson` | `{ text, who }`, where `who` is `agent`, `business` or `role`. Answers with who follows it. |
 | `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are not stopped or paused; one that finishes a step still works, as in `/stop-all`. A business has a `health` or a `line` of null until something measured or somebody wrote it. |
+| `GET /businesses/:id/plan` | One business: how it goes, its goal, and for each team its goal, its work of today, and the last three things that went well and wrong. `reached` is null until something measured the goal. A win names its task. |
+| `PUT /businesses/:id/goal` | `{ text, target }`. The goal of the whole business. The old one is kept. Answers with the whole page. |
 | `GET /agents/chart` | Who reports to whom: headquarters, auditors, shared teams and businesses, each agent once. A unit's `reportsTo` is null when that is the owner, and `mixed` is true when they report to different people. |
 | `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
 | `PATCH /agents/:id` | `{ permission }`: suggest, ask, report or act. It counts from the next step, and is in the log. |

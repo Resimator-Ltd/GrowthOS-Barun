@@ -164,19 +164,25 @@ test.each([
   ['Open Production', '/production', 'Production'],
   ['Open Finance tech', '/industry/finance', 'Finance tech'],
   ['Open Private home', '/private', 'Private'],
-  [/Invoice check1/, '/business/invoice-check', 'Invoice check'],
-  [/^Quote maker/, '/business/quote-maker', 'Quote maker'],
 ])('%s opens a page that says that it is not built yet', async (name, path, title) => {
   const { location } = await open();
-  if (typeof name === 'string') press(name);
-  else {
-    const card = screen.getAllByRole('button').find(({ textContent }) => name.test(textContent));
-    if (!card) throw new Error('no such card');
-    fireEvent.click(card);
-  }
+  press(name);
   await screen.findByRole('heading', { name: 'Not built yet' });
   expect(location()).toBe(path);
   screen.getByRole('heading', { level: 1, name: title });
+});
+
+test.each([
+  [/Invoice check1/, '/business/invoice-check', 'Invoice check'],
+  [/^Quote maker/, '/business/quote-maker', 'Quote maker'],
+])('the card %s opens the plan of the business', async (name, path, title) => {
+  const { location } = await open();
+  const card = screen.getAllByRole('button').find(({ textContent }) => name.test(textContent));
+  if (!card) throw new Error('no such card');
+  fireEvent.click(card);
+  await screen.findByRole('heading', { level: 1, name: title });
+  expect(location()).toBe(path);
+  screen.getByText('No plan for today yet');
 });
 
 test('Headquarters opens the company chart', async () => {

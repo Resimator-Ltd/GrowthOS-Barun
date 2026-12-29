@@ -1,0 +1,329 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
+import { type ReactNode, useState } from 'react';
+
+import {
+  type BusinessPlan,
+  type PlanGoal,
+  type PlannedTask,
+  planQuery,
+  setGoal,
+  type TeamPlan,
+} from '../../api/business';
+import { useTell } from '../../api/tell';
+import { en } from '../../messages/en';
+import { ASK_EVERY } from '../../shell/connection';
+import { Page } from '../../shell/Page';
+import { oldNews, useFocusAfterFailure, useNow, useToast } from '../../shell/page-parts';
+import { sinceDay, timeOf } from '../../shell/when';
+import {
+  Banner,
+  Button,
+  EmptyState,
+  FigureStrip,
+  GoalBar,
+  Health,
+  Icon,
+  Section,
+  Skeleton,
+  StageBar,
+  Tabs,
+  Toast,
+} from '../../ui';
+import '../inbox/inbox.css';
+import './business.css';
+import { ChangeGoal } from './ChangeGoal';
+import { type Tab, tabs } from './tabs';
+
+/** In the order in which a business goes through them. */
+const stages = Object.keys(en.map.stage);
+
+/** One business. It opens on its plan and results, and the other tabs come later (F5, F27). */
+export function Business({ id, tab }: { id: string; tab: Tab }) {
+  const known = useQuery({ ...planQuery(id), refetchInterval: ASK_EVERY });
+  const { data, errorUpdateCount, refetch } = known;
+  // The library forgets the error while it asks again. The page goes on saying what it said.
+  const failed = data === undefined && errorUpdateCount > 0;
+  const navigate = useNavigate();
+  const back = {
+    label: en.menu.map,
+    onBack: () => {
+      void navigate({ to: '/map' });
+    },
+  };
+  useFocusAfterFailure(failed);
+
+  // An old link leads where every address without a page leads (F21).
+  if (data === null) return <Navigate to="/overview" replace />;
+  if (!data) {
+    return (
+      <Page title={en.map.kind.business} back={back} busy={!failed} ownProblem>
+        {!failed && <TabsBar id={id} tab={tab} />}
+        <Section>
+          {failed ? (
+            <Banner
+              title={en.errors.connectionLost}
+              tone="offline"
+              action={en.errors.tryAgain}
+              onAction={() => {
+                void refetch();
+              }}
+            />
+          ) : (
+            <Skeleton rows={6} />
+          )}
+        </Section>
+      </Page>
+    );
+  }
+  return (
+    <Page title={data.name} note={aboutOf(data)} back={back} old={oldNews(known)}>
+      <TabsBar id={id} tab={tab}>
+        <div className="business-stage">
+          {data.health && (
+            <Health state={data.health}>{en.business.health(en.map.stage[data.stage])}</Health>
+          )}
+          <StageBar stage={stageOf(data)} />
+        </div>
+      </TabsBar>
+      {tab === 'plan' ? (
+        <PlanAndResults plan={data} />
+      ) : (
+        <Section>
+          <EmptyState title={en.pages.notBuiltTitle} icon="city">
+            {en.pages.notBuiltText}
+          </EmptyState>
+        </Section>
+      )}
+    </Page>
+  );
+}
+
+function stageOf({ stage }: BusinessPlan) {
+  return (stages.indexOf(stage) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+}
+
+/** Where it stands and how much of it runs. What stands still is not called running (R-09). */
+function aboutOf({ industry, launched, stage, running, agents, working }: BusinessPlan): string {
+  const allStill = agents > 0 && working === 0;
+  const does = running === 'none' ? en.map.stage[stage] : en.map.running[running];
+  const place = launched ? industry : en.business.inProduction;
+  return en.business.about(place, allStill ? en.map.allStill : does);
+}
+
+/** The tabs keep their place on every tab. */
+function TabsBar({ id, tab, children }: { id: string; tab: Tab; children?: ReactNode }) {
+  const navigate = useNavigate();
+  return (
+    <div className="go-section business-tabs">
+      <Tabs
+        label={en.business.parts}
+        boxed
+        value={tab}
+        items={tabs.map((value) => ({ value, label: en.business.tabs[value] }))}
+        onChange={(value: string) => {
+          const to = tabs.find((one) => one === value) ?? 'plan';
+          void navigate({
+            to: '/business/$businessId',
+            params: { businessId: id },
+            search: to === 'plan' ? {} : { tab: to },
+          });
+        }}
+      />
+      {children}
+    </div>
+  );
+}
+
+function PlanAndResults({ plan }: { plan: BusinessPlan }) {
+  const { id, goal, teams, week } = plan;
+  const { busy, tell } = useTell<BusinessPlan>(planQuery(id).queryKey);
+  const [asking, setAsking] = useState(false);
+  const [saved, setSaved] = useToast<true>();
+  const isEmpty = teams.every(
+    ({ goal, plan, wins, misses }) =>
+      goal === null && plan.length === 0 && wins.length === 0 && misses.length === 0,
+  );
+
+  /** Gives what is wrong, while what was written stays in the dialog. */
+  async function onSave(text: string, target: number): Promise<string | null> {
+    setSaved(null);
+    const why = await tell(
+      setGoal(id, text, target),
+      ({ goal }) => goal?.text === text && goal.target === target,
+    );
+    if (why) return why.certain ? en.business.notSaved(why.text) : en.business.maybeNot(why.text);
+    setAsking(false);
+    setSaved(true);
+    return null;
+  }
+
+  return (
+    <>
+      <div className="go-withside">
+        <div>
+          {isEmpty ? (
+            <Section>
+              <EmptyState title={en.business.noPlan} icon="note">
+                {en.business.noPlanText}
+              </EmptyState>
+            </Section>
+          ) : (
+            teams.map((team) => <Team key={team.id} team={team} />)
+          )}
+        </div>
+        <div>
+          <section className="go-section" aria-label={en.business.teamGoal}>
+            <h2 className="business-title">{en.business.teamGoal}</h2>
+            {goal ? (
+              <Goal goal={goal} />
+            ) : (
+              <p className="ty-small inbox-soft">{en.business.noGoal}</p>
+            )}
+            <div className="business-change">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setSaved(null);
+                  setAsking(true);
+                }}
+              >
+                {goal ? en.business.changeGoal : en.business.setGoal}
+              </Button>
+            </div>
+          </section>
+          <section className="go-section" aria-label={en.business.thisWeek}>
+            <h2 className="business-title">{en.business.thisWeek}</h2>
+            <FigureStrip
+              columns={2}
+              items={[
+                {
+                  label: en.business.withProof,
+                  value: week.doneWithProof.toLocaleString('en-GB'),
+                },
+                { label: en.business.sentBack, value: week.sentBack.toLocaleString('en-GB') },
+              ]}
+            />
+          </section>
+        </div>
+      </div>
+      {asking && (
+        <ChangeGoal
+          goal={goal}
+          busy={busy}
+          onSave={onSave}
+          onClose={() => {
+            setAsking(false);
+          }}
+        />
+      )}
+      {saved && (
+        <div className="inbox-toast">
+          <Toast>{en.business.saved}</Toast>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** How far it is, who says so and when that was (R-17). Without a source there is no figure (F28). */
+function Goal({ goal: { text, target, reached } }: { goal: PlanGoal }) {
+  const now = useNow();
+  if (!reached) {
+    return (
+      <>
+        <p className="ty-ui">{text}</p>
+        <p className="ty-small inbox-soft">{en.business.notMeasured(target)}</p>
+      </>
+    );
+  }
+  const { amount, source, updatedAt } = reached;
+  const day = sinceDay(updatedAt, now);
+  return (
+    <>
+      <GoalBar text={text} now={amount} target={target} />
+      <p className="ty-small inbox-soft">
+        {en.business.from(
+          source,
+          sinceDay(now.toISOString(), now) === day ? null : day,
+          timeOf(updatedAt),
+        )}
+      </p>
+    </>
+  );
+}
+
+/** What went wrong has the same room as what went well. */
+function Team({ team: { name, goal, plan, wins, misses } }: { team: TeamPlan }) {
+  return (
+    <section className="go-section" aria-label={name}>
+      <h2 className="business-title">{name}</h2>
+      <div className="business-team">
+        <div>
+          {goal && (
+            <div className="business-goal">
+              <Goal goal={goal} />
+            </div>
+          )}
+          {plan.length === 0 ? (
+            <p className="ty-small inbox-soft">{en.business.nothingToday}</p>
+          ) : (
+            <ul className="go-plan">
+              {plan.map((task) => (
+                <Work key={task.id} task={task} />
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="business-results">
+          <h3>{en.business.wentWell}</h3>
+          {wins.length === 0 ? (
+            <p>{en.business.nothing}</p>
+          ) : (
+            <ul>
+              {wins.map(({ text, task }) => (
+                <li key={task + text}>
+                  <Link className="business-link" to="/task/$taskId" params={{ taskId: task }}>
+                    {text}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3>{en.business.wentWrong}</h3>
+          {misses.length === 0 ? (
+            <p>{en.business.nothing}</p>
+          ) : (
+            <ul>
+              {misses.map(({ text, learned }, place) => (
+                <li key={`${String(place)} ${text}`}>
+                  {text}
+                  {learned !== null && <span>{en.business.learned(learned)}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The list of the design system knows three states and leads nowhere, so this has its classes. */
+function Work({ task: { id, text, who, state } }: { task: PlannedTask }) {
+  return (
+    <li>
+      <span className={`go-pmark go-${state}`} aria-hidden="true">
+        {state === 'done' && <Icon name="check" size={16} />}
+      </span>
+      <div>
+        <p>
+          <Link className="business-link" to="/task/$taskId" params={{ taskId: id }}>
+            {text}
+          </Link>
+        </p>
+        <span>{en.business.work(who, state)}</span>
+      </div>
+    </li>
+  );
+}

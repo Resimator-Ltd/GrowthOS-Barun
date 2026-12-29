@@ -225,6 +225,22 @@ mod business_plan {
     }
 
     #[tokio::test]
+    async fn the_example_has_goals_with_their_sources_and_what_went_wrong() {
+        let desk = Desk::new().await;
+        let plan = desk.plan(desk.business("Invoice check").await).await;
+        assert_eq!(plan["goal"]["target"], 20);
+        assert_eq!(plan["goal"]["reached"]["amount"], 14);
+        assert_eq!(plan["goal"]["reached"]["source"], "Stripe");
+        let team = team(&plan);
+        assert_eq!(team["goal"]["text"], "Customers from ads this month");
+        assert_eq!(team["wins"], json!([]));
+        let misses = team["misses"].as_array().unwrap();
+        assert_eq!(misses.len(), 2);
+        // The newest first.
+        assert_eq!(misses[0]["text"], "The first fix broke Swedish invoices.");
+    }
+
+    #[tokio::test]
     async fn work_goes_from_next_to_done_and_a_win_leads_to_it() {
         let desk = Desk::new().await;
         let business = desk.business("Invoice check").await;
@@ -241,7 +257,7 @@ mod business_plan {
         };
         assert_eq!(state().await, "next");
         // R-09: what stands still is not called next.
-        desk.run("update app.agents set paused_at = now() where name = 'Clara'")
+        desk.run("update app.agents set state = 'paused', paused_at = now() where name = 'Clara'")
             .await;
         assert_eq!(state().await, "still");
         desk.run("update app.tasks set at_work = agent_id, at_work_since = now()")
@@ -249,7 +265,7 @@ mod business_plan {
         assert_eq!(state().await, "doing");
         desk.run("update app.tasks set at_work = null, at_work_since = null")
             .await;
-        desk.run("update app.agents set paused_at = null where name = 'Clara'")
+        desk.run("update app.agents set state = 'working', paused_at = null where name = 'Clara'")
             .await;
         desk.finish(task).await;
         assert_eq!(state().await, "done");

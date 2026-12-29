@@ -1,0 +1,83 @@
+/* What R2-Biz-Plan sets beside the design system. */
+.business-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+/* R-39 */
+.shell .business-tabs .go-tabs button {
+  min-height: 44px;
+}
+.business-stage {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.business-stage .go-stage {
+  width: 220px;
+}
+.shell .business-title {
+  margin-bottom: 12px;
+}
+.business-team {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  overflow-wrap: anywhere;
+}
+.business-goal {
+  margin-bottom: 14px;
+}
+.business-change {
+  margin-top: 12px;
+}
+.shell .business-change .go-btn.go-sm {
+  min-height: 44px;
+}
+.business-target {
+  margin-top: 14px;
+}
+.business-link {
+  color: inherit;
+  text-decoration: none;
+}
+.business-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* The list of the design system stands side by side. Here one follows the other, as in the frame. */
+.business-results h3 {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.business-results h3 ~ h3 {
+  margin-top: 18px;
+}
+.business-results ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.business-results li > span {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+.go-pmark.go-failed,
+.go-pmark.go-sent-back,
+.go-pmark.go-waiting {
+  border-color: var(--ink);
+}
+@media (width < 900px) {
+  .business-team {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

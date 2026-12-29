@@ -7,6 +7,7 @@ import type { Facts, Inbox, WholeQuestion } from '../api/questions';
 import type { OneAgent } from '../api/agents';
 import type { components } from '../api/schema';
 import type { OneTask } from '../api/tasks';
+import { routeDay } from './business';
 import { chart } from './chart';
 import type { MemoryPage } from '../api/memory';
 import { FakeEvents } from './events';
@@ -81,6 +82,15 @@ export function fakeServer() {
     }),
     http.get('*/api/v1/memory', () => HttpResponse.json(state.memory)),
     http.get('*/api/v1/map', () => HttpResponse.json(state.map)),
+    // A business that is on the map and has no plan yet.
+    http.get<{ id: string }>('*/api/v1/businesses/:id/plan', ({ params: { id } }) => {
+      const { production, industries, others } = state.map;
+      const all = [...production, ...others, ...industries.flatMap((one) => one.businesses)];
+      const business = all.find((one) => one.id === id);
+      return business
+        ? HttpResponse.json({ ...routeDay, id, name: business.name })
+        : problem(404, 'not-found');
+    }),
     http.get('*/api/v1/agents/chart', () => HttpResponse.json(state.chart)),
     http.get<{ id: string }>('*/api/v1/agents/:id', ({ params: { id } }) => {
       if (!state.signedIn) return problem(401, 'not-signed-in');

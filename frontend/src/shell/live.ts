@@ -13,9 +13,9 @@ const address: keyof paths = '/api/v1/events';
 /** The shortest time between two rounds of asking, so that many events at once are few questions. */
 const PAUSE = 250;
 
-/** Every single task, the agents that work on them, and the map, which says who is at what. They change
+/** Every single task, the agents that work on them, the plan of a business, and the map, which says who is at what. They change
  * with every step, so nothing else is asked for then. */
-const stepKeys = [['task'], ['agent'], mapQuery.queryKey];
+const stepKeys = [['task'], ['agent'], ['plan'], mapQuery.queryKey];
 
 /** What the pages show of the questions and the agents. */
 const watched = [

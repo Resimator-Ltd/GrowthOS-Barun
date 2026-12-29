@@ -1006,3 +1006,29 @@ a rule.
    the gate does is for you to decide.
 
 **Answer: points 1 to 9 are used**, by F33 and F37. **Point 10 is open.**
+
+**F63. Where does a business differ from its frames?** Built in step 2.16, filled in by F37 and with F5, F27, F28 and F32
+as recommended.
+
+1. **A business opens on "Plan and results"** (F27). "Now", "Product", "Growth", "Operations" and "Finance" keep their
+   place and say "Not built yet" (F5).
+2. **The page shows the teams that a business has.** The frame has four, the example data one for each business. A shared
+   team stands there too while it works for the business.
+3. **The plan of a team is its work:** what is not over, and what ended today. The frame knows "doing now", "next" and
+   "done". There is also "waits for you", "sent back", "failed" and "stopped or paused" (R-09).
+4. **Every figure of a goal names its source and time** (R-17): "From Stripe, 09:50." A goal that nothing measured says
+   "Target 8. Nothing has measured it yet." Nothing measures goals until their sources are connected (F28).
+5. **What went well always leads to a task that is done, with proof** (R-15). When you send that task back, it is no win any
+   more. The last three of each are shown, so both have the same room. Agents write them from the first real task on (2.9).
+6. **When the words of a goal change, its figure goes**, because something else is counted then. With another target only,
+   it stays. The old goals are kept in the database.
+7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a
+   plan now". The page without a plan says "The work of an agent stands here as soon as it has a task."
+8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
+9. **"Back" leads to the map**, until the page of an industry is there (F27). A task still goes back to its agent.
+10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
+11. **New words:** those above, "No goal yet.", "Set a goal", "Set the team goal", "Keep the goal" and "Not now" in place of
+   "Cancel" (R-38), "Say what the team should reach.", "Write a whole number above 0.", "Use at most 1,000,000,000.", "The
+   goal is saved.", "The goal was not saved.", "The goal may not be saved." and "No work today."
+
+**Answer: used**, by F37.
