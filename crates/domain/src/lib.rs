@@ -97,3 +97,7 @@ id!(
     /// One piece of work of an agent.
     TaskId
 );
+id!(
+    /// Something that agents remember.
+    MemoryId
+);

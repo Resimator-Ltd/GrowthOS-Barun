@@ -818,7 +818,8 @@ F27, F28 and F30 as recommended.
    1 team", or "2 agents, 1 stopped or paused". Whoever finishes a step still works, as in Settings. A
    business that is paused as a whole comes with step 2.15. The frame shows a day
    on which everybody works.
-9. **Every industry has the same icon.** The frame gives each its own, which no data says.
+9. **Every industry has the same icon.** The frame gives each its own. The table has a place for one, which
+   nothing fills yet.
 10. **New words:** those of point 8, "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
    "Businesses are validated, designed and built here.", "Decisions for you", "Nobody is at a task right
    now.", "No business or place matches", "Check the spelling, or look for another word." and "in 1 team".
@@ -857,5 +858,19 @@ with F28 as recommended.
    failed, for example after the computer slept. Then the banner has "Showing what we knew at 10:15." alone,
    without "Connection lost". That holds on every page.
 6. **New words:** "8 of them in live businesses" and "4 of them live".
+
+**Answer: used**, by F37.
+
+**F58. What does the memory of the agents do where the frames are silent?** Built in step 2.12, without its
+screen (step 2.13).
+
+1. **A role is a word**, so "Every manager" is everyone whose role is "Manager", however it is written.
+2. **"This one is right" deletes the other fact**, which can come back for seven days like any other (R-08).
+   Then both disagree again.
+3. **Correcting one of two facts does not settle them.** The owner also says that both are right, as the frame
+   offers.
+4. **After seven days a deleted memory stays in the database**, and nobody can bring it back or see it. Whether
+   it is erased for good is a question for step 2.13.
+5. **No agent uses its memory yet.** The run loop hands it over with the first model (step 2.3).
 
 **Answer: used**, by F37.
