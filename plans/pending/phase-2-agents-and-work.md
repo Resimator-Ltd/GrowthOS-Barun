@@ -404,7 +404,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.9 First real task | Not started | | |
 | 2.10 Ask | Not started | | |
 | 2.11 Ask back | Not started | | |
-| 2.12 Memory | In review. Agents are handed what applies to them with the first model (2.3) | [45](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/45) | `just test-one memory` and `just test-one r14` exit 0: 10 tests with a real Postgres. Twenty-six faults put in one at a time, among them four in the tables, each caught |
+| 2.12 Memory | In review. Agents are handed what applies to them with the first model (2.3) | [45](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/45) | `just test-one memory` and `just test-one r14` exit 0: 15 tests with a real Postgres. Thirty-four faults put in one at a time and caught. One of them, a history that can be changed, needs both of its locks taken away. A review found that a contradiction among three facts could be lost, and that two windows could block each other. Both are fixed |
 | 2.13 Memory screen | Not started | | |
 | 2.14 Map and industry | The map as a list is merged. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
 | 2.15 Business, Now | Not started | | |

@@ -144,6 +144,11 @@ fn read_memory(row: &PgRow) -> Result<Memory, Error> {
     })
 }
 
+/// A role with one space between its words, however it was written.
+fn plain(role: &str) -> String {
+    role.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Remembers something. Nothing comes back when it is from the private side, because then nothing is
 /// stored (R-14).
 ///
@@ -158,7 +163,7 @@ pub async fn remember(work: &mut Work, new: NewMemory<'_>) -> Result<Option<Memo
     let (scope, agent, business, role) = match new.scope {
         Scope::Agent(id) => ("agent", Some(Uuid::from(*id)), None, None),
         Scope::Business(id) => ("business", None, Some(Uuid::from(*id)), None),
-        Scope::Role(role) => ("role", None, None, Some(role.trim())),
+        Scope::Role(role) => ("role", None, None, Some(plain(role))),
         Scope::All => ("all", None, None, None),
     };
     let id = Uuid::now_v7();
@@ -210,11 +215,11 @@ pub async fn for_agent(work: &mut Work, agent: AgentId) -> Result<Vec<Memory>, E
            from app.agents a
            join app.teams t on t.id = a.team_id
            join app.memory m on m.scope = 'all' or m.agent_id = a.id
-                or m.business_id = t.business_id or lower(m.role) = lower(btrim(a.role))
+                or m.business_id = t.business_id or lower(m.role) = lower(btrim(regexp_replace(a.role, '\\s+', ' ', 'g')))
           where a.id = $1 and m.deleted_at is null
             and not exists (
               select from app.memory o
-               where o.deleted_at is null and (o.id = m.disagrees_with or o.disagrees_with = m.id))
+               where o.deleted_at is null and (o.id = any (m.disagrees_with) or m.id = any (o.disagrees_with)))
           order by m.source_date desc, m.id desc"
     )))
     .bind(Uuid::from(agent))
@@ -344,51 +349,40 @@ pub async fn restore(
     Ok(Restored::Back)
 }
 
-/// Whether one of the two names the other.
-async fn are_apart(work: &mut Work, one: MemoryId, other: MemoryId) -> Result<bool, Error> {
-    Ok(sqlx::query_scalar(
-        "select exists (select from app.memory
-                         where (id = $1 and disagrees_with = $2) or (id = $2 and disagrees_with = $1))",
+/// Lets one at a time say what disagrees and settle it, until `work` ends. The owner can have two windows
+/// open, and what one of them settles touches more than one memory.
+async fn settle(work: &mut Work) -> Result<(), Error> {
+    sqlx::query(
+        "select pg_advisory_xact_lock(hashtextextended('memory ' || app.current_workspace(), 0))",
     )
-    .bind(Uuid::from(one))
-    .bind(Uuid::from(other))
-    .fetch_one(work.connection())
-    .await?)
+    .execute(work.connection())
+    .await?;
+    Ok(())
 }
 
 /// Says that two facts disagree, so that no agent uses either until the owner settles it. Says whether
-/// that is so now: not when one of them is not there, when both are the same, or when each names another
-/// one already.
+/// that is so now: not when one of them is not there, or when both are the same.
 ///
 /// # Errors
 ///
 /// Returns an error if the database cannot answer.
 pub async fn disagree(work: &mut Work, one: MemoryId, other: MemoryId) -> Result<bool, Error> {
-    // Always in the same order, so that two that do this at once do not wait for each other.
-    let (first, second) = if Uuid::from(one) < Uuid::from(other) {
-        (one, other)
-    } else {
-        (other, one)
-    };
-    if one == other || hold(work, first).await?.is_none() || hold(work, second).await?.is_none() {
+    settle(work).await?;
+    if one == other || hold(work, one).await?.is_none() || hold(work, other).await?.is_none() {
         return Ok(false);
     }
-    if are_apart(work, one, other).await? {
-        return Ok(true);
-    }
-    for (names, named) in [(one, other), (other, one)] {
-        let done = sqlx::query(
-            "update app.memory set disagrees_with = $2 where id = $1 and disagrees_with is null",
-        )
-        .bind(Uuid::from(names))
-        .bind(Uuid::from(named))
-        .execute(work.connection())
-        .await?;
-        if done.rows_affected() == 1 {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    // Once is enough, whichever of them names the other.
+    sqlx::query(
+        "update app.memory m set disagrees_with = m.disagrees_with || $2
+          where m.id = $1 and not $2 = any (m.disagrees_with)
+            and not exists (select from app.memory o
+                             where o.id = $2 and $1 = any (o.disagrees_with))",
+    )
+    .bind(Uuid::from(one))
+    .bind(Uuid::from(other))
+    .execute(work.connection())
+    .await?;
+    Ok(true)
 }
 
 /// The facts that disagree, in pairs, each with the older one first.
@@ -399,7 +393,7 @@ pub async fn disagree(work: &mut Work, one: MemoryId, other: MemoryId) -> Result
 pub async fn conflicts(work: &mut Work) -> Result<Vec<(Memory, Memory)>, Error> {
     let pairs: Vec<(Uuid, Uuid)> = sqlx::query_as(
         "select least(m.id, o.id), greatest(m.id, o.id)
-           from app.memory m join app.memory o on o.id = m.disagrees_with
+           from app.memory m join app.memory o on o.id = any (m.disagrees_with)
           where m.deleted_at is null and o.deleted_at is null order by 1, 2",
     )
     .fetch_all(work.connection())
@@ -419,12 +413,13 @@ pub async fn conflicts(work: &mut Work) -> Result<Vec<(Memory, Memory)>, Error> 
 ///
 /// Returns an error if the database cannot answer.
 pub async fn is_right(work: &mut Work, id: MemoryId, now: OffsetDateTime) -> Result<bool, Error> {
+    settle(work).await?;
     if hold(work, id).await?.is_none() {
         return Ok(false);
     }
     let wrong: Vec<Uuid> = sqlx::query_scalar(
         "select o.id from app.memory m
-           join app.memory o on o.id = m.disagrees_with or o.disagrees_with = m.id
+           join app.memory o on o.id = any (m.disagrees_with) or m.id = any (o.disagrees_with)
           where m.id = $1 and o.deleted_at is null",
     )
     .bind(Uuid::from(id))
@@ -446,9 +441,10 @@ pub async fn both_are_right(
     one: MemoryId,
     other: MemoryId,
 ) -> Result<bool, Error> {
+    settle(work).await?;
     let done = sqlx::query(
-        "update app.memory set disagrees_with = null
-          where (id = $1 and disagrees_with = $2) or (id = $2 and disagrees_with = $1)",
+        "update app.memory set disagrees_with = array_remove(array_remove(disagrees_with, $1), $2)
+          where (id = $1 and $2 = any (disagrees_with)) or (id = $2 and $1 = any (disagrees_with))",
     )
     .bind(Uuid::from(one))
     .bind(Uuid::from(other))

@@ -18,8 +18,9 @@ create table app.memory (
   agent_id uuid,
   business_id uuid,
   role text check (app.says_something(role)),
-  -- A fact that says something else. Agents use neither until the owner settles it.
-  disagrees_with uuid check (disagrees_with <> id),
+  -- Facts that say something else. One of the two names the other, and agents use neither until the owner
+  -- settles it.
+  disagrees_with uuid[] not null default '{}',
   -- When its words were changed the last time, and by which agent. Empty for the owner.
   changed_at timestamptz,
   changed_by uuid,
@@ -40,13 +41,11 @@ create table app.memory (
   foreign key (workspace_id, by_agent_id) references app.agents (workspace_id, id),
   foreign key (workspace_id, agent_id) references app.agents (workspace_id, id),
   foreign key (workspace_id, business_id) references app.businesses (workspace_id, id),
-  foreign key (workspace_id, disagrees_with) references app.memory (workspace_id, id),
   foreign key (workspace_id, changed_by) references app.agents (workspace_id, id)
 );
 create index on app.memory (workspace_id, by_agent_id);
 create index on app.memory (workspace_id, agent_id);
 create index on app.memory (workspace_id, business_id);
-create index on app.memory (workspace_id, disagrees_with);
 create index on app.memory (workspace_id, changed_by);
 
 -- What a memory said before it was corrected.
@@ -84,6 +83,25 @@ end
 $$;
 create trigger keep_the_old_wording before update on app.memory
   for each row execute function app.keep_the_old_wording();
+
+-- A list has no foreign key, so this looks whether each of them is there. No memory is ever taken away.
+create function app.disagree_with_others() returns trigger
+  language plpgsql
+as $$
+begin
+  if new.id = any (new.disagrees_with) or exists (
+    select from unnest(new.disagrees_with) as named (id)
+     where not exists (select from app.memory m
+                        where m.workspace_id = new.workspace_id and m.id = named.id)
+  ) then
+    raise exception using errcode = 'check_violation', constraint = 'it_disagrees_with_others',
+      message = 'a memory disagrees only with others that are there';
+  end if;
+  return new;
+end
+$$;
+create trigger disagree_with_others before insert or update of disagrees_with on app.memory
+  for each row execute function app.disagree_with_others();
 
 create function app.memory_history_stays() returns trigger
   language plpgsql

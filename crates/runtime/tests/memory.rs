@@ -181,7 +181,17 @@ mod memory {
             ["for all", "for managers"]
         );
         assert_eq!(office.given(office.victoria).await, ["for all"]);
-        assert_eq!(memory::all(&mut office.work).await.unwrap().len(), 4);
+        // Nor how it is written with the agent, or with what space between.
+        let new = " security \t reviewer";
+        let vera = hire(&mut office.work, None, "Vera", new).await;
+        office
+            .keep(
+                "for security",
+                &Scope::Role("Security  Reviewer".to_owned()),
+            )
+            .await;
+        assert_eq!(office.given(vera).await, ["for all", "for security"]);
+        assert_eq!(memory::all(&mut office.work).await.unwrap().len(), 5);
     }
 
     #[tokio::test]
@@ -259,28 +269,185 @@ mod memory {
         );
     }
 
+    /// Whichever is said first, and from whichever side.
     #[tokio::test]
-    async fn three_facts_can_all_disagree() {
+    async fn three_facts_can_all_disagree_in_any_order() {
+        let pairs = [(0, 1), (0, 2), (1, 2)];
+        let mut office = office().await;
+        for order in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            for sides in 0..8 {
+                let mut all = Vec::new();
+                for text in ["one day", "one week", "three weeks"] {
+                    all.push(office.keep(text, &Scope::All).await);
+                }
+                for pair in order {
+                    let (mut one, mut other): (usize, usize) = pairs[pair];
+                    if sides & (1 << pair) != 0 {
+                        (one, other) = (other, one);
+                    }
+                    let said = memory::disagree(&mut office.work, all[one], all[other]).await;
+                    assert!(said.unwrap(), "{order:?} {sides}");
+                }
+                let open = memory::conflicts(&mut office.work).await.unwrap();
+                assert_eq!(open.len(), 3, "{order:?} {sides}");
+                assert!(office.given(office.clara).await.is_empty());
+                assert!(
+                    memory::is_right(&mut office.work, all[1], NOW)
+                        .await
+                        .unwrap()
+                );
+                assert_eq!(office.given(office.clara).await, ["one week"]);
+                // Nothing is left for the next round.
+                assert!(memory::delete(&mut office.work, all[1], NOW).await.unwrap());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn two_that_won_before_can_disagree_later() {
         let mut office = office().await;
         let mut all = Vec::new();
-        for text in ["one day", "one week", "three weeks"] {
+        for text in ["A", "B", "C", "D"] {
             all.push(office.keep(text, &Scope::All).await);
         }
-        for (one, other) in [(2, 0), (2, 1), (1, 0)] {
+        for (right, wrong) in [(0, 1), (2, 3)] {
+            assert!(
+                memory::disagree(&mut office.work, all[right], all[wrong])
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                memory::is_right(&mut office.work, all[right], NOW)
+                    .await
+                    .unwrap()
+            );
+        }
+        assert_eq!(office.given(office.clara).await, ["A", "C"]);
+        assert!(
+            memory::disagree(&mut office.work, all[0], all[2])
+                .await
+                .unwrap()
+        );
+        assert!(office.given(office.clara).await.is_empty());
+        assert_eq!(memory::conflicts(&mut office.work).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn that_both_are_right_settles_only_these_two() {
+        let mut office = office().await;
+        let mut all = Vec::new();
+        for text in ["A", "B", "C"] {
+            all.push(office.keep(text, &Scope::All).await);
+        }
+        for (one, other) in [(1, 0), (1, 2)] {
             assert!(
                 memory::disagree(&mut office.work, all[one], all[other])
                     .await
                     .unwrap()
             );
         }
-        assert_eq!(memory::conflicts(&mut office.work).await.unwrap().len(), 3);
-        assert!(office.given(office.clara).await.is_empty());
         assert!(
-            memory::is_right(&mut office.work, all[1], NOW)
+            memory::both_are_right(&mut office.work, all[1], all[0])
                 .await
                 .unwrap()
         );
-        assert_eq!(office.given(office.clara).await, ["one week"]);
+        assert!(
+            !memory::both_are_right(&mut office.work, all[0], all[2])
+                .await
+                .unwrap()
+        );
+        assert_eq!(office.given(office.clara).await, ["A"]);
+        assert_eq!(memory::conflicts(&mut office.work).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn the_newest_comes_first() {
+        let mut office = office().await;
+        for (text, days) in [("second", 1), ("first", 2), ("last", 0)] {
+            let mut new = fact(text, &Scope::All);
+            new.source.date = SAID + Duration::days(days);
+            memory::remember(&mut office.work, new).await.unwrap();
+        }
+        let words = |all: Vec<memory::Memory>| -> Vec<String> {
+            all.into_iter().map(|one| one.text).collect()
+        };
+        let clara = office.clara;
+        let all = memory::all(&mut office.work).await.unwrap();
+        assert_eq!(words(all), ["first", "second", "last"]);
+        let given = memory::for_agent(&mut office.work, clara).await.unwrap();
+        assert_eq!(words(given), ["first", "second", "last"]);
+    }
+
+    /// The owner has two windows open, and presses in both.
+    #[tokio::test]
+    async fn two_at_once_do_not_wait_for_each_other_and_lose_nothing() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        for _ in 0..15 {
+            let mut work = store.begin(workspace).await.unwrap();
+            let mut ids = Vec::new();
+            for text in ["A", "B", "C"] {
+                let id = memory::remember(&mut work, fact(text, &Scope::All)).await;
+                ids.push(id.unwrap().unwrap());
+            }
+            memory::disagree(&mut work, ids[0], ids[1]).await.unwrap();
+            work.commit().await.unwrap();
+
+            let right = async |id| {
+                let mut work = store.begin(workspace).await.unwrap();
+                let done = memory::is_right(&mut work, id, NOW).await.unwrap();
+                work.commit().await.unwrap();
+                done
+            };
+            let apart = async {
+                let mut work = store.begin(workspace).await.unwrap();
+                memory::disagree(&mut work, ids[2], ids[0]).await.unwrap();
+                work.commit().await.unwrap();
+            };
+            let (one, other, ()) = tokio::join!(right(ids[0]), right(ids[1]), apart);
+            // Only one of the two can be right.
+            assert!(one != other, "{one} {other}");
+        }
+    }
+
+    #[tokio::test]
+    async fn two_corrections_at_once_keep_both_wordings() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let new = fact("First", &Scope::All);
+        let id = memory::remember(&mut work, new).await.unwrap().unwrap();
+        work.commit().await.unwrap();
+
+        let mut one = store.begin(workspace).await.unwrap();
+        memory::correct(&mut one, id, "Second", None, NOW)
+            .await
+            .unwrap();
+        let later = async {
+            let mut other = store.begin(workspace).await.unwrap();
+            let done = memory::correct(&mut other, id, "Third", None, NOW).await;
+            assert!(done.unwrap());
+            other.commit().await.unwrap();
+        };
+        let first = async {
+            // The other one is waiting by now.
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            one.commit().await.unwrap();
+        };
+        tokio::join!(later, first);
+        let mut work = store.begin(workspace).await.unwrap();
+        let before = memory::history(&mut work, id).await.unwrap();
+        let before: Vec<_> = before.into_iter().map(|one| one.text).collect();
+        assert_eq!(before, ["Second", "First"]);
     }
 
     #[tokio::test]
@@ -357,6 +524,10 @@ mod memory {
             "update app.memory set source_label = 'Nobody'",
             "update app.memory_history set text = 'Never said'",
             "delete from app.memory_history",
+            // Nothing can disagree with itself or with what is not there.
+            "update app.memory set disagrees_with = array[id]",
+            "update app.memory set disagrees_with = array[gen_random_uuid()]",
+            "update app.memory set disagrees_with = array[null]::uuid[]",
             "update app.memory set deleted_at = now()",
             "update app.memory set deleted_at = now(), undo_until = now() + interval '30 days'",
         ] {
