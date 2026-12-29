@@ -1151,64 +1151,6 @@ mod gate_store {
         assert_eq!(logged, [(Some(office.owner.into()), what)]);
     }
 
-    /// The owner says "Always do this" once more to the same thing. The last word counts, also when it is
-    /// a smaller amount, and there is one rule to take back.
-    #[tokio::test]
-    async fn r05_a_new_rule_takes_the_place_of_the_one_for_the_same() {
-        let office = office().await;
-        let budget = Uuid::now_v7();
-        always_moves(&office, budget, AlwaysFor::Agent).await;
-        always_moves(&office, budget, AlwaysFor::Role).await;
-        always_moves(&office, Uuid::now_v7(), AlwaysFor::Agent).await;
-        let asks = NewQuestion {
-            always: Some(Always {
-                text: "Let Clara move up to €50 a month.",
-                scope: AlwaysFor::Agent,
-                moves: Some((budget.into(), eur(5_000))),
-            }),
-            ..offer(AlwaysFor::Agent, None)
-        };
-        let raise = Raise {
-            budget,
-            cents: 5_000,
-        };
-        let (_, asked) = office.asked(&raise, "smaller", &asks).await;
-        office.answer(asked, ALWAYS, NOW).await.unwrap();
-        let mut work = office.store().begin(office.workspace).await.unwrap();
-        let rules = rules_given(&mut work).await.unwrap();
-        // The one for the role and the one for another budget are something else.
-        assert_eq!(rules.len(), 3);
-        let of_clara: Vec<_> = rules
-            .iter()
-            .filter(|rule| rule.text.contains("€50"))
-            .collect();
-        assert_eq!(of_clara.len(), 1);
-        let logged: i64 = sqlx::query_scalar(
-            "select count(*) from app.audit_log where event = 'rule_ended' and actor = 'owner'",
-        )
-        .fetch_one(work.connection())
-        .await
-        .unwrap();
-        assert_eq!(logged, 1);
-        // With the one for the role gone too, the smaller amount is all that is left.
-        let role = rules
-            .iter()
-            .find(|rule| matches!(rule.scope, Scope::Role(_)));
-        end_rule(&mut work, role.unwrap().id, office.owner, NOW)
-            .await
-            .unwrap();
-        work.commit().await.unwrap();
-        assert_eq!(
-            moves(&office, &office.clara, budget, 5_001, NOW).await,
-            None
-        );
-        assert!(
-            moves(&office, &office.clara, budget, 5_000, NOW)
-                .await
-                .is_some()
-        );
-    }
-
     /// Another workspace has rules of its own.
     #[tokio::test]
     async fn a_rule_of_another_workspace_is_not_there() {

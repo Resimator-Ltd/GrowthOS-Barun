@@ -973,8 +973,9 @@ a rule.
 8. **Only for repeats (R-05):** the gate refuses an offer without "Last time", so you always read what you decided before.
    It does not check that this is true. The first agent that makes such an offer has to take it from the records.
 9. **When it is not certain:** "The rule still counts" and "The rule may still count".
-10. **A new "Always do this" for the same thing takes the place of the old one**, also when it allows less. Before, the larger
-   amount went on counting beside it. The same thing is the same budget or kind of work, for the same agent, business or
-   role. "Undo" on the new answer does not bring the old rule back, so then you are asked.
+10. **Open: may a new "Always do this" take the place of the old one for the same thing?** Today both count, and each
+   stands in Memory with its own "Delete". So after €150 and later €50 a month, €150 still goes through until you take the
+   first one back. Recommendation: yes, your last word counts, also when it allows less. It makes the gate stricter, and what
+   the gate does is for you to decide.
 
-**Answer: used**, by F33 and F37.
+**Answer: points 1 to 9 are used**, by F33 and F37. **Point 10 is open.**

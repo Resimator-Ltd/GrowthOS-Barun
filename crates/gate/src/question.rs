@@ -568,7 +568,7 @@ pub async fn answer(
     };
     if always {
         let offer = read.shown.always.as_ref().ok_or(Error::NotOffered)?;
-        let rule = make_rule(work, &asked, question, offer, owner, now).await?;
+        let rule = make_rule(work, &asked, question, offer, now).await?;
         log::write(
             work,
             now,
@@ -592,44 +592,15 @@ pub async fn answer(
 }
 
 /// Stores the rule that was offered. It was checked when the question was asked, and nothing that
-/// was shown has changed since. It takes the place of one for the same thing, so that the last word of the
-/// owner counts, also when it allows less.
+/// was shown has changed since.
 async fn make_rule(
     work: &mut Work,
     asked: &Stored,
     question: QuestionId,
     offer: &Offer,
-    owner: Actor,
     now: OffsetDateTime,
 ) -> Result<Uuid, Error> {
-    // Two answers at once would not see the rule of each other.
-    sqlx::query(
-        "select pg_advisory_xact_lock(hashtextextended('rule ' || app.current_workspace(), 0))",
-    )
-    .execute(work.connection())
-    .await?;
     let id = Uuid::now_v7();
-    let replaced: Vec<Uuid> = sqlx::query_scalar(
-        "update app.standing_rules set revoked_at = $7
-          where revoked_at is null
-            and case $1 when 'agent' then agent_id = $2 when 'business' then business_id = $3
-                        else role = $4 end
-            and case when $6::uuid is null then kind = $5 else budget_id = $6 end
-          returning id",
-    )
-    .bind(&offer.scope)
-    .bind(asked.from.agent)
-    .bind(asked.from.business)
-    .bind(&asked.from.role)
-    .bind(&asked.facts.kind)
-    .bind(offer.budget)
-    .bind(now)
-    .fetch_all(work.connection())
-    .await?;
-    for rule in replaced {
-        let what = json!({ "rule": rule, "replaced_by": id });
-        log::write(work, now, owner, "rule_ended", asked.id, &what).await?;
-    }
     sqlx::query(
         "insert into app.standing_rules (id, scope, agent_id, business_id, role, kind, budget_id,
                                          up_to_cents, currency, text, made_from_question_id,

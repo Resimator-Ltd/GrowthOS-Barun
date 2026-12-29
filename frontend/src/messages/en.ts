@@ -13,16 +13,16 @@ const businessCount = (count: number) =>
 const partOf = (count: number, of: number) =>
   `${String(count)} of ${questions(of)} ${count === 1 ? 'is' : 'are'}`;
 
-/**
- * Every word on screen (D11). The words come from the frames in design/. Where a decision changed
- * them, it is named here.
- */
 /** What somebody wrote, as a whole sentence, because our own words follow it. */
 function stopped(text: string): string {
   const words = text.trim();
   return /[.!?…]$/.test(words) ? words : `${words}.`;
 }
 
+/**
+ * Every word on screen (D11). The words come from the frames in design/. Where a decision changed
+ * them, it is named here.
+ */
 export const en = {
   /** The name of the browser tab. */
   tab: (title: string) => `${title} | Growth OS`,
