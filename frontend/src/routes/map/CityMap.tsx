@@ -59,7 +59,7 @@ export function CityMap() {
   );
 }
 
-function Loaded({ map, old }: { map: City; old: OldNews | null }) {
+function Loaded({ map, old }: { map: City; old: OldNews }) {
   const [letters, setLetters] = useState('');
   const search = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();

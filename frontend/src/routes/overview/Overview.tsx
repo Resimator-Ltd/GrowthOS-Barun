@@ -41,7 +41,7 @@ import { HappeningNow } from '../map/HappeningNow';
 import '../question/question.css';
 import './overview.css';
 
-/** The first slice of Overview: what waits, and what a first day looks like (step 1.10). */
+/** What waits, who works and what happens now, or what a first day looks like. */
 export function Overview() {
   const now = useNow();
   const inbox = useQuery(inboxQuery);
@@ -108,7 +108,7 @@ function Loaded(props: {
   facts: Facts | null;
   city: CityMap | null;
   now: Date;
-  old: OldNews | null;
+  old: OldNews;
 }) {
   const { inbox, facts, city, now, old } = props;
   const changes = useChanges();

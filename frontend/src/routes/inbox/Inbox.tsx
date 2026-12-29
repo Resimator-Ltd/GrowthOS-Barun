@@ -111,7 +111,7 @@ function NotLoaded({ onAgain }: { onAgain: () => void }) {
   );
 }
 
-function Loaded(props: { questions: Questions; filter: Filter; old: OldNews | null }) {
+function Loaded(props: { questions: Questions; filter: Filter; old: OldNews }) {
   const { questions, filter, old } = props;
   const navigate = useNavigate();
   const now = useNow();

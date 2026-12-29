@@ -96,7 +96,7 @@ const isUndone = ({ state, round }: Task, undoOf: number) => state === 'done' &&
 
 const placeOf = ({ state, round }: Task) => `${state} ${String(round)}`;
 
-function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
+function Loaded({ task, old }: { task: Task; old: OldNews }) {
   const { agent, checker, about, state } = task;
   const navigate = useNavigate();
   const back = useBack(agent);

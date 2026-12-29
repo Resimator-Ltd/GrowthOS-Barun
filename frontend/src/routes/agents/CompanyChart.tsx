@@ -69,7 +69,7 @@ function useBack() {
   };
 }
 
-function Loaded({ chart, old }: { chart: Chart; old: OldNews | null }) {
+function Loaded({ chart, old }: { chart: Chart; old: OldNews }) {
   const { headquarters, auditors, shared, businesses } = chart;
   const [all, setAll] = useState(false);
   const shown = all ? businesses : businesses.slice(0, FEW);

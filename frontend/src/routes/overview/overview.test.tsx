@@ -653,22 +653,3 @@ test('without the map the rest is there, and the page says that something is mis
   expect(parts()).toEqual(['Waiting for you', 'For you to do']);
   screen.getByText('Connection lost');
 });
-
-test('R-17: what is older than 15 minutes says from when it is, before any answer fails', async () => {
-  atWork();
-  await open();
-  const never = () => new Promise<Response>(() => undefined);
-  server.use(
-    http.get('*/api/v1/questions', never),
-    http.get('*/api/v1/overview', never),
-    http.get('*/api/v1/map', never),
-  );
-  // The computer slept.
-  vi.setSystemTime(new Date(now.getTime() + 14 * 60_000));
-  await pass(31_000);
-  expect(screen.queryByText(/Showing what we knew/)).toBeNull();
-  vi.setSystemTime(new Date(now.getTime() + 16 * 60_000));
-  // The page looks at the clock every five seconds, and no question has failed yet.
-  await pass(5000);
-  screen.getByText('Showing what we knew at 10:15.');
-});

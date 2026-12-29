@@ -5,12 +5,16 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { makeRouter } from '../router';
+import { agents } from '../testing/agents';
 import { mouse } from '../testing/mouse';
+import { answering } from '../testing/questions';
 import { renderAt } from '../testing/render';
 import { fakeServer, problem } from '../testing/server';
+import { tasks } from '../testing/tasks';
 import { menu } from './menu';
 
-const { server, state } = fakeServer();
+const fake = fakeServer();
+const { server, state } = fake;
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -463,4 +467,41 @@ test('the switch in the menu takes every press', async () => {
   mouse(menuButton('Day'), [100, 880]);
   await pass(100);
   expect(look()).toBe('light');
+});
+
+test.each([
+  ['/overview', /Waiting for you/],
+  ['/map', /Idea factory/],
+  ['/inbox', /Raise the ad budget/],
+  ['/inbox/ad-budget', /Raise the ad budget/],
+  ['/agents', /The owner/],
+  ['/agent/clara', /What Clara may do/],
+  ['/task/pdf-import', /Steps taken/],
+  ['/settings', /Emergency stop/],
+])('R-17: %s says from when it is after 15 minutes, and blames nothing', async (path, seen) => {
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:15:00+02:00'), shouldAdvanceTime: true });
+  answering(fake);
+  state.agent = agents.working;
+  state.task = tasks.running;
+  renderAt(path);
+  await screen.findAllByText(seen);
+  await pass(300);
+  // The computer sleeps, and what is asked then has no answer yet.
+  server.use(http.get('*/api/v1/*', () => new Promise<Response>(() => undefined)));
+  server.use(http.get('*/api/v1/*/:id', () => new Promise<Response>(() => undefined)));
+  vi.setSystemTime(new Date('2026-12-25T10:29:50+02:00'));
+  await pass(5000);
+  expect(screen.queryByText(/Showing what we knew/)).toBeNull();
+  vi.setSystemTime(new Date('2026-12-25T10:31:00+02:00'));
+  await pass(5000);
+  screen.getByText('Showing what we knew at 10:15.');
+  expect(screen.queryByText('Connection lost')).toBeNull();
+
+  // As soon as an answer comes, that is over.
+  server.resetHandlers();
+  answering(fake);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => {
+    expect(screen.queryByText(/Showing what we knew/)).toBeNull();
+  });
 });
