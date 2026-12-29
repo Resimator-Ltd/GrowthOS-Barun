@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { OneTask } from '../../api/tasks';
@@ -464,6 +464,19 @@ test('times of another day name the day, and long work has hours', async () => {
 test('work for no single business names none', async () => {
   await open({ ...tasks.running, business: null });
   screen.getByText('Erik (Developer). Running since 09:20.');
+});
+
+test.each([
+  ['loads', () => delay('infinite')],
+  ['did not load', () => HttpResponse.error()],
+])('there is a way back while the page %s', async (_, answer) => {
+  server.use(http.get('*/api/v1/tasks/:id', answer));
+  const { location } = renderAt('/task/pdf-import');
+  await pass(4_000);
+  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Overview' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/overview');
+  });
 });
 
 test('Back leads to the business', async () => {

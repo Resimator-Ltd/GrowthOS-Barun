@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { OneAgent } from '../../api/agents';
@@ -398,6 +398,19 @@ test('since another year, and paused on another day', async () => {
   await open({ ...agents.paused, since: '2025-10-02T09:00:00+03:00', business: null, pausedAt });
   screen.getByText('Marketing. Works since 2 October 2025.');
   screen.getByText('Paused by you yesterday at 10:20');
+});
+
+test.each([
+  ['loads', () => delay('infinite')],
+  ['did not load', () => HttpResponse.error()],
+])('there is a way back while the page %s', async (_, answer) => {
+  server.use(http.get('*/api/v1/agents/:id', answer));
+  const { location } = renderAt('/agent/clara');
+  await pass(4_000);
+  fireEvent.click(await screen.findByRole('button', { name: 'Company chart' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/agents');
+  });
 });
 
 test('Back leads to the business', async () => {

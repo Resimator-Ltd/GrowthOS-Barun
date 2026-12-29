@@ -247,6 +247,19 @@ mod agent_screen {
         );
     }
 
+    /// It has no page to go back to.
+    #[tokio::test]
+    async fn a_dropped_business_is_not_named() {
+        let desk = Desk::new().await;
+        let mut work = desk.begin().await;
+        sqlx::query("update app.businesses set dropped_at = now()")
+            .execute(work.connection())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(desk.read().await["business"], Value::Null);
+    }
+
     #[tokio::test]
     async fn an_agent_at_work_shows_its_task_and_the_latest_ones() {
         let desk = Desk::new().await;

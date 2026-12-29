@@ -291,7 +291,8 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
     let businesses = records::businesses(work).await?;
     let business = businesses
         .into_iter()
-        .find(|one| Some(one.id) == agent.business);
+        // A dropped one has no page to go back to.
+        .find(|one| Some(one.id) == agent.business && !one.dropped);
     let checker = match agent.checker {
         Some(id) => records::agent(work, id).await?.map(colleague),
         None => None,

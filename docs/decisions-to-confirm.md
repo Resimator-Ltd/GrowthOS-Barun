@@ -716,7 +716,7 @@ the emergency stop holds that up.
 
 1. **Left out until their steps:** "Ask Erik" (came with 2.10), "Do this differently next time" (2.13), the call
    (phase 8), and "See the 3 reports" and "See what customers wrote", which have
-   no data. The page goes back to its agent until a business has its page (2.15).
+   no data.
 2. **The menu is the wide one**, as on every page so far. The frame has the narrow one.
 3. **A picture is not shown, only what it shows in words, with a link.** An agent gives the address, and
    loading it would tell a stranger's server when the owner looks. It is shown once Growth OS keeps

@@ -297,6 +297,23 @@ mod task_screen {
         );
     }
 
+    /// A dropped business has no page to go back to.
+    #[tokio::test]
+    async fn a_dropped_business_is_not_named() {
+        let desk = Desk::new().await;
+        let mut work = desk.begin().await;
+        sqlx::query("update app.businesses set dropped_at = now()")
+            .execute(work.connection())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["business"], &task["isInBusiness"]),
+            (&Value::Null, &json!(false))
+        );
+    }
+
     #[tokio::test]
     async fn r15_a_done_task_shows_its_proof() {
         let desk = Desk::new().await;

@@ -69,8 +69,6 @@ export function OneTask({ id }: { id: string }) {
   );
 }
 
-/** The frame goes back to the business, whose page comes with step 2.15. Until then the page of the agent
- * leads here. */
 /** To the business, as in the frame, and from work for no single one to whoever did it. */
 function useBack(task?: Pick<Task, 'agent' | 'business'>) {
   const navigate = useNavigate();
