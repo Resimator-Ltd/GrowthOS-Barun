@@ -121,7 +121,7 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
                 () = &mut stop => return Ok(()),
             };
             info!("worker started");
-            worker::run(store, Arc::new(SystemClock), stop).await;
+            worker::run(store, Arc::new(SystemClock), stop).await?;
         }
         Mode::Example(file) => return add_example(file).await,
     }

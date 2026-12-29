@@ -21,6 +21,7 @@ growthos-domain = { path = "crates/domain" }
 growthos-gate = { path = "crates/gate" }
 growthos-runtime = { path = "crates/runtime" }
 growthos-store = { path = "crates/store" }
+html5ever = "0.40"
 lettre = { version = "0.11", default-features = false, features = [
     "builder",
     "ring",

@@ -5,11 +5,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use growthos_connect::fetch::{Fetch, NoAuthorities};
 use growthos_connect::models::Connected;
 use growthos_connect::worker::{Permissions, Services, Worker};
 use growthos_connect::{Does, Trouble};
 use growthos_domain::gate::Permission;
 use growthos_domain::models::Models;
+use growthos_domain::pages::Pages;
 use growthos_domain::{AgentId, Clock, WorkspaceId};
 use growthos_gate::{Approved, Error, Reversal};
 use growthos_runtime::asking::ANSWER;
@@ -97,9 +99,20 @@ impl Does<StartTask> for Starts {
 
 /// Works until `stop`. What was begun by then is finished first, because an action that is cut off
 /// in the middle may or may not have been done.
-pub async fn run(store: Store, clock: Arc<dyn Clock>, stop: impl Future<Output = ()>) {
+///
+/// # Errors
+///
+/// This machine has no list of trusted authorities, so no page can be read.
+pub async fn run(
+    store: Store,
+    clock: Arc<dyn Clock>,
+    stop: impl Future<Output = ()>,
+) -> Result<(), NoAuthorities> {
+    let pages = Fetch::new(clock.clone())?;
     let models = models(store.clone());
-    hand_out(store, WorkspaceId::FIRST, clock, Arc::new(models), stop).await;
+    let mind = (Arc::new(models) as _, Arc::new(pages) as _);
+    hand_out(store, WorkspaceId::FIRST, clock, mind, stop).await;
+    Ok(())
 }
 
 /// The models of the only workspace.
@@ -119,7 +132,7 @@ async fn hand_out(
     store: Store,
     workspace: WorkspaceId,
     clock: Arc<dyn Clock>,
-    models: Arc<dyn Models>,
+    (models, pages): (Arc<dyn Models>, Arc<dyn Pages>),
     stop: impl Future<Output = ()>,
 ) {
     let limits = Arc::new(Limits {
@@ -146,6 +159,7 @@ async fn hand_out(
         workspace,
         clock: clock.clone(),
         models,
+        pages,
         patience: PATIENCE,
     };
     let router = Arc::new(router);
@@ -236,6 +250,7 @@ mod tests {
     use std::time::Duration;
 
     use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
+    use growthos_domain::pages::{NotRead, Page, Pages, Visit};
     use growthos_domain::{
         AnswerId, Clock, Currency, MemberId, ModelId, Money, QuestionId, WorkspaceId,
     };
@@ -253,6 +268,19 @@ mod tests {
     use uuid::Uuid;
 
     use super::{AgentId, Permission, Permissions, Staff, hand_out, records};
+
+    /// Nobody reads a page here.
+    struct NoPages;
+
+    impl Pages for NoPages {
+        fn read<'a>(
+            &'a self,
+            _: &'a mut Visit,
+            _: &'a str,
+        ) -> Pin<Box<dyn Future<Output = Result<Page, NotRead>> + Send + 'a>> {
+            Box::pin(async { Err(NotRead::NoAnswer) })
+        }
+    }
 
     const NOW: OffsetDateTime = datetime!(2026-12-25 09:20 UTC);
 
@@ -472,7 +500,7 @@ mod tests {
             store.clone(),
             workspace,
             clock.clone(),
-            models.clone(),
+            (models.clone(), Arc::new(NoPages)),
             async {
                 let _ = stopped.await;
             },
@@ -549,7 +577,7 @@ mod tests {
             store.clone(),
             workspace,
             Arc::new(Moved(Mutex::new(NOW))),
-            Arc::new(Slow::default()),
+            (Arc::new(Slow::default()) as _, Arc::new(NoPages) as _),
             std::future::pending(),
         ));
         let answered = until("the answer", async || {
@@ -593,7 +621,7 @@ mod tests {
             store.clone(),
             workspace,
             clock.clone(),
-            Arc::new(Slow::default()),
+            (Arc::new(Slow::default()) as _, Arc::new(NoPages) as _),
             std::future::pending(),
         ));
         let tasks = async || {

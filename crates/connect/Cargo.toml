@@ -14,6 +14,7 @@ testing = []
 growthos-domain.workspace = true
 growthos-gate.workspace = true
 growthos-store.workspace = true
+html5ever.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 sqlx.workspace = true

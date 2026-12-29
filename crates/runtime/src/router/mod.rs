@@ -9,6 +9,7 @@ mod writing;
 use std::sync::Arc;
 
 use growthos_domain::models::{Away, Model, Models, Prompt, Silence};
+use growthos_domain::pages::Pages;
 use growthos_domain::{
     AgentId, AnswerId, BusinessId, Clock, Currency, ModelId, TaskId, WorkspaceId,
 };
@@ -86,6 +87,8 @@ pub struct Router {
     pub workspace: WorkspaceId,
     pub clock: Arc<dyn Clock>,
     pub models: Arc<dyn Models>,
+    /// Reads public pages for the agents that may.
+    pub pages: Arc<dyn Pages>,
     /// See [`PATIENCE`].
     pub patience: std::time::Duration,
 }

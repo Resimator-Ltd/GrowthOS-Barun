@@ -1015,18 +1015,30 @@ a rule.
 2. **Only `https` addresses.** A site that has none cannot be read.
 3. **An agent goes nowhere that a page points to.** It is told where the page is now, and can read that page when its
    site is on the list too. So it cannot tell whether a link to a site that is not listed is dead.
-4. **The limits** are 20 seconds and 2 MB for a page, and 40 pages in one try of a step. Only pages in
+4. **The limits** are 20 seconds and 2 MB for a page, and 40 pages in one try of a step or of an answer to you. A whole
+   task has no total of its own: a step that fails is tried up to 15 times and work can be sent back, so pages are limited there by the time and the
+   monthly limit of the agent. An answer has three tries. Only pages in
    UTF-8 or in western European letters are read as text. Of any other, an agent learns only its status and its kind.
 5. **Sites see "GrowthOS"** as the name of the reader. `robots.txt` is not looked at, because the owner lists the sites.
 6. **The list is a column of the business** and no new table. It is filled with the first business (step 2.9).
-7. **Turning a page into text** waits for the owner's answer about the package. `scraper`, which F31 allows, brings three
-   packages (`cssparser`, `selectors`, `dtoa-short`) under the MPL 2.0, which `deny.toml` does not allow. F31 did not say
-   so. Recommendation: `html5ever`, the reader inside `scraper`, on its own.
-8. **An address can carry words to a site.** An agent writes the address, and the site gets what it writes, for example
-   after a question mark. The next change closes this before any agent has the tool: an agent then opens only the front
-   page of a site and addresses that a page it read points to.
+7. **Turning a page into text** is done with `html5ever`, the reader inside `scraper`, on its own. `scraper`, which F31 allows, brings three
+   packages under the MPL 2.0, which `deny.toml` does not allow. The owner chose `html5ever` on 30 December 2026.
+8. **An agent makes up no address.** In each step it begins at the front page of a site, and then opens only addresses
+   that a page it read points to. Otherwise a stranger's words on a page could make it write what it knows into an
+   address, and the site would get it. So a page that nothing points to cannot be read. Of one page, the first 1,000
+   links count. What is left: the choice between links tells a site a little. A page that has a link for each of a thousand
+   words could get one word with each page, so about 40 in a try of a step, and as many again in the next one. Such a page has to stand on a site that the
+   owner listed.
+9. **New words that the owner reads** as proof: "Pages that were looked at", "Pages that are not there, of 12 looked at",
+   and beside a page "which leads to another page", "which is not there" and "which could not be opened".
+   While an agent looks for an answer to you: "Reading public pages".
+10. **What an agent cannot see.** Nothing on a page is run, so a site that is drawn by a script looks empty to it. It is told
+   so. Words that a page hides are given like the others. A link whose address is written so that nothing can be made of
+   it is left out, so an agent does not find that mistake. Signs that nobody sees are taken out, and two numbers that only
+   their place or a line through them keeps apart, such as "€19" and a small "99", get a space.
+    A comma or a point at such a place stays, so "4," beside "200" reads "4,200". The words that describe a picture are left out.
 
-**Answer: used as recommended, not confirmed by the owner. Point 7 is open.**
+**Answer: used as recommended, not confirmed by the owner. Point 7 is the owner's answer.**
 
 **F64. Where does a business differ from its frames?** Built in step 2.16, filled in by F37 and with F5, F27, F28 and F32
 as recommended.
