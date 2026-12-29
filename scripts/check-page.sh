@@ -15,8 +15,9 @@ if grep --recursive --files-with-matches --extended-regexp "[./]seed/" frontend/
 fi
 
 # And whichever way it came in: every text with two words and a capital letter. Two teams have the
-# name of a page of the app, three buttons have words that the app or the design system has too, and two
-# businesses say how much of them runs in the words of the map, so those seven prove nothing.
+# name of a page of the app, one has the name of a group on the page of costs, three buttons have words
+# that the app or the design system has too, and two businesses say how much of them runs in the words of
+# the map, so those eight prove nothing.
 marks=$(mktemp)
 trap 'rm -f "$marks"' EXIT
 node --input-type=module --eval '
@@ -27,7 +28,7 @@ node --input-type=module --eval '
     else if (typeof part === "string" && / /.test(part) && /\p{Lu}/u.test(part)) marks.add(part);
   };
   look(JSON.parse(readFileSync("seed/example.json", "utf8")));
-  const words = ["Idea factory", "R&D lab", "Sign in", "Start it", "Not now", "Partly running", "Fully running"];
+  const words = ["Idea factory", "R&D lab", "Sign in", "Start it", "Not now", "Partly running", "Fully running", "Headquarters and auditors"];
   for (const word of words) marks.delete(word);
   console.log([...marks].join("\n"));
 ' > "$marks"

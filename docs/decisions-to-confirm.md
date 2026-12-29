@@ -1262,3 +1262,33 @@ did not fit asks to raise the limit, once a month for a provider, like for its o
 phase 6.
 Recommendation: no. Until then each agent has its limit, each provider gets one, and the page shows the sum of the agents' limits.
 **Answer: open.**
+
+**F77. Where does "Costs and access" differ from its frame?** Built in step 3.1, filled in by F37.
+
+1. **Left out until they work:** the connections, "Suggest a service", the limit and the state of a provider with "Manage" and "Connect"
+   (steps 3.2 to 3.5 and part B), "Change", which leads to Budgets (phase 6), and "See the last check". No provider stands there that
+   Growth OS does not know.
+2. **The limit under "AI spend this month"** is the sum of the limits of all agents. Each agent stops at its own (R-26). Agents of a
+   business that you dropped no longer count, and what they cost this month stays in the sum.
+3. **"Headquarters and auditors"** are those of the company chart. An auditor in the team of a business counts here. A group that
+   cost nothing this month is left out.
+4. **"Cost per finished task"** is what all calls of the tasks cost that were finished in that month, shared by their number and rounded up. It
+   counts the checker and earlier tries, also when they were in the month before. A task that failed or was sent back is not
+   finished. The answers to your questions are in the spend and not in here.
+5. **"Last used"** is when a model of the provider last answered.
+6. **Less than one euro is "Under €1"**, and what is left is rounded down, so it never says more than there is. Two currencies stand by themselves.
+   The minus sign stands only before a full amount.
+7. **Added states:** loading, no provider, no finished task, nothing left, no agent with a limit, when the bar and what is
+   left are not there, a group of which no agent has a limit, when nobody is counted, and the page that could not be loaded.
+8. **New words:** "Where the models of the agents come from, and what the AI costs.", "Hosted in the EU and outside it. What runs outside
+   never sees personal data.", "Not used yet.", "The limit is that of all agents together. Each one has its own.", "Nothing left
+   this month", "Each agent only reaches the tools named for it.", "No task yet", "No task", "Agents need a model to do any work. Connecting one
+   here comes later.", "Costs and access could not be loaded" and "The agents keep working inside their limits. Only this page is
+   missing.", "this month" after the cost of a provider instead of "of a €2,200 limit", and "All agents spent … of …", which is only
+   read out.
+9. **A provider that decides** says "1 model in use" like any other, and not "1 decision model in use, Jev 1.13". The providers stand in the
+   order of their names.
+
+The picture is `docs/evidence/step-3.1-access.jpg`.
+
+**Answer: used**, by F37.

@@ -136,7 +136,6 @@ test('the look changes at once and is kept', async () => {
 
 test.each([
   ['Performance', '/agents/performance', 'Agent performance', 'Settings'],
-  ['Costs and access', '/access', 'Costs and access', 'Settings'],
   ['Private settings', '/private/settings', 'Private', 'Private'],
 ])('%s opens %s, which says that it is not built yet', async (label, path, title, item) => {
   const { location } = await open();
@@ -146,6 +145,14 @@ test.each([
   expect(screen.getByRole('heading', { name: 'Not built yet' })).toBeTruthy();
   const menu = within(screen.getByRole('navigation', { name: 'Main' }));
   expect(menu.getByRole('button', { name: item }).getAttribute('aria-current')).toBe('page');
+});
+
+test('Costs and access opens its page', async () => {
+  const { location } = await open();
+  fireEvent.click(screen.getByRole('button', { name: /^Costs and access/ }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Costs and access' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Model providers' })).toBeTruthy();
+  expect(location()).toBe('/access');
 });
 
 test('the owner signs out', async () => {

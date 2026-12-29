@@ -5,6 +5,33 @@
     "version": "1"
   },
   "paths": {
+    "/api/v1/access": {
+      "get": {
+        "summary": "Who provides the models, and what the AI costs.",
+        "operationId": "access",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents/chart": {
       "get": {
         "summary": "Who reports to whom.",
@@ -1674,6 +1701,52 @@
           }
         }
       },
+      "Access": {
+        "type": "object",
+        "description": "Everything on the page. A month is one in Helsinki, as for the limits of the agents.",
+        "required": [
+          "providers",
+          "spent",
+          "perTask",
+          "perTaskBefore"
+        ],
+        "properties": {
+          "perTask": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "What one finished task cost this month. Null when none was finished."
+          },
+          "perTaskBefore": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "The same for last month."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelProvider"
+            },
+            "description": "By name."
+          },
+          "spent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiSpent"
+            },
+            "description": "What the AI cost this month. Each currency stands by itself, because nobody can add them."
+          }
+        }
+      },
       "AgentChange": {
         "type": "object",
         "required": [
@@ -1787,6 +1860,40 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "AiSpent": {
+        "type": "object",
+        "required": [
+          "currency",
+          "millionths",
+          "limitCents",
+          "groups"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpentBy"
+            },
+            "description": "They add up to all of it. One without agents and without costs is left out."
+          },
+          "limitCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "What all agents together may spend in a month. Null when no agent has a limit in this currency."
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In millionths of a cent."
           }
         }
       },
@@ -2618,6 +2725,14 @@
           }
         }
       },
+      "Group": {
+        "type": "string",
+        "enum": [
+          "businesses",
+          "shared-teams",
+          "headquarters"
+        ]
+      },
       "Headquarters": {
         "type": "object",
         "description": "The team of the Chief, with the auditors.",
@@ -2662,6 +2777,15 @@
         "type": "string",
         "enum": [
           "ok"
+        ]
+      },
+      "Hosted": {
+        "type": "string",
+        "description": "Where the models of a provider run.",
+        "enum": [
+          "in-eu",
+          "outside-eu",
+          "both"
         ]
       },
       "Inbox": {
@@ -3164,6 +3288,44 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "ModelProvider": {
+        "type": "object",
+        "required": [
+          "name",
+          "hosted",
+          "inUse",
+          "cost",
+          "lastUsedAt"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this month."
+          },
+          "hosted": {
+            "$ref": "#/components/schemas/Hosted"
+          },
+          "inUse": {
+            "type": "integer",
+            "description": "How many of its models do work or are a backup.",
+            "minimum": 0
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When one of its models last answered. Null when none ever did."
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -4028,6 +4190,29 @@
             "type": "integer",
             "format": "int64",
             "description": "In millionths of a cent, because most calls cost less than one."
+          }
+        }
+      },
+      "SpentBy": {
+        "type": "object",
+        "required": [
+          "group",
+          "agents",
+          "millionths"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many of its agents have a limit in this currency, without those of a business that was dropped.\nNone can be left, although it cost something.",
+            "minimum": 0
+          },
+          "group": {
+            "$ref": "#/components/schemas/Group"
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In millionths of a cent."
           }
         }
       },
