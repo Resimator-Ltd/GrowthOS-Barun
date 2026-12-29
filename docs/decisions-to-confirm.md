@@ -267,7 +267,8 @@ There is no box to tick on that screen.
 Recommendation: when the box was not ticked, show only "This answer counts once.", the words of
 `R1-Question-Kept`. When it was ticked no frame has words. New words, which need the owner's yes:
 "This is now a rule. You can change it in Memory." Until then that place stays empty.
-**Answer: open.** Working choice: as recommended.
+**Answer: used as recommended**, by F37. Because a rule cannot be changed, only taken back (F33), the words are
+"This is now a rule. You can take it back in Memory."
 
 **F18. May passkeys leave phase 1?**
 F2 moved them to phase 1, with Settings. No frame shows how one is added, and a passkey belongs to
@@ -336,7 +337,7 @@ before that could not be changed. `R1-Inbox` also says money waits "whatever an 
 alone", which F9 makes slightly wrong once such a rule exists.
 Recommendation: build it in phase 1 and show it with example data only. Offer it for real when
 Memory is built, and settle the words in `R1-Inbox` then.
-**Answer: open.** Working choice: as recommended.
+**Answer: used as recommended.** The Memory screen is built, so the offer counts for real (F62).
 
 Found on 28 December 2026, when the phase 2 plan was drafted. All ten wait for the owner. None of
 them blocks phase 1.
@@ -499,7 +500,7 @@ By this answer the words in F34 are used as recommended.
    data in the handoff notes or in the gate's tables. They are left out until an agent can send them.
 2. "Ask Clara", "Ask John for another price" and "Ask before you answer" wait for phase 2 (F16). In place
    of the second one stands the no of the inbox, "Change price".
-3. After a yes that became a rule, the line is "This is now a rule. You can change it in Memory." (F17)
+3. After a yes that became a rule, the line is "This is now a rule. You can take it back in Memory." (F17)
 4. The toast after Undo says "Undone. The question is open again.", without what it was about.
 5. Every proof has a button of its own. The time is the one of the oldest proof, so that nothing looks
    newer than it is.
@@ -880,7 +881,7 @@ and with F30 as recommended.
 
 1. **Left out until they work:** "Add" (phase 3), the lessons that agents use most (no agent uses its memory
    before step 2.3), and the team of Linnea and Henrik.
-2. **The rules of "Always do this" are not here yet.** They wait for F33, so nothing changes for them.
+2. **The rules of "Always do this"** are described in F62.
 3. **What was deleted stands at the end of the page for seven days**, with "Bring it back". R-08 gives the seven
    days, and no frame shows where.
 4. **The search finds while you type**, also in the source and in the names. So there is no button "Search".
@@ -948,3 +949,28 @@ and with F30 as recommended.
    no harm, so it is left.
 
 **Answer: used as recommended, not confirmed by the owner.**
+
+**F62. How do the rules of "Always do this" look in Memory?** Built in step 2.13 as F33 was answered. No frame shows
+a rule.
+
+1. **A rule stands under "About you"**, with "Your answer to Clara (Ads manager), 25 December." and for whom it counts.
+   Its menu has only "Delete". Other words would allow something else, and that needs a new yes.
+2. **Deleting asks first:** "Take this rule back?", "From now on you are asked again. It can come back for 7 days, but only
+   as a note.", "Take the rule back" and "Keep the rule". Then "The rule has ended. You are asked again from now on."
+   There is no "Undo", because it would not bring the rule back.
+3. **What the rule let through and what has not started yet does not run.** The agent has to ask for it again, and then
+   the question comes to you. What was done stays done.
+4. **The note that can come back** says "No longer a rule: " and the old words, so that no agent takes it for a yes. A rule
+   that ends with "Undo" on its answer leaves no note.
+5. **Only the gate knows which rules count.** Memory shows what the gate says, and agents are not told about their rules.
+6. **"You can change this in Memory."** in `R1-Question` is "You can take this back in Memory.", because the amount cannot
+   be changed there.
+7. **"Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a
+   rule."** is the new line in `R1-Inbox` (F33). The page of an agent says the same, and where its level is chosen it says
+   "wait for you at every level, except money moves you allowed in a rule." Their old words, "always wait for you", were
+   no longer true with such a rule.
+8. **Only for repeats (R-05):** the gate refuses an offer without "Last time", so you always read what you decided before.
+   It does not check that this is true. The first agent that makes such an offer has to take it from the records.
+9. **When it is not certain:** "The rule still counts" and "The rule may still count".
+
+**Answer: used**, by F33 and F37.

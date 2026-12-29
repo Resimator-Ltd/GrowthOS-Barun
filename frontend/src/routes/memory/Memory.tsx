@@ -138,12 +138,16 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
     return null;
   }
 
-  async function onDelete({ id }: OneMemory) {
+  async function onDelete({ id, isRule }: OneMemory) {
     begin();
     const why = await tell(remove(id), (after) => !has(id)(after));
     setAsking(null);
     goOnAt(null);
-    if (why) report(why, [en.memory.notDeleted, en.memory.maybeNotDeleted]);
+    if (isRule) {
+      // Undo would not make it a rule again, so it is not offered.
+      if (why) report(why, [en.memory.ruleCounts, en.memory.ruleMayCount]);
+      else setDone({ text: en.memory.ruleEnded });
+    } else if (why) report(why, [en.memory.notDeleted, en.memory.maybeNotDeleted]);
     else setDone({ text: en.memory.deleted, back: id });
   }
 
@@ -372,7 +376,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
       )}
       {asking?.what === 'delete' && (
         <Delete
-          text={asking.one.text}
+          one={asking.one}
           busy={busy}
           onDelete={() => {
             void onDelete(asking.one);
@@ -402,7 +406,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
 
 function Row(props: { one: OneMemory; now: Date; onAsk: (what: Asking['what']) => void }) {
   const { one, now, onAsk } = props;
-  const { text, kind, source } = one;
+  const { text, kind, source, isRule } = one;
   const from = sourceOf(one, now);
   return (
     <li className="memory-row">
@@ -420,13 +424,18 @@ function Row(props: { one: OneMemory; now: Date; onAsk: (what: Asking['what']) =
       <KeyMenu
         label={en.memory.more(text)}
         items={[
-          {
-            label: en.memory.correct,
-            icon: 'edit',
-            onClick: () => {
-              onAsk('correct');
-            },
-          },
+          // Other words would allow something else, and that needs a new yes (F33).
+          ...(isRule
+            ? []
+            : [
+                {
+                  label: en.memory.correct,
+                  icon: 'edit' as const,
+                  onClick: () => {
+                    onAsk('correct');
+                  },
+                },
+              ]),
           {
             label: en.memory.deleteIt,
             icon: 'delete',

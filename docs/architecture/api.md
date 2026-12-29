@@ -72,9 +72,9 @@ stop".
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
-| `GET /memory` | What the company knows, the newest first, with its source and who uses it, the pairs that disagree, and what was deleted and can still come back. |
-| `PATCH /memory/:id` | `{ text }`. Other words; the old ones are kept. Like every change here it answers with the whole page. |
-| `DELETE /memory/:id`, `POST /memory/:id/restore` | Deletes it for the agents at once, and brings it back for seven days (R-08). After that `undo-over`. |
+| `GET /memory` | What the company knows and the rules that count, the newest first, with its source and who uses it, the pairs that disagree, and what was deleted and can still come back. |
+| `PATCH /memory/:id` | `{ text }`. Other words; the old ones are kept. Not for a rule. Like every change here it answers with the whole page. |
+| `DELETE /memory/:id`, `POST /memory/:id/restore` | Deletes it for the agents at once, and brings it back for seven days (R-08). After that `undo-over`. A rule of "Always do this" (`isRule`) ends at once, and comes back only as a note (F33). |
 | `POST /memory/:id/right`, `POST /memory/:id/both-right` | `{ other }`. Settles two that disagree: the first deletes the other one, the second keeps both. `memory-changed` when they do not disagree any more or one is gone. |
 | `POST /tasks/:id/lesson` | `{ text, who }`, where `who` is `agent`, `business` or `role`. Answers with who follows it. |
 | `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are not stopped or paused; one that finishes a step still works, as in `/stop-all`. A business has a `health` or a `line` of null until something measured or somebody wrote it. |

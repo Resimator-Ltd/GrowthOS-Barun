@@ -766,6 +766,7 @@ mod gate_time {
         let office = office().await;
         let budget = Uuid::now_v7();
         let mut asks = question();
+        asks.last_time = Some("On 3 December you said yes.");
         asks.always = Some(Always {
             text: "Move up to €150 a month.",
             scope: AlwaysFor::Agent,
@@ -786,6 +787,44 @@ mod gate_time {
         office.propose(&small, "three", &asks).await;
         office.at(NOW + TEN).await;
         assert_eq!(office.moves.calls().len(), 2);
+    }
+
+    /// The owner takes a rule back in Memory, long after the answer that made it.
+    #[tokio::test]
+    async fn r05_what_a_rule_let_through_does_not_run_when_the_rule_ends_first() {
+        let office = office().await;
+        let budget = Uuid::now_v7();
+        let mut asks = question();
+        asks.deadline = Deadline::None;
+        asks.last_time = Some("On 3 December you said yes.");
+        asks.always = Some(Always {
+            text: "Move up to €150 a month.",
+            scope: AlwaysFor::Agent,
+            moves: Some((budget.into(), eur(15_000))),
+        });
+        let (_, question) = office.asked(&Raise { budget, ..raise() }, &asks).await;
+        office
+            .answer(question, Answer::Yes { always: true })
+            .await
+            .unwrap();
+        let small = Move { budget, cents: 100 };
+        let Outcome::Approved(moved) = office.propose(&small, "two", &asks).await else {
+            panic!("the rule covers it")
+        };
+        let mut work = office.begin().await;
+        let rule = gate::rules_given(&mut work).await.unwrap().remove(0);
+        gate::end_rule(&mut work, rule.id, office.owner, NOW)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        office.at(NOW + TEN).await;
+        assert!(office.moves.calls().is_empty());
+        assert_eq!(office.action(moved).await, "refused");
+        // The agent has to ask for it again, and then the owner decides.
+        assert!(matches!(
+            office.propose(&small, "three", &asks).await,
+            Outcome::Asked(..)
+        ));
     }
 
     #[tokio::test]
@@ -831,6 +870,7 @@ mod gate_time {
             let budget = Uuid::now_v7();
             let mut asks = question();
             asks.deadline = Deadline::None;
+            asks.last_time = Some("On 3 December you said yes.");
             asks.always = Some(Always {
                 text: "Move up to €150 a month.",
                 scope: AlwaysFor::Agent,
@@ -888,6 +928,7 @@ mod gate_time {
         let budget = Uuid::now_v7();
         let mut asks = question();
         asks.deadline = Deadline::None;
+        asks.last_time = Some("On 3 December you said yes.");
         asks.always = Some(Always {
             text: "Move up to €150 a month.",
             scope: AlwaysFor::Agent,
@@ -1258,6 +1299,7 @@ mod gate_time {
         let budget = Uuid::now_v7();
         let mut asks = question();
         asks.deadline = Deadline::None;
+        asks.last_time = Some("On 3 December you said yes.");
         asks.always = Some(Always {
             text: "Move up to €150 a month.",
             scope: AlwaysFor::Agent,
@@ -1627,6 +1669,7 @@ mod gate_time {
             let budget = Uuid::now_v7();
             let mut asks = question();
             asks.deadline = Deadline::None;
+            asks.last_time = Some("On 3 December you said yes.");
             asks.always = Some(Always {
                 text: "Move up to €150 a month.",
                 scope: AlwaysFor::Agent,

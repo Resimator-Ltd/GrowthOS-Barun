@@ -228,7 +228,7 @@ function Loaded({ question, old }: { question: WholeQuestion; old: OldNews }) {
             <div className="question-always">
               <Checkbox
                 label={en.question.always}
-                note={question.always}
+                note={en.question.ruleNote(question.always)}
                 checked={always}
                 disabled={sending !== null}
                 onChange={(on) => {

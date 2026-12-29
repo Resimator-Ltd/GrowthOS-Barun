@@ -161,7 +161,7 @@ export const en = {
     seeRules: 'See them in Memory',
     yourTurn: 'Always your turn',
     yourTurnText:
-      'Money, publishing, messages to real people and live trades wait for you, whatever an agent may do alone.',
+      'Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a rule.',
     emptyTitle: 'Nothing waits for you',
     emptyText: "Agents carry on with today's plan. New questions arrive here and on Overview.",
     backToOverview: 'Back to Overview',
@@ -202,7 +202,8 @@ export const en = {
     saidNo: 'You said no',
     // F17
     countsOnce: 'This answer counts once.',
-    isRule: 'This is now a rule. You can change it in Memory.',
+    isRule: 'This is now a rule. You can take it back in Memory.',
+    ruleNote: (rule: string) => `${rule} You can take this back in Memory.`,
     next: 'Next question',
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
@@ -264,6 +265,13 @@ export const en = {
     delete: 'Delete the memory',
     keep: 'Keep it',
     deleted: 'Deleted. Agents no longer use it.',
+    ruleAsk: 'Take this rule back?',
+    ruleText: 'From now on you are asked again. It can come back for 7 days, but only as a note.',
+    ruleEnd: 'Take the rule back',
+    ruleKeep: 'Keep the rule',
+    ruleEnded: 'The rule has ended. You are asked again from now on.',
+    ruleCounts: 'The rule still counts',
+    ruleMayCount: 'The rule may still count',
     notDeleted: 'It was not deleted',
     maybeNotDeleted: 'It may not be deleted',
     gone: 'This memory was deleted meanwhile',
@@ -438,9 +446,10 @@ export const en = {
       report: 'It does the work and tells you.',
       act: 'It does the work and logs it.',
     },
-    always: 'Money, publishing, messages to real people and live trades always wait for you.',
+    always:
+      'Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a rule.',
     alwaysAll:
-      'Money, publishing, messages to real people and live trades always wait for you, at every level.',
+      'Money, publishing, messages to real people and live trades wait for you at every level, except money moves you allowed in a rule.',
     changePermission: 'Change permission',
     doAlone: (name: string) => `What may ${name} do alone?`,
     level: 'Permission level',

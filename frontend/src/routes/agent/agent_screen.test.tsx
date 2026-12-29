@@ -73,7 +73,9 @@ test('R2-Agent: what she does, what she did and what she may do', async () => {
   const may = part('What Clara may do');
   may.getByText('Ask');
   may.getByText('Prepares the work and waits for a yes.');
-  may.getByText('Money, publishing, messages to real people and live trades always wait for you.');
+  may.getByText(
+    'Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a rule.',
+  );
   part('Works with').getByText('Checks the work');
   // What needs a model, a call or another phase is not there.
   for (const name of ['Ask Clara', 'Call', 'Models', 'What she learned', 'Performance']) {
@@ -177,7 +179,7 @@ test('R2-Agent-Permission: the level is changed in words, and says what never ch
     'ActIt does the work and logs it.',
   ]);
   asks.getByText(
-    'Money, publishing, messages to real people and live trades always wait for you, at every level.',
+    'Money, publishing, messages to real people and live trades wait for you at every level, except money moves you allowed in a rule.',
   );
   expect(asks.getByRole<HTMLInputElement>('radio', { name: /^Ask/ }).checked).toBe(true);
   fireEvent.click(asks.getByRole('radio', { name: /^Act and report/ }));
