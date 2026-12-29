@@ -1149,6 +1149,7 @@
           "id",
           "name",
           "reportsTo",
+          "mixed",
           "agents"
         ],
         "properties": {
@@ -1156,10 +1157,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChartAgent"
-            }
+            },
+            "description": "Without its auditors, who stand apart. Empty when nobody else is in it."
           },
           "id": {
             "type": "string"
+          },
+          "mixed": {
+            "type": "boolean",
+            "description": "They report to different people, so only each agent says to whom."
           },
           "name": {
             "type": "string"
@@ -1169,7 +1175,7 @@
               "string",
               "null"
             ],
-            "description": "The agent to whom most of them report. Null when that is the owner."
+            "description": "The agent to whom they report. Null when that is the owner, or when `mixed` is true."
           }
         }
       },

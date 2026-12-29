@@ -449,10 +449,13 @@ export interface components {
             role: string;
         };
         ChartUnit: {
+            /** @description Without its auditors, who stand apart. Empty when nobody else is in it. */
             agents: components["schemas"]["ChartAgent"][];
             id: string;
+            /** @description They report to different people, so only each agent says to whom. */
+            mixed: boolean;
             name: string;
-            /** @description The agent to whom most of them report. Null when that is the owner. */
+            /** @description The agent to whom they report. Null when that is the owner, or when `mixed` is true. */
             reportsTo: string | null;
         };
         Chief: {

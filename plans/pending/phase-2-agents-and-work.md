@@ -406,7 +406,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.14 Map and industry | Not started | | |
 | 2.15 Business, Now | Not started | | |
 | 2.16 Plan and results | Not started | | |
-| 2.17 Company chart | In review. Hiring is left out, as F25 recommends. Costs come with 2.3 | [41](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/41) | `just test-one chart` exits 0: 3 tests over HTTP with a real Postgres, and 8 of the page, each frame among them. Eight faults put in one at a time, each caught |
+| 2.17 Company chart | In review. Hiring is left out, as F25 recommends. Costs come with 2.3 | [41](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/41) | `just test-one chart` exits 0: 7 tests over HTTP with a real Postgres, and 12 of the page, each frame among them. Twelve faults put in one at a time, each caught |
 | 2.18 Models | Not started | | |
 | 2.19 Overview | Not started | | |
 | 2.20 Command menu | Not started | | |

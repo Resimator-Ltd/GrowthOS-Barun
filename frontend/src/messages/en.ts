@@ -1,4 +1,5 @@
 const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
+const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
 const partOf = (count: number, of: number) =>
   `${String(count)} of ${questions(of)} ${count === 1 ? 'is' : 'are'}`;
 
@@ -194,8 +195,8 @@ export const en = {
   // R7-Chart and the frames after it, without cost and hiring
   chart: {
     opening: 'Opening the chart',
-    note: (agents: number) =>
-      `Who reports to whom. ${agents === 1 ? '1 agent' : `${String(agents)} agents`}.`,
+    count: agentCount,
+    note: (agents: number) => `Who reports to whom. ${agentCount(agents)}.`,
     you: 'You',
     owner: 'The owner',
     ownerDoes: 'Decides, and approves money and publishing',
@@ -210,7 +211,8 @@ export const en = {
         ? `1 agent, reports to ${boss ?? 'you'}`
         : `${String(agents)} agents, report to ${boss ?? 'you'}`,
     businesses: 'Businesses',
-    oneBusiness: 'One business so far. Shared teams appear when there are two.',
+    oneBusiness: 'One business so far.',
+    oneBusinessAlone: 'One business so far. Shared teams appear when there are two.',
     someBusinesses: (some: number, all: number) =>
       `Showing ${String(some)} of ${String(all)}, the largest first.`,
     allBusinesses: (all: number, agents: number) =>

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useId, useState } from 'react';
 
-import { type Chart, type ChartAgent, chartQuery, type ChartUnit } from '../../api/agents';
+import { type Chart, type ChartAgent, chartQuery } from '../../api/agents';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
@@ -76,6 +76,7 @@ function Loaded({ chart, old }: { chart: Chart; old: OldNews | null }) {
   const more = businesses.length > FEW;
   // With one business the frame says of each agent to whom it reports.
   const only = businesses.length === 1;
+  const allToOwner = headquarters.every(({ reportsTo }) => reportsTo === null);
   return (
     <Page title={en.pages.chart} note={en.chart.note(chart.agents)} back={useBack()} old={old}>
       <Section title={en.chart.you}>
@@ -92,12 +93,17 @@ function Loaded({ chart, old }: { chart: Chart; old: OldNews | null }) {
           </EmptyState>
         )}
         {headquarters.length + auditors.length > 0 && (
-          <div className="chart-cards chart-two">
+          <div className="chart-cards chart-two chart-first">
             {headquarters.length > 0 && (
               <Card
                 name={en.chart.headquarters}
-                note={en.chart.reports(headquarters.length, null)}
+                note={
+                  allToOwner
+                    ? en.chart.reports(headquarters.length, null)
+                    : en.chart.count(headquarters.length)
+                }
                 agents={headquarters}
+                withBoss={!allToOwner}
               />
             )}
             {auditors.length > 0 && (
@@ -113,8 +119,13 @@ function Loaded({ chart, old }: { chart: Chart; old: OldNews | null }) {
               <Card
                 key={unit.id}
                 name={unit.name}
-                note={en.chart.reports(unit.agents.length, unit.reportsTo)}
+                note={
+                  unit.mixed
+                    ? en.chart.count(unit.agents.length)
+                    : en.chart.reports(unit.agents.length, unit.reportsTo)
+                }
                 agents={unit.agents}
+                withBoss={unit.mixed}
               />
             ))}
           </div>
@@ -123,7 +134,7 @@ function Loaded({ chart, old }: { chart: Chart; old: OldNews | null }) {
       {businesses.length > 0 && (
         <Section
           title={en.chart.businesses}
-          note={noteOf(businesses, all)}
+          note={noteOf(chart, all)}
           action={
             more && (
               <Button
@@ -138,14 +149,18 @@ function Loaded({ chart, old }: { chart: Chart; old: OldNews | null }) {
             )
           }
         >
-          <div className="chart-cards">
+          <div className={only ? 'chart-cards chart-two' : 'chart-cards'}>
             {shown.map((unit) => (
               <Card
                 key={unit.id}
                 name={unit.name}
-                note={en.chart.team(unit.agents.length, unit.reportsTo)}
+                note={
+                  unit.mixed || unit.agents.length === 0
+                    ? en.chart.count(unit.agents.length)
+                    : en.chart.team(unit.agents.length, unit.reportsTo)
+                }
                 agents={unit.agents}
-                withBoss={only}
+                withBoss={only || unit.mixed}
               />
             ))}
           </div>
@@ -155,8 +170,10 @@ function Loaded({ chart, old }: { chart: Chart; old: OldNews | null }) {
   );
 }
 
-function noteOf(businesses: ChartUnit[], all: boolean): string {
-  if (businesses.length === 1) return en.chart.oneBusiness;
+function noteOf({ shared, businesses }: Chart, all: boolean): string {
+  if (businesses.length === 1) {
+    return shared.length > 0 ? en.chart.oneBusiness : en.chart.oneBusinessAlone;
+  }
   const agents = businesses.reduce((sum, { agents: team }) => sum + team.length, 0);
   return all || businesses.length <= FEW
     ? en.chart.allBusinesses(businesses.length, agents)
@@ -179,21 +196,23 @@ function Card(props: {
         {name}
       </h3>
       <p className="ty-small inbox-soft">{note}</p>
-      <ul aria-labelledby={id} className="chart-agents">
-        {agents.map((agent) => (
-          <li key={agent.id}>
-            <AgentRow
-              name={agent.name}
-              role={agent.role}
-              {...(agent.face && { face: agent.face })}
-              {...(withBoss && { task: en.chart.reports(1, agent.reportsTo) })}
-              onSelect={() => {
-                void navigate({ to: '/agent/$agentId', params: { agentId: agent.id } });
-              }}
-            />
-          </li>
-        ))}
-      </ul>
+      {agents.length > 0 && (
+        <ul aria-labelledby={id} className="chart-agents">
+          {agents.map((agent) => (
+            <li key={agent.id}>
+              <AgentRow
+                name={agent.name}
+                role={agent.role}
+                {...(agent.face && { face: agent.face })}
+                {...(withBoss && { task: en.chart.reports(1, agent.reportsTo) })}
+                onSelect={() => {
+                  void navigate({ to: '/agent/$agentId', params: { agentId: agent.id } });
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

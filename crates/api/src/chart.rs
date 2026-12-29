@@ -36,9 +36,12 @@ pub(crate) struct ChartUnit {
     #[schema(value_type = String)]
     id: Uuid,
     name: String,
-    /// The agent to whom most of them report. Null when that is the owner.
+    /// The agent to whom they report. Null when that is the owner, or when `mixed` is true.
     #[schema(required)]
     reports_to: Option<String>,
+    /// They report to different people, so only each agent says to whom.
+    mixed: bool,
+    /// Without its auditors, who stand apart. Empty when nobody else is in it.
     agents: Vec<ChartAgent>,
 }
 
@@ -67,49 +70,67 @@ pub(crate) async fn chart(Extension(shared): Extension<Shared>) -> Result<Json<C
         .iter()
         .map(|agent| (agent.id, agent.name.clone()))
         .collect();
-    let shown = |agent: Agent| ChartAgent {
+    let shown = |agent: &Agent| ChartAgent {
         id: agent.id.into(),
+        name: agent.name.clone(),
+        role: agent.role.clone(),
+        face: agent.face.clone(),
         reports_to: agent.reports_to.and_then(|boss| names.get(&boss).cloned()),
-        name: agent.name,
-        role: agent.role,
-        face: agent.face,
+    };
+    let unit = |id: Uuid, name: &str, agents: &[&Agent]| {
+        let boss = boss_of(agents);
+        ChartUnit {
+            id,
+            name: name.to_owned(),
+            reports_to: boss.flatten().and_then(|boss| names.get(&boss).cloned()),
+            mixed: boss.is_none() && !agents.is_empty(),
+            agents: agents.iter().map(|agent| shown(agent)).collect(),
+        }
     };
 
-    let (auditors, others): (Vec<_>, Vec<_>) = all.into_iter().partition(Agent::is_auditor);
+    let (auditors, others): (Vec<_>, Vec<_>) = all.iter().partition(|agent| agent.is_auditor());
     let chief = others
         .iter()
         .find(|agent| agent.role == CHIEF && agent.business.is_none());
     let lead = chief.map(|chief| chief.team);
-    let (headquarters, others): (Vec<_>, Vec<_>) = others
-        .into_iter()
-        .partition(|agent| Some(agent.team) == lead);
-    let (of_business, of_none): (Vec<_>, Vec<_>) = others
-        .into_iter()
-        .partition(|agent| agent.business.is_some());
+    let headquarters: Vec<_> = others
+        .iter()
+        .filter(|agent| Some(agent.team) == lead)
+        .map(|agent| shown(agent))
+        .collect();
+    let auditors: Vec<_> = auditors.into_iter().map(shown).collect();
 
-    let mut of_business: Vec<ChartUnit> =
-        group(of_business, |agent| agent.business.map(Uuid::from))
-            .into_iter()
-            .filter_map(|(id, agents)| {
-                let business = businesses.iter().find(|one| Uuid::from(one.id) == id)?;
-                let agents: Vec<_> = agents.into_iter().map(shown).collect();
-                (!business.dropped).then(|| unit(id, business.name.clone(), agents))
-            })
-            .collect();
+    let mut of_business: Vec<ChartUnit> = businesses
+        .iter()
+        .filter(|business| !business.dropped)
+        .map(|business| {
+            let id = Some(business.id);
+            let agents: Vec<_> = others
+                .iter()
+                .filter(|agent| agent.business == id)
+                .copied()
+                .collect();
+            unit(business.id.into(), &business.name, &agents)
+        })
+        .collect();
     // The largest first, and among equals the one that was there first.
     of_business.sort_by_key(|unit| (Reverse(unit.agents.len()), first(unit)));
-    let mut shared: Vec<ChartUnit> = group(of_none, |agent| Some(agent.team.into()))
-        .into_iter()
-        .filter_map(|(id, agents)| {
-            let team = teams.iter().find(|one| Uuid::from(one.id) == id)?;
-            let agents = agents.into_iter().map(shown).collect();
-            Some(unit(id, team.name.clone(), agents))
+    let mut shared: Vec<ChartUnit> = teams
+        .iter()
+        .filter(|team| team.business.is_none() && Some(team.id) != lead)
+        .map(|team| {
+            let agents: Vec<_> = others
+                .iter()
+                .filter(|agent| agent.team == team.id)
+                .copied()
+                .collect();
+            unit(team.id.into(), &team.name, &agents)
         })
+        // A team of auditors only is not a shared team.
+        .filter(|unit| !unit.agents.is_empty())
         .collect();
     shared.sort_by_key(first);
 
-    let headquarters: Vec<_> = headquarters.into_iter().map(shown).collect();
-    let auditors: Vec<_> = auditors.into_iter().map(shown).collect();
     let in_units = shared.iter().chain(&of_business);
     let in_units: usize = in_units.map(|unit| unit.agents.len()).sum();
     Ok(Json(Chart {
@@ -126,36 +147,14 @@ fn first(unit: &ChartUnit) -> Option<Uuid> {
     unit.agents.first().map(|agent| agent.id)
 }
 
-fn group(agents: Vec<Agent>, by: impl Fn(&Agent) -> Option<Uuid>) -> HashMap<Uuid, Vec<Agent>> {
-    let mut groups: HashMap<Uuid, Vec<Agent>> = HashMap::new();
-    for agent in agents {
-        if let Some(id) = by(&agent) {
-            groups.entry(id).or_default().push(agent);
-        }
-    }
-    groups
-}
-
-/// A manager in the unit reports to somebody else, so that one does not count when others report to the
-/// manager.
-fn unit(id: Uuid, name: String, agents: Vec<ChartAgent>) -> ChartUnit {
-    let mut count: Vec<(&str, usize)> = Vec::new();
-    for boss in agents
+/// To whom all of them report: an agent, or the owner (`Some(None)`). Nothing when it is not the same for
+/// all. Whoever leads others in the unit reports to somebody else, so that one does not count.
+fn boss_of(agents: &[&Agent]) -> Option<Option<AgentId>> {
+    let leads = |one: &Agent| agents.iter().any(|agent| agent.reports_to == Some(one.id));
+    let mut bosses = agents
         .iter()
-        .filter_map(|agent| agent.reports_to.as_deref())
-    {
-        match count.iter_mut().find(|(name, _)| *name == boss) {
-            Some((_, times)) => *times += 1,
-            None => count.push((boss, 1)),
-        }
-    }
-    // The first of them when two have as many.
-    let most = count.iter().map(|(_, times)| *times).max();
-    let boss = count.iter().find(|(_, times)| Some(*times) == most);
-    ChartUnit {
-        id,
-        name,
-        reports_to: boss.map(|(name, _)| (*name).to_owned()),
-        agents,
-    }
+        .filter(|agent| !leads(agent))
+        .map(|agent| agent.reports_to);
+    let boss = bosses.next()?;
+    bosses.all(|other| other == boss).then_some(boss)
 }

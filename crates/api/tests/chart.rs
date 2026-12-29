@@ -131,6 +131,83 @@ mod chart {
         assert_eq!(units(&chart["businesses"])[0].0, "Table notes");
     }
 
+    /// Changes the example with one statement and reads the chart.
+    async fn after(statement: &str) -> Value {
+        let app = Running::new().await;
+        let cookie = app.sign_in().await;
+        add_example(&app).await;
+        let store = app.database.store();
+        let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+        // The statements are those of this file.
+        sqlx::query(sqlx::AssertSqlSafe(statement.to_owned()))
+            .execute(work.connection())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        read(&app, &cookie).await
+    }
+
+    fn unit<'a>(chart: &'a Value, group: &str, name: &str) -> &'a Value {
+        let units = chart[group].as_array().unwrap();
+        units.iter().find(|unit| unit["name"] == name).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_unit_does_not_say_one_name_when_they_report_to_several() {
+        let chart = after(
+            "update app.agents set reports_to = null where name in ('Erik', 'Clara', 'Martin')",
+        )
+        .await;
+        let invoices = unit(&chart, "businesses", "Invoice check");
+        assert_eq!(
+            (&invoices["reportsTo"], &invoices["mixed"]),
+            (&Value::Null, &json!(true))
+        );
+        // Everywhere else one name is enough, also where the manager reports to somebody else.
+        let tables = unit(&chart, "businesses", "Table notes");
+        assert_eq!(
+            (&tables["reportsTo"], &tables["mixed"]),
+            (&json!("Paolo"), &json!(false))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_unit_whose_agents_all_report_to_the_owner_says_so() {
+        let chart = after(
+            "update app.agents set reports_to = null
+              where name in ('Erik', 'Clara', 'Martin', 'Sofia')",
+        )
+        .await;
+        let invoices = unit(&chart, "businesses", "Invoice check");
+        assert_eq!(
+            (&invoices["reportsTo"], &invoices["mixed"]),
+            (&Value::Null, &json!(false))
+        );
+    }
+
+    #[tokio::test]
+    async fn two_who_report_to_each_other_are_both_shown() {
+        let chart = after(
+            "update app.agents set reports_to = (select id from app.agents where name = 'Leo')
+              where name = 'Rosa'",
+        )
+        .await;
+        let routes = unit(&chart, "businesses", "Route day");
+        assert_eq!(names(&routes["agents"]), ["Rosa", "Leo"]);
+        assert_eq!(routes["mixed"], true);
+    }
+
+    #[tokio::test]
+    async fn a_business_stays_when_its_only_agent_is_an_auditor() {
+        let chart =
+            after("update app.agents set role = 'Checker', reports_to = null where name = 'Alice'")
+                .await;
+        assert_eq!(chart["businesses"].as_array().unwrap().len(), 11);
+        assert_eq!(chart["agents"], 36);
+        assert_eq!(names(&chart["auditors"]), ["Iris", "Otto", "Vera", "Alice"]);
+        assert_eq!(unit(&chart, "businesses", "Care rota")["agents"], json!([]));
+    }
+
     #[tokio::test]
     async fn an_empty_company_has_an_empty_chart() {
         let app = Running::new().await;

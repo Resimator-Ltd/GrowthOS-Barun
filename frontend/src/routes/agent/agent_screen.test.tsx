@@ -7,6 +7,7 @@ import { agents, at1015, employing } from '../../testing/agents';
 import { FakeEvents } from '../../testing/events';
 import { renderAt } from '../../testing/render';
 import { fakeServer } from '../../testing/server';
+import { tasks } from '../../testing/tasks';
 
 const fake = fakeServer();
 const { server, state } = fake;
@@ -77,9 +78,10 @@ test('R2-Agent: what she does, what she did and what she may do', async () => {
   for (const name of ['Ask Clara', 'Call', 'Models', 'What she learned', 'Performance']) {
     expect(screen.queryByText(name)).toBeNull();
   }
+  fake.state.task = { ...tasks.running, id: 'headline' };
   fireEvent.click(part('Now').getByRole('link', { name: 'Open the task' }));
   await vi.waitFor(() => {
-    expect(location()).toMatch(/^\/(task\/headline|overview)$/);
+    expect(location()).toBe('/task/headline');
   });
 });
 

@@ -3,11 +3,12 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Chart } from '../../api/agents';
+import { agents } from '../../testing/agents';
 import { chart, oneBusiness } from '../../testing/chart';
 import { renderAt } from '../../testing/render';
 import { fakeServer } from '../../testing/server';
 
-const { server } = fakeServer();
+const { server, state } = fakeServer();
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
@@ -45,7 +46,7 @@ async function open(data: Chart) {
 
 test('R7-Chart: who reports to whom, as named lists in order', async () => {
   await open(chart);
-  screen.getByText('Who reports to whom. 26 agents.');
+  screen.getByText('Who reports to whom. 15 agents.');
   expect(
     screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
   ).toEqual(['You', 'Shared teams', 'Businesses']);
@@ -89,6 +90,7 @@ test('R7-Chart-One: with one business each agent says to whom it reports', async
 });
 
 test('every agent opens its page, by keyboard too', async () => {
+  state.agent = agents.working;
   const { location } = await open(chart);
   const clara = within(screen.getByRole('list', { name: 'Invoice check' })).getByRole('button', {
     name: /^Clara/,
@@ -96,8 +98,57 @@ test('every agent opens its page, by keyboard too', async () => {
   expect(clara.tagName).toBe('BUTTON');
   fireEvent.click(clara);
   await vi.waitFor(() => {
-    expect(location()).toMatch(/^\/(agent\/clara|overview)$/);
+    expect(location()).toBe('/agent/clara');
   });
+});
+
+test('who does not report to the same person says so, and the card does not', async () => {
+  const [invoices, ...others] = chart.businesses;
+  if (!invoices) throw new Error('no business');
+  const [maya, erik, clara] = invoices.agents;
+  if (!maya || !erik || !clara) throw new Error('no agents');
+  const team = [maya, { ...erik, reportsTo: null }, clara];
+  const [victoria, noah] = chart.headquarters;
+  if (!victoria || !noah) throw new Error('no headquarters');
+  await open({
+    ...chart,
+    headquarters: [victoria, { ...noah, reportsTo: 'Victoria' }],
+    businesses: [{ ...invoices, reportsTo: null, mixed: true, agents: team }, ...others],
+  });
+  const said = lists().map(([name, note]) => [name, note]);
+  expect(said).toContainEqual(['Headquarters', '2 agents']);
+  expect(said).toContainEqual(['Invoice check', '3 agents']);
+  const rows = (name: string) =>
+    within(screen.getByRole('list', { name }))
+      .getAllByText(/^Reports to/)
+      .map((row) => row.textContent);
+  expect(rows('Headquarters')).toEqual(['Reports to you', 'Reports to Victoria']);
+  expect(rows('Invoice check')).toEqual(['Reports to you', 'Reports to you', 'Reports to Maya']);
+  // Where the card says it, the rows do not.
+  expect(within(screen.getByRole('list', { name: 'Memory' })).queryByText(/^Reports/)).toBeNull();
+});
+
+test('one business beside shared teams does not say that they are still to come', async () => {
+  await open({ ...oneBusiness, shared: chart.shared });
+  screen.getByRole('heading', { name: 'Shared teams' });
+  screen.getByText('One business so far.');
+});
+
+test('a business without agents of its own is still there', async () => {
+  await open({
+    ...chart,
+    businesses: [{ id: 'empty', name: 'Care rota', reportsTo: null, mixed: false, agents: [] }],
+  });
+  const card = screen.getByRole('heading', { level: 3, name: 'Care rota' }).parentElement;
+  expect(card?.textContent).toBe('Care rota0 agents');
+  expect(screen.queryByRole('list', { name: 'Care rota' })).toBeNull();
+});
+
+test('Settings leads to it', async () => {
+  const { location } = renderAt('/settings');
+  fireEvent.click(await screen.findByRole('button', { name: /^Agents/ }));
+  await screen.findByRole('heading', { level: 1, name: 'Company chart' });
+  expect(location()).toBe('/agents');
 });
 
 test('R7-Chart-Loading: the parts stand there before the agents come', async () => {

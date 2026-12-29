@@ -11,6 +11,7 @@ const alone = (name: string, who: string, role: string, boss: string | null) => 
   id: name,
   name,
   reportsTo: boss,
+  mixed: false,
   agents: [agent(who, role, boss)],
 });
 
@@ -19,7 +20,7 @@ const auditors = [agent('Iris', 'Guard', null), agent('Otto', 'Checker', null)];
 
 /** R7-Chart, with the agents that the frame names. */
 export const chart: Chart = {
-  agents: 26,
+  agents: 15,
   headquarters: [victoria, agent('Noah', 'Wealth manager', null)],
   auditors: [...auditors, agent('Vera', 'Security reviewer', null)],
   shared: [
@@ -27,6 +28,7 @@ export const chart: Chart = {
       id: 'ideas',
       name: 'Idea factory',
       reportsTo: 'Victoria',
+      mixed: false,
       agents: [agent('Amina', 'Listener', 'Victoria'), agent('Peter', 'Sorter', 'Victoria')],
     },
     alone('Memory', 'Linnea', 'Librarian', 'Victoria'),
@@ -36,6 +38,7 @@ export const chart: Chart = {
       id: 'invoices',
       name: 'Invoice check',
       reportsTo: 'Maya',
+      mixed: false,
       agents: [
         agent('Maya', 'Manager', null),
         agent('Erik', 'Developer', 'Maya'),
@@ -60,6 +63,7 @@ export const oneBusiness: Chart = {
       id: 'orders',
       name: 'Order watch',
       reportsTo: 'Rosa',
+      mixed: false,
       agents: [agent('Rosa', 'Manager', 'Victoria'), agent('Leo', 'Outreach', 'Rosa')],
     },
   ],

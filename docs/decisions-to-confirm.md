@@ -790,10 +790,12 @@ F25 and F30 as recommended.
    "Showing 4 of 11, the largest first."
 4. **What an agent is there for** ("Plans the day, leads the morning call") has no data yet.
 5. **The owner "Decides, and approves money and publishing".** Hiring and calls come later.
-6. **A unit reports to the agent to whom most of it reports**, and to "you" when that is the owner. In the
+6. **A card names one person only when all in it report to that one**, its manager aside, and says "you" when
+   that is the owner. Otherwise it says how many they are, and each agent says "Reports to Maya". In the
    example data Expense notes reports to Victoria, as Ruth is no manager. The frame says Ruth.
 7. **Auditors stand apart by their role**, whatever team they are in (R-10).
-8. **New words:** "No agents yet" and "They stand here as soon as there is one."
+8. **New words:** "No agents yet", "They stand here as soon as there is one.", "0 agents" for a business
+   without its own, and "One business so far." when shared teams are there already.
 9. **"Back"** leads from an agent to the chart, and from a task to its agent, until a business has its page.
 
 **Answer: used**, by F37.
