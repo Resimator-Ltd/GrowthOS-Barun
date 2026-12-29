@@ -78,6 +78,9 @@ const unseen = new Set([
   '/agent/$agentId',
   '/business/$businessId',
   '/industry/$industryId',
+  // Stages of a business, as the server names them.
+  'Selling',
+  'Growing',
   // The names of keys.
   'ArrowDown',
   'ArrowUp',

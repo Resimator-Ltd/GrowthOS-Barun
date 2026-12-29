@@ -74,7 +74,7 @@ export function OneQuestion({ id }: { id: string }) {
   );
 }
 
-function Loaded({ question, old }: { question: WholeQuestion; old: OldNews | null }) {
+function Loaded({ question, old }: { question: WholeQuestion; old: OldNews }) {
   const { id, agent, about, expired } = question;
   const answered = question.answered ?? null;
   const navigate = useNavigate();

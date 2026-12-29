@@ -26,6 +26,8 @@ if grep -Eq '^test result: .* [1-9][0-9]* passed' "$log"; then found=1; fi
 # that a list that fails stops the script.
 cd frontend
 pattern=$(printf '%s' "$name" | sed 's/[][\.*^$()+?{}|/]/\\&/g')
+# A test of rule R-17 is called r17_ in Rust and has R-17 in its name in the app.
+if [[ $name =~ ^r([0-9]{2})$ ]]; then pattern="R-${BASH_REMATCH[1]}\\b"; fi
 files=$(pnpm exec vitest list --filesOnly "$name")
 tests=$(pnpm exec vitest list --testNamePattern "$pattern")
 if [[ -n $files ]]; then

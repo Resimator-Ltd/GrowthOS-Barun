@@ -308,6 +308,20 @@ mod task_screen {
     }
 
     #[tokio::test]
+    async fn r17_a_figure_says_where_it_comes_from_and_since_when() {
+        let desk = Desk::new().await;
+        desk.finish().await;
+        let task = desk.read().await;
+        let proof = task["proof"].as_array().unwrap();
+        let figures: Vec<_> = proof.iter().filter(|one| one["kind"] == "number").collect();
+        assert!(!figures.is_empty(), "{task}");
+        for figure in figures {
+            assert_eq!(figure["source"], "Test report");
+            assert_eq!(figure["updatedAt"], "2026-12-25T08:04:00Z");
+        }
+    }
+
+    #[tokio::test]
     async fn the_owner_sends_a_task_back_and_takes_that_back() {
         let desk = Desk::new().await;
         desk.finish().await;

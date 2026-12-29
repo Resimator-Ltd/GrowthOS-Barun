@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 
 import { useChanges } from '../../api/changes';
 import { factsQuery, inboxQuery } from '../../api/inbox';
+import { type CityMap, mapQuery } from '../../api/map';
 import type { Choice, Facts, Inbox, OpenQuestion } from '../../api/questions';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
@@ -31,25 +32,34 @@ import {
   Section,
   Skeleton,
   Toast,
+  TodoList,
 } from '../../ui';
 import '../inbox/inbox.css';
 import { NotSaved } from '../inbox/NotSaved';
 import { NotUndone } from '../inbox/NotUndone';
+import { HappeningNow } from '../map/HappeningNow';
 import '../question/question.css';
 import './overview.css';
 
-/** The first slice of Overview: what waits, and what a first day looks like (step 1.10). */
+/** What waits, who works and what happens now, or what a first day looks like. */
 export function Overview() {
   const now = useNow();
   const inbox = useQuery(inboxQuery);
   const facts = useQuery({ ...factsQuery, refetchInterval: ASK_EVERY });
+  const city = useQuery({ ...mapQuery, refetchInterval: ASK_EVERY });
   const failed = !inbox.data && inbox.errorUpdateCount > 0;
   useFocusAfterFailure(failed);
 
   // The questions do not wait for the rest, once it is known that the rest did not come.
   if (inbox.data && (facts.data || facts.errorUpdateCount > 0)) {
     return (
-      <Loaded inbox={inbox.data} facts={facts.data ?? null} now={now} old={oldNews(inbox, facts)} />
+      <Loaded
+        inbox={inbox.data}
+        facts={facts.data ?? null}
+        city={city.data ?? null}
+        now={now}
+        old={oldNews(inbox, facts, city)}
+      />
     );
   }
   if (failed) {
@@ -63,6 +73,7 @@ export function Overview() {
             onAction={() => {
               void inbox.refetch();
               void facts.refetch();
+              void city.refetch();
             }}
           />
         </Section>
@@ -92,8 +103,14 @@ export function Overview() {
   );
 }
 
-function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldNews | null }) {
-  const { inbox, facts, now, old } = props;
+function Loaded(props: {
+  inbox: Inbox;
+  facts: Facts | null;
+  city: CityMap | null;
+  now: Date;
+  old: OldNews;
+}) {
+  const { inbox, facts, city, now, old } = props;
   const changes = useChanges();
   const navigate = useNavigate();
   const [answered, setAnswered] = useToast<string>();
@@ -129,6 +146,10 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
       ? lastChange
       : null;
   const done = inbox.answeredToday.find(({ id }) => id === answered);
+  const next = nextOf(inbox, changes);
+  const others = first ? [] : inbox.open.filter(({ id }) => id !== next?.id);
+  // Before the first business the page says what will be here instead.
+  const company = !first && city && city.businesses > 0 ? city : null;
   return (
     <Page
       title={en.menu.overview}
@@ -171,11 +192,18 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
               />
             </div>
           )}
+          {company && (
+            <div className="overview-lined">
+              <KeyNumbers city={company} />
+            </div>
+          )}
           {first && <FirstDay waiting={inbox.open.length} facts={first} lined={!untouched} />}
         </div>
         <div>
           {first && <NothingPlanned />}
           {first?.chief && <Chief {...first.chief} />}
+          {others.length > 0 && <ToDo others={others} />}
+          {company && <Now city={company} />}
         </div>
       </div>
       {done && (
@@ -191,6 +219,87 @@ function Loaded(props: { inbox: Inbox; facts: Facts | null; now: Date; old: OldN
         </div>
       )}
     </Page>
+  );
+}
+
+/** The question that is asked here. One whose answer is under way or did not arrive comes first, or a newer
+ * question would hide that. */
+function nextOf(inbox: Inbox, changes: ReturnType<typeof useChanges>): OpenQuestion | undefined {
+  const unfinished = inbox.open.find(({ id }) => {
+    const change = changes.of(id);
+    return change?.kind === 'answer' && (change.under || change.failed);
+  });
+  return unfinished ?? inbox.open[0];
+}
+
+/** Those that have a source. Revenue, the way to a goal and what the models cost come later (F28). */
+function KeyNumbers({ city }: { city: CityMap }) {
+  const all = [
+    ...city.production,
+    ...city.others,
+    ...city.industries.flatMap(({ businesses }) => businesses),
+  ];
+  // It has customers from the stage of selling on.
+  const live = all.filter(({ stage }) => stage === 'Selling' || stage === 'Growing');
+  const working = live.reduce((sum, one) => sum + one.working, 0);
+  return (
+    <Section title={en.overview.keyNumbers}>
+      <FigureStrip
+        columns={2}
+        items={[
+          {
+            label: en.overview.agents,
+            value: String(city.working),
+            note: en.overview.inLive(working),
+          },
+          {
+            label: en.overview.businesses,
+            value: String(city.businesses),
+            note: en.overview.live(live.length),
+          },
+        ]}
+      />
+    </Section>
+  );
+}
+
+/** The other decisions. Reminders and dates come with the calendar. */
+function ToDo({ others }: { others: OpenQuestion[] }) {
+  const navigate = useNavigate();
+  return (
+    <Section title={en.overview.toDo}>
+      <TodoList
+        items={others.map(({ id, question, about }) => ({
+          id,
+          title: question,
+          note: about.name,
+          question: true,
+        }))}
+        onOpen={(id) => {
+          void navigate({ to: '/inbox/$questionId', params: { questionId: String(id) } });
+        }}
+      />
+    </Section>
+  );
+}
+
+function Now({ city }: { city: CityMap }) {
+  const navigate = useNavigate();
+  return (
+    <HappeningNow
+      map={city}
+      action={
+        <Button
+          variant="plain"
+          size="sm"
+          onClick={() => {
+            void navigate({ to: '/map' });
+          }}
+        >
+          {en.menu.map}
+        </Button>
+      }
+    />
   );
 }
 
@@ -214,12 +323,7 @@ function Waiting(props: {
       {label}
     </Button>
   );
-  // One whose answer is under way or did not arrive comes first, or a newer question would hide that.
-  const next =
-    inbox.open.find(({ id }) => {
-      const change = changes.of(id);
-      return change?.kind === 'answer' && (change.under || change.failed);
-    }) ?? inbox.open[0];
+  const next = nextOf(inbox, changes);
   if (!next) {
     return (
       <Section

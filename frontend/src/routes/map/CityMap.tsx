@@ -7,9 +7,7 @@ import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
 import { oldNews, type OldNews, useFocusAfterFailure } from '../../shell/page-parts';
-import { timeOf } from '../../shell/when';
 import {
-  Activity,
   Banner,
   Button,
   Count,
@@ -21,6 +19,7 @@ import {
   SearchField,
   Section,
 } from '../../ui';
+import { HappeningNow } from './HappeningNow';
 import './map.css';
 import { find, type Place, placesOf } from './search';
 
@@ -60,12 +59,12 @@ export function CityMap() {
   );
 }
 
-function Loaded({ map, old }: { map: City; old: OldNews | null }) {
+function Loaded({ map, old }: { map: City; old: OldNews }) {
   const [letters, setLetters] = useState('');
   const search = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const places = find(placesOf(map), letters);
-  const { agents, working, businesses, decisions, now } = map;
+  const { businesses, decisions } = map;
   return (
     <Page title={en.menu.map} old={old}>
       <div className="go-withside">
@@ -133,20 +132,7 @@ function Loaded({ map, old }: { map: City; old: OldNews | null }) {
               </div>
             ))}
           </Section>
-          <Section title={en.map.now} note={en.map.agents(agents, businesses, agents - working)}>
-            {now.length === 0 ? (
-              <p className="ty-small inbox-soft">{en.map.nobodyNow}</p>
-            ) : (
-              <Activity
-                items={now.map(({ name, role, title, business, since }) => ({
-                  name,
-                  role,
-                  doing: business === null ? title : en.map.doing(title, business),
-                  time: timeOf(since),
-                }))}
-              />
-            )}
-          </Section>
+          <HappeningNow map={map} />
         </div>
       </div>
     </Page>
