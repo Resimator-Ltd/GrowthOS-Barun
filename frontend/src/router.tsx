@@ -19,6 +19,7 @@ import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
+import { Ask } from './routes/ask/Ask';
 import { CompanyChart } from './routes/agents/CompanyChart';
 import { Business } from './routes/business/Business';
 import { type Tab, tabOf } from './routes/business/tabs';
@@ -196,6 +197,20 @@ const agent = createRoute({
   },
 });
 
+const asking = createRoute({
+  getParentRoute: () => owner,
+  path: '/ask',
+  /** `to` is "best" or the id of an agent. `talk` is the last question of a talk. */
+  validateSearch: (search: Record<string, unknown>): { to?: string; talk?: string } => ({
+    ...(typeof search.to === 'string' && { to: search.to }),
+    ...(typeof search.talk === 'string' && { talk: search.talk }),
+  }),
+  component: function AskPage() {
+    const search: { to?: string; talk?: string } = asking.useSearch();
+    return <Ask to={search.to ?? null} talk={search.talk ?? null} />;
+  },
+});
+
 const settings = createRoute({
   getParentRoute: () => owner,
   path: '/settings',
@@ -303,6 +318,7 @@ export function makeRouter(history?: RouterHistory) {
           question,
           task,
           agent,
+          asking,
           chart,
           map,
           memory,

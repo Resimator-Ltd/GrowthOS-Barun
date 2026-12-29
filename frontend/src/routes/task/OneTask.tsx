@@ -213,7 +213,19 @@ function Loaded({ task, old }: { task: Task; old: OldNews }) {
       title={task.title}
       note={en.task.note(agent.name, agent.role, about, where(task, returned, by, now))}
       back={back}
-      actions={actions}
+      actions={
+        <>
+          {actions}
+          <Button
+            icon="ask"
+            onClick={() => {
+              void navigate({ to: '/ask', search: { to: agent.id } });
+            }}
+          >
+            {en.asking.ask(agent.name)}
+          </Button>
+        </>
+      }
     >
       <div className="go-withside task">
         <div ref={top} tabIndex={-1} className="task-main">

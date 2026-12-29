@@ -8,7 +8,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::time::Duration;
 
-use growthos_domain::{AgentId, QuestionId, TaskId, WorkspaceId};
+use growthos_domain::{AgentId, AnswerId, QuestionId, TaskId, WorkspaceId};
 use sqlx::postgres::{PgListener, PgPoolOptions};
 use tokio::time::timeout;
 use uuid::Uuid;
@@ -38,6 +38,8 @@ pub enum Event {
     TaskStep(TaskId),
     /// An agent was paused, goes on, or may do something else.
     AgentState(AgentId),
+    /// Whoever looks for an answer said something.
+    TalkLine(AnswerId),
     /// Everything was stopped, or a team started again.
     StopChanged,
 }
@@ -51,17 +53,19 @@ impl Event {
             Self::QuestionAnswered(_) => "question.answered",
             Self::TaskStep(_) => "task.step",
             Self::AgentState(_) => "agent.state",
+            Self::TalkLine(_) => "talk.line",
             Self::StopChanged => "stop.changed",
         }
     }
 
-    /// Which question, task or agent it is about.
+    /// Which question, task, agent or answer it is about.
     #[must_use]
     pub fn about(self) -> Option<Uuid> {
         match self {
             Self::QuestionCreated(id) | Self::QuestionAnswered(id) => Some(id.into()),
             Self::TaskStep(id) => Some(id.into()),
             Self::AgentState(id) => Some(id.into()),
+            Self::TalkLine(id) => Some(id.into()),
             Self::StopChanged => None,
         }
     }
@@ -108,6 +112,7 @@ impl FromStr for Told {
             }
             [workspace, "task.step", task] => (workspace, Event::TaskStep(id(task)?.into())),
             [workspace, "agent.state", agent] => (workspace, Event::AgentState(id(agent)?.into())),
+            [workspace, "talk.line", answer] => (workspace, Event::TalkLine(id(answer)?.into())),
             [workspace, "stop.changed"] => (workspace, Event::StopChanged),
             _ => return Err(Unknown),
         };

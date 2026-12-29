@@ -56,8 +56,8 @@ pub enum Which<'a> {
     Any,
     /// Of this kind.
     Only(&'a str),
-    /// Of any kind but this one.
-    Except(&'a str),
+    /// Of any kind but these.
+    Except(&'a [&'a str]),
 }
 
 /// Takes the job that has waited longest, if one is due. Two workers never get the same one, unless
@@ -85,10 +85,10 @@ pub async fn take_one(
     which: Which<'_>,
     now: OffsetDateTime,
 ) -> Result<Option<Job>, Error> {
-    let (kind, wanted) = match which {
-        Which::Any => (None, true),
-        Which::Only(kind) => (Some(kind), true),
-        Which::Except(kind) => (Some(kind), false),
+    let (kinds, wanted): (&[&str], _) = match &which {
+        Which::Any => (&[], false),
+        Which::Only(kind) => (std::slice::from_ref(kind), true),
+        Which::Except(kinds) => (kinds, false),
     };
     let mut work = store.begin(workspace).await?;
     let job: Option<(Uuid, String, Uuid, i32, OffsetDateTime)> = sqlx::query_as(
@@ -96,13 +96,13 @@ pub async fn take_one(
           where id = (select id from app.jobs
                        where done_at is null and run_at <= $1
                          and (leased_until is null or leased_until <= $1)
-                         and ($3::text is null or (kind = $3) = $4)
+                         and (kind = any($3)) = $4
                        order by run_at, id for update skip locked limit 1)
          returning id, kind, subject_id, attempts, leased_until",
     )
     .bind(now)
     .bind(now + LEASE)
-    .bind(kind)
+    .bind(kinds)
     .bind(wanted)
     .fetch_optional(work.connection())
     .await?;

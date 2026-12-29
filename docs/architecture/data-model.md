@@ -70,7 +70,8 @@ question names an agent and a business, and the stop starts one team at a time.
 | `tasks` | runtime | `agent_id`, `business_id null`, `kind` (of work, such as "ad copy"), `title`, `why`, `state` (running, done, failed, sent_back, waiting), `round`, `checker_id`, `remark null` (what was wrong), `gave_up` (it failed for a reason that says nothing about the work), `remark_before null` (what was wrong with the work then), `has_personal_data` (never taken back), `owner_said null`, `started_at`, `finished_at`, `sent_back_at`, `sent_back_by null` (the checker, empty when it was the owner), `returned` (how often in a row the checker sent it back), `checked_by null`, `at_work null` (the agent that is thinking about it now), `ai_cost_cents`, `currency`, `worked_ms` (of the turns that are over), `at_work_since null` |
 | `task_steps` | runtime | `task_id`, `position`, `text`, `who`, `state` (done, doing, next), `found null` (what it found or did), `action_id null`, `earlier_action_id null` (one that was done before that, or may have been), `proposals` (how often it asked the gate, in this try) |
 | `task_proof` | runtime | `task_id`, `round`, `kind` (number, link, picture), `value`, `label`, `source`, `fetched_at`, `url`, `alt_text` |
-| `model_calls` | runtime | `agent_id`, `task_id`, `model_id`, `instead_of_model_id null` (this is its backup), `personal_data`, `region` (eu, outside_eu), `at`, `state` (asked, answered, silent, unsure), `input_tokens null`, `output_tokens null`, `cost_millionths`, `currency`, `ms null` |
+| `answers` | runtime | `question`, `asked_agent_id null` (nothing for whoever knows best), `after_id null` (the one before it in the talk), `asked_at`, `agent_id null` (who answers), `state` (looking, answered, unknown, failed), `steps jsonb`, `text null`, `way null` (how to find out, when nobody knows), `sources jsonb`, `has_personal_data`, `over_at null`. A number without a source is refused (R-16), and one that is over never changes |
+| `model_calls` | runtime | `agent_id`, `task_id null` or `answer_id null` (one of the two), `model_id`, `instead_of_model_id null` (this is its backup), `personal_data`, `region` (eu, outside_eu), `at`, `state` (asked, answered, silent, unsure), `input_tokens null`, `output_tokens null`, `cost_millionths`, `currency`, `ms null` |
 | `providers` | connect | `name`, `hosted_in_eu`. The rest comes in phase 3, see below. |
 | `models` | connect | `provider_id`, `name`, `kind` (language, decision), `hosted_in_eu`, `allowed_for_personal_data`, `input_cents` and `output_cents` (for a million tokens), `currency` |
 | `memory` | runtime | `kind` (you, fact, event, method, lesson), `text`, `source_label`, `source_url null`, `source_date`, `by_agent_id null` (empty when the owner said it), `scope` (agent, business, role, all) with `agent_id`, `business_id` or `role`, `disagrees_with` (a list of facts that say something else), `changed_at null`, `changed_by null`, `deleted_at null`, `undo_until null` (seven days later) |
@@ -102,7 +103,7 @@ model outside the EU that is allowed for personal data, and a call with personal
 `reached_at` all null until something measured it, `set_at`, `set_by null` for the owner, `replaced_at null`) has one that
 counts for each place. `results` (runtime: `business_id`, `team_id`, `went_well`, `text`, `learned null`, `task_id null`,
 `round null`, `at`) keeps what went well and wrong. A win always names its task and the try that it came from. `tasks.owner_sent_back` keeps when the owner sent work
-back, because the other columns forget it. `focuses` and `answers` come in later steps (F32).
+back, because the other columns forget it. `focuses` comes in a later step (F32).
 
 ## Phase 3: access
 

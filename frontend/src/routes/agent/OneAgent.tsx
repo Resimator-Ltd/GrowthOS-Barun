@@ -202,23 +202,34 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
       note={en.agent.note(agent.about, agent.team, sinceDay(agent.since, now))}
       back={back}
       actions={
-        <KeyMenu
-          label={en.agent.more(name)}
-          items={[
-            { label: en.agent.changePermission, icon: 'lock', onClick: askPermission },
-            ...(isPaused
-              ? []
-              : [
-                  {
-                    label: en.agent.pause(name),
-                    icon: 'clock',
-                    onClick: () => {
-                      setAsking('pause');
+        <>
+          <Button
+            variant="brand"
+            icon="ask"
+            onClick={() => {
+              void navigate({ to: '/ask', search: { to: id } });
+            }}
+          >
+            {en.asking.title}
+          </Button>
+          <KeyMenu
+            label={en.agent.more(name)}
+            items={[
+              { label: en.agent.changePermission, icon: 'lock', onClick: askPermission },
+              ...(isPaused
+                ? []
+                : [
+                    {
+                      label: en.agent.pause(name),
+                      icon: 'clock',
+                      onClick: () => {
+                        setAsking('pause');
+                      },
                     },
-                  },
-                ]),
-          ]}
-        />
+                  ]),
+            ]}
+          />
+        </>
       }
     >
       <div className="go-withside agent">

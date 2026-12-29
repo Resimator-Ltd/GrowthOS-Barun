@@ -68,7 +68,7 @@ test('R2-Task: a running task, with its current step in words', async () => {
   part('Cost').getByText('€1.40');
   part('Cost').getByText('38 min');
   // What needs a model, a business page or a call comes with its own step.
-  for (const name of ['Ask Erik', 'See the 3 reports', 'Do this differently next time']) {
+  for (const name of ['See the 3 reports', 'Do this differently next time']) {
     expect(screen.queryByText(name)).toBeNull();
   }
   expect(screen.queryByRole('button', { name: 'Send it back' })).toBeNull();

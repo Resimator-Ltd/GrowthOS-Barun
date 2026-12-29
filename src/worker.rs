@@ -12,6 +12,7 @@ use growthos_domain::gate::Permission;
 use growthos_domain::models::Models;
 use growthos_domain::{AgentId, Clock, WorkspaceId};
 use growthos_gate::{Approved, Error, Reversal};
+use growthos_runtime::asking::ANSWER;
 use growthos_runtime::limit::{self, RaiseLimit};
 use growthos_runtime::records;
 use growthos_runtime::router::{PATIENCE, Router};
@@ -93,9 +94,9 @@ pub fn models(store: Store) -> Connected {
     }
 }
 
-/// The one place that hands out jobs: tasks to the run loop, and everything else to the worker of the
-/// gate. All of it goes on side by side, because a model may think for minutes and an approved action does
-/// not wait for that.
+/// The one place that hands out jobs: tasks to the run loop, questions of the owner to the router, and
+/// everything else to the worker of the gate. All of it goes on side by side, because a model may think
+/// for minutes and an approved action does not wait for that.
 async fn hand_out(
     store: Store,
     workspace: WorkspaceId,
@@ -122,18 +123,24 @@ async fn hand_out(
         models,
         patience: PATIENCE,
     };
+    let router = Arc::new(router);
     let runner = Runner {
         store: store.clone(),
         workspace,
         clock: clock.clone(),
-        mind: Arc::new(router),
+        mind: router.clone(),
     };
     let (stopping, stopped) = watch::channel(false);
     let from = (&store, workspace, &*clock);
-    let gate = each(from, Which::Except(TASK), stopped.clone(), async |job| {
-        let done = worker.deliver(job).await;
-        done.map_err(|problem| problem.to_string())
-    });
+    let gate = each(
+        from,
+        Which::Except(&[TASK, ANSWER]),
+        stopped.clone(),
+        async |job| {
+            let done = worker.deliver(job).await;
+            done.map_err(|problem| problem.to_string())
+        },
+    );
     // An agent whose model takes long does not hold up the others.
     let tasks = || {
         each(from, Which::Only(TASK), stopped.clone(), async |job| {
@@ -141,11 +148,18 @@ async fn hand_out(
             done.map_err(|problem| problem.to_string())
         })
     };
+    // The owner waits for an answer, so it does not stand behind the tasks.
+    let answers = || {
+        each(from, Which::Only(ANSWER), stopped.clone(), async |job| {
+            let done = router.deliver(job).await;
+            done.map_err(|problem| problem.to_string())
+        })
+    };
     let end = async {
         stop.await;
         let _ = stopping.send(true);
     };
-    tokio::join!(end, gate, tasks(), tasks(), tasks());
+    tokio::join!(end, gate, tasks(), tasks(), tasks(), answers(), answers());
 }
 
 /// Takes one job after the other and delivers it, until it is told to stop.
@@ -201,8 +215,9 @@ mod tests {
     use growthos_gate::{self as gate, Answer};
     use growthos_runtime::choices::{Choice, choose};
     use growthos_runtime::records::{NewAgent, NewTeam};
-    use growthos_runtime::run;
+    use growthos_runtime::router::ASKING;
     use growthos_runtime::tasks::{NewStep, NewTask};
+    use growthos_runtime::{asking, run};
     use growthos_store::testing::TestDatabase;
     use growthos_store::{Store, Work};
     use time::OffsetDateTime;
@@ -264,8 +279,13 @@ mod tests {
                     std::future::pending::<()>().await;
                 }
                 self.clara.notify_one();
+                let says = if prompt.content.contains("Which ads work best?") {
+                    r#"{"answer": "Search ads."}"#
+                } else {
+                    r#"{"cannot": "No."}"#
+                };
                 Ok(Reply {
-                    text: r#"{"cannot": "No."}"#.to_owned(),
+                    text: says.to_owned(),
                     input_tokens: 1,
                     output_tokens: 1,
                 })
@@ -453,6 +473,46 @@ mod tests {
         let _ = stop.send(());
         let ended = tokio::time::timeout(Duration::from_millis(200), working).await;
         assert!(ended.is_err());
+    }
+
+    /// The whole way of a question: the owner asks, and an agent answers.
+    #[tokio::test]
+    async fn router_the_worker_finds_the_answer_to_a_question_of_the_owner() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.expect("a workspace");
+        let mut work = store.begin(workspace).await.expect("a database");
+        let clara = busy_agent(&mut work, "Clara", 5_000, NOW).await;
+        // Her model answers questions too.
+        sqlx::query(
+            "insert into app.agent_models
+               (id, agent_id, task_kind, model_id, backup_model_id, personal_data)
+             select $1, agent_id, $2, model_id, backup_model_id, personal_data from app.agent_models",
+        )
+        .bind(Uuid::now_v7())
+        .bind(ASKING)
+        .execute(work.connection())
+        .await
+        .expect("a model");
+        let new = asking::ask(&mut work, "Which ads work best?", Some(clara), None, NOW).await;
+        let id = new.expect("a question");
+        work.commit().await.expect("saved");
+        let working = std::pin::pin!(hand_out(
+            store.clone(),
+            workspace,
+            Arc::new(Moved(Mutex::new(NOW))),
+            Arc::new(Slow::default()),
+            std::future::pending(),
+        ));
+        let answered = until("the answer", async || {
+            let mut work = store.begin(workspace).await.ok()?;
+            let answer = asking::answer(&mut work, id).await.ok()??;
+            (answer.state != asking::State::Looking).then_some(answer.text)
+        });
+        tokio::select! {
+            () = working => panic!("the worker stopped"),
+            text = answered => assert_eq!(text.as_deref(), Some("Search ads.")),
+        }
     }
 
     #[tokio::test]

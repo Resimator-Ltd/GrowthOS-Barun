@@ -498,8 +498,8 @@ function NothingPlanned() {
   );
 }
 
-/** Without "Ask Victoria", which needs a model (F16). */
 function Chief({ name, role, face }: NonNullable<Facts['chief']>) {
+  const navigate = useNavigate();
   return (
     <Section title={en.overview.chief}>
       <div className="question-who">
@@ -508,6 +508,17 @@ function Chief({ name, role, face }: NonNullable<Facts['chief']>) {
           <AgentName name={name} role={role} />
           <p className="ty-small inbox-soft">{en.overview.readyToPlan}</p>
         </div>
+      </div>
+      <div className="overview-ask">
+        <Button
+          variant="quiet"
+          icon="ask"
+          onClick={() => {
+            void navigate({ to: '/ask' });
+          }}
+        >
+          {en.asking.ask(name)}
+        </Button>
       </div>
     </Section>
   );

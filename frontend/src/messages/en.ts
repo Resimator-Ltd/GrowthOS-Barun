@@ -640,6 +640,35 @@ export const en = {
     mayWorkAgain: (name: string) => `${name} may be working again`,
     worksWith: 'Works with',
   },
+  // R3-Ask and the frames after it, without what waits for later steps (F65)
+  asking: {
+    title: 'Ask',
+    who: 'Who answers',
+    best: 'Whoever knows best',
+    agent: (name: string, role: string, about: string | null) =>
+      `${name} (${role})${about === null ? '' : `, ${about}`}`,
+    bestAnswers: (name: string, role: string) =>
+      `${name} (${role}) answers, or passes it to whoever knows best.`,
+    answers: (name: string, role: string) => `${name} (${role}) answers.`,
+    askChief: 'Ask the Chief',
+    ask: (name: string) => `Ask ${name}`,
+    anything: 'Ask anything about the company',
+    anythingText:
+      'The answer shows who looked it up, the steps they took and where the numbers come from.',
+    nobody: 'Nobody is there to ask.',
+    nobodyText: 'You can ask as soon as an agent works here.',
+    lately: 'Asked lately',
+    wouldYouDo: 'What would you do?',
+    looking: 'Looking it up',
+    from: 'Where this comes from',
+    updated: (day: string | null, time: string) =>
+      `Updated ${day === null ? '' : `${day}, `}${time}`,
+    guessFree: 'This is a guess-free answer',
+    guessFreeText: 'When agents do not know, they say so. They do not fill the gap.',
+    noAnswer: 'There is no answer',
+    notSent: 'Your question was not sent',
+    maybeNotSent: 'Your question may not be sent',
+  },
   // R2-Task and the frames after it
   task: {
     /** While the server has not said which one it is. */

@@ -12,18 +12,20 @@ mod router {
     use growthos_domain::gate::Permission;
     use growthos_domain::models::{Price, Prompt, Reply, Silence};
     use growthos_domain::{
-        ActionId, AgentId, BusinessId, Clock, Currency, MemberId, ModelId, Money, QuestionId,
-        TaskId, WorkspaceId,
+        ActionId, AgentId, AnswerId, BusinessId, Clock, Currency, MemberId, ModelId, Money,
+        QuestionId, TaskId, WorkspaceId,
     };
     use growthos_gate::{self as gate, Answer, Approved, End, Ended};
+    use growthos_runtime::asking;
     use growthos_runtime::choices::{self, Choice, Chosen, Quiet, Refused, Used, choose};
     use growthos_runtime::limit::{self, RaiseLimit};
     use growthos_runtime::memory::{self, NewMemory, Scope, Side, Source};
     use growthos_runtime::records::{self, NewAgent, NewBusiness, NewTeam, Running, Stage};
-    use growthos_runtime::router::{CHECKING, PATIENCE, Router};
+    use growthos_runtime::router::{ASKING, CHECKING, PATIENCE, Router};
     use growthos_runtime::run::{self, NoAnswer, Runner, Stepped, Thinks, Verdict};
     use growthos_runtime::tasks::{self, Change, NewStep, NewTask, Proof, State, Task};
     use growthos_runtime::tools::{self, Tool};
+    use growthos_store::events::Event;
     use growthos_store::testing::TestDatabase;
     use growthos_store::{Work, jobs};
     use sqlx::Row;
@@ -2580,5 +2582,856 @@ mod router {
                 ("Script", "small", true, true, true),
             ]
         );
+    }
+
+    const WHICH: &str = "Which question of the agents is still open?";
+
+    impl World {
+        /// The owner asks, and nobody has looked yet.
+        async fn owner_asks(&self, asked: Option<AgentId>, after: Option<AnswerId>) -> AnswerId {
+            let mut work = self.work().await;
+            let now = self.clock.now();
+            let id = asking::ask(&mut work, WHICH, asked, after, now).await;
+            work.commit().await.unwrap();
+            id.unwrap()
+        }
+
+        async fn answer_job(&self) -> Option<jobs::Job> {
+            let which = jobs::Which::Only(asking::ANSWER);
+            jobs::take_one(
+                self.database.store(),
+                self.workspace,
+                which,
+                self.clock.now(),
+            )
+            .await
+            .unwrap()
+        }
+
+        async fn found(&self, id: AnswerId) -> asking::Answer {
+            let mut work = self.work().await;
+            asking::answer(&mut work, id).await.unwrap().unwrap()
+        }
+
+        /// Asks, looks, and gives what came of it.
+        async fn looked(&self, asked: Option<AgentId>, after: Option<AnswerId>) -> asking::Answer {
+            let id = self.owner_asks(asked, after).await;
+            let job = self.answer_job().await.unwrap();
+            self.router().deliver(&job).await.unwrap();
+            let answer = self.found(id).await;
+            assert_ne!(answer.state, asking::State::Looking);
+            assert!(self.answer_job().await.is_none());
+            answer
+        }
+
+        /// Clara may answer the owner with the large model, or else the small one.
+        async fn may_answer(&self, agent: AgentId, personal_data: bool) {
+            let pair = [self.known.large, self.known.small];
+            self.choose(agent, ASKING, pair, personal_data)
+                .await
+                .unwrap();
+        }
+
+        /// Adds the Chief, who may answer with the small model.
+        async fn with_chief(&self) -> AgentId {
+            let mut work = self.work().await;
+            let team = NewTeam {
+                business: None,
+                name: "Headquarters",
+                note: None,
+                health: None,
+                budget: eur(0),
+            };
+            let team = records::add_team(&mut work, team).await.unwrap();
+            let chief = NewAgent {
+                team,
+                name: "Victoria",
+                role: "Chief",
+                permission: Permission::Act,
+                reports_to: None,
+                checker: None,
+                monthly_limit: eur(PLENTY),
+            };
+            let chief = records::add_agent(&mut work, chief, NOW).await.unwrap();
+            work.commit().await.unwrap();
+            let pair = [self.known.small, self.known.large];
+            self.choose(chief, ASKING, pair, false).await.unwrap();
+            chief
+        }
+
+        async fn remembers(&self, text: &str) {
+            let mut work = self.work().await;
+            let new = NewMemory {
+                kind: memory::Kind::Fact,
+                text,
+                source: Source {
+                    label: "Stripe, December",
+                    url: Some("https://stripe.example/december"),
+                    date: NOW - Duration::days(1),
+                },
+                by: Some(self.clara),
+                scope: &Scope::All,
+                side: Side::Work,
+            };
+            memory::remember(&mut work, new).await.unwrap().unwrap();
+            work.commit().await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn r16_an_answer_comes_with_its_steps_and_its_sources() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        let answer = r#"{"answer": "None is open: 0 of them.", "sources": [1]}"#;
+        world.say("large", [Say::Text(READS_TASKS), Say::Text(answer)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Answered);
+        assert_eq!(answer.agent, Some(world.clara));
+        assert_eq!(answer.text.as_deref(), Some("None is open: 0 of them."));
+        assert_eq!(answer.way, None);
+        let steps = [asking::Line {
+            agent: world.clara.into(),
+            text: "Looking through the records of Growth OS".to_owned(),
+            at: NOW + Duration::seconds(2),
+        }];
+        assert_eq!(answer.steps, steps);
+        let [source] = &answer.sources[..] else {
+            panic!("one source")
+        };
+        assert!(source.label.starts_with("Growth OS: "), "{}", source.label);
+        assert_eq!(
+            (source.url.clone(), source.at),
+            (None, NOW + Duration::seconds(2))
+        );
+        assert_eq!(answer.over_at, Some(NOW + Duration::seconds(4)));
+
+        // Each call counts against her limit, and belongs to no task.
+        let calls = world.calls().await;
+        assert_eq!(calls.len(), 2);
+        assert!(
+            calls
+                .iter()
+                .all(|call| call.agent == world.clara && call.cost == ONE_ANSWER)
+        );
+        assert_eq!(world.task().await.ai_cost, eur(0));
+        let asked = world.contents();
+        assert_eq!(asked[0]["question"], WHICH);
+        assert_eq!(asked[1]["read"][0]["proof"][0]["number"], 1);
+        assert_eq!(world.proposed().await, 0);
+    }
+
+    #[tokio::test]
+    async fn r16_a_number_without_a_source_is_never_shown() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        let made_up = r#"{"answer": "Search ads brought four customers."}"#;
+        let empty = r#"{"answer": "It cost €447.", "sources": []}"#;
+        world.say("large", [Say::Text(made_up), Say::Text(empty)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Failed);
+        let said =
+            "The agent gave a number and could not say where it is from, so it is not shown.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        assert_eq!(answer.sources, []);
+        // It was told why once, and had a second chance.
+        let asked = world.contents();
+        assert_eq!(asked.len(), 2);
+        assert_eq!(asked[0]["thrown_away"], serde_json::Value::Null);
+        let thrown = &asked[1]["thrown_away"]["answer"];
+        assert_eq!(thrown, "Search ads brought four customers.");
+
+        // Without a number it needs none.
+        world.say(
+            "large",
+            [Say::Text(r#"{"answer": "Nobody has looked yet."}"#)],
+        );
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Answered);
+
+        // Nor does the database keep one.
+        let id = world.owner_asks(None, None).await;
+        let mut work = world.work().await;
+        let kept = sqlx::query(
+            "update app.answers set state = 'answered', text = 'It cost 447.', over_at = now(),
+                    agent_id = $2 where id = $1",
+        )
+        .bind(Uuid::from(id))
+        .bind(Uuid::from(world.clara))
+        .execute(work.connection())
+        .await;
+        let error = kept.unwrap_err().to_string();
+        assert!(error.contains("a_number_names_its_source"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn r16_whoever_does_not_know_says_so_and_how_to_find_out() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        let unknown =
+            r#"{"unknown": "Nobody here knows.", "way": "Ask ten customers. That takes a week."}"#;
+        world.say("large", [Say::Text(unknown)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Unknown);
+        assert_eq!(answer.text.as_deref(), Some("Nobody here knows."));
+        let way = "Ask ten customers. That takes a week.";
+        assert_eq!(answer.way.as_deref(), Some(way));
+
+        // A guess is no way of not knowing.
+        let guess =
+            r#"{"unknown": "Nobody knows, perhaps 40 of them.", "way": "Ask ten customers."}"#;
+        world.say("large", [Say::Text(guess), Say::Text(guess)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Failed);
+        assert!(answer.text.unwrap().starts_with("The agent gave a number"));
+        world.contents();
+
+        let long = format!(r#"{{"answer": "{}"}}"#, "a".repeat(4_001));
+        for unfit in [
+            r#"{"unknown": "Nobody here knows."}"#,
+            r#"{"unknown": "Nobody here knows.", "way": " "}"#,
+            r#"{"unknown": "Nobody here knows.", "way": "?"}"#,
+            r#"{"unknown": "...", "way": "Ask ten customers."}"#,
+            r#"{"answer": ""}"#,
+            r#"{"answer": "..."}"#,
+            r#"{"answer": "Yes.", "sources": [1]}"#,
+            r#"{"answer": "Yes.", "sources": [0]}"#,
+            r#"{"answer": "Yes.", "way": "Look."}"#,
+            r#"{"pass_to": 1}"#,
+            "{}",
+            "Yes.",
+            &*long.leak(),
+        ] {
+            world.say("large", [Say::Text(unfit)]);
+            let answer = world.looked(Some(world.clara), None).await;
+            let said = (answer.state, answer.text.as_deref());
+            let expected = "The agent gave an answer that cannot be used.";
+            assert_eq!(said, (asking::State::Failed, Some(expected)), "{unfit}");
+        }
+    }
+
+    #[tokio::test]
+    async fn r16_what_an_agent_remembers_is_a_source_too() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        // Too long to be shown, and so nobody can point at it.
+        world.remembers(&"long ".repeat(20_000)).await;
+        world.remembers("In December 4 customers came.").await;
+        let answer = r#"{"answer": "4 customers came.", "sources": [1, 1]}"#;
+        world.say("large", [Say::Text(answer)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        let source = asking::Source {
+            label: "Stripe, December".to_owned(),
+            url: Some("https://stripe.example/december".to_owned()),
+            at: NOW - Duration::days(1),
+        };
+        assert_eq!(answer.sources, [source]);
+        let memory = &world.contents()[0]["memory"];
+        assert_eq!(memory.as_array().unwrap().len(), 1);
+        assert_eq!(memory[0]["number"], 1);
+        world.say(
+            "large",
+            [Say::Text(r#"{"answer": "4 came.", "sources": [2]}"#)],
+        );
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Failed);
+    }
+
+    #[tokio::test]
+    async fn the_chief_passes_a_question_to_whoever_knows_best() {
+        let world = World::new(false, PLENTY).await;
+        let chief = world.with_chief().await;
+        world.may_answer(world.clara, false).await;
+        let mut work = world.work().await;
+        records::pause(&mut work, world.maya, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        // Maya is paused, so Clara is the only one to choose.
+        world.say("small", [Say::Text(r#"{"pass_to": 1}"#)]);
+        world.say(
+            "large",
+            [Say::Text(r#"{"answer": "Every one is answered."}"#)],
+        );
+        let answer = world.looked(None, None).await;
+        assert_eq!(
+            (answer.state, answer.agent),
+            (asking::State::Answered, Some(world.clara))
+        );
+        let steps = [asking::Line {
+            agent: chief.into(),
+            text: "Clara knows this best, and looks it up now.".to_owned(),
+            at: NOW + Duration::seconds(2),
+        }];
+        assert_eq!(answer.steps, steps);
+        let asked = world.contents();
+        let colleagues = asked[0]["colleagues"].as_array().unwrap();
+        assert_eq!(colleagues.len(), 1);
+        assert_eq!(colleagues[0]["name"], "Clara");
+        assert_eq!(asked[1]["colleagues"].as_array().unwrap().len(), 0);
+
+        // The Chief can know it, too. Whoever gets it passes it to nobody.
+        world.say(
+            "small",
+            [Say::Text(r#"{"answer": "Every one is answered."}"#)],
+        );
+        assert_eq!(world.looked(None, None).await.agent, Some(chief));
+        world.say("small", [Say::Text(r#"{"pass_to": 1}"#)]);
+        world.say("large", [Say::Text(r#"{"pass_to": 1}"#)]);
+        assert_eq!(world.looked(None, None).await.state, asking::State::Failed);
+        world.say("small", [Say::Text(r#"{"pass_to": 2}"#)]);
+        assert_eq!(world.looked(None, None).await.state, asking::State::Failed);
+    }
+
+    /// The owner reads why nobody looks, and nobody was asked.
+    #[tokio::test]
+    async fn the_owner_reads_why_there_is_no_answer() {
+        let world = World::new(false, PLENTY).await;
+        let why = async |asked| {
+            let answer = world.looked(asked, None).await;
+            assert_eq!(answer.state, asking::State::Failed);
+            answer.text.unwrap()
+        };
+        assert_eq!(why(None).await, "Nobody is there to ask.");
+        let clara = Some(world.clara);
+        assert_eq!(why(clara).await, "No AI model is set for this work.");
+        world.may_answer(world.clara, false).await;
+        world.say("large", [Say::Nothing(Silence::Free)]);
+        world.say("small", [Say::Nothing(Silence::Free)]);
+        let said = "The AI models gave no answer. Ask again in a few minutes.";
+        assert_eq!(why(clara).await, said);
+        world.say("large", [Say::Text(READS_TASKS)]);
+        let said = "The agent wanted to use something that it is not allowed to use.";
+        assert_eq!(why(clara).await, said);
+        let mut work = world.work().await;
+        records::pause(&mut work, world.clara, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(
+            why(clara).await,
+            "Clara is paused, so nobody looks this up."
+        );
+        let mut work = world.work().await;
+        gate::stop_all(&mut work, world.owner, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        world.may_answer(world.maya, false).await;
+        let said = "The team of Maya is stopped, so nobody looks this up.";
+        assert_eq!(why(Some(world.maya)).await, said);
+    }
+
+    #[tokio::test]
+    async fn r26_an_answer_counts_against_the_limit_and_the_limit_stops_it() {
+        let world = World::new(false, 1).await;
+        world.may_answer(world.clara, false).await;
+        world.used(999_999, NOW).await;
+        let answer = world.looked(Some(world.clara), None).await;
+        let said = "The monthly limit for AI is reached. The question is in your inbox.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        assert_eq!(world.questions().await.len(), 1);
+        assert_eq!(world.asked_models(), [""; 0]);
+    }
+
+    /// What was read in one answer is personal for the next one in the same talk.
+    #[tokio::test]
+    async fn r20_a_talk_that_saw_personal_data_stays_in_the_eu() {
+        let world = World::new(false, PLENTY).await;
+        world.allow(world.clara).await;
+        let open = [world.known.open, world.known.abroad];
+        world
+            .choose(world.clara, ASKING, open, false)
+            .await
+            .unwrap();
+        world.say("open", [Say::Text(READS_TASKS)]);
+        let first = world.looked(Some(world.clara), None).await;
+        let said = "This work holds personal data, and no AI model that may see it is set for it.";
+        assert_eq!(first.text.as_deref(), Some(said));
+        assert_eq!(world.asked().len(), 1);
+        let next = world.looked(Some(world.clara), Some(first.id)).await;
+        assert_eq!(next.text.as_deref(), Some(said));
+        assert_eq!(world.asked().len(), 0);
+        // Another talk has seen nothing yet.
+        world.say("open", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        let other = world.looked(Some(world.clara), None).await;
+        assert_eq!(other.state, asking::State::Answered);
+        let after = world.looked_after(&other).await;
+        assert_eq!(after["before"]["question"], WHICH);
+        assert_eq!(after["before"]["answer"], "Yes.");
+    }
+
+    impl World {
+        /// What an agent is told when the owner asks more.
+        async fn looked_after(&self, answer: &asking::Answer) -> serde_json::Value {
+            self.contents();
+            self.say("open", [Say::Text(r#"{"answer": "Yes."}"#)]);
+            self.looked(Some(self.clara), Some(answer.id)).await;
+            self.contents().remove(0)
+        }
+    }
+
+    /// R-26: what an answer costs is in the month of the agent, as work of its own kind, and the next question
+    /// takes a new choice.
+    #[tokio::test]
+    async fn an_answer_counts_in_the_month_and_takes_the_model_that_is_chosen_now() {
+        let world = World::new(false, PLENTY).await;
+        let Known { large, open, .. } = world.known;
+        world.may_answer(world.clara, false).await;
+        world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        world.looked(Some(world.clara), None).await;
+        world.pass(Duration::minutes(1));
+        world
+            .choose(world.clara, ASKING, [open, large], false)
+            .await
+            .unwrap();
+        world.say("open", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        world.looked(Some(world.clara), None).await;
+        assert_eq!(world.asked_models(), ["large", "open"]);
+        let mut work = world.work().await;
+        let used = choices::used_this_month(&mut work, world.clock.now()).await;
+        let used: Vec<_> = used
+            .unwrap()
+            .into_iter()
+            .map(|one| (one.agent, one.kind, one.model, one.millionths > 0))
+            .collect();
+        let of = |model| (world.clara, ASKING.to_owned(), model, true);
+        assert_eq!(used.len(), 2, "{used:?}");
+        assert!(used.contains(&of(large)) && used.contains(&of(open)));
+    }
+
+    /// The worker is gone in the middle. The next one begins again, and the first can save nothing any more.
+    #[tokio::test]
+    async fn an_answer_is_looked_up_again_after_a_worker_is_gone() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        let id = world.owner_asks(Some(world.clara), None).await;
+        let first = world.answer_job().await.unwrap();
+        let (asked, go_on) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+        let late = r#"{"answer": "Too late."}"#;
+        let waits = Say::After(late, asked.clone(), go_on.clone());
+        world.say(
+            "large",
+            [
+                Say::Text(READS_TASKS),
+                waits,
+                Say::Text(r#"{"answer": "Every one is answered."}"#),
+            ],
+        );
+        let patient = Router {
+            patience: std::time::Duration::from_secs(20),
+            ..world.router()
+        };
+        let next = async {
+            asked.notified().await;
+            assert_eq!(world.found(id).await.steps.len(), 1);
+            world.pass(jobs::LEASE);
+            let second = world.answer_job().await.unwrap();
+            world.router().deliver(&second).await.unwrap();
+            go_on.notify_one();
+        };
+        let (done, ()) = tokio::join!(patient.deliver(&first), next);
+        done.unwrap();
+        let answer = world.found(id).await;
+        assert_eq!(answer.text.as_deref(), Some("Every one is answered."));
+        assert_eq!(answer.steps, []);
+        // What the owner has read stays.
+        let mut work = world.work().await;
+        let changed = sqlx::query("update app.answers set text = 'Another.'")
+            .execute(work.connection())
+            .await;
+        assert!(changed.unwrap_err().to_string().contains("does not change"));
+    }
+
+    /// A tool counts on from what the agent remembers, and each number means one source.
+    #[tokio::test]
+    async fn r16_what_was_read_twice_has_numbers_of_its_own() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        world.remembers("In December 4 customers came.").await;
+        let answer = r#"{"answer": "4 customers came, and 0 tasks are open.", "sources": [1, 2]}"#;
+        world.say("large", [Say::Text(READS_TASKS), Say::Text(answer)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        let labels: Vec<_> = answer.sources.iter().map(|one| &*one.label).collect();
+        assert_eq!(labels.len(), 2);
+        assert_eq!(labels[0], "Stripe, December");
+        assert!(labels[1].starts_with("Growth OS: "), "{}", labels[1]);
+        assert_eq!(world.contents()[1]["read"][0]["proof"][0]["number"], 2);
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_only_reads_gives_no_answer() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        world.say("large", (0..12).map(|_| Say::Text(READS_TASKS)));
+        let answer = world.looked(Some(world.clara), None).await;
+        let said = "The agent looked things up again and again and came to no result.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        assert_eq!(world.asked().len(), 9);
+
+        // Nor does it read on when much time has gone.
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        let late = Say::Slowly(READS_TASKS, Duration::minutes(4));
+        world.say("large", [late, Say::Text(r#"{"answer": "Yes."}"#)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        let said = "The AI models gave no answer. Ask again in a few minutes.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        assert_eq!(answer.steps, []);
+    }
+
+    /// Only the one at headquarters knows who knows.
+    #[tokio::test]
+    async fn the_chief_of_a_business_does_not_answer_for_everybody() {
+        let world = World::new(false, PLENTY).await;
+        world.another(world.business, "Chief", "Lead").await;
+        let answer = world.looked(None, None).await;
+        assert_eq!(answer.text.as_deref(), Some("Nobody is there to ask."));
+        // Nor does anybody else at headquarters.
+        let chief = world.with_chief().await;
+        let other = "update app.agents set role = 'Designer' where id = $1";
+        world.write(other, chief.into()).await;
+        let answer = world.looked(None, None).await;
+        assert_eq!(answer.text.as_deref(), Some("Nobody is there to ask."));
+    }
+
+    /// A worker whose time is over asks nobody, and the next one is not disturbed.
+    #[tokio::test]
+    async fn a_worker_that_no_longer_has_the_question_asks_nobody() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.owner_asks(Some(world.clara), None).await;
+        let first = world.answer_job().await.unwrap();
+        world.pass(jobs::LEASE);
+        let second = world.answer_job().await.unwrap();
+        world.router().deliver(&first).await.unwrap();
+        assert_eq!(world.asked_models(), [""; 0]);
+        world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        world.router().deliver(&second).await.unwrap();
+        assert_eq!(world.asked_models(), ["large"]);
+    }
+
+    /// The owner does not wait for ever when something is broken on our side.
+    #[tokio::test]
+    async fn after_three_tries_the_owner_hears_that_something_is_broken() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        let id = world.owner_asks(Some(world.clara), None).await;
+        let url = world.database.url();
+        let mut connection = <sqlx::PgConnection as sqlx::Connection>::connect(&url)
+            .await
+            .unwrap();
+        sqlx::query("alter table app.agent_tools rename to agent_tools_gone")
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        for _ in 0..2 {
+            let job = world.answer_job().await.unwrap();
+            world.router().deliver(&job).await.unwrap_err();
+            assert_eq!(world.found(id).await.state, asking::State::Looking);
+            // It comes back soon, and not at once.
+            assert!(world.answer_job().await.is_none());
+            world.pass(Duration::seconds(5));
+        }
+        let job = world.answer_job().await.unwrap();
+        world.router().deliver(&job).await.unwrap_err();
+        let answer = world.found(id).await;
+        let said = "Something went wrong on our side. Ask again in a few minutes.";
+        assert_eq!(
+            (answer.state, answer.text.as_deref()),
+            (asking::State::Failed, Some(said))
+        );
+        world.pass(Duration::hours(1));
+        assert!(world.answer_job().await.is_none());
+    }
+
+    /// Also when it is the answer that cannot be saved. Each try costs money.
+    #[tokio::test]
+    async fn an_answer_that_cannot_be_saved_is_not_asked_for_without_end() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        let id = world.owner_asks(Some(world.clara), None).await;
+        let url = world.database.url();
+        let mut connection = <sqlx::PgConnection as sqlx::Connection>::connect(&url)
+            .await
+            .unwrap();
+        sqlx::query("alter table app.answers add check (text <> 'Yes.')")
+            .execute(&mut connection)
+            .await
+            .unwrap();
+        world.say("large", (0..3).map(|_| Say::Text(r#"{"answer": "Yes."}"#)));
+        for _ in 0..2 {
+            let job = world.answer_job().await.unwrap();
+            world.router().deliver(&job).await.unwrap_err();
+            world.pass(Duration::seconds(5));
+        }
+        let job = world.answer_job().await.unwrap();
+        world.router().deliver(&job).await.unwrap_err();
+        assert_eq!(world.found(id).await.state, asking::State::Failed);
+        world.pass(Duration::hours(1));
+        assert!(world.answer_job().await.is_none());
+    }
+
+    /// Every worker that had the question was gone before it came to an end.
+    #[tokio::test]
+    async fn after_three_workers_were_gone_nobody_is_asked_again() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        let id = world.owner_asks(Some(world.clara), None).await;
+        for _ in 0..3 {
+            world.answer_job().await.unwrap();
+            world.pass(jobs::LEASE);
+        }
+        let job = world.answer_job().await.unwrap();
+        world.router().deliver(&job).await.unwrap();
+        assert_eq!(world.asked_models(), [""; 0]);
+        let answer = world.found(id).await;
+        let said = "Something went wrong on our side. Ask again in a few minutes.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        world.pass(Duration::hours(1));
+        assert!(world.answer_job().await.is_none());
+    }
+
+    /// Whoever gets the question from the Chief has what is left of the time, and no time of its own. So
+    /// the worker still has the question at the end.
+    #[tokio::test]
+    async fn two_agents_share_the_time_for_one_question() {
+        let world = World::new(false, PLENTY).await;
+        world.with_chief().await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        let mut work = world.work().await;
+        records::pause(&mut work, world.maya, NOW).await.unwrap();
+        work.commit().await.unwrap();
+        let minutes = Duration::minutes(2);
+        world.say("small", [Say::Slowly(r#"{"pass_to": 1}"#, minutes)]);
+        let yes = Say::Text(r#"{"answer": "Yes."}"#);
+        world.say("large", [Say::Slowly(READS_TASKS, minutes), yes]);
+        let answer = world.looked(None, None).await;
+        let said = "The AI models gave no answer. Ask again in a few minutes.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        assert_eq!(world.asked_models(), ["small", "large"]);
+
+        // Nor is there a second chance when the time is over.
+        world.say(
+            "small",
+            [Say::Slowly(r#"{"answer": "4 of them."}"#, minutes * 2)],
+        );
+        let answer = world.looked(None, None).await;
+        assert_eq!(answer.text.as_deref(), Some(said));
+        assert_eq!(world.asked_models(), ["small"]);
+    }
+
+    /// What it knows could be personal, and whoever goes on has to know.
+    #[tokio::test]
+    async fn r20_a_question_waits_for_the_one_before_it() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, true).await;
+        let first = world.owner_asks(Some(world.clara), None).await;
+        let next = world.owner_asks(Some(world.maya), Some(first)).await;
+        let open = [world.known.open, world.known.abroad];
+        world.choose(world.maya, ASKING, open, false).await.unwrap();
+        let of_first = world.answer_job().await.unwrap();
+        // It waits longer than a question that is broken may be tried.
+        for _ in 0..5 {
+            let of_next = world.answer_job().await.unwrap();
+            world.router().deliver(&of_next).await.unwrap();
+            assert_eq!(world.found(next).await.state, asking::State::Looking);
+            assert!(world.answer_job().await.is_none());
+            world.pass(Duration::seconds(1));
+        }
+        let personal = r#"{"answer": "Anna Smith complained."}"#;
+        world.say("large", [Say::Text(personal)]);
+        world.router().deliver(&of_first).await.unwrap();
+        assert_eq!(world.asked_models(), ["large"]);
+        let of_next = world.answer_job().await.unwrap();
+        world.router().deliver(&of_next).await.unwrap();
+        let said = "This work holds personal data, and no AI model that may see it is set for it.";
+        assert_eq!(world.found(next).await.text.as_deref(), Some(said));
+        assert_eq!(world.asked_models(), [""; 0]);
+    }
+
+    /// The one before a question ended without an answer while the owner asked on.
+    #[tokio::test]
+    async fn what_was_said_before_a_failure_still_counts() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.say("large", [Say::Text(r#"{"answer": "Search ads."}"#)]);
+        let first = world.looked(Some(world.clara), None).await;
+        world.say("large", [Say::Text("Nothing of use")]);
+        let failed = world.looked(Some(world.clara), Some(first.id)).await;
+        assert_eq!(failed.state, asking::State::Failed);
+        let unknown = r#"{"unknown": "Nobody knows.", "way": "Ask ten customers."}"#;
+        world.contents();
+        world.say("large", [Say::Text(unknown)]);
+        let unknown = world.looked(Some(world.clara), Some(failed.id)).await;
+        assert_eq!(world.contents()[0]["before"]["answer"], "Search ads.");
+        // "Do that" means the way that was offered.
+        world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        world.looked(Some(world.clara), Some(unknown.id)).await;
+        let before = &world.contents()[0]["before"];
+        assert_eq!(before["answer"], "Nobody knows.");
+        assert_eq!(before["how_to_find_out"], "Ask ten customers.");
+    }
+
+    /// Who goes on in a talk is not told what it may not read elsewhere.
+    #[tokio::test]
+    async fn r10_an_answer_is_passed_on_only_to_whoever_may_read_it() {
+        for (role, told) in [("Manager", true), ("Guard", false)] {
+            let world = World::new(false, PLENTY).await;
+            let chief = world.with_chief().await;
+            world.may_answer(world.clara, false).await;
+            world.may_answer(world.maya, false).await;
+            let becomes = format!("update app.agents set role = '{role}' where id = $1");
+            world.write(becomes.leak(), world.maya.into()).await;
+            let found = "Clara hides her mistakes.";
+            let said = r#"{"answer": "Clara hides her mistakes."}"#;
+            world.say("large", [Say::Text(said)]);
+            let first = world.looked(Some(world.maya), None).await;
+            world.contents();
+
+            world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+            world.looked(Some(world.clara), Some(first.id)).await;
+            let before = &world.contents()[0]["before"];
+            assert_eq!(before["question"], WHICH);
+            assert_eq!(before["answer"] == found, told, "{role}");
+            assert_eq!(before.to_string().contains("Maya"), told, "{role}");
+
+            // Who gave it sees it again.
+            world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+            world.looked(Some(world.maya), Some(first.id)).await;
+            assert_eq!(world.contents()[0]["before"]["answer"], found);
+
+            // The Chief works for no business. It hears who answered, to pass the question on.
+            world.say("small", [Say::Text(r#"{"answer": "Yes."}"#)]);
+            let answer = world.looked(None, Some(first.id)).await;
+            assert_eq!(answer.agent, Some(chief));
+            let before = &world.contents()[0]["before"];
+            assert!(before["answer"].is_null(), "{role}");
+            assert_eq!(before["answered_by"], "Maya");
+        }
+    }
+
+    /// The owner pauses her while a model thinks. Nothing more is read, and no model is asked again.
+    #[tokio::test]
+    async fn a_pause_in_the_middle_ends_the_looking() {
+        for said in [READS_TASKS, r#"{"answer": "4 of them."}"#] {
+            let world = World::new(false, PLENTY).await;
+            world.may_answer(world.clara, false).await;
+            world.allow(world.clara).await;
+            let id = world.owner_asks(Some(world.clara), None).await;
+            let job = world.answer_job().await.unwrap();
+            let (asked, go_on) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+            let waits = Say::After(said, asked.clone(), go_on.clone());
+            let yes = Say::Text(r#"{"answer": "Yes."}"#);
+            world.say("large", [waits, yes]);
+            let patient = Router {
+                patience: std::time::Duration::from_secs(20),
+                ..world.router()
+            };
+            let pause = async {
+                asked.notified().await;
+                let mut work = world.work().await;
+                records::pause(&mut work, world.clara, NOW).await.unwrap();
+                work.commit().await.unwrap();
+                go_on.notify_one();
+            };
+            let (done, ()) = tokio::join!(patient.deliver(&job), pause);
+            done.unwrap();
+            let answer = world.found(id).await;
+            let why = "Clara is paused, so nobody looks this up.";
+            assert_eq!(answer.text.as_deref(), Some(why), "{said}");
+            assert_eq!(answer.steps, []);
+            assert_eq!(world.asked_models(), ["large"]);
+        }
+    }
+
+    const PAUSE_BUSINESS: &str = "update app.businesses set paused_at = now() where id = $1";
+
+    /// Each reason is the one that is true.
+    #[tokio::test]
+    async fn the_owner_reads_what_stands_still() {
+        let world = World::new(false, 0).await;
+        world.may_answer(world.clara, false).await;
+        world.looked(Some(world.clara), None).await;
+        let [(question, _)] = world.questions().await[..] else {
+            panic!("one question")
+        };
+        world.answer(question, Answer::No).await;
+        world.pass(Duration::minutes(12));
+        let answer = world.looked(Some(world.clara), None).await;
+        let said = "The monthly limit for AI is reached, and it was not raised.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        assert_eq!(world.questions().await.len(), 1);
+
+        world.write(PAUSE_BUSINESS, world.business.into()).await;
+        let answer = world.looked(Some(world.clara), None).await;
+        let said = "The business of Clara is paused, so nobody looks this up.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+    }
+
+    /// The Chief passes nothing to an agent that would not look.
+    #[tokio::test]
+    async fn the_chief_is_offered_only_those_who_can_look() {
+        let world = World::new(false, PLENTY).await;
+        world.with_chief().await;
+        let colleagues = async || {
+            world.say("small", [Say::Text(r#"{"answer": "Yes."}"#)]);
+            world.looked(None, None).await;
+            let asked = world.contents().remove(0);
+            asked["colleagues"].as_array().unwrap().len()
+        };
+        assert_eq!(colleagues().await, 2);
+        world.write(PAUSE_BUSINESS, world.business.into()).await;
+        assert_eq!(colleagues().await, 0);
+        let goes_on = "update app.businesses set paused_at = null where id = $1";
+        world.write(goes_on, world.business.into()).await;
+
+        // After a stop only the team of the Chief started again.
+        let mut work = world.work().await;
+        gate::stop_all(&mut work, world.owner, NOW).await.unwrap();
+        let agents = records::agents(&mut work).await.unwrap();
+        let chief = agents.iter().find(|agent| agent.role == "Chief").unwrap();
+        let mut teams: Vec<_> = agents.iter().map(|agent| agent.team).collect();
+        teams.dedup();
+        gate::start_team(&mut work, chief.team, &teams, NOW, world.owner, NOW)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(colleagues().await, 0);
+    }
+
+    /// The page hears of each step and of the end.
+    #[tokio::test]
+    async fn the_owner_hears_of_each_step_and_of_the_end() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        let id = world.owner_asks(Some(world.clara), None).await;
+        let job = world.answer_job().await.unwrap();
+        let (asked, go_on) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+        let yes = r#"{"answer": "Yes."}"#;
+        let waits = Say::After(yes, asked.clone(), go_on.clone());
+        world.say("large", [Say::Text(READS_TASKS), waits]);
+        let patient = Router {
+            patience: std::time::Duration::from_secs(20),
+            ..world.router()
+        };
+        let mut heard = world.database.store().listen().await.unwrap();
+        let mut line = async || loop {
+            let told = heard.next().await.unwrap().unwrap();
+            if told.event == Event::TalkLine(id) {
+                return world.found(id).await;
+            }
+        };
+        let hear = async {
+            let step = line().await;
+            assert_eq!((step.state, step.steps.len()), (asking::State::Looking, 1));
+            asked.notified().await;
+            go_on.notify_one();
+            assert_eq!(line().await.state, asking::State::Answered);
+        };
+        let both = async { tokio::join!(patient.deliver(&job), hear) };
+        let time = std::time::Duration::from_secs(20);
+        let (done, ()) = tokio::time::timeout(time, both).await.unwrap();
+        done.unwrap();
     }
 }

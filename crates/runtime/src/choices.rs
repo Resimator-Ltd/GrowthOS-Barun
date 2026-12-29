@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::limit;
 use crate::records::{self, optional_id};
-use crate::router::CHECKING;
+use crate::router::{ASKING, CHECKING};
 
 /// So long the owner can take a choice back, like an answer (R-08).
 pub const UNDO: Duration = Duration::minutes(10);
@@ -24,7 +24,7 @@ pub const UNDO: Duration = Duration::minutes(10);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Choice<'a> {
     pub agent: AgentId,
-    /// As in the tasks, or [`CHECKING`].
+    /// As in the tasks, or [`CHECKING`] or [`ASKING`].
     pub kind: &'a str,
     pub model: ModelId,
     /// Takes over when the first one does not answer.
@@ -333,11 +333,14 @@ pub struct Used {
 /// Returns an error if the database cannot answer.
 pub async fn used_this_month(work: &mut Work, now: OffsetDateTime) -> Result<Vec<Used>, Error> {
     let rows = sqlx::query(
-        "select c.agent_id, case when c.agent_id = t.agent_id then t.kind else $3 end as kind, c.model_id,
+        "select c.agent_id,
+                -- A call is about a task or about a question of the owner.
+                case when c.task_id is null then $4 when c.agent_id = t.agent_id then t.kind
+                     else $3 end as kind, c.model_id,
                 sum(c.cost_millionths)::bigint as millionths, c.currency::text as currency,
                 coalesce(sum(c.input_tokens), 0)::bigint as input_tokens,
                 coalesce(sum(c.output_tokens), 0)::bigint as output_tokens
-           from app.model_calls c join app.tasks t on t.id = c.task_id
+           from app.model_calls c left join app.tasks t on t.id = c.task_id
           where c.at >= date_trunc('month', $1 at time zone 'Europe/Helsinki')
                         at time zone 'Europe/Helsinki'
             and (c.state <> 'asked' or c.at <= $2)
@@ -346,6 +349,7 @@ pub async fn used_this_month(work: &mut Work, now: OffsetDateTime) -> Result<Vec
     .bind(now)
     .bind(now - limit::LONGEST_CALL)
     .bind(CHECKING)
+    .bind(ASKING)
     .fetch_all(work.connection())
     .await?;
     rows.iter()

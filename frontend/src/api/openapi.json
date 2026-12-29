@@ -327,6 +327,105 @@
         }
       }
     },
+    "/api/v1/ask": {
+      "get": {
+        "summary": "Whom the owner can ask, and what was asked lately.",
+        "operationId": "who_answers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Asks. The answer comes later: `talk.line` tells of each step and of the end, by the id.",
+        "operationId": "ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ask/{id}": {
+      "get": {
+        "summary": "One question with its answer, and what was asked before it in the same talk.",
+        "operationId": "talk",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/link": {
       "post": {
         "summary": "Sends a sign-in link, if the address may sign in. The answer is the same for every address and\ntakes the same time, so it tells nobody which one is right (Q10).",
@@ -488,7 +587,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered`,\n`task.step`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been\nmissed, so the page opens it again and asks for everything.",
+        "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered`,\n`task.step`, `talk.line`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the\nstream ends, something may have been missed, so the page opens it again and asks for everything.",
         "operationId": "events",
         "responses": {
           "200": {
@@ -1608,6 +1707,39 @@
           }
         }
       },
+      "AnswerSource": {
+        "type": "object",
+        "required": [
+          "label",
+          "url",
+          "updatedAt"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "In words, without a full stop."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AnswerState": {
+        "type": "string",
+        "enum": [
+          "looking",
+          "answered",
+          "unknown",
+          "failed"
+        ]
+      },
       "AnsweredQuestion": {
         "type": "object",
         "required": [
@@ -1640,6 +1772,62 @@
           "undoUntil": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AskPage": {
+        "type": "object",
+        "description": "Whom the owner can ask, and what was asked.",
+        "required": [
+          "chief",
+          "others",
+          "lately"
+        ],
+        "properties": {
+          "chief": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CanAnswer",
+                "description": "Knows who knows. Null when there is none, and then the owner has to choose somebody."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lately": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskedLately"
+            },
+            "description": "The newest first."
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CanAnswer"
+            },
+            "description": "Everybody else, those of headquarters first."
+          }
+        }
+      },
+      "AskedLately": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "askedAt"
+        ],
+        "properties": {
+          "askedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
           }
         }
       },
@@ -1885,13 +2073,40 @@
           "Growing"
         ]
       },
+      "CanAnswer": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "about"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The business it works for, when it works for one."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
       "Changed": {
         "type": "object",
         "description": "What an event carries: which one changed, and nothing about it.",
         "properties": {
           "id": {
             "type": "string",
-            "description": "The question, the task or the agent, when the event is about one."
+            "description": "The question, the task, the agent or the answer, when the event is about one."
           }
         }
       },
@@ -2480,6 +2695,15 @@
           }
         }
       },
+      "LineKind": {
+        "type": "string",
+        "enum": [
+          "question",
+          "step",
+          "answer",
+          "failure"
+        ]
+      },
       "LinkRequest": {
         "type": "object",
         "required": [
@@ -2787,6 +3011,34 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "NewQuestion": {
+        "type": "object",
+        "description": "A question, and whoever is to answer it.",
+        "required": [
+          "text",
+          "to",
+          "after"
+        ],
+        "properties": {
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The answer that the owner asks more about. Null at the beginning of a talk."
+          },
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent. Null for whoever knows best."
           }
         }
       },
@@ -3568,6 +3820,28 @@
         },
         "additionalProperties": false
       },
+      "Speaker": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "face"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
       "Spent": {
         "type": "object",
         "description": "An exact amount.",
@@ -3661,6 +3935,79 @@
           },
           "why": {
             "type": "string"
+          }
+        }
+      },
+      "Talk": {
+        "type": "object",
+        "description": "A question with what came of it, after those before it in the same talk.",
+        "required": [
+          "id",
+          "state",
+          "to",
+          "lines",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The last question."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TalkLine"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerSource"
+            },
+            "description": "Where the answers come from (R-16), those of the last one first, each once."
+          },
+          "state": {
+            "$ref": "#/components/schemas/AnswerState",
+            "description": "Where the last question stands."
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who was asked last. Null for whoever knows best."
+          }
+        }
+      },
+      "TalkLine": {
+        "type": "object",
+        "required": [
+          "who",
+          "kind",
+          "text",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LineKind"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Speaker",
+                "description": "Null when the owner says it, or nobody was there to answer."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

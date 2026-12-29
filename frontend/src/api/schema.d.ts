@@ -108,6 +108,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whom the owner can ask, and what was asked lately. */
+        get: operations["who_answers"];
+        put?: never;
+        /** Asks. The answer comes later: `talk.line` tells of each step and of the end, by the id. */
+        post: operations["ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ask/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One question with its answer, and what was asked before it in the same talk. */
+        get: operations["talk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/link": {
         parameters: {
             query?: never;
@@ -189,8 +224,8 @@ export interface paths {
         };
         /**
          * Says what changed, for as long as the page is open: `question.created`, `question.answered`,
-         *     `task.step`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
-         *     missed, so the page opens it again and asks for everything.
+         *     `task.step`, `talk.line`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the
+         *     stream ends, something may have been missed, so the page opens it again and asks for everything.
          */
         get: operations["events"];
         put?: never;
@@ -627,6 +662,15 @@ export interface components {
             cents: number;
             currency: string;
         };
+        AnswerSource: {
+            /** @description In words, without a full stop. */
+            label: string;
+            /** Format: date-time */
+            updatedAt: string;
+            url: string | null;
+        };
+        /** @enum {string} */
+        AnswerState: "looking" | "answered" | "unknown" | "failed";
         AnsweredQuestion: {
             about: components["schemas"]["About"];
             /** Format: date-time */
@@ -638,6 +682,20 @@ export interface components {
             text: string;
             /** Format: date-time */
             undoUntil: string;
+        };
+        /** @description Whom the owner can ask, and what was asked. */
+        AskPage: {
+            chief: components["schemas"]["CanAnswer"] | null;
+            /** @description The newest first. */
+            lately: components["schemas"]["AskedLately"][];
+            /** @description Everybody else, those of headquarters first. */
+            others: components["schemas"]["CanAnswer"][];
+        };
+        AskedLately: {
+            /** Format: date-time */
+            askedAt: string;
+            id: string;
+            question: string;
         };
         AskingAgent: {
             face?: string | null;
@@ -698,9 +756,16 @@ export interface components {
         BusinessRunning: "none" | "partly" | "fully";
         /** @enum {string} */
         BusinessStage: "Brief" | "Validating" | "Designing" | "Building" | "Launching" | "Selling" | "Growing";
+        CanAnswer: {
+            /** @description The business it works for, when it works for one. */
+            about: string | null;
+            id: string;
+            name: string;
+            role: string;
+        };
         /** @description What an event carries: which one changed, and nothing about it. */
         Changed: {
-            /** @description The question, the task or the agent, when the event is about one. */
+            /** @description The question, the task, the agent or the answer, when the event is about one. */
             id?: string;
         };
         /** @description Everybody who works here, each once, in the group where the chart shows them. */
@@ -881,6 +946,8 @@ export interface components {
         LessonSaved: {
             usedBy: components["schemas"]["Audience"];
         };
+        /** @enum {string} */
+        LineKind: "question" | "step" | "answer" | "failure";
         LinkRequest: {
             email: string;
         };
@@ -960,6 +1027,14 @@ export interface components {
             provider: string;
             refused: components["schemas"]["WhyNot"] | null;
             wouldCost: components["schemas"]["Spent"] | null;
+        };
+        /** @description A question, and whoever is to answer it. */
+        NewQuestion: {
+            /** @description The answer that the owner asks more about. Null at the beginning of a talk. */
+            after: string | null;
+            text: string;
+            /** @description The agent. Null for whoever knows best. */
+            to: string | null;
         };
         /** @description An agent as its page shows it. */
         OneAgent: {
@@ -1200,6 +1275,11 @@ export interface components {
             language?: components["schemas"]["Language"] | null;
             look?: components["schemas"]["Look"] | null;
         };
+        Speaker: {
+            face: string | null;
+            name: string;
+            role: string;
+        };
         /** @description An exact amount. */
         Spent: {
             currency: string;
@@ -1239,6 +1319,25 @@ export interface components {
         Stuck: {
             task: string;
             why: string;
+        };
+        /** @description A question with what came of it, after those before it in the same talk. */
+        Talk: {
+            /** @description The last question. */
+            id: string;
+            lines: components["schemas"]["TalkLine"][];
+            /** @description Where the answers come from (R-16), those of the last one first, each once. */
+            sources: components["schemas"]["AnswerSource"][];
+            /** @description Where the last question stands. */
+            state: components["schemas"]["AnswerState"];
+            /** @description Who was asked last. Null for whoever knows best. */
+            to: string | null;
+        };
+        TalkLine: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["LineKind"];
+            text: string;
+            who: components["schemas"]["Speaker"] | null;
         };
         TaskProof: {
             /** @enum {string} */
@@ -1637,6 +1736,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    who_answers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewQuestion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Talk"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    talk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Talk"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

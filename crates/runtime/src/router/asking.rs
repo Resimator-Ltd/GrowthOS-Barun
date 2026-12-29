@@ -1,0 +1,547 @@
+//! Looks for the answer to a question of the owner.
+//!
+//! An agent that does not know says so, and how to find out. An answer with a number names where it is
+//! from, or nobody sees it (R-16).
+
+use growthos_domain::{AgentId, AnswerId, ModelId};
+use growthos_gate as gate;
+use growthos_store::jobs::{self, Job};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use time::format_description::well_known::Rfc3339;
+use time::{Duration, OffsetDateTime};
+
+use super::mind::{self, MOST_READS, READING};
+use super::{Of, Router};
+use crate::asking::{self, Answer, End, Line, Source};
+use crate::limit::{self, Standing};
+use crate::memory;
+use crate::records::{self, Agent};
+use crate::run::{Error, NoAnswer};
+use crate::tasks::{self, Proof};
+use crate::tools;
+
+/// The kind of work of an agent that answers the owner. It has a model for it like for any other.
+pub const ASKING: &str = "answers";
+/// The role of the agent that knows who knows.
+const CHIEF: &str = "Chief";
+/// So often a worker may be gone, or the database, before the owner hears that it did not work.
+const TRIES: i32 = 3;
+const SOON: Duration = Duration::seconds(5);
+/// How long until it is looked at again whether the question before this one is over.
+const AFTER_THAT: Duration = Duration::seconds(1);
+/// The longest that each part of an answer may be, in bytes. The owner reads all of it.
+const LONGEST_TEXT: usize = 4_000;
+
+const ANSWER: &str = "The owner asks you something: \"question\". \"before\" is what was said just before it, if \
+anything was. It has no answer when that is not for you.
+
+If you know the answer, give it in a few plain sentences: {\"answer\": \"...\", \"sources\": [1, 2]}. \"sources\" \
+are the numbers of the rows in \"memory\" and of the proofs in \"read\" that say so. An answer with any number \
+in it is thrown away when it names no source.
+If you do not know, never guess. Say so, and say how to find out, how long that takes and what it costs: \
+{\"unknown\": \"what nobody knows, and why\", \"way\": \"how to find out\"}.";
+
+const PASS: &str = "When one of your \"colleagues\" knows it better than you, pass it on: {\"pass_to\": the number of \
+that colleague}. Choose the one whose role and business fit best.";
+
+const NOBODY: &str = "Nobody is there to ask.";
+const NO_MODEL: &str = "No AI model is set for this work.";
+const NOT_FOR_PERSONAL_DATA: &str =
+    "This work holds personal data, and no AI model that may see it is set for it.";
+const AT_LIMIT: &str = "The monthly limit for AI is reached. The question is in your inbox.";
+const LIMIT_KEPT: &str = "The monthly limit for AI is reached, and it was not raised.";
+const BUSY: &str = "The agent is busy with other work. Ask again in a few minutes.";
+const NO_ANSWER: &str = "The AI models gave no answer. Ask again in a few minutes.";
+const NOT_ON_THE_LIST: &str = "The agent wanted to use something that it is not allowed to use.";
+const NO_END: &str = "The agent looked things up again and again and came to no result.";
+const UNUSABLE: &str = "The agent gave an answer that cannot be used.";
+const NO_SOURCE: &str =
+    "The agent gave a number and could not say where it is from, so it is not shown.";
+const BROKEN: &str = "Something went wrong on our side. Ask again in a few minutes.";
+
+/// One of four: `answer` with or without `sources`, `unknown` with `way`, `use` with `with`, or `pass_to`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Said {
+    answer: Option<String>,
+    sources: Option<Vec<usize>>,
+    unknown: Option<String>,
+    way: Option<String>,
+    r#use: Option<String>,
+    with: Option<Value>,
+    pass_to: Option<usize>,
+}
+
+/// What came of asking one agent.
+enum Came {
+    End(End),
+    Pass(Agent),
+}
+
+/// Why there is no answer, in words for the owner. `Err` when the job has to come back.
+fn why(no: NoAnswer, who: &Agent) -> Result<String, NoAnswer> {
+    Ok(match no {
+        NoAnswer::Silent | NoAnswer::TooSlow => NO_ANSWER,
+        NoAnswer::AtLimit => AT_LIMIT,
+        NoAnswer::Busy => BUSY,
+        NoAnswer::NoModel => NO_MODEL,
+        NoAnswer::NotForPersonalData => NOT_FOR_PERSONAL_DATA,
+        NoAnswer::NotOnTheList => NOT_ON_THE_LIST,
+        NoAnswer::NoEnd => NO_END,
+        NoAnswer::Unusable => UNUSABLE,
+        NoAnswer::Gate(gate::Error::Stopped) => {
+            return Ok(format!(
+                "The team of {} is stopped, so nobody looks this up.",
+                who.name
+            ));
+        }
+        NoAnswer::Gate(_) => return Err(no),
+    }
+    .to_owned())
+}
+
+/// A question that is looked at now.
+#[derive(Clone, Copy)]
+struct Looking<'a> {
+    answer: &'a Answer,
+    /// Everybody who looks for this answer shares the time from here on, so that all of it ends well
+    /// before the worker loses the job.
+    began: OffsetDateTime,
+}
+
+impl Router {
+    /// Looks for the answer that an [`asking::ANSWER`] job is about, and saves it. The same job may come
+    /// twice.
+    ///
+    /// # Errors
+    ///
+    /// The database refuses or cannot be reached. The job is delivered again.
+    pub async fn deliver(&self, job: &Job) -> Result<(), Error> {
+        let id = AnswerId::from(job.subject);
+        let mut work = self.store.begin(self.workspace).await?;
+        if !jobs::is_held(&mut work, job).await? {
+            return Ok(());
+        }
+        let now = self.clock.now();
+        // What was said before may still change, and what it saw counts for this one too.
+        if asking::waits(&mut work, id).await? {
+            jobs::go_on(&mut work, job, now + AFTER_THAT).await?;
+            return Ok(work.commit().await?);
+        }
+        let Some(answer) = asking::begin(&mut work, id).await? else {
+            jobs::finish(&mut work, job, now).await?;
+            return Ok(work.commit().await?);
+        };
+        work.commit().await?;
+        if job.attempts > TRIES {
+            // Each worker that had it was gone. Another try costs money again.
+            return self.save(job, id, None, &failed(BROKEN)).await;
+        }
+        let looking = Looking {
+            answer: &answer,
+            began: now,
+        };
+        let done = match self.look(looking).await {
+            Ok((agent, end)) => self.save(job, id, agent, &end).await,
+            Err(error) => Err(error.into()),
+        };
+        let Err(error) = done else { return Ok(()) };
+        if job.attempts >= TRIES {
+            self.save(job, id, None, &failed(BROKEN)).await?;
+            // The question is over, and the log still says what was wrong.
+            return Err(error);
+        }
+        let mut work = self.store.begin(self.workspace).await?;
+        if jobs::is_held(&mut work, job).await? {
+            jobs::later(&mut work, job, self.clock.now() + SOON).await?;
+            work.commit().await?;
+        }
+        Err(error)
+    }
+
+    /// Saves what came of it, unless another worker has the question by now.
+    async fn save(
+        &self,
+        job: &Job,
+        id: AnswerId,
+        agent: Option<AgentId>,
+        end: &End,
+    ) -> Result<(), Error> {
+        let now = self.clock.now();
+        let mut work = self.store.begin(self.workspace).await?;
+        if jobs::is_held(&mut work, job).await? {
+            asking::end(&mut work, id, agent, end, now).await?;
+            jobs::finish(&mut work, job, now).await?;
+            work.commit().await?;
+        }
+        Ok(())
+    }
+
+    /// Asks whoever was asked, or the Chief, who may pass it on once.
+    async fn look(&self, looking: Looking<'_>) -> Result<(Option<AgentId>, End), NoAnswer> {
+        let mut work = self.store.begin(self.workspace).await?;
+        let agents = records::agents(&mut work).await?;
+        let paused = records::paused(&mut work).await?;
+        let stop = gate::last_stop(&mut work).await?;
+        drop(work);
+        let answer = looking.answer;
+        let first = agents.iter().find(|agent| match answer.asked {
+            Some(asked) => agent.id == asked,
+            None => agent.role == CHIEF && agent.business.is_none(),
+        });
+        let Some(first) = first else {
+            return Ok((None, failed(NOBODY)));
+        };
+        let others: Vec<_> = agents
+            .iter()
+            .filter(|agent| {
+                answer.asked.is_none()
+                    && agent.id != first.id
+                    && !paused.contains(&agent.id)
+                    && stop.as_ref().is_none_or(|stop| !stop.holds(agent.team))
+            })
+            .cloned()
+            .collect();
+        match self.one(looking, first, &others).await? {
+            Came::End(end) => Ok((Some(first.id), end)),
+            Came::Pass(to) => {
+                let text = format!("{} knows this best, and looks it up now.", to.name);
+                self.say(answer.id, first.id, text).await?;
+                match self.one(looking, &to, &[]).await? {
+                    Came::End(end) => Ok((Some(to.id), end)),
+                    Came::Pass(_) => Ok((Some(to.id), failed(UNUSABLE))),
+                }
+            }
+        }
+    }
+
+    async fn one(
+        &self,
+        looking: Looking<'_>,
+        who: &Agent,
+        others: &[Agent],
+    ) -> Result<Came, NoAnswer> {
+        let no = match self.try_one(looking, who, others).await {
+            Ok(came) => return Ok(came),
+            Err(no) => no,
+        };
+        if matches!(no, NoAnswer::AtLimit) {
+            let mut work = self.store.begin(self.workspace).await?;
+            let standing = limit::standing(&mut work, who.id, self.clock.now()).await?;
+            if standing == Standing::Kept {
+                return Ok(Came::End(failed(LIMIT_KEPT)));
+            }
+        }
+        why(no, who).map(|why| Came::End(End::Failed { why }))
+    }
+
+    /// Why nobody looks any further, if that is so. The owner can pause at any time. A stop needs no look here,
+    /// because the gate refuses every call and every read after it.
+    async fn halted(&self, looking: Looking<'_>, who: &Agent) -> Result<Option<String>, NoAnswer> {
+        let mut work = self.store.begin(self.workspace).await?;
+        if records::is_paused(&mut work, who.id, None).await? {
+            let agent = records::agent(&mut work, who.id).await?;
+            let itself = agent.is_none_or(|agent| agent.paused_at.is_some());
+            let what = if itself { "" } else { "The business of " };
+            return Ok(Some(format!(
+                "{what}{} is paused, so nobody looks this up.",
+                who.name
+            )));
+        }
+        let is_late = self.clock.now() - looking.began >= READING;
+        Ok(is_late.then(|| NO_ANSWER.to_owned()))
+    }
+
+    async fn try_one(
+        &self,
+        looking: Looking<'_>,
+        who: &Agent,
+        others: &[Agent],
+    ) -> Result<Came, NoAnswer> {
+        let answer = looking.answer;
+        let mut work = self.store.begin(self.workspace).await?;
+        let memories = memory::for_agent(&mut work, who.id).await?;
+        let before = match asking::before(&mut work, answer).await? {
+            Some(before) => {
+                let by = match before.agent {
+                    Some(by) => records::agent(&mut work, by).await?,
+                    None => None,
+                };
+                Some(as_told(&before, by.as_ref(), who, !others.is_empty()))
+            }
+            None => None,
+        };
+        let list = tools::of(&mut work, who.id).await?;
+        // What was said before may have seen personal data, and so has this one now.
+        work.commit().await?;
+        let rows = mind::rows(&memories).enumerate().map(|(at, mut row)| {
+            row["number"] = at.into();
+            row
+        });
+        let mut memory = mind::as_much_memory(rows.collect());
+        // What the agent can point at, counted from 1. Only what it is shown.
+        let mut sources: Vec<Source> = Vec::new();
+        for row in &mut memory {
+            let at = row["number"]
+                .as_u64()
+                .and_then(|at| usize::try_from(at).ok());
+            if let Some(memory) = at.and_then(|at| memories.get(at)) {
+                sources.push(Source {
+                    label: memory.source_label.clone(),
+                    url: memory.source_url.clone(),
+                    at: memory.source_date,
+                });
+            }
+            row["number"] = sources.len().into();
+        }
+        let colleagues = others.iter().zip(1..).map(|(other, number)| {
+            json!({ "number": number, "name": other.name, "role": other.role,
+                    "business": other.business.is_some() })
+        });
+        let mut document = json!({
+            "you": { "name": who.name, "role": who.role },
+            "question": answer.question,
+            "before": before,
+            "memory": memory,
+            "colleagues": colleagues.collect::<Vec<_>>(),
+        });
+        let mut what = if others.is_empty() {
+            ANSWER.to_owned()
+        } else {
+            format!("{ANSWER}\n{PASS}")
+        };
+        if !list.is_empty() {
+            what = mind::with_list(&what, &list);
+        }
+        let mut read = Vec::new();
+        let mut silent: Vec<ModelId> = Vec::new();
+        let mut was_refused = false;
+        loop {
+            if let Some(why) = self.halted(looking, who).await? {
+                return Ok(Came::End(End::Failed { why }));
+            }
+            document["read"] = read.clone().into();
+            let said = self
+                .prompt(Of::Answer(answer.id), who.id, &what, &document, &mut silent)
+                .await?;
+            match mind::read(&said)? {
+                Said {
+                    answer: Some(text),
+                    sources: named,
+                    unknown: None,
+                    way: None,
+                    r#use: None,
+                    with: None,
+                    pass_to: None,
+                } => {
+                    let named = named_ones(&sources, named.unwrap_or_default())?;
+                    if named.is_empty() && has_a_number(&text) {
+                        if was_refused {
+                            return Ok(Came::End(failed(NO_SOURCE)));
+                        }
+                        was_refused = true;
+                        document["thrown_away"] = thrown_away(&text);
+                        continue;
+                    }
+                    self.is_fit(&text).await?;
+                    return Ok(Came::End(End::Answered {
+                        text,
+                        sources: named,
+                    }));
+                }
+                Said {
+                    answer: None,
+                    sources: None,
+                    unknown: Some(text),
+                    way: Some(way),
+                    r#use: None,
+                    with: None,
+                    pass_to: None,
+                } => {
+                    // A guess is a number without a source too. How to find out may have one.
+                    if has_a_number(&text) {
+                        if was_refused {
+                            return Ok(Came::End(failed(NO_SOURCE)));
+                        }
+                        was_refused = true;
+                        document["thrown_away"] = thrown_away(&text);
+                        continue;
+                    }
+                    self.is_fit(&text).await?;
+                    self.is_fit(&way).await?;
+                    return Ok(Came::End(End::Unknown { text, way }));
+                }
+                Said {
+                    answer: None,
+                    sources: None,
+                    unknown: None,
+                    way: None,
+                    r#use: Some(tool),
+                    with: Some(with),
+                    pass_to: None,
+                } => {
+                    if read.len() >= MOST_READS {
+                        return Err(NoAnswer::NoEnd);
+                    }
+                    if let Some(why) = self.halted(looking, who).await? {
+                        return Ok(Came::End(End::Failed { why }));
+                    }
+                    let doing = list.iter().find(|one| one.name() == tool);
+                    let doing = doing.ok_or(NoAnswer::NotOnTheList)?.doing();
+                    self.say(answer.id, who.id, doing.to_owned()).await?;
+                    let found = self
+                        .read(Of::Answer(answer.id), who.id, (&tool, &with))
+                        .await?;
+                    let first = sources.len() + 1;
+                    let counted = found.proof.iter().zip(first..);
+                    let counted: Vec<_> = counted
+                        .map(|(one, number)| json!({ "number": number, "says": mind::proof_as_json(one) }))
+                        .collect();
+                    let now = self.clock.now();
+                    sources.extend(found.proof.into_iter().map(|proof| from(proof, now)));
+                    read.push(json!({
+                        "tool": tool, "with": with, "result": found.what, "proof": counted,
+                        "at": now.format(&Rfc3339).ok(),
+                    }));
+                }
+                Said {
+                    answer: None,
+                    sources: None,
+                    unknown: None,
+                    way: None,
+                    r#use: None,
+                    with: None,
+                    pass_to: Some(number),
+                } => {
+                    let to = number.checked_sub(1).and_then(|at| others.get(at));
+                    return to.cloned().map(Came::Pass).ok_or(NoAnswer::Unusable);
+                }
+                _ => return Err(NoAnswer::Unusable),
+            }
+        }
+    }
+
+    async fn is_fit(&self, text: &str) -> Result<(), NoAnswer> {
+        let mut work = self.store.begin(self.workspace).await?;
+        let is_fit = text.len() <= LONGEST_TEXT && tasks::says_something(&mut work, text).await?;
+        is_fit.then_some(()).ok_or(NoAnswer::Unusable)
+    }
+
+    async fn say(&self, id: AnswerId, agent: AgentId, text: String) -> Result<(), NoAnswer> {
+        let line = Line {
+            agent: agent.into(),
+            text,
+            at: self.clock.now(),
+        };
+        let mut work = self.store.begin(self.workspace).await?;
+        asking::say(&mut work, id, &line).await?;
+        Ok(work.commit().await?)
+    }
+}
+
+fn failed(why: &str) -> End {
+    End::Failed {
+        why: why.to_owned(),
+    }
+}
+
+/// Nobody guesses which one was meant by a number that there is not.
+fn named_ones(all: &[Source], mut named: Vec<usize>) -> Result<Vec<Source>, NoAnswer> {
+    named.sort_unstable();
+    named.dedup();
+    let mut sources: Vec<Source> = Vec::new();
+    for number in named {
+        let one = number.checked_sub(1).and_then(|at| all.get(at));
+        let one = one.ok_or(NoAnswer::Unusable)?;
+        // Two numbers can stand in the same place.
+        if !sources.contains(one) {
+            sources.push(one.clone());
+        }
+    }
+    Ok(sources)
+}
+
+fn from(proof: Proof, now: time::OffsetDateTime) -> Source {
+    match proof {
+        Proof::Number {
+            label,
+            source,
+            fetched_at,
+            ..
+        } => Source {
+            label: format!("{source}: {label}"),
+            url: None,
+            at: fetched_at,
+        },
+        Proof::Link { label, url } => Source {
+            label,
+            url: Some(url),
+            at: now,
+        },
+        Proof::Picture { alt_text, url } => Source {
+            label: alt_text,
+            url: Some(url),
+            at: now,
+        },
+    }
+}
+
+/// What was said before, as far as `who` may know it. What an auditor found is for the owner alone (R-10),
+/// and nobody reads about another business. Whoever can pass the question on hears who answered.
+fn as_told(before: &Answer, by: Option<&Agent>, who: &Agent, can_pass: bool) -> Value {
+    let may_read = by.is_some_and(|by| {
+        by.id == who.id || (by.business == who.business && (who.is_auditor() || !by.is_auditor()))
+    });
+    let mut told = json!({ "question": before.question });
+    if may_read {
+        told["answer"] = before.text.clone().into();
+        told["how_to_find_out"] = before.way.clone().into();
+    }
+    if may_read || can_pass {
+        told["answered_by"] = by.map(|by| by.name.clone()).into();
+    }
+    told
+}
+
+/// What the agent is told when it gets its second chance.
+fn thrown_away(text: &str) -> Value {
+    json!({ "answer": text, "why": "it has a number in it and names no source" })
+}
+
+/// Whether a text says how many or how much, in digits or in words. "One" is left out, because it is
+/// mostly no number.
+fn has_a_number(text: &str) -> bool {
+    const WORDS: &str = "zero two three four five six seven eight nine ten eleven twelve thirteen fourteen \
+        fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
+        hundred hundreds thousand thousands million millions billion billions dozen dozens half twice \
+        double triple none";
+    text.chars().any(char::is_numeric)
+        || text
+            .to_lowercase()
+            .split(|one: char| !one.is_alphabetic())
+            .any(|word| WORDS.split_whitespace().any(|number| number == word))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn r16_a_number_is_seen_in_digits_and_in_words() {
+        for text in [
+            "It cost €447.",
+            "Four customers paid.",
+            "Twenty-one of them",
+            "½ of it",
+            "٣ came",
+            "Sales doubled in Q1",
+            "None of them paid.",
+        ] {
+            assert!(has_a_number(text), "{text}");
+        }
+        for text in ["Often, and nobody knows why.", "The one from Martin.", ""] {
+            assert!(!has_a_number(text), "{text}");
+        }
+    }
+}
