@@ -79,13 +79,18 @@ impl Does<Reversal<RaiseLimit>> for Limits {
 /// Works until `stop`. What was begun by then is finished first, because an action that is cut off
 /// in the middle may or may not have been done.
 pub async fn run(store: Store, clock: Arc<dyn Clock>, stop: impl Future<Output = ()>) {
-    let models = Connected {
-        store: store.clone(),
+    let models = models(store.clone());
+    hand_out(store, WorkspaceId::FIRST, clock, Arc::new(models), stop).await;
+}
+
+/// The models of the only workspace.
+pub fn models(store: Store) -> Connected {
+    Connected {
+        store,
         workspace: WorkspaceId::FIRST,
         // No provider is connected yet, so no model answers.
         providers: HashMap::new(),
-    };
-    hand_out(store, WorkspaceId::FIRST, clock, Arc::new(models), stop).await;
+    }
 }
 
 /// The one place that hands out jobs: tasks to the run loop, and everything else to the worker of the

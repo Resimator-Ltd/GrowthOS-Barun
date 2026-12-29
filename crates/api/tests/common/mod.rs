@@ -9,18 +9,70 @@ use std::sync::{Arc, Mutex};
 
 use growthos_api::auth::mail::{Mail, MailError, Mailer};
 use growthos_api::{Server, Settings};
-use growthos_domain::Clock;
+use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
+use growthos_domain::{Clock, Currency, ModelId, WorkspaceId};
+use growthos_store::Store;
 use growthos_store::testing::TestDatabase;
 use serde_json::{Value, json};
+use sqlx::Row;
 use time::macros::datetime;
 use time::{Duration, OffsetDateTime};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
+use uuid::Uuid;
 
 pub const OWNER: &str = "owner@example.com";
 pub const STRANGER: &str = "stranger@example.com";
+
+/// The models in the database. Nobody can ask one of them.
+pub struct Offered(Store);
+
+type Later<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+impl Models for Offered {
+    fn all(&self) -> Later<'_, Result<Vec<Offer>, Away>> {
+        Box::pin(async move {
+            let mut work = self.0.begin(WorkspaceId::FIRST).await.map_err(|_| Away)?;
+            let rows = sqlx::query(
+                "select m.*, p.name as provider from app.models m join app.providers p on p.id = m.provider_id
+                  order by p.name, m.name",
+            )
+            .fetch_all(work.connection())
+            .await
+            .map_err(|_| Away)?;
+            let offers = rows.iter().map(|row| Offer {
+                model: Model {
+                    id: row.get::<Uuid, _>("id").into(),
+                    hosted_in_eu: row.get("hosted_in_eu"),
+                    allowed_for_personal_data: row.get("allowed_for_personal_data"),
+                    price: Price {
+                        input_cents: row.get("input_cents"),
+                        output_cents: row.get("output_cents"),
+                        currency: Currency::parse(row.get("currency")).unwrap(),
+                    },
+                },
+                name: row.get("name"),
+                provider: row.get("provider"),
+                writes: row.get::<&str, _>("kind") == "language",
+            });
+            Ok(offers.collect())
+        })
+    }
+
+    fn about(&self, model: ModelId) -> Later<'_, Result<Option<Model>, Away>> {
+        Box::pin(async move {
+            let mut writing = self.all().await?.into_iter().filter(|one| one.writes);
+            let found = writing.find(|one| one.model.id == model);
+            Ok(found.map(|one| one.model))
+        })
+    }
+
+    fn ask<'a>(&'a self, _: ModelId, _: Prompt<'a>) -> Later<'a, Result<Reply, Silence>> {
+        Box::pin(async { panic!("the api asks no model") })
+    }
+}
 
 pub struct TestClock(Mutex<OffsetDateTime>);
 
@@ -208,6 +260,7 @@ async fn run(
         store: database.store().clone(),
         clock: clock.clone(),
         mailer: outbox.clone(),
+        models: Arc::new(Offered(database.store().clone())),
         settings: settings(owner),
     };
     let server = server.into_prepared().await.expect("the owner is known");
@@ -221,6 +274,7 @@ pub fn server(database: &TestDatabase, owner: &str) -> Server {
         store: database.store().clone(),
         clock: Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC)))),
         mailer: Arc::new(Outbox::default()),
+        models: Arc::new(Offered(database.store().clone())),
         settings: settings(owner),
     }
 }
