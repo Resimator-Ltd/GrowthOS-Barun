@@ -2479,13 +2479,19 @@ mod router {
     #[tokio::test]
     async fn a_model_is_quiet_from_its_first_silence_until_it_answers() {
         let world = World::new(false, PLENTY).await;
-        let quiet = async || {
+        let Known { large, small, .. } = world.known;
+        let quiet = async |group: &[ModelId]| {
             let mut work = world.work().await;
-            choices::quiet(&mut work).await.unwrap()
+            let groups = [vec![small], group.to_vec()];
+            let all = choices::quiet(&mut work, &groups).await.unwrap();
+            let [None, of_group] = &all[..] else {
+                panic!("the small one always answers: {all:?}")
+            };
+            of_group.clone()
         };
         world.say("large", [Say::Text(FOUND)]);
         world.step().await.unwrap();
-        assert!(quiet().await.is_empty());
+        assert_eq!(quiet(&[large]).await, None);
         world.pass(Duration::minutes(1));
         let since = world.clock.now();
         world.say(
@@ -2500,13 +2506,12 @@ mod router {
             since,
             agents: vec![world.clara],
         };
-        assert_eq!(
-            quiet().await,
-            HashMap::from([(world.known.large, expected)])
-        );
+        assert_eq!(quiet(&[large]).await, Some(expected));
+        // The same provider answers with another model, so it is not away.
+        assert_eq!(quiet(&[large, small]).await, None);
         world.say("large", [Say::Text(FOUND)]);
         world.step().await.unwrap();
-        assert!(quiet().await.is_empty());
+        assert_eq!(quiet(&[large]).await, None);
     }
 
     #[tokio::test]

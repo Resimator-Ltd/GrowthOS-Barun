@@ -142,6 +142,8 @@ pub(crate) struct ModelOption {
     /// Why it may not do this work. Null when it may.
     #[schema(required)]
     refused: Option<WhyNot>,
+    /// What it cost for this kind of work this month.
+    cost: Vec<Spent>,
     /// What this month's work of this kind would have cost with it. Null when there was none.
     #[schema(required)]
     would_cost: Option<Spent>,
@@ -184,7 +186,11 @@ pub(crate) async fn models(
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let chosen = choices::all(&mut work).await?;
     let used = choices::used_this_month(&mut work, shared.clock.now()).await?;
-    let quiet = choices::quiet(&mut work).await?;
+    let providers = by_provider(&offers, &chosen);
+    let mut groups: Vec<_> = offers.iter().map(|one| vec![one.model.id]).collect();
+    groups.extend(providers.iter().map(|(_, in_use)| in_use.clone()));
+    let mut quiet = choices::quiet(&mut work, &groups).await?;
+    let of_providers = quiet.split_off(offers.len());
     let agents = records::agents(&mut work).await?;
     let businesses: HashMap<_, _> = records::businesses(&mut work)
         .await?
@@ -222,9 +228,16 @@ pub(crate) async fn models(
         cost: sum(&used),
         models: offers
             .iter()
-            .map(|offer| one_model(offer, &chosen, &used, &quiet))
+            .zip(quiet)
+            .map(|(offer, quiet)| one_model(offer, &chosen, &used, quiet.as_ref()))
             .collect(),
-        providers: providers(&offers, &chosen, &used, &quiet),
+        providers: providers
+            .into_iter()
+            .zip(of_providers)
+            .map(|((name, in_use), quiet)| {
+                one_provider(name, &in_use, quiet.as_ref(), (&offers, &chosen, &used))
+            })
+            .collect(),
         work: rows,
     }))
 }
@@ -377,6 +390,7 @@ fn options(offers: &[Offer], agent: &Agent, chosen: &Chosen, used: &[Used]) -> V
             } else {
                 Some(WhyNot::Currency)
             },
+            cost: sum(calls().filter(|call| call.model == model.id)),
             would_cost: (tokens != (0, 0)).then(|| Spent {
                 millionths: tokens
                     .0
@@ -408,12 +422,7 @@ fn sum<'a>(calls: impl IntoIterator<Item = &'a Used>) -> Vec<Spent> {
         .collect()
 }
 
-fn one_model(
-    offer: &Offer,
-    chosen: &[Chosen],
-    used: &[Used],
-    quiet: &HashMap<ModelId, Quiet>,
-) -> OneModel {
+fn one_model(offer: &Offer, chosen: &[Chosen], used: &[Used], quiet: Option<&Quiet>) -> OneModel {
     let id = offer.model.id;
     let does = || chosen.iter().filter(|one| one.model == id);
     let kinds: BTreeSet<&str> = does().map(|one| one.kind.as_str()).collect();
@@ -428,45 +437,44 @@ fn one_model(
         is_backup: chosen.iter().any(|one| one.backup == id),
         agents: agents.len(),
         cost: sum(used.iter().filter(|call| call.model == id)),
-        quiet_since: quiet.get(&id).map(|one| one.since),
+        quiet_since: quiet.map(|one| one.since),
     }
 }
 
-fn providers(
-    offers: &[Offer],
-    chosen: &[Chosen],
-    used: &[Used],
-    quiet: &HashMap<ModelId, Quiet>,
-) -> Vec<OneProvider> {
-    let mut by_name: BTreeMap<&str, Vec<&Offer>> = BTreeMap::new();
+/// The providers by name, each with those of its models that do work or are a backup.
+fn by_provider<'a>(offers: &'a [Offer], chosen: &[Chosen]) -> Vec<(&'a str, Vec<ModelId>)> {
+    let mut by_name: BTreeMap<&str, Vec<ModelId>> = BTreeMap::new();
     for offer in offers {
-        by_name.entry(&offer.provider).or_default().push(offer);
+        let id = offer.model.id;
+        let models = by_name.entry(&offer.provider).or_default();
+        if chosen.iter().any(|one| one.model == id || one.backup == id) {
+            models.push(id);
+        }
     }
-    by_name
-        .into_iter()
-        .map(|(name, offers)| {
-            let has = |id: ModelId| offers.iter().any(|one| one.model.id == id);
-            let in_use = |id: ModelId| {
-                let mut all = chosen.iter();
-                all.any(|one| one.model == id || one.backup == id)
-            };
-            // Those that nobody works with any more are no news, however they ended.
-            let working = offers.iter().filter(|one| in_use(one.model.id));
-            let silent: Vec<&Quiet> = working
-                .clone()
-                .filter_map(|one| quiet.get(&one.model.id))
-                .collect();
-            let waiting: BTreeSet<Uuid> = silent
-                .iter()
-                .flat_map(|one| one.agents.iter().map(|agent| Uuid::from(*agent)))
-                .collect();
-            OneProvider {
-                name: name.to_owned(),
-                in_use: working.count(),
-                cost: sum(used.iter().filter(|call| has(call.model))),
-                quiet_since: silent.iter().map(|one| one.since).min(),
-                on_backup: waiting.len(),
-            }
-        })
-        .collect()
+    by_name.into_iter().collect()
+}
+
+/// Models that nobody works with any more are no news, however they ended.
+fn one_provider(
+    name: &str,
+    in_use: &[ModelId],
+    quiet: Option<&Quiet>,
+    (offers, chosen, used): (&[Offer], &[Chosen], &[Used]),
+) -> OneProvider {
+    let has = |id: ModelId| {
+        let mut own = offers.iter().filter(|one| one.provider == name);
+        own.any(|one| one.model.id == id)
+    };
+    // Whoever has another model by now does not work with a backup because of this.
+    let still = |agent: &&AgentId| {
+        let mut own = chosen.iter().filter(|one| one.agent == **agent);
+        own.any(|one| in_use.contains(&one.model))
+    };
+    OneProvider {
+        name: name.to_owned(),
+        in_use: in_use.len(),
+        cost: sum(used.iter().filter(|call| has(call.model))),
+        quiet_since: quiet.map(|one| one.since),
+        on_backup: quiet.map_or(0, |one| one.agents.iter().filter(still).count()),
+    }
 }

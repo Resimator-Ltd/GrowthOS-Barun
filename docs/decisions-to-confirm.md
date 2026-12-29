@@ -1076,8 +1076,9 @@ as recommended.
    says "About €7 a month", which nobody knows before the month is over. Without work there is no figure.
 7. **What the models cost adds up to the stored calls.** A call that is still going on is left out. Less than one euro is
    "Under €1". Amounts in two currencies stand side by side.
-8. **A provider "has not answered since 09:50"** when its last call had no answer. It says how many agents work with their
-   backups. "Costs and access" and what the backups cost more are left out.
+8. **A provider "has not answered since 09:50"** when a call had no answer and none of its models that are in use answered
+   since. When only one of its models is silent, that one says "Does not answer". It says how many agents work with their
+   backups because of that, or "No agent works with its backup." "Costs and access" and what the backups cost more are left out.
 9. **The monthly limit of a provider** is left out, because the limits are those of the agents (R-26).
 10. **"Rules" are two sentences and no switches:** personal data stays in the EU, and there is always a backup.
 11. **Kinds of work have their short name**, such as "Ad copy", because that is what is stored. The frame has "Write ad copy".
@@ -1087,7 +1088,9 @@ as recommended.
    holds personal data, so only models in the EU that are allowed to see it may do it.", "It runs outside the EU.", "It is
    not allowed to see personal data.", "It is paid in another currency than the limit of Clara.", "No other model may do
    this work, so there is no backup. Nothing can be changed.", "Keep it as it is", "Clara uses ... for ad copy from the next
-   task.", "Nothing was changed.", "It may not be changed.", "The model was not changed back", "The model may not be changed
+   task.", "Clara has ... as the backup for ad copy from the next
+   task.", "Another model was chosen meanwhile", "A model that is gone", "This work holds no personal data, so models outside
+   the EU may do it too.", "Nothing was changed.", "It may not be changed.", "The model was not changed back", "The model may not be changed
    back", "This model may not do this work. Choose another one." and "Choose the model again."
 
 **Answer: used**, by F37.

@@ -95,6 +95,7 @@ const option = (name: string, more: Partial<ModelOption> = {}): ModelOption => (
   provider: 'Mistral',
   hostedInEu: true,
   refused: null,
+  cost: [],
   wouldCost: null,
   ...more,
 });
@@ -114,7 +115,7 @@ const adCopy: KindOfWork = {
       hostedInEu: false,
       wouldCost: costs(7),
     }),
-    option('Mistral Large 3', { wouldCost: costs(31) }),
+    option('Mistral Large 3', { cost: euros(31), wouldCost: costs(31) }),
     option('Mistral Medium 3.5', { wouldCost: costs(14) }),
     option('Abroad 1', { provider: 'Abroad', refused: 'currency' }),
   ],

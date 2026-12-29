@@ -15,7 +15,7 @@ const PAUSE = 250;
 
 /** Every single task, the agents that work on them, the plan of a business, and the map, which says who is at what. They change
  * with every step, so nothing else is asked for then. */
-const stepKeys = [['task'], ['agent'], ['plan'], ['models'], mapQuery.queryKey];
+const stepKeys = [['task'], ['agent'], ['plan'], ['models'], ['agent-models'], mapQuery.queryKey];
 
 /** What the pages show of the questions and the agents. */
 const watched = [

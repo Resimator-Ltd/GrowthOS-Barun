@@ -952,6 +952,8 @@ export interface components {
             text: string;
         };
         ModelOption: {
+            /** @description What it cost for this kind of work this month. */
+            cost: components["schemas"]["Spent"][];
             hostedInEu: boolean;
             id: string;
             name: string;

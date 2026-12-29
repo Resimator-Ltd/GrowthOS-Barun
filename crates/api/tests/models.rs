@@ -274,37 +274,62 @@ mod models_screen {
     #[tokio::test]
     async fn a_provider_that_does_not_answer_says_since_when_and_who_is_on_a_backup() {
         let desk = Desk::new().await;
+        // From now on the ads are written with a model of the other provider.
+        assert_eq!(desk.change(desk.flash, desk.large).await.status, 200);
         let since = desk.app.clock.now();
-        desk.called(desk.large, "silent", since, None).await;
+        desk.called(desk.flash, "silent", since, None).await;
         let later = since + Duration::seconds(1);
-        desk.called(desk.small, "answered", later, Some(desk.large))
+        desk.called(desk.large, "answered", later, Some(desk.flash))
             .await;
         let page = desk.all().await;
         let when = since
             .format(&time::format_description::well_known::Rfc3339)
             .unwrap();
-        assert_eq!(named(&page, "models", "Large")["quietSince"], when);
-        assert_eq!(named(&page, "models", "Small")["quietSince"], Value::Null);
-        let mistral = named(&page, "providers", "Mistral");
+        assert_eq!(named(&page, "models", "Flash")["quietSince"], when);
+        assert_eq!(named(&page, "models", "Large")["quietSince"], Value::Null);
+        let away = named(&page, "providers", "DeepSeek");
         assert_eq!(
-            (&mistral["quietSince"], &mistral["onBackup"]),
+            (&away["quietSince"], &away["onBackup"]),
             (&json!(when), &json!(1))
         );
-        // Nobody works with it any more, so it is no news.
-        for kind in [KIND, "answers to customers"] {
-            let mut work = desk.begin().await;
-            sqlx::query("update app.agent_models set replaced_at = now() + interval '1 day' where task_kind = $1")
-                .bind(kind)
-                .execute(work.connection())
-                .await
-                .unwrap();
-            work.commit().await.unwrap();
-        }
+        // Another model does the work now, so nobody works with a backup, and nobody needs that provider.
+        assert_eq!(desk.change(desk.large, desk.small).await.status, 200);
         let page = desk.all().await;
+        let away = named(&page, "providers", "DeepSeek");
         assert_eq!(
-            named(&page, "providers", "Mistral")["quietSince"],
-            Value::Null
+            (&away["quietSince"], &away["onBackup"]),
+            (&Value::Null, &json!(0))
         );
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_answers_with_one_model_is_not_away() {
+        let desk = Desk::new().await;
+        let now = desk.app.clock.now();
+        desk.called(desk.large, "silent", now, None).await;
+        desk.called(
+            desk.small,
+            "answered",
+            now + Duration::seconds(1),
+            Some(desk.large),
+        )
+        .await;
+        let page = desk.all().await;
+        assert!(named(&page, "models", "Large")["quietSince"].is_string());
+        let mistral = named(&page, "providers", "Mistral");
+        assert_eq!(mistral["quietSince"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn what_a_model_cost_stays_with_it_after_a_change() {
+        let desk = Desk::new().await;
+        let now = desk.app.clock.now();
+        desk.called(desk.large, "answered", now, None).await;
+        desk.change(desk.flash, desk.large).await;
+        let ads = desk.ads().await;
+        assert_eq!(ads["cost"], eur(260_000));
+        assert_eq!(named(&ads, "options", "Large")["cost"], eur(260_000));
+        assert_eq!(named(&ads, "options", "Flash")["cost"], json!([]));
     }
 
     #[tokio::test]

@@ -330,7 +330,7 @@ export const en = {
     quiet: (provider: string, since: string) => `${provider} has not answered since ${since}`,
     dayAt: (day: string, time: string) => `${day}, ${time}`,
     onBackup: (count: number) => {
-      if (count === 0) return 'No agent needed its backup yet.';
+      if (count === 0) return 'No agent works with its backup.';
       return count === 1
         ? '1 agent works with its backup.'
         : `${agentCount(count)} work with their backups.`;
@@ -382,6 +382,7 @@ export const en = {
     personal:
       'This work holds personal data, so only models in the EU that are allowed to see it may do it.',
     notPersonal: 'This work holds no personal data, so every connected model may do it.',
+    notPersonalNotAll: 'This work holds no personal data, so models outside the EU may do it too.',
     model: 'Model',
     inUse: (cost: string) => `In use now. ${cost} this month.`,
     wouldCost: (cost: string) =>
@@ -397,6 +398,9 @@ export const en = {
     keep: 'Keep it as it is',
     uses: (name: string, model: string, kind: string) =>
       `${name} uses ${model} for ${kind} from the next task.`,
+    hasBackup: (name: string, model: string, kind: string) =>
+      `${name} has ${model} as the backup for ${kind} from the next task.`,
+    meanwhile: 'Another model was chosen meanwhile',
     notChanged: (what: string) => `Nothing was changed. ${what}`,
     maybeNot: (what: string) => `It may not be changed. ${what}`,
     notUndone: 'The model was not changed back',

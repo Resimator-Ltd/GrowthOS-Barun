@@ -364,39 +364,58 @@ pub async fn used_this_month(work: &mut Work, now: OffsetDateTime) -> Result<Vec
         .collect()
 }
 
-/// A model that did not answer the last time, since when, and whose work its backup does.
+/// Models that do not answer, since when, and for whom others did their work since.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Quiet {
     pub since: OffsetDateTime,
     pub agents: Vec<AgentId>,
 }
 
-/// The models that did not answer the last time that they were asked.
+/// Which of these groups of models do not answer: one was asked without an answer, and none of the group
+/// answered since. A group is one model, or all of a provider.
 ///
 /// # Errors
 ///
 /// Returns an error if the database cannot answer.
-pub async fn quiet(work: &mut Work) -> Result<HashMap<ModelId, Quiet>, Error> {
-    let rows: Vec<(Uuid, OffsetDateTime, Vec<Uuid>)> = sqlx::query_as(
-        "select c.model_id, min(c.at),
-                coalesce(array_agg(distinct c.agent_id)
-                         filter (where exists (
-                           select from app.model_calls b
-                            where b.instead_of_model_id = c.model_id and b.agent_id = c.agent_id
-                              and b.at >= c.at and b.state = 'answered')), '{}')
-           from app.model_calls c
-          where c.state in ('silent', 'unsure')
-            and not exists (select from app.model_calls a
-                             where a.model_id = c.model_id and a.state = 'answered' and a.at >= c.at)
-          group by c.model_id",
+pub async fn quiet(work: &mut Work, groups: &[Vec<ModelId>]) -> Result<Vec<Option<Quiet>>, Error> {
+    let (mut places, mut models) = (Vec::<i32>::new(), Vec::<Uuid>::new());
+    for (place, group) in (0..).zip(groups) {
+        places.extend(group.iter().map(|_| place));
+        models.extend(group.iter().map(|id| Uuid::from(*id)));
+    }
+    let rows: Vec<(i32, OffsetDateTime, Vec<Uuid>)> = sqlx::query_as(
+        "with member as (select * from unnest($1::int[], $2::uuid[]) as m (place, model_id)),
+              answered as (
+                select m.place, max(c.at) as at
+                  from member m join app.model_calls c on c.model_id = m.model_id and c.state = 'answered'
+                 group by m.place),
+              silent as (
+                select m.place, min(c.at) as since
+                  from member m
+                  join app.model_calls c on c.model_id = m.model_id and c.state in ('silent', 'unsure')
+                  left join answered a on a.place = m.place
+                 where a.at is null or c.at > a.at
+                 group by m.place)
+         select s.place, s.since,
+                coalesce((select array_agg(distinct c.agent_id)
+                            from member m
+                            join app.model_calls c on c.instead_of_model_id = m.model_id
+                           where m.place = s.place and c.state = 'answered' and c.at >= s.since), '{}')
+           from silent s",
     )
+    .bind(places)
+    .bind(models)
     .fetch_all(work.connection())
     .await?;
-    Ok(rows
+    let mut quiet: HashMap<i32, Quiet> = rows
         .into_iter()
-        .map(|(model, since, agents)| {
+        .map(|(place, since, agents)| {
             let agents = agents.into_iter().map(AgentId::from).collect();
-            (model.into(), Quiet { since, agents })
+            (place, Quiet { since, agents })
         })
+        .collect();
+    Ok((0..)
+        .zip(groups)
+        .map(|(place, _)| quiet.remove(&place))
         .collect())
 }

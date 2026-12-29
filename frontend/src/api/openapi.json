@@ -2743,9 +2743,17 @@
           "provider",
           "hostedInEu",
           "refused",
+          "cost",
           "wouldCost"
         ],
         "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "What it cost for this kind of work this month."
+          },
           "hostedInEu": {
             "type": "boolean"
           },

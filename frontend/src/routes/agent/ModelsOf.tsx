@@ -19,8 +19,7 @@ import { ModelDialog } from './ModelDialog';
 
 /** What was changed, and which choice Undo takes back. */
 interface Changed {
-  model: string;
-  kind: string;
+  text: string;
   choice: string;
 }
 
@@ -33,30 +32,36 @@ export function ModelsOf({ id, name }: { id: string; name: string }) {
   const { busy, tell } = useTell<AgentModels>(query.queryKey);
   const [asking, setAsking] = useState<KindOfWork | null>(null);
   const [changed, setChanged] = useToast<Changed>();
-  const [notUndone, setNotUndone] = useState<{ title: string; text: string } | null>(null);
+  const [notDone, setNotDone] = useState<{ title: string; text: string } | null>(null);
   const rows = useRef<HTMLDivElement>(null);
   useFocusAfterFailure(failed);
 
   function begin() {
     setChanged(null);
-    setNotUndone(null);
+    setNotDone(null);
   }
 
   /** Gives why nothing was changed, which the dialog says. */
   async function onUse(work: KindOfWork, model: string, backup: string): Promise<string | null> {
     begin();
-    const isThere = (after: AgentModels) => {
-      const made = after.work.find((one) => one.kind === work.kind);
-      return made?.model === model && made.backup === backup;
+    const made = (after: AgentModels | undefined) => {
+      const is = after?.work.find((one) => one.kind === work.kind);
+      return is?.model === model && is.backup === backup ? is.choice : null;
     };
-    const why = await tell(changeModels(id, work, model, backup), isThere);
-    if (why) return why.certain ? en.models.notChanged(why.text) : en.models.maybeNot(why.text);
+    const why = await tell(changeModels(id, work, model, backup), (after) => made(after) !== null);
+    // An earlier press may have done it without an answer. Then this one finds another choice, and it is
+    // the one that the owner wants.
+    const choice = made(queries.getQueryData(query.queryKey));
+    if (why && !(why.failure === 'models-changed' && choice !== null))
+      return why.certain ? en.models.notChanged(why.text) : en.models.maybeNot(why.text);
     setAsking(null);
-    const chosen = work.options.find((one) => one.id === model)?.name ?? '';
-    // Also when the answer was lost and the page asked again.
-    const after = queries.getQueryData<AgentModels>(query.queryKey);
-    const made = after?.work.find((one) => one.kind === work.kind);
-    setChanged({ model: chosen, kind: work.kind, choice: made?.choice ?? '' });
+    if (choice === null) setNotDone({ title: en.models.meanwhile, text: '' });
+    else {
+      const isBackup = model === work.model;
+      const chosen = nameOf(work, isBackup ? backup : model);
+      const says = isBackup ? en.models.hasBackup : en.models.uses;
+      setChanged({ text: says(name, chosen, work.kind), choice });
+    }
     return null;
   }
 
@@ -68,7 +73,7 @@ export function ModelsOf({ id, name }: { id: string; name: string }) {
     goOnAt(rows.current);
     if (why) {
       const title = why.certain ? en.models.notUndone : en.models.maybeNotUndone;
-      setNotUndone({ title, text: why.text });
+      setNotDone({ title, text: why.text });
     }
   }
 
@@ -85,9 +90,9 @@ export function ModelsOf({ id, name }: { id: string; name: string }) {
           }}
         />
       )}
-      {notUndone && (
-        <Banner title={notUndone.title} tone="act">
-          {notUndone.text}
+      {notDone && (
+        <Banner title={notDone.title} tone="act">
+          {notDone.text}
         </Banner>
       )}
       {data && (
@@ -133,14 +138,12 @@ export function ModelsOf({ id, name }: { id: string; name: string }) {
       {changed && (
         <div className="inbox-toast">
           <Toast
-            {...(changed.choice !== '' && {
-              action: en.inbox.undo,
-              onAction: () => {
-                void onUndo(changed);
-              },
-            })}
+            action={en.inbox.undo}
+            onAction={() => {
+              void onUndo(changed);
+            }}
           >
-            {en.models.uses(name, changed.model, changed.kind)}
+            {changed.text}
           </Toast>
         </div>
       )}

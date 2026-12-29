@@ -39,7 +39,10 @@ export function ModelDialog(props: {
     <Dialog
       open
       title={en.models.askFor(work.kind)}
-      onClose={close}
+      onClose={() => {
+        // Escape closes the open list first.
+        if (document.querySelector('[role=listbox]') === null) close();
+      }}
       actions={
         <>
           <Button
@@ -57,9 +60,7 @@ export function ModelDialog(props: {
       }
     >
       <div className="models-dialog">
-        <p className="ty-small inbox-soft">
-          {work.personalData ? en.models.personal : en.models.notPersonal}
-        </p>
+        <p className="ty-small inbox-soft">{whoMay(work, refused.length > 0)}</p>
         <RadioGroup
           label={en.models.model}
           value={model}
@@ -110,8 +111,14 @@ export function ModelDialog(props: {
   );
 }
 
-function noteOf({ id, wouldCost, provider, hostedInEu }: ModelOption, work: KindOfWork): string {
-  if (id === work.model) return en.models.inUse(amountsOf(work.cost));
+function whoMay({ personalData }: KindOfWork, notAll: boolean): string {
+  if (personalData) return en.models.personal;
+  return notAll ? en.models.notPersonalNotAll : en.models.notPersonal;
+}
+
+function noteOf(option: ModelOption, work: KindOfWork): string {
+  const { id, cost, wouldCost, provider, hostedInEu } = option;
+  if (id === work.model) return en.models.inUse(amountsOf(cost));
   const place = `${en.models.place(provider, hostedInEu)}.`;
   return wouldCost ? `${place} ${en.models.wouldCost(amountsOf([wouldCost]))}` : place;
 }

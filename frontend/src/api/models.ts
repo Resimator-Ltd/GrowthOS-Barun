@@ -29,7 +29,8 @@ const at = (id: string) => ({ params: { path: { id } } });
 /** The models of one agent, and the ones that it could have. */
 export const agentModelsQuery = (id: string) =>
   queryOptions({
-    queryKey: ['agent', id, 'models'],
+    // By itself, so that a page does not wait for it after it paused an agent.
+    queryKey: ['agent-models', id],
     queryFn: async (): Promise<AgentModels> =>
       use(await ask(api.GET('/api/v1/agents/{id}/models', at(id)))),
     retry: false,

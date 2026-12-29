@@ -103,6 +103,7 @@ test('R7-Models-Backup: a provider that does not answer stands on top, and its m
   });
   screen.getByText('DeepSeek has not answered since 09:50');
   screen.getByText('14 agents work with their backups.');
+  expect(screen.queryByText(/Mistral has not answered/)).toBeNull();
   expect(table('By model')[1]?.[0]).toBe('DeepSeek V4 Pro Does not answer');
 });
 
@@ -181,7 +182,8 @@ test('R2-Agent-Model: another model is chosen, the old one becomes the backup, a
   await openClara();
   await askFor(/^Ad copy/);
   const asks = dialog('A model for ad copy');
-  asks.getByText('This work holds no personal data, so every connected model may do it.');
+  // One of them is paid in another currency, so it is not every one.
+  asks.getByText('This work holds no personal data, so models outside the EU may do it too.');
   expect(radio(/^Mistral Large 3/).checked).toBe(true);
   asks.getByText('In use now. €31 this month.');
   asks.getByText('DeepSeek, outside the EU. About €7 for the work of this month.');
@@ -305,7 +307,7 @@ test('when the answer is lost and the model is there, it is changed and can be u
   });
 });
 
-test('from Settings and the company chart the models open, and lead back to the chart', async () => {
+test('the models open from the company chart, and lead back to it', async () => {
   state.models = allModels;
   const { location } = renderAt('/agents');
   await screen.findByRole('button', { name: 'Models' });
@@ -316,6 +318,100 @@ test('from Settings and the company chart the models open, and lead back to the 
   await vi.waitFor(() => {
     expect(location()).toBe('/agents');
   });
+});
+
+test('what the old model cost is not said of the new one', async () => {
+  await openClara();
+  await askFor(/^Ad copy/);
+  fireEvent.click(radio(/^DeepSeek/));
+  press('Use this model');
+  await screen.findByText(/from the next task/);
+  await askFor(/^Ad copy/);
+  expect(radio(/^DeepSeek/).checked).toBe(true);
+  screen.getByText('In use now. €0 this month.');
+});
+
+test('saved, but the answer and the next one were lost: pressing again finds it done', async () => {
+  const { has } = await openClara();
+  await askFor(/^Ad copy/);
+  fireEvent.click(radio(/^DeepSeek/));
+  let away = true;
+  server.use(
+    http.put('*/api/v1/agents/:id/models', () => {
+      if (!away) return problem(409, 'models-changed', ['This has changed meanwhile', 'Look.']);
+      const [ads, ...others] = has.models.work;
+      if (!ads) throw new Error('no work');
+      const made = { ...ads, choice: 'made', model: 'DeepSeek V4.1 Flash', backup: ads.model };
+      has.models = { ...has.models, work: [made, ...others] };
+      return HttpResponse.error();
+    }),
+    http.get('*/api/v1/agents/:id/models', () =>
+      away ? HttpResponse.error() : HttpResponse.json(has.models),
+    ),
+  );
+  press('Use this model');
+  await screen.findByText(/^It may not be changed\./);
+  away = false;
+  press('Use this model');
+  await screen.findByText('Clara uses DeepSeek V4.1 Flash for ad copy from the next task.');
+  press('Undo');
+  await vi.waitFor(() => {
+    expect(state.asked).toEqual([{ path: 'undo models', body: 'made' }]);
+  });
+});
+
+test('Undo takes back only what was chosen here, and nothing is said that another window changed', async () => {
+  const { has } = await openClara();
+  await askFor(/^Ad copy/);
+  fireEvent.click(radio(/^DeepSeek/));
+  server.use(
+    http.get('*/api/v1/agents/:id/models', () => {
+      // Between the answer and the next question another window takes a third model.
+      const work = has.models.work.map((one) =>
+        one.choice === 'made 1' ? { ...one, choice: 'theirs', model: 'Mistral Medium 3.5' } : one,
+      );
+      return HttpResponse.json({ ...has.models, work });
+    }),
+  );
+  press('Use this model');
+  await vi.waitFor(() => {
+    row(/^Ad copy.*Mistral Medium 3\.5\. Backup/);
+  });
+  expect(screen.queryByText(/Clara uses/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  screen.getByText('Another model was chosen meanwhile');
+});
+
+test('another backup alone is called that', async () => {
+  await openClara();
+  await askFor(/^Ad copy/);
+  fireEvent.click(backup());
+  fireEvent.click(screen.getByRole('option', { name: 'DeepSeek V4.1 Flash' }));
+  press('Use this model');
+  await screen.findByText(
+    'Clara has DeepSeek V4.1 Flash as the backup for ad copy from the next task.',
+  );
+});
+
+test('Escape closes the open list and not the dialog', async () => {
+  await openClara();
+  await askFor(/^Ad copy/);
+  fireEvent.click(backup());
+  screen.getByRole('listbox');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('listbox')).toBeNull();
+  screen.getByRole('dialog');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('R-17: old models of an agent say how old they are', async () => {
+  await openClara();
+  server.use(http.get('*/api/v1/agents/:id/models', () => HttpResponse.error()));
+  await pass(31_000);
+  await screen.findByText('Connection lost');
+  screen.getByText(/^Showing what we knew at 10:15\.$/);
+  row(/^Ad copy/);
 });
 
 test('an undo that came too late says so', async () => {

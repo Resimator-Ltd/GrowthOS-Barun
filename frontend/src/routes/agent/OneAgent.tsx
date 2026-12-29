@@ -11,6 +11,7 @@ import {
   resumeAgent,
   setPermission,
 } from '../../api/agents';
+import { agentModelsQuery } from '../../api/models';
 import { type NotDone, useTell } from '../../api/tell';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
@@ -49,9 +50,11 @@ export function OneAgent({ id }: { id: string }) {
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = data === undefined && errorUpdateCount > 0;
   const back = useBack();
+  // Its models come by themselves. Once they are there, they are as old as they are.
+  const models = useQuery({ ...agentModelsQuery(id), enabled: false });
   useFocusAfterFailure(failed);
 
-  if (data) return <Loaded agent={data} old={oldNews(known)} />;
+  if (data) return <Loaded agent={data} old={oldNews(known, ...(models.data ? [models] : []))} />;
   // An old link leads where every address without a page leads (F21).
   if (data === null) return <Navigate to="/overview" replace />;
   return (
