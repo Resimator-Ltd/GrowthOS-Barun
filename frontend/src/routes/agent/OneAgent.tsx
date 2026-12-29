@@ -257,7 +257,10 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
               <Face name={name} size="lg" {...(agent.face && { src: agent.face })} />
               <div>
                 <Stands state={state} />
-                <p className="ty-title-sm agent-does">{at?.title ?? en.agent.nothing}</p>
+                {/* Its question stands above. */}
+                {(at ?? state !== 'waiting') && (
+                  <p className="ty-title-sm agent-does">{at?.title ?? en.agent.nothing}</p>
+                )}
                 {at && (
                   <>
                     <p className="ty-small inbox-soft">

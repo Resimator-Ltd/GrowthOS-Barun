@@ -824,3 +824,20 @@ F27, F28 and F30 as recommended.
    now.", "No business or place matches", "Check the spelling, or look for another word." and "in 1 team".
 
 **Answer: used**, by F37.
+
+**F56. Where does the command menu differ from its frame?** Built in step 2.20, filled in by F37 and with F30
+as recommended.
+
+1. **Calling someone and asking are left out** (phase 8 and step 2.10). So the field says "Go to a page, a
+   business or an agent", and when nothing fits "Nothing is called that.", without "Press Enter to ask the
+   Chief instead."
+2. **Before anybody types** the inbox, the stop and the look come first, then every page, business, industry
+   and agent. The frame shows six of them and no rule.
+3. **What begins with the letters comes first**, then a word inside the name, then the rest.
+4. **"Stop all agents" asks the same question as Settings** (R-09), and Settings opens when every agent stands
+   still already. The line "Also reachable with Ctrl K, then "stop"." is back in Settings (F21).
+5. **It does not open over another question** that waits for an answer.
+6. **New words:** "Page", "Industry", "Loading businesses and agents" and "Not all businesses and agents are
+   here. Check your connection."
+
+**Answer: used**, by F37.

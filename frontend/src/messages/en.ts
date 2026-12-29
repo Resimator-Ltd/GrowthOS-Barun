@@ -199,6 +199,20 @@ export const en = {
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
   },
+  // R8-Command, without calling and asking
+  command: {
+    title: 'Go to',
+    placeholder: 'Go to a page, a business or an agent',
+    escape: 'Esc',
+    page: 'Page',
+    questions,
+    business: (about: string) => `Business, ${about}`,
+    agent: (role: string, where: string) => `${role}, ${where}`,
+    look: 'Change the look',
+    nothing: 'Nothing is called that.',
+    loading: 'Loading businesses and agents',
+    missing: 'Not all businesses and agents are here. Check your connection.',
+  },
   // R2-Map-List, without money, goals and what waits for later phases
   map: {
     find: 'Find a business or a place',
@@ -469,6 +483,7 @@ export const en = {
     title: 'Emergency stop',
     text: 'Stops every agent in every business at once. Nothing is sent, spent, published or traded after you press it. Products keep running for customers.',
     button: 'Stop all agents',
+    command: 'Also reachable with Ctrl K, then "stop".',
     ask: (agents: string) => `Stop all ${agents} agents?`,
     askAll: 'Stop all agents?',
     askText:

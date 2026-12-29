@@ -54,6 +54,17 @@ test('the shell by keyboard, by day and by night, with and without the server', 
   }
   await expectNoAccessibilityProblem(page);
 
+  // Any page by its name, with Ctrl K. Then back to the switch.
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('company');
+  await expect(page.getByRole('option')).toHaveText([/Company chart/]);
+  await expectNoAccessibilityProblem(page);
+  await page.keyboard.press('Enter');
+  await expect(heading).toHaveText('Company chart');
+  await page.goBack();
+  await expect(heading).toHaveText('World map');
+  await menu.getByRole('button', { name: 'World map' }).focus();
+
   // Night, from the switch under the menu. It lasts after a reload.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');

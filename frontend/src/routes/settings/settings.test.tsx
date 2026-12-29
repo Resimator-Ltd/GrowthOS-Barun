@@ -108,7 +108,7 @@ test('R8-Settings: the look, the language, the company and who is signed in', as
   expect(screen.getByText('Signed in as owner@example.com.')).toBeTruthy();
   expect(stopButton().textContent.trim()).toBe('Stop all agents');
   // Left out until they work (F16, F21).
-  for (const later of [/Alerts/, /Morning call/, /real money/, /live trading/i, /Ctrl K/]) {
+  for (const later of [/Alerts/, /Morning call/, /real money/, /live trading/i]) {
     expect(screen.queryByText(later)).toBeNull();
   }
   // Nothing has to be saved.

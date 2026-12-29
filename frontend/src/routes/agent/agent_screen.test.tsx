@@ -123,6 +123,12 @@ test('an agent with nothing to do says so', async () => {
   expect(screen.queryByRole('heading', { name: 'Works with' })).toBeNull();
 });
 
+test('who waits for an answer and has no task is not said to have nothing to do', async () => {
+  await open({ ...agents.waiting, task: null });
+  part('Now').getByText('Waits for you');
+  expect(screen.queryByText('Nothing to do right now')).toBeNull();
+});
+
 test('after an emergency stop the page says so, and leads to Settings', async () => {
   const { location } = await open({ ...agents.working, state: 'stopped' });
   screen.getByText('You stopped all agents');
