@@ -149,6 +149,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The city as a list. */
+        get: operations["map"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/overview": {
         parameters: {
             query?: never;
@@ -408,6 +425,14 @@ export interface components {
             name: string;
             role: string;
         };
+        AtWork: {
+            business: string | null;
+            name: string;
+            role: string;
+            /** Format: date-time */
+            since: string;
+            title: string;
+        };
         /** @enum {string} */
         BriefState: "running" | "done" | "failed" | "sentBack";
         BriefTask: {
@@ -423,6 +448,10 @@ export interface components {
         };
         /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
+        /** @enum {string} */
+        BusinessRunning: "none" | "partly" | "fully";
+        /** @enum {string} */
+        BusinessStage: "Brief" | "Validating" | "Designing" | "Building" | "Launching" | "Selling" | "Growing";
         /** @description What an event carries: which one changed, and nothing about it. */
         Changed: {
             /** @description The question, the task or the agent, when the event is about one. */
@@ -486,6 +515,12 @@ export interface components {
             startedAt: string;
             title: string;
         };
+        Decision: {
+            /** @description The business, or the team when it is about none. */
+            about: string;
+            id: string;
+            question: string;
+        };
         ExpiredQuestion: {
             about: components["schemas"]["About"];
             /** @description As for an open question. */
@@ -504,6 +539,12 @@ export interface components {
             /** Format: date-time */
             at: string;
             text: string;
+        };
+        /** @description The team of the Chief, with the auditors. */
+        Headquarters: {
+            agents: number;
+            chief: components["schemas"]["Lead"] | null;
+            questions: number;
         };
         Health: {
             status: components["schemas"]["HealthStatus"];
@@ -524,8 +565,17 @@ export interface components {
              */
             rules: number;
         };
+        Industry: {
+            businesses: components["schemas"]["MapBusiness"][];
+            id: string;
+            name: string;
+        };
         /** @enum {string} */
         Language: "en";
+        Lead: {
+            name: string;
+            role: string;
+        };
         LinkRequest: {
             email: string;
         };
@@ -534,6 +584,45 @@ export interface components {
          * @enum {string}
          */
         Look: "day" | "night" | "auto";
+        /**
+         * @description Everything on the map. A dropped business is not on it, with all that is in it. Only its questions still
+         *     wait, as in the inbox.
+         */
+        Map: {
+            /** @description How many agents there are. */
+            agents: number;
+            /** @description How many businesses there are. */
+            businesses: number;
+            /** @description What waits for the owner, the oldest first. */
+            decisions: components["schemas"]["Decision"][];
+            headquarters: components["schemas"]["Headquarters"];
+            /** @description Only those with a business that was launched. */
+            industries: components["schemas"]["Industry"][];
+            /** @description Who is at a task at this moment. Whoever began last comes first. */
+            now: components["schemas"]["AtWork"][];
+            /** @description The launched businesses that are in no industry. */
+            others: components["schemas"]["MapBusiness"][];
+            /** @description The businesses that are not launched yet. */
+            production: components["schemas"]["MapBusiness"][];
+            /** @description How many of them are not stopped or paused (R-09). One that finishes a step still works. */
+            working: number;
+        };
+        /** @description One that needs the owner most comes first, then by name. */
+        MapBusiness: {
+            agents: number;
+            health: components["schemas"]["BusinessHealth"] | null;
+            id: string;
+            /** @description What it does. Null until somebody wrote it. */
+            line: string | null;
+            name: string;
+            /** @description How many wait for the owner. */
+            questions: number;
+            running: components["schemas"]["BusinessRunning"];
+            stage: components["schemas"]["BusinessStage"];
+            teams: number;
+            /** @description How many of them are not stopped or paused. */
+            working: number;
+        };
         /** @description An agent as its page shows it. */
         OneAgent: {
             /** @description The business of its team, when it has one. */
@@ -1132,6 +1221,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Map"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

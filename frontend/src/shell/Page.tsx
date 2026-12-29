@@ -122,9 +122,14 @@ function StopNotConfirmed() {
 }
 
 /** What a page of the menu shows until its phase (F5). */
-export function NotBuilt({ title, icon }: { title: string; icon: string }) {
+export function NotBuilt(props: {
+  title: string;
+  icon: string;
+  back?: { label: string; onBack: () => void };
+}) {
+  const { title, icon, back } = props;
   return (
-    <Page title={title}>
+    <Page title={title} {...(back && { back })}>
       <div className="go-section">
         <EmptyState title={en.pages.notBuiltTitle} icon={icon}>
           {en.pages.notBuiltText}

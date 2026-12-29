@@ -7,6 +7,7 @@ mod chart;
 mod connection;
 mod events;
 mod health;
+mod map;
 mod overview;
 pub mod problem;
 mod questions;
@@ -62,6 +63,7 @@ fn app() -> App {
         .route(Guarded::owner(routes!(questions::answer)))
         .route(Guarded::owner(routes!(questions::undo)))
         .route(Guarded::owner(routes!(chart::chart)))
+        .route(Guarded::owner(routes!(map::map)))
         .route(Guarded::owner(routes!(agents::agent, agents::change_agent)))
         .route(Guarded::owner(routes!(agents::pause)))
         .route(Guarded::owner(routes!(agents::resume)))

@@ -72,7 +72,8 @@ export function pageAt(path: string): Page {
   const plain = path.toLowerCase().replace(/\/+$/, '');
   // A page inside, such as one question, belongs to the entry that it hangs under.
   // A task and an agent belong to a business, and those are on the map.
-  if (/^\/(task|agent)\//.test(plain)) return pages.find(({ id }) => id === 'map') ?? menu[0];
+  if (/^\/((task|agent|business|industry)\/|production$)/.test(plain))
+    return pages.find(({ id }) => id === 'map') ?? menu[0];
   return (
     beyondSettings.find((page) => page.path === plain) ??
     pages.find((page) => plain === page.path || plain.startsWith(`${page.path}/`)) ??

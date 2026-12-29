@@ -2,6 +2,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { factsQuery, inboxQuery } from '../api/inbox';
+import { mapQuery } from '../api/map';
 import type { paths } from '../api/schema';
 import { settingsQuery } from '../api/settings';
 import { stopQuery } from '../api/stop';
@@ -12,9 +13,9 @@ const address: keyof paths = '/api/v1/events';
 /** The shortest time between two rounds of asking, so that many events at once are few questions. */
 const PAUSE = 250;
 
-/** Every single task, and the agents that work on them. They change with every step, so nothing else is
- * asked for then. */
-const stepKeys = [['task'], ['agent']];
+/** Every single task, the agents that work on them, and the map, which says who is at what. They change
+ * with every step, so nothing else is asked for then. */
+const stepKeys = [['task'], ['agent'], mapQuery.queryKey];
 
 /** What the pages show of the questions and the agents. */
 const watched = [

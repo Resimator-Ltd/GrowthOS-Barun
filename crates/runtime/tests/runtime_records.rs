@@ -139,6 +139,7 @@ mod runtime_records {
                 stage: Stage::Selling,
                 running: Running::Fully,
                 health: Some(Health::Good),
+                summary: None,
                 dropped: false,
             }]
         );

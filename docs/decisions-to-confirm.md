@@ -799,3 +799,27 @@ F25 and F30 as recommended.
 9. **"Back"** leads from an agent to the chart, and from a task to its agent, until a business has its page.
 
 **Answer: used**, by F37.
+
+**F55. Where does the map as a list differ from its frame?** Built in step 2.14, filled in by F37 and with
+F27, F28 and F30 as recommended.
+
+1. **Left out until they work:** the city and the switch to it (Q13), money, customers and goals on a card
+   (F28), the steps of the idea factory (phase 4), the next call (phase 8), and what a business does until
+   somebody wrote it.
+2. **The page has its name at the top**, as every other page. The frame begins with the search.
+3. **A business, an industry and Production open "Not built yet"** (F5), with the name from the map and the
+   way back. The page of an industry waits for its drawing without the city (F27).
+4. **What needs you most comes first** in each place: Act, then Watch, then by name. The frame has no rule.
+5. **A business that nobody measured has no health mark.** The card of the design system would call it good.
+6. **A business stands in Production until it launches**, and then in its industry. One without an industry
+   stands under "Without an industry".
+7. **"Happening now" says who is at a task at this moment**, and since when.
+8. **After a stop or a pause nothing is called running** (R-09): "Stopped or paused in 1 team", or "2 agents, 1
+   stopped or paused". Whoever finishes a step still works, as in Settings. The frame shows a day
+   on which everybody works.
+9. **Every industry has the same icon.** The frame gives each its own, which no data says.
+10. **New words:** those of point 8, "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
+   "Businesses are validated, designed and built here.", "Decisions for you", "Nobody is at a task right
+   now.", "No business or place matches", "Check the spelling, or look for another word." and "in 1 team".
+
+**Answer: used**, by F37.

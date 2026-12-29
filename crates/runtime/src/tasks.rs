@@ -431,6 +431,42 @@ pub async fn busy(work: &mut Work) -> Result<Vec<AgentId>, Error> {
     Ok(busy.into_iter().map(AgentId::from).collect())
 }
 
+/// A task that somebody is at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnderWay {
+    pub title: String,
+    pub business: Option<BusinessId>,
+    /// Who does or checks it now.
+    pub agent: AgentId,
+    pub since: OffsetDateTime,
+}
+
+/// The tasks that somebody is at in this moment. The one that was taken up last comes first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn under_way(work: &mut Work) -> Result<Vec<UnderWay>, Error> {
+    let rows = sqlx::query(
+        "select title, business_id, at_work, coalesce(at_work_since, started_at) as since
+           from app.tasks where at_work is not null order by since desc, id desc",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter()
+        .map(|row| {
+            Ok(UnderWay {
+                title: row.try_get("title")?,
+                business: row
+                    .try_get::<Option<Uuid>, _>("business_id")?
+                    .map(BusinessId::from),
+                agent: row.try_get::<Uuid, _>("at_work")?.into(),
+                since: row.try_get("since")?,
+            })
+        })
+        .collect()
+}
+
 /// Adds proof to a running task, for the try that did the work.
 ///
 /// # Errors

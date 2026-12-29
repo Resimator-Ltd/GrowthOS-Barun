@@ -106,6 +106,8 @@ pub struct Business {
     pub stage: Stage,
     pub running: Running,
     pub health: Option<Health>,
+    /// What it does, in one line. Nothing until somebody wrote it.
+    pub summary: Option<String>,
     /// The owner ended it.
     pub dropped: bool,
 }
@@ -331,7 +333,7 @@ fn read_agent(row: &PgRow) -> Result<Agent, Error> {
 pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
     let rows = sqlx::query(
         "select b.id, b.industry_id, i.name as industry_name, b.name, b.stage, b.running, b.health,
-                b.dropped_at is not null as dropped
+                nullif(b.summary, '') as summary, b.dropped_at is not null as dropped
            from app.businesses b left join app.industries i on i.id = b.industry_id order by b.id",
     )
     .fetch_all(work.connection())
@@ -350,6 +352,7 @@ pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
                     .ok_or_else(|| unknown("stage"))?,
                 running: read(row, "running", Running::ALL, Running::stored)?,
                 health: health(row)?,
+                summary: row.try_get("summary")?,
                 dropped: row.try_get("dropped")?,
             })
         })

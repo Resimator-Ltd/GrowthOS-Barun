@@ -327,6 +327,33 @@
         }
       }
     },
+    "/api/v1/map": {
+      "get": {
+        "summary": "The city as a list.",
+        "operationId": "map",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Map"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/overview": {
       "get": {
         "summary": "How much there is.",
@@ -997,6 +1024,37 @@
           }
         }
       },
+      "AtWork": {
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "title",
+          "business",
+          "since"
+        ],
+        "properties": {
+          "business": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "BriefState": {
         "type": "string",
         "enum": [
@@ -1052,6 +1110,26 @@
           "Good",
           "Watch",
           "Act"
+        ]
+      },
+      "BusinessRunning": {
+        "type": "string",
+        "enum": [
+          "none",
+          "partly",
+          "fully"
+        ]
+      },
+      "BusinessStage": {
+        "type": "string",
+        "enum": [
+          "Brief",
+          "Validating",
+          "Designing",
+          "Building",
+          "Launching",
+          "Selling",
+          "Growing"
         ]
       },
       "Changed": {
@@ -1272,6 +1350,26 @@
           }
         }
       },
+      "Decision": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "about"
+        ],
+        "properties": {
+          "about": {
+            "type": "string",
+            "description": "The business, or the team when it is about none."
+          },
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          }
+        }
+      },
       "ExpiredQuestion": {
         "type": "object",
         "required": [
@@ -1318,6 +1416,35 @@
           },
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "Headquarters": {
+        "type": "object",
+        "description": "The team of the Chief, with the auditors.",
+        "required": [
+          "agents",
+          "questions",
+          "chief"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "chief": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Lead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -1376,11 +1503,48 @@
           }
         }
       },
+      "Industry": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "businesses"
+        ],
+        "properties": {
+          "businesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapBusiness"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Language": {
         "type": "string",
         "enum": [
           "en"
         ]
+      },
+      "Lead": {
+        "type": "object",
+        "required": [
+          "name",
+          "role"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
       },
       "LinkRequest": {
         "type": "object",
@@ -1401,6 +1565,142 @@
           "night",
           "auto"
         ]
+      },
+      "Map": {
+        "type": "object",
+        "description": "Everything on the map. A dropped business is not on it, with all that is in it. Only its questions still\nwait, as in the inbox.",
+        "required": [
+          "agents",
+          "working",
+          "businesses",
+          "production",
+          "industries",
+          "others",
+          "headquarters",
+          "decisions",
+          "now"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents there are.",
+            "minimum": 0
+          },
+          "businesses": {
+            "type": "integer",
+            "description": "How many businesses there are.",
+            "minimum": 0
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "description": "What waits for the owner, the oldest first."
+          },
+          "headquarters": {
+            "$ref": "#/components/schemas/Headquarters"
+          },
+          "industries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Industry"
+            },
+            "description": "Only those with a business that was launched."
+          },
+          "now": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtWork"
+            },
+            "description": "Who is at a task at this moment. Whoever began last comes first."
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapBusiness"
+            },
+            "description": "The launched businesses that are in no industry."
+          },
+          "production": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapBusiness"
+            },
+            "description": "The businesses that are not launched yet."
+          },
+          "working": {
+            "type": "integer",
+            "description": "How many of them are not stopped or paused (R-09). One that finishes a step still works.",
+            "minimum": 0
+          }
+        }
+      },
+      "MapBusiness": {
+        "type": "object",
+        "description": "One that needs the owner most comes first, then by name.",
+        "required": [
+          "id",
+          "name",
+          "line",
+          "health",
+          "stage",
+          "running",
+          "agents",
+          "working",
+          "teams",
+          "questions"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "health": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessHealth",
+                "description": "Null until something measured it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it does. Null until somebody wrote it."
+          },
+          "name": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "integer",
+            "description": "How many wait for the owner.",
+            "minimum": 0
+          },
+          "running": {
+            "$ref": "#/components/schemas/BusinessRunning"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/BusinessStage"
+          },
+          "teams": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "working": {
+            "type": "integer",
+            "description": "How many of them are not stopped or paused.",
+            "minimum": 0
+          }
+        }
       },
       "OneAgent": {
         "type": "object",

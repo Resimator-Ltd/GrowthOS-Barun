@@ -37,7 +37,6 @@ test('R-40: the menu is the one in the frames, in this order', () => {
 });
 
 test.each([
-  ['Map', '/map', 'Map'],
   ['Calendar', '/calendar', 'Calendar'],
   ['Private', '/private', 'Private'],
   ['Ideas', '/ideas', 'Idea factory'],
@@ -390,7 +389,7 @@ test('opening a page asks the server once, and going to another one not at all',
       return HttpResponse.json(state.settings);
     }),
   );
-  renderAt('/map');
+  renderAt('/calendar');
   await pass(5000);
   expect(screen.getByText('Not built yet')).toBeTruthy();
   expect(asked).toBe(1);
