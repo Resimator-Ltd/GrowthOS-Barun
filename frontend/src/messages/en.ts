@@ -313,6 +313,75 @@ export const en = {
     loading: 'Loading businesses and agents',
     missing: 'Not all businesses and agents are here. Check your connection.',
   },
+  // R2-Biz-Plan, R2-Biz-Goal and R2-Biz-NoPlan
+  business: {
+    parts: 'Parts of this business',
+    tabs: {
+      now: 'Now',
+      plan: 'Plan and results',
+      product: 'Product',
+      growth: 'Growth',
+      ops: 'Operations',
+      finance: 'Finance',
+    },
+    inProduction: 'In production',
+    about: (place: string | null, does: string, still: number) =>
+      `${place === null ? does : `${place}, ${inSentence(does)}`}${
+        still === 0 ? '' : `, ${agentCount(still)} stopped or paused`
+      }`,
+    loading: ['Team goals', 'Today', 'Results'],
+    // The mark says how it goes, with a comma after it.
+    health: (stage: string) => inSentence(stage),
+    noPlan: 'No plan for today yet',
+    noPlanText: 'The work of an agent stands here as soon as it has a task.',
+    nothingToday: 'No work today.',
+    work: (
+      who: string,
+      state: 'doing' | 'next' | 'waiting' | 'sent-back' | 'still' | 'done' | 'failed',
+    ) =>
+      `${who}, ${
+        {
+          doing: 'doing now',
+          next: 'next',
+          waiting: 'waits for you',
+          'sent-back': 'sent back',
+          still: 'stopped or paused',
+          done: 'done',
+          failed: 'failed',
+        }[state]
+      }`,
+    wentWell: 'What went well',
+    wentWrong: 'What went wrong',
+    nothing: 'Nothing so far.',
+    learned: (what: string) => `Learned: ${what}`,
+    teamGoal: 'Team goal',
+    noGoal: 'No goal yet.',
+    notMeasured: (target: number) =>
+      `Target ${target.toLocaleString('en-GB')}. Nothing has measured it yet.`,
+    from: (source: string, day: string | null, time: string) =>
+      day === null ? `From ${source}, ${time}.` : `From ${source}, ${day} at ${time}.`,
+    changeGoal: 'Change the goal',
+    setGoal: 'Set a goal',
+    changeTitle: 'Change the team goal',
+    setTitle: 'Set the team goal',
+    goal: 'Goal',
+    target: 'Target',
+    nowAt: (amount: number) => `Now ${amount.toLocaleString('en-GB')}.`,
+    saveGoal: 'Save the goal',
+    keepGoal: 'Keep the goal',
+    noGoalNow: 'Not now',
+    sayGoal: 'Say what the team should reach.',
+    wholeNumber: 'Write a whole number above 0.',
+    tooLarge: 'Use at most 1,000,000,000.',
+    meanwhile: (goal: string, target: number) =>
+      `Meanwhile the goal is "${goal}" with the target ${target.toLocaleString('en-GB')}. Save again to replace it.`,
+    saved: 'The goal is saved.',
+    notSaved: (what: string) => `The goal was not saved. ${what}`,
+    maybeNot: (what: string) => `The goal may not be saved. ${what}`,
+    thisWeek: 'This week',
+    withProof: 'Tasks with proof',
+    sentBack: 'Sent back by you',
+  },
   // R2-Map-List, without money, goals and what waits for later phases
   map: {
     find: 'Find a business or a place',

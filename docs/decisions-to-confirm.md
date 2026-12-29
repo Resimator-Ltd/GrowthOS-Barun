@@ -1026,3 +1026,36 @@ a rule.
    page of a site and addresses that a page it read points to.
 
 **Answer: used as recommended, not confirmed by the owner. Point 7 is open.**
+
+**F64. Where does a business differ from its frames?** Built in step 2.16, filled in by F37 and with F5, F27, F28 and F32
+as recommended.
+
+1. **A business opens on "Plan and results"** (F27). "Now", "Product", "Growth", "Operations" and "Finance" keep their
+   place and say "Not built yet" (F5).
+2. **The page shows the teams that a business has.** The frame has four, the example data one for each business. A shared
+   team stands there too while it works for the business.
+3. **The plan of a team is its work:** what is not over, and what ended today. The frame knows "doing now", "next" and
+   "done". There is also "waits for you", "sent back", "failed" and "stopped or paused" (R-09).
+4. **Every figure of a goal names its source and time** (R-17): "From Stripe, 09:50." A goal that nothing measured says
+   "Target 8. Nothing has measured it yet." Nothing measures goals until their sources are connected (F28).
+5. **What went well always leads to a task that is done, with proof** (R-15). When you send that task back, it is no win any
+   more, also not when a later try is done. The last three of each are shown, so both have the same room. Agents write them from the first real task on (2.9).
+6. **When the words of a goal change, its figure goes**, because something else is counted then. With another target only,
+   it stays. The old goals are kept in the database.
+7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a
+   plan now". The page without a plan says "The work of an agent stands here as soon as it has a task."
+8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
+9. **"Back" leads to the map**, until the page of an industry is there (F27). A task still goes back to its agent.
+10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
+11. **While it loads**, the page has the name and the state that the map already knew. Opened by a link it says "Business"
+   until the answer is there. "Good, selling" is made of the health and the step, so the reason in "Act, too few talks" and
+   "day 20 of 28" are left out: nothing records them yet.
+12. **A target is a whole number.** "2,5" is refused, "12,500" and "12 500" are read as thousands.
+13. **When the goal was changed meanwhile**, by another window or later by an agent, the page says "Meanwhile the goal is
+   ... with the target ... Save again to replace it." and saves only then.
+   It knows of a change after half a minute at most. Until then the last one who saves wins, and the old goal is kept.
+14. **New words:** those above, "Parts of this business", "8 agents stopped or paused", "No goal yet.", "Set a goal", "Set the team goal", "Keep the goal" and "Not now" in place of
+   "Cancel" (R-38), "Say what the team should reach.", "Write a whole number above 0.", "Use at most 1,000,000,000.", "The
+   goal is saved.", "The goal was not saved.", "The goal may not be saved." and "No work today."
+
+**Answer: used**, by F37.

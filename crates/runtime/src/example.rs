@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use growthos_domain::gate::{Act, MoneyAct, Permission};
-use growthos_domain::{AgentId, BudgetId, Currency, MemoryId, Money};
+use growthos_domain::{AgentId, BudgetId, BusinessId, Currency, MemoryId, Money, TeamId};
 use growthos_gate::{
     Action, Always, AlwaysFor, Deadline, Decided, Filter, NewQuestion, NoAnswer, Proof, Proposer,
     Step, propose,
@@ -14,6 +14,7 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::memory::{self, Kind, NewMemory, Scope, Side, Source};
+use crate::plan::{self, Miss, NewGoal, Reached};
 use crate::records::{self, Health, NewAgent, NewBusiness, NewTeam, Running, Stage};
 
 /// Why no example data was added.
@@ -40,6 +41,35 @@ struct Example {
     questions: Vec<ExampleQuestion>,
     #[serde(default)]
     memory: Vec<ExampleMemory>,
+    #[serde(default)]
+    goals: Vec<ExampleGoal>,
+    #[serde(default)]
+    misses: Vec<ExampleMiss>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExampleGoal {
+    business: String,
+    /// Nothing for the goal of the whole business.
+    team: Option<String>,
+    text: String,
+    target: i32,
+    reached: i32,
+    source: String,
+    #[serde(with = "time::serde::rfc3339")]
+    measured_at: OffsetDateTime,
+}
+
+/// There is no example of what went well, because that needs work with proof.
+#[derive(Deserialize)]
+struct ExampleMiss {
+    business: String,
+    team: String,
+    text: String,
+    learned: String,
+    #[serde(with = "time::serde::rfc3339")]
+    at: OffsetDateTime,
 }
 
 #[derive(Deserialize)]
@@ -236,13 +266,12 @@ const fn eur(cents: i64) -> Money {
 }
 
 fn find<T: Copy>(known: &HashMap<&str, T>, name: Option<&String>) -> Result<Option<T>, Error> {
-    name.map(|name| {
-        known
-            .get(name.as_str())
-            .copied()
-            .ok_or_else(|| Error::Unknown(name.clone()))
-    })
-    .transpose()
+    name.map(|name| found(known, name)).transpose()
+}
+
+fn found<T: Copy>(known: &HashMap<&str, T>, name: &str) -> Result<T, Error> {
+    let there = known.get(name).copied();
+    there.ok_or_else(|| Error::Unknown(name.to_owned()))
 }
 
 /// Adds the industries, businesses, teams, agents and questions of `file` to an empty workspace.
@@ -292,6 +321,7 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
         );
     }
     let mut agents: HashMap<&str, AgentId> = HashMap::new();
+    let mut teams = HashMap::new();
     let mut askers: HashMap<&str, Proposer> = HashMap::new();
     for team in &example.teams {
         let business = find(&businesses, team.business.as_ref())?;
@@ -303,6 +333,7 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
             budget: eur(team.budget_cents),
         };
         let id = records::add_team(work, new).await?;
+        teams.insert(team.name.as_str(), id);
         for agent in &team.agents {
             // A manager is in the team too. No frame says to whom they report, so to the owner.
             let boss = team.reports_to.as_ref().filter(|boss| **boss != agent.name);
@@ -366,7 +397,51 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
         }
         kept.insert(&one.text, id);
     }
+    plans(work, &example, &businesses, &teams, now - example.day).await?;
     Ok(true)
+}
+
+/// Sets the goals of the example and keeps what went wrong, with their times moved by `later`.
+async fn plans(
+    work: &mut Work,
+    example: &Example,
+    businesses: &HashMap<&str, BusinessId>,
+    teams: &HashMap<&str, TeamId>,
+    later: Duration,
+) -> Result<(), Error> {
+    for goal in &example.goals {
+        let business = found(businesses, &goal.business)?;
+        let team = find(teams, goal.team.as_ref())?;
+        let at = goal.measured_at + later;
+        let new = NewGoal {
+            business,
+            team,
+            text: &goal.text,
+            target: goal.target,
+            by: None,
+        };
+        plan::set_goal(work, new, at).await?;
+        let reached = Reached {
+            amount: goal.reached,
+            source: goal.source.clone(),
+            at,
+        };
+        let all = plan::goals(work, business).await?;
+        if let Some(set) = all.iter().find(|one| one.team == team) {
+            plan::measure(work, set.id, &reached).await?;
+        }
+    }
+    for miss in &example.misses {
+        let new = Miss {
+            business: found(businesses, &miss.business)?,
+            team: found(teams, &miss.team)?,
+            text: &miss.text,
+            learned: Some(&miss.learned),
+            task: None,
+        };
+        plan::went_wrong(work, new, miss.at + later).await?;
+    }
+    Ok(())
 }
 
 /// Asks one question of the example, with its times moved by `later`.

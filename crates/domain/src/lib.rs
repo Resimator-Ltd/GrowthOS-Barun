@@ -104,6 +104,10 @@ id!(
     MemoryId
 );
 id!(
+    /// What a business or a team wants to reach.
+    GoalId
+);
+id!(
     /// Somebody who runs models.
     ProviderId
 );

@@ -43,6 +43,10 @@ impl State {
             Self::SentBack => "sent_back",
         }
     }
+
+    pub(crate) fn read(row: &PgRow) -> Result<Self, Error> {
+        read(row, "state", Self::ALL, Self::stored)
+    }
 }
 
 /// Where a step is.
@@ -586,6 +590,11 @@ pub async fn change(
                 owner_said = case when $2 = 'done' then null
                                   when $2 = 'sent_back' and state = 'done' then $3
                                   else owner_said end,
+                owner_sent_back = case
+                  when $2 = 'sent_back' and state = 'done' then array_append(owner_sent_back, $4)
+                  when $2 = 'done' and state = 'sent_back' and sent_back_by is null
+                       and cardinality(owner_sent_back) > 0 then trim_array(owner_sent_back, 1)
+                  else owner_sent_back end,
                 returned = case when $2 = 'sent_back' and state = 'running' then returned + 1
                                 when $2 in ('running', 'waiting') then returned
                                 else 0 end,
