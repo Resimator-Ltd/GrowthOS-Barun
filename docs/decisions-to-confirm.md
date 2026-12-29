@@ -814,7 +814,8 @@ F27, F28 and F30 as recommended.
 6. **A business stands in Production until it launches**, and then in its industry. One without an industry
    stands under "Without an industry".
 7. **"Happening now" says who is at a task at this moment**, and since when.
-8. **After a stop or a pause nothing is called running** (R-09): "Stopped or paused in 1 team", or "2 agents, 1
+8. **After a stop, or while its agents are paused, nothing is called running** (R-09). A paused business
+   comes with step 2.15: "Stopped or paused in 1 team", or "2 agents, 1
    stopped or paused". Whoever finishes a step still works, as in Settings. The frame shows a day
    on which everybody works.
 9. **Every industry has the same icon.** The frame gives each its own, which no data says.
