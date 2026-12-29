@@ -84,6 +84,13 @@ interface Asking {
   one: OneMemory;
 }
 
+/** What was not done. `still` is one that should be gone. Once it is, this is not true any more. */
+interface Failure {
+  title: string;
+  text: string;
+  still?: string | undefined;
+}
+
 /** What was done, and which one Undo brings back. */
 interface Done {
   text: string;
@@ -98,7 +105,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
   const [letters, setLetters] = useState('');
   const [kind, setKind] = useState<MemoryKind | 'all'>('all');
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [notDone, setNotDone] = useState<{ title: string; text: string } | null>(null);
+  const [notDone, setNotDone] = useState<Failure | null>(null);
   const [done, setDone] = useToast<Done>();
   const search = useRef<HTMLDivElement>(null);
   const has = (id: string) => (after: MemoryPage) => after.all.some((one) => one.id === id);
@@ -109,9 +116,9 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
   }
 
   /** `titles` are for what was certainly not done and for what nobody knows. */
-  function report(why: NotDone, [not, maybe]: [string, string]) {
+  function report(why: NotDone, [not, maybe]: [string, string], still?: string) {
     if (why.failure === 'not-found') setNotDone({ title: en.memory.gone, text: '' });
-    else setNotDone({ title: why.certain ? not : maybe, text: why.text });
+    else setNotDone({ title: why.certain ? not : maybe, text: why.text, still });
   }
 
   /** Whether the last page that came still has a question about one of these. */
@@ -138,12 +145,16 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
     return null;
   }
 
-  async function onDelete({ id }: OneMemory) {
+  async function onDelete({ id, isRule }: OneMemory) {
     begin();
     const why = await tell(remove(id), (after) => !has(id)(after));
     setAsking(null);
     goOnAt(null);
-    if (why) report(why, [en.memory.notDeleted, en.memory.maybeNotDeleted]);
+    if (isRule) {
+      // Undo would not make it a rule again, so it is not offered.
+      if (why) report(why, [en.memory.ruleCounts, en.memory.ruleMayCount], id);
+      else setDone({ text: en.memory.ruleEnded });
+    } else if (why) report(why, [en.memory.notDeleted, en.memory.maybeNotDeleted], id);
     else setDone({ text: en.memory.deleted, back: id });
   }
 
@@ -196,7 +207,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
   };
   return (
     <Page title={en.menu.memory} note={en.memory.note} old={old}>
-      {notDone && (
+      {notDone && (notDone.still === undefined || has(notDone.still)(page)) && (
         <Section>
           <Banner title={notDone.title} tone="act">
             {notDone.text}
@@ -372,7 +383,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
       )}
       {asking?.what === 'delete' && (
         <Delete
-          text={asking.one.text}
+          one={asking.one}
           busy={busy}
           onDelete={() => {
             void onDelete(asking.one);
@@ -402,7 +413,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
 
 function Row(props: { one: OneMemory; now: Date; onAsk: (what: Asking['what']) => void }) {
   const { one, now, onAsk } = props;
-  const { text, kind, source } = one;
+  const { text, kind, source, isRule } = one;
   const from = sourceOf(one, now);
   return (
     <li className="memory-row">
@@ -420,13 +431,18 @@ function Row(props: { one: OneMemory; now: Date; onAsk: (what: Asking['what']) =
       <KeyMenu
         label={en.memory.more(text)}
         items={[
-          {
-            label: en.memory.correct,
-            icon: 'edit',
-            onClick: () => {
-              onAsk('correct');
-            },
-          },
+          // Other words would allow something else, and that needs a new yes (F33).
+          ...(isRule
+            ? []
+            : [
+                {
+                  label: en.memory.correct,
+                  icon: 'edit' as const,
+                  onClick: () => {
+                    onAsk('correct');
+                  },
+                },
+              ]),
           {
             label: en.memory.deleteIt,
             icon: 'delete',

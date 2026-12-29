@@ -1,9 +1,9 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { MemoryPage } from '../../api/memory';
-import { disagreeing, known, nothingKnown, remembering } from '../../testing/memory';
+import { disagreeing, known, nothingKnown, remembering, rule } from '../../testing/memory';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
 
@@ -458,4 +458,80 @@ test('without the server it says so, and comes after all', async () => {
   press('Try again');
   await screen.findByText(WEEKS);
   expect(document.activeElement).toBe(screen.getByRole('main'));
+});
+
+const withRule: MemoryPage = { ...known, all: [rule, ...known.all] };
+
+test('F33: a rule stands under "About you", and can only be deleted', async () => {
+  await open(withRule);
+  expect(rows()[0]).toEqual([
+    rule.text,
+    'Your answer to Clara (Ads manager), 25 December.',
+    'Only Clara',
+  ]);
+  screen.getByRole('button', { name: 'About you 2' });
+  fireEvent.click(row(rule.text).getByRole('button', { name: `More for: ${rule.text}` }));
+  const items = await screen.findAllByRole('menuitem');
+  expect(items.map((item) => item.textContent.trim())).toEqual(['Delete']);
+});
+
+test('F33: deleting a rule says what follows, and offers no Undo that would not bring it back', async () => {
+  // Another rule still lets a part of it through, so nobody says that the owner is asked from now on.
+  const smaller = { ...rule, id: 'smaller', text: 'Let Clara move up to €50 a month.' };
+  await open({ ...withRule, all: [smaller, ...withRule.all] });
+  await pick(rule.text, 'Delete');
+  const asks = dialog('Take this rule back?');
+  asks.getByText(`"${rule.text}"`);
+  asks.getByText(/It ends at once\. It can come back for 7 days, but only as a note\./);
+  fireEvent.click(asks.getByRole('button', { name: 'Keep the rule' }));
+  expect(state.asked).toEqual([]);
+  await pick(rule.text, 'Delete');
+  fireEvent.click(
+    dialog('Take this rule back?').getByRole('button', { name: 'Take the rule back' }),
+  );
+  await screen.findByText('The rule has ended.');
+  expect(screen.queryByText(/asked again/)).toBeNull();
+  expect(texts()).toContain(smaller.text);
+  expect(state.asked).toEqual([{ path: 'delete rule', body: null }]);
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  expect(texts()).not.toContain(rule.text);
+  // What comes back says itself that it allows nothing.
+  await pass(600);
+  press(`Bring it back: No longer a rule: ${rule.text}`);
+  await waitFor(() => {
+    expect(texts()).toContain(`No longer a rule: ${rule.text}`);
+  });
+  expect(texts()).not.toContain(rule.text);
+});
+
+test('F33: when nobody knows whether the rule ended, the page does not say that it did', async () => {
+  await open(withRule);
+  server.use(http.delete('*/api/v1/memory/:id', () => HttpResponse.error()));
+  server.use(http.get('*/api/v1/memory', () => HttpResponse.error()));
+  await pick(rule.text, 'Delete');
+  press('Take the rule back');
+  await screen.findByText('The rule may still count');
+  expect(screen.queryByText(/The rule has ended/)).toBeNull();
+});
+
+test('what is gone later is not said to be there', async () => {
+  await open(withRule);
+  // The answer is lost, and the server is slow to do it.
+  server.use(http.delete('*/api/v1/memory/:id', () => HttpResponse.error()));
+  await pick(rule.text, 'Delete');
+  press('Take the rule back');
+  await screen.findByText('The rule still counts');
+  state.memory = known;
+  await pass(31_000);
+  expect(texts()).not.toContain(rule.text);
+  expect(screen.queryByText('The rule still counts')).toBeNull();
+});
+
+test('F33: a rule that certainly did not end still counts', async () => {
+  await open(withRule);
+  server.use(http.delete('*/api/v1/memory/:id', () => problem(500, 'server-error')));
+  await pick(rule.text, 'Delete');
+  press('Take the rule back');
+  await screen.findByText('The rule still counts');
+  expect(texts()).toContain(rule.text);
 });

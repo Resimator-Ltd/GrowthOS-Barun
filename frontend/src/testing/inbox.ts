@@ -156,8 +156,7 @@ export const whole: Record<string, WholeQuestion> = {
     ],
     lastTime:
       'On 3 December you raised it from €300 to €450. It brought 3 customers in three weeks.',
-    always:
-      'Let Clara move up to €150 a month between ad channels without asking. You can change this in Memory.',
+    always: 'Let Clara move up to €150 a month between ad channels without asking.',
     answered: null,
     expired: null,
   },

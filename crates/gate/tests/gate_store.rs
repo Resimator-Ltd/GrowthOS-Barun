@@ -6,8 +6,9 @@ mod gate_store {
     use growthos_domain::gate::{Act, MoneyAct, Permission};
     use growthos_domain::{ActionId, BudgetId, Currency, MemberId, Money, QuestionId, WorkspaceId};
     use growthos_gate::{
-        Action, Always, AlwaysFor, Answer, Deadline, Decided, Error, Filter, NewQuestion, NoAnswer,
-        Outcome, Prepared, Proof, Proposer, Step, answer, propose, start,
+        Action, Always, AlwaysFor, Answer, Deadline, Decided, Ending, Error, Filter, NewQuestion,
+        NoAnswer, Outcome, Prepared, Proof, Proposer, Scope, Step, answer, end_rule, propose,
+        rules_given, start,
     };
     use growthos_runtime::records::{self, NewAgent, NewBusiness, NewTeam, Running, Stage};
     use growthos_store::Store;
@@ -714,6 +715,7 @@ mod gate_store {
         let office = office().await;
         let mut asks = question();
         asks.no_answer.then = Some(Prepared::new(&note()).unwrap());
+        asks.last_time = Some("On 3 December you said yes.");
         asks.always = Some(Always {
             text: "Move up to €150 a month.",
             scope: AlwaysFor::Agent,
@@ -985,7 +987,16 @@ mod gate_store {
                 scope,
                 moves,
             }),
+            last_time: Some("On 3 December you said yes."),
             ..question()
+        }
+    }
+
+    /// Clara, when she has to ask about everything.
+    fn careful(office: &Office) -> Proposer {
+        Proposer {
+            permission: Permission::Ask,
+            ..office.clara.clone()
         }
     }
 
@@ -1043,6 +1054,17 @@ mod gate_store {
         for refused in refused {
             assert!(matches!(refused, Err(Error::NeverARule)), "{refused:?}");
         }
+        // The first time is no repeat. The owner has to read what was decided the last time.
+        for last_time in [None, Some(" ")] {
+            let first = NewQuestion {
+                last_time,
+                ..offer(AlwaysFor::Agent, None)
+            };
+            let first = office
+                .propose_as(&careful(&office), &note(), "one", Some(&first), NOW)
+                .await;
+            assert!(matches!(first, Err(Error::NeverARule)), "{first:?}");
+        }
         let (_, asked) = office.asked(&pay(), "two", &question()).await;
         assert!(matches!(
             office.answer(asked, ALWAYS, NOW).await,
@@ -1054,10 +1076,7 @@ mod gate_store {
     #[tokio::test]
     async fn r05_always_for_an_ordinary_action_counts_until_it_is_taken_back() {
         let office = office().await;
-        let careful = Proposer {
-            permission: Permission::Ask,
-            ..office.clara.clone()
-        };
+        let careful = careful(&office);
         for scope in [AlwaysFor::Agent, AlwaysFor::Business, AlwaysFor::Role] {
             let asks = offer(scope, None);
             let ask = async |key: &str| {
@@ -1080,17 +1099,71 @@ mod gate_store {
                 Outcome::Approved(_)
             ));
             let mut work = office.store().begin(office.workspace).await.unwrap();
-            sqlx::query("update app.standing_rules set revoked_at = $1")
-                .bind(NOW)
-                .execute(work.connection())
-                .await
-                .unwrap();
+            let rules = rules_given(&mut work).await.unwrap();
+            let [rule] = rules.as_slice() else {
+                panic!("one rule counts: {rules:?}")
+            };
+            assert_eq!(rule.text, "Let Clara do this without asking.");
+            assert_eq!((rule.asked_by, rule.made_at), (careful.agent, NOW));
+            assert_eq!(
+                rule.scope,
+                match scope {
+                    AlwaysFor::Agent => Scope::Agent(careful.agent),
+                    AlwaysFor::Business => Scope::Business(careful.business.unwrap()),
+                    AlwaysFor::Role => Scope::Role(careful.role.clone()),
+                }
+            );
+            let ended = end_rule(&mut work, rule.id, office.owner, NOW).await;
+            assert_eq!(ended.unwrap(), Ending::Ended(rule.clone()));
+            assert_eq!(rules_given(&mut work).await.unwrap(), []);
+            // A second window comes too late, and says nothing twice.
+            let again = end_rule(&mut work, rule.id, office.owner, NOW).await;
+            assert_eq!(again.unwrap(), Ending::Before);
             work.commit().await.unwrap();
             assert!(matches!(
                 ask(&format!("{scope:?} 4")).await,
                 Outcome::Asked(..)
             ));
         }
+    }
+
+    #[tokio::test]
+    async fn r05_the_log_says_who_ended_which_rule() {
+        let office = office().await;
+        let budget = Uuid::now_v7();
+        always_moves(&office, budget, AlwaysFor::Agent).await;
+        let mut work = office.store().begin(office.workspace).await.unwrap();
+        let nobody = end_rule(&mut work, Uuid::now_v7().into(), office.owner, NOW).await;
+        assert!(matches!(nobody, Err(Error::Unknown)));
+        let rule = rules_given(&mut work).await.unwrap().remove(0);
+        end_rule(&mut work, rule.id, office.owner, NOW)
+            .await
+            .unwrap();
+        end_rule(&mut work, rule.id, office.owner, NOW)
+            .await
+            .unwrap();
+        let logged: Vec<(Option<Uuid>, serde_json::Value)> =
+            sqlx::query_as("select actor_id, detail from app.audit_log where event = 'rule_ended'")
+                .fetch_all(work.connection())
+                .await
+                .unwrap();
+        let what = serde_json::json!({ "rule": Uuid::from(rule.id) });
+        assert_eq!(logged, [(Some(office.owner.into()), what)]);
+    }
+
+    /// Another workspace has rules of its own.
+    #[tokio::test]
+    async fn a_rule_of_another_workspace_is_not_there() {
+        let office = office().await;
+        always_moves(&office, Uuid::now_v7(), AlwaysFor::Agent).await;
+        let mut work = office.store().begin(office.workspace).await.unwrap();
+        let rule = rules_given(&mut work).await.unwrap().remove(0);
+        drop(work);
+        let (other, owner, _) = people(office.store()).await;
+        let mut work = office.store().begin(other).await.unwrap();
+        assert_eq!(rules_given(&mut work).await.unwrap(), []);
+        let ended = end_rule(&mut work, rule.id, owner, NOW).await;
+        assert!(matches!(ended, Err(Error::Unknown)));
     }
 
     /// Proposes to move money in a budget, and says whether it was approved without a question.

@@ -398,4 +398,124 @@ mod memory_screen {
         let stranger = desk.app.ask("GET", "/api/v1/memory", "", "").await;
         assert_eq!(stranger.status, 401);
     }
+
+    const RULE: &str = "Let Clara move up to €150 a month between ad channels without asking.";
+
+    impl Desk {
+        /// Says "Always do this" to the question of Clara, and gives the question and the rule.
+        async fn with_rule() -> (Self, Uuid, String) {
+            let desk = Self::with_example().await;
+            let mut work = desk.begin().await;
+            let question: Uuid =
+                sqlx::query_scalar("select id from app.questions where always_text is not null")
+                    .fetch_one(work.connection())
+                    .await
+                    .unwrap();
+            drop(work);
+            let said = json!({ "choice": "yes", "always": true }).to_string();
+            let path = format!("/questions/{question}/answer");
+            assert_eq!(desk.ask("POST", &path, &said).await.status, 200);
+            let page = desk.page().await;
+            let rule = page["all"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|one| one["isRule"] == true)
+                .expect("the rule is in memory");
+            let rule = rule["id"].as_str().unwrap().to_owned();
+            (desk, question, rule)
+        }
+
+        async fn rules(&self) -> Value {
+            self.ask("GET", "/questions", "").await.body["rules"].clone()
+        }
+    }
+
+    #[tokio::test]
+    async fn f33_a_rule_stands_in_memory_and_deleting_it_ends_it() {
+        let (desk, _, rule) = Desk::with_rule().await;
+        let page = desk.page().await;
+        assert_eq!(page["all"].as_array().unwrap().len(), 7);
+        let now = desk.app.clock.now();
+        let now = now
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        assert_eq!(
+            page["all"][0],
+            json!({
+                "id": rule,
+                "kind": "you",
+                "text": RULE,
+                "source": {
+                    "label": "Your answer to Clara (Ads manager)",
+                    "url": null,
+                    "date": now,
+                    "by": null,
+                },
+                "usedBy": { "kind": "agent", "name": "Clara" },
+                "isRule": true,
+            })
+        );
+        assert_eq!(desk.rules().await, 1);
+        // The gate decides by it. No agent is told that it may.
+        assert!(!desk.given("Clara").await.iter().any(|text| text == RULE));
+
+        let answer = desk.ask("DELETE", &format!("/memory/{rule}"), "").await;
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        assert_eq!(answer.body["all"].as_array().unwrap().len(), 6);
+        assert_eq!(desk.rules().await, 0);
+        // A second window deletes it once more, and nothing stands there twice.
+        let again = desk.ask("DELETE", &format!("/memory/{rule}"), "").await;
+        assert_eq!(again.status, 200, "{}", again.body);
+        let deleted = again.body["deleted"].as_array().unwrap();
+        assert_eq!(deleted.len(), 1);
+        let note = format!("No longer a rule: {RULE}");
+        assert_eq!(deleted[0]["text"], note.as_str());
+
+        // It comes back as a note, and the rule stays off.
+        let id = deleted[0]["id"].as_str().unwrap();
+        let back = desk.ask("POST", &format!("/memory/{id}/restore"), "").await;
+        assert_eq!(back.status, 200, "{}", back.body);
+        let one = back.body["all"].as_array().unwrap().iter();
+        let one = one.filter(|one| one["text"] == note.as_str());
+        let one: Vec<_> = one.collect();
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0]["isRule"], false);
+        assert_eq!(one[0]["kind"], "you");
+        assert_eq!(
+            one[0]["source"]["label"],
+            "Your answer to Clara (Ads manager)"
+        );
+        assert_eq!(
+            one[0]["usedBy"],
+            json!({ "kind": "agent", "name": "Clara" })
+        );
+        assert_eq!(desk.rules().await, 0);
+    }
+
+    #[tokio::test]
+    async fn f33_a_rule_cannot_be_corrected_or_brought_back() {
+        let (desk, _, rule) = Desk::with_rule().await;
+        let words = json!({ "text": "Let Clara move up to €5,000." }).to_string();
+        let path = format!("/memory/{rule}");
+        assert_eq!(desk.ask("PATCH", &path, &words).await.status, 404);
+        assert_eq!(desk.page().await["all"][0]["text"], RULE);
+        desk.ask("DELETE", &path, "").await;
+        let back = desk.ask("POST", &format!("{path}/restore"), "").await;
+        assert_eq!(back.status, 404);
+        assert_eq!(desk.rules().await, 0);
+    }
+
+    #[tokio::test]
+    async fn f33_a_rule_that_ended_with_its_answer_is_not_there() {
+        let (desk, question, rule) = Desk::with_rule().await;
+        let path = format!("/questions/{question}/undo");
+        assert_eq!(desk.ask("POST", &path, "").await.status, 200);
+        let page = desk.page().await;
+        assert_eq!(page["all"].as_array().unwrap().len(), 6);
+        // It was taken back by a slip of a finger, so no note is left of it.
+        let answer = desk.ask("DELETE", &format!("/memory/{rule}"), "").await;
+        assert_eq!(answer.status, 200);
+        assert_eq!(answer.body["deleted"], json!([]));
+    }
 }

@@ -15,6 +15,7 @@ use uuid::Uuid;
 use crate::action::{Action, From, Prepared, Stored, hash};
 use crate::log::{self, Actor};
 use crate::question::{self, AlwaysFor, NewQuestion, rule_for};
+use crate::rules::scope;
 use crate::{Error, RUN, stop};
 
 /// How long the owner can take an answer back (R-08).
@@ -136,6 +137,10 @@ pub async fn propose<A: Action>(
         Decision::Ask => {
             let question = question.ok_or(Error::NoQuestion)?;
             if let Some(always) = question.always {
+                // Only for repeats, so the owner reads what was decided the last time (R-05).
+                if question.last_time.is_none_or(|text| text.trim().is_empty()) {
+                    return Err(Error::NeverARule);
+                }
                 let scope = match always.scope {
                     AlwaysFor::Agent => Scope::Agent(proposer.agent),
                     AlwaysFor::Business => {
@@ -324,11 +329,7 @@ pub(crate) async fn rules(work: &mut Work, proposer: &Proposer) -> Result<Vec<Ru
     .await?;
     let mut rules = Vec::with_capacity(rows.len());
     for row in rows {
-        let scope = match row.try_get("scope")? {
-            "agent" => Scope::Agent(row.try_get::<Uuid, _>("agent_id")?.into()),
-            "business" => Scope::Business(row.try_get::<Uuid, _>("business_id")?.into()),
-            _ => Scope::Role(row.try_get("role")?),
-        };
+        let scope = scope(&row)?;
         let (act, up_to) = match row.try_get::<Option<Uuid>, _>("budget_id")? {
             Some(budget) => {
                 let currency: &str = row.try_get("currency")?;

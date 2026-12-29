@@ -623,6 +623,9 @@ pub async fn change(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Brief {
     pub id: TaskId,
+    pub agent: AgentId,
+    /// Who checks it, and may have written the remark.
+    pub checker: AgentId,
     pub title: String,
     pub state: State,
     pub remark: Option<String>,
@@ -632,7 +635,7 @@ pub struct Brief {
     pub proof: Option<Proof>,
 }
 
-const BRIEF: &str = "select t.id as task_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
+const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
         p.kind, p.value, p.label, p.source, p.fetched_at, p.url, p.alt_text
    from app.tasks t
    left join lateral (select * from app.task_proof p
@@ -642,6 +645,8 @@ fn read_brief(row: &PgRow) -> Result<Brief, Error> {
     let kind: Option<&str> = row.try_get("kind")?;
     Ok(Brief {
         id: row.try_get::<Uuid, _>("task_id")?.into(),
+        agent: row.try_get::<Uuid, _>("agent_id")?.into(),
+        checker: row.try_get::<Uuid, _>("checker_id")?.into(),
         title: row.try_get("title")?,
         state: read(row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,
@@ -649,6 +654,54 @@ fn read_brief(row: &PgRow) -> Result<Brief, Error> {
         finished_at: row.try_get("finished_at")?,
         proof: kind.map(|_| read_proof(row)).transpose()?,
     })
+}
+
+/// The tasks for a business that are not finished, or were after `since`. The newest first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn of_business(
+    work: &mut Work,
+    business: BusinessId,
+    since: OffsetDateTime,
+) -> Result<Vec<Brief>, Error> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
+        "{BRIEF} where t.business_id = $1
+                   and (t.state in ('running', 'waiting', 'sent_back') or t.finished_at >= $2)
+          order by t.started_at desc, t.id desc"
+    )))
+    .bind(Uuid::from(business))
+    .bind(since)
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter().map(read_brief).collect()
+}
+
+/// Notes that this task has seen personal data. From then on only models that may see such data go on
+/// with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub(crate) async fn has_seen_personal_data(work: &mut Work, id: TaskId) -> Result<(), Error> {
+    sqlx::query(
+        "update app.tasks set has_personal_data = true where id = $1 and not has_personal_data",
+    )
+    .bind(Uuid::from(id))
+    .execute(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// Whether this task has seen personal data.
+pub(crate) async fn seen_personal_data(work: &mut Work, id: TaskId) -> Result<bool, Error> {
+    Ok(
+        sqlx::query_scalar("select has_personal_data from app.tasks where id = $1")
+            .bind(Uuid::from(id))
+            .fetch_one(work.connection())
+            .await?,
+    )
 }
 
 /// The task that an agent is at: the one it does or checks at this moment, or else the last one that it

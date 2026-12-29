@@ -267,7 +267,8 @@ There is no box to tick on that screen.
 Recommendation: when the box was not ticked, show only "This answer counts once.", the words of
 `R1-Question-Kept`. When it was ticked no frame has words. New words, which need the owner's yes:
 "This is now a rule. You can change it in Memory." Until then that place stays empty.
-**Answer: open.** Working choice: as recommended.
+**Answer: used as recommended**, by F37. Because a rule cannot be changed, only taken back (F33), the words are
+"This is now a rule. You can take it back in Memory."
 
 **F18. May passkeys leave phase 1?**
 F2 moved them to phase 1, with Settings. No frame shows how one is added, and a passkey belongs to
@@ -336,7 +337,7 @@ before that could not be changed. `R1-Inbox` also says money waits "whatever an 
 alone", which F9 makes slightly wrong once such a rule exists.
 Recommendation: build it in phase 1 and show it with example data only. Offer it for real when
 Memory is built, and settle the words in `R1-Inbox` then.
-**Answer: open.** Working choice: as recommended.
+**Answer: used as recommended.** The Memory screen is built, so the offer counts for real (F62).
 
 Found on 28 December 2026, when the phase 2 plan was drafted. All ten wait for the owner. None of
 them blocks phase 1.
@@ -369,7 +370,7 @@ business. Nothing behind a sign-in. This adds one function that reads from the w
 for the prototype (Q13). No frame shows them without a scene.
 Recommendation: the owner has the pages drawn without the scene. Until then the map is a list, a
 business opens on "Plan and results", and steps 2.14 (industry) and 2.15 wait.
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F28. What happens to figures whose source is not connected?** Needed before step 2.19.
 `R1-Overview` shows money in and out, revenue for each agent, best and worst, and keep or drop. The
@@ -499,7 +500,7 @@ By this answer the words in F34 are used as recommended.
    data in the handoff notes or in the gate's tables. They are left out until an agent can send them.
 2. "Ask Clara", "Ask John for another price" and "Ask before you answer" wait for phase 2 (F16). In place
    of the second one stands the no of the inbox, "Change price".
-3. After a yes that became a rule, the line is "This is now a rule. You can change it in Memory." (F17)
+3. After a yes that became a rule, the line is "This is now a rule. You can take it back in Memory." (F17)
 4. The toast after Undo says "Undone. The question is open again.", without what it was about.
 5. Every proof has a button of its own. The time is the one of the oldest proof, so that nothing looks
    newer than it is.
@@ -880,7 +881,7 @@ and with F30 as recommended.
 
 1. **Left out until they work:** "Add" (phase 3), the lessons that agents use most (no agent uses its memory
    before step 2.3), and the team of Linnea and Henrik.
-2. **The rules of "Always do this" are not here yet.** They wait for F33, so nothing changes for them.
+2. **The rules of "Always do this"** are described in F62.
 3. **What was deleted stands at the end of the page for seven days**, with "Bring it back". R-08 gives the seven
    days, and no frame shows where.
 4. **The search finds while you type**, also in the source and in the names. So there is no button "Search".
@@ -940,11 +941,68 @@ and with F30 as recommended.
    with personal data can reach a model outside the EU when the work itself is marked as free of it. Until step
    2.18 the owner chooses no models, and with one provider in the EU (F24) it cannot happen. Before a provider
    outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
-   then only given to models that may see it. The same holds for a kind of work that is marked as free of personal data
-   after a task with such data began: the task goes on with the new choice. Step 2.18, where the owner chooses the
-   models, has to settle that for tasks that are open.
+   then only given to models that may see it. A task that began with personal data keeps
+   that, also when its kind of work is marked otherwise later (step 2.4).
 10. **A stop that lasts past the end of a month** brings back a question about the month before, beside a new one with
    the same title. A yes to both raises the limit once, and the other says that it was not done. This is rare and does
    no harm, so it is left.
 
 **Answer: used as recommended, not confirmed by the owner.**
+
+**F61. What do the first agents read, and what can they prove with it?** Built in step 2.4 with F26 as
+recommended.
+
+1. **An agent reads about its own business only.** One that belongs to no business reads about the business of its
+   task. Work for no single business reads nothing. Questions belong to the business of the agent who asks. What a
+   shared agent asks while it works for a business is not among them, and the words of the numbers say so.
+2. **It reads** the questions to the owner, the answers, the tasks, and what the AI models cost, of the last 24 hours, 7
+   days or 30 days.
+3. **What auditors asked and found is left out** for everybody but an auditor (R-10), also for managers. That includes
+   what was wrong with the work of others when an auditor checked it. What their
+   models cost is in the sum, because a sum without it would be wrong.
+4. **An agent can prove something only with a number that a tool counted.** It names the number, and Growth OS writes the
+   proof, with the source "Growth OS" and the time. The checker says whether that number shows the work.
+5. **Everything in these records counts as personal data**, because answers and tasks can name people. After reading,
+   only a model that may see personal data goes on with the task (R-20). The same holds after a checker whose work is
+   marked as personal, because what it says goes back to the agent.
+6. **Eight looks in one step are the most.** After that the work fails. A step whose models need more than four minutes
+   begins again, up to 15 times in one to two hours, and reads and pays again. The monthly limit counts all of it.
+7. **New words** for numbers that prove something: "Questions from agents of this business in the last 7 days", "Open
+   questions from agents of this business", "Answers to agents of this business in the last 7 days", "Tasks done in the
+   last 7 days", "Tasks that failed in the last 7 days", "Tasks that are not finished" and "Cost of AI in the last 7
+   days", also with "in the last 24 hours" and "in the last 30 days". A call that is still going on is not in the cost.
+8. **New words** when work fails: "The agent wanted to use something that it is not allowed to use.", "The agent looked
+   things up again and again and came to no result." and "The AI models were too slow to finish a step."
+9. **Nobody has a tool yet.** The first list comes with the first business (step 2.9), from a file that the owner reads.
+
+**Answer: used as recommended, not confirmed by the owner.**
+
+**F62. How do the rules of "Always do this" look in Memory?** Built in step 2.13 as F33 was answered. No frame shows
+a rule.
+
+1. **A rule stands under "About you"**, with "Your answer to Clara (Ads manager), 25 December." and for whom it counts.
+   Its menu has only "Delete". Other words would allow something else, and that needs a new yes.
+2. **Deleting asks first:** "Take this rule back?", "It ends at once. It can come back for 7 days, but only as a note.",
+   "Take the rule back" and "Keep the rule". Then "The rule has ended." It does not promise that you are asked from now
+   on, because another rule, or what the agent may do alone, can still cover it.
+   There is no "Undo", because it would not bring the rule back.
+3. **What the rule let through and what has not started yet does not run.** The agent has to ask for it again, and
+   then the question comes to you, unless another rule covers it. What was done stays done.
+4. **The note that can come back** says "No longer a rule: " and the old words, so that no agent takes it for a yes. A rule
+   that ends with "Undo" on its answer leaves no note.
+5. **Only the gate knows which rules count.** Memory shows what the gate says, and agents are not told about their rules.
+6. **"You can change this in Memory."** in `R1-Question` is "You can take this back in Memory.", because the amount cannot
+   be changed there.
+7. **"Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a
+   rule."** is the new line in `R1-Inbox` (F33). The page of an agent says the same, and where its level is chosen it says
+   "wait for you at every level, except money moves you allowed in a rule." Their old words, "always wait for you", were
+   no longer true with such a rule.
+8. **Only for repeats (R-05):** the gate refuses an offer without "Last time", so you always read what you decided before.
+   It does not check that this is true. The first agent that makes such an offer has to take it from the records.
+9. **When it is not certain:** "The rule still counts" and "The rule may still count".
+10. **Open: may a new "Always do this" take the place of the old one for the same thing?** Today both count, and each
+   stands in Memory with its own "Delete". So after €150 and later €50 a month, €150 still goes through until you take the
+   first one back. Recommendation: yes, your last word counts, also when it allows less. It makes the gate stricter, and what
+   the gate does is for you to decide.
+
+**Answer: points 1 to 9 are used**, by F33 and F37. **Point 10 is open.**
