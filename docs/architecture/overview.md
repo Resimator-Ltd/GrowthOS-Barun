@@ -156,6 +156,15 @@ what the tool said, with its source and time (R-15 to R-17). Whoever checks sees
 Once a task has seen personal data (`has_personal_data`), only models that may see such data go on with it, also
 when the kind of work is marked otherwise later. What Growth OS's own records say counts as personal.
 
+The owner can ask an agent (`router/asking.rs`, table `answers`). A job of the kind `answer.look` asks the agent, or
+the Chief, who may pass it on once to an agent of a list that the model is shown. It reads with the same tools, the same
+limit and the same rule for personal data as a task, and proposes nothing. It ends in one of three ways: an answer, "nobody
+knows" with a way to find out, or the reason why there is none. An answer names its sources by number, and
+the source is taken from the memory or the count behind that number. One with a number in it and no source is thrown away, and the
+database refuses it too (R-16). A question waits until the one before it is over. What the agent is told
+about that one brings its mark for personal data along, and leaves the answer out when the agent may not read it (R-10). All who
+look for one answer share the time, and pause, stop and time are looked at before every call and every read. After three tries it ends.
+
 `crates/connect/src/fetch/` holds the one function that reads from the web, and `domain::pages` its trait. It
 takes only `https` addresses of a site that is on the list of the business (`businesses.sites`), each name in full.
 It looks the name up itself at the moment of connecting, and refuses when one of the machines behind it is not

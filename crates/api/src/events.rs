@@ -100,15 +100,15 @@ async fn pass_on(store: &Store, news: &News) -> Result<(), Error> {
 /// What an event carries: which one changed, and nothing about it.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Changed {
-    /// The question, the task or the agent, when the event is about one.
+    /// The question, the task, the agent or the answer, when the event is about one.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, nullable = false)]
     id: Option<Uuid>,
 }
 
 /// Says what changed, for as long as the page is open: `question.created`, `question.answered`,
-/// `task.step`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
-/// missed, so the page opens it again and asks for everything.
+/// `task.step`, `talk.line`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the
+/// stream ends, something may have been missed, so the page opens it again and asks for everything.
 #[utoipa::path(get, path = "/events", responses((status = 200, body = Changed, content_type = "text/event-stream")))]
 pub(crate) async fn events(
     Extension(shared): Extension<Shared>,

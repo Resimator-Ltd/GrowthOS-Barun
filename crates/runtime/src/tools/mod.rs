@@ -40,6 +40,13 @@ impl Tool {
         }
     }
 
+    /// What the owner reads while an agent uses it.
+    pub(crate) const fn doing(self) -> &'static str {
+        match self {
+            Self::OwnRecords => "Looking through the records of Growth OS",
+        }
+    }
+
     /// The arguments that it takes. Made from the type that they are read into, so that both say the same.
     pub(crate) fn schema(self) -> Value {
         match self {

@@ -25,6 +25,7 @@ export class FakeEvents extends EventTarget {
       | 'question.created'
       | 'question.answered'
       | 'task.step'
+      | 'talk.line'
       | 'agent.state'
       | 'stop.changed',
   ) {
