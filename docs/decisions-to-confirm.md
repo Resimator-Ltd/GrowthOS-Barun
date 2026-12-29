@@ -859,6 +859,8 @@ with F28 as recommended.
    without "Connection lost". That holds on every page.
 6. **New words:** "8 of them in live businesses" and "4 of them live".
 
+**Answer: used**, by F37.
+
 **F58. What does the memory of the agents do where the frames are silent?** Built in step 2.12, without its
 screen (step 2.13).
 
