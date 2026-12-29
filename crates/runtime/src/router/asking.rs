@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 
+use growthos_domain::pages::Visit;
 use growthos_domain::{AgentId, AnswerId, ModelId, QuestionId};
 use growthos_gate as gate;
 use growthos_store::jobs::{self, Job};
@@ -21,7 +22,7 @@ use crate::memory;
 use crate::records::{self, Agent};
 use crate::run::{Error, NoAnswer};
 use crate::tasks::{self, Proof};
-use crate::tools;
+use crate::tools::{self, public_pages};
 
 /// The kind of work of an agent that answers the owner. It has a model for it like for any other.
 pub const ASKING: &str = "answers";
@@ -366,6 +367,8 @@ impl Router {
             what = mind::with_list(&what, &list);
         }
         let mut read = Vec::new();
+        let mut visit = Visit::new(Vec::new());
+        let mut seen = public_pages::Seen::new();
         let mut silent: Vec<ModelId> = Vec::new();
         let mut was_refused = false;
         loop {
@@ -461,7 +464,12 @@ impl Router {
                     let doing = doing.ok_or(NoAnswer::NotOnTheList)?.doing();
                     self.say(answer.id, who.id, doing.to_owned()).await?;
                     let found = self
-                        .read(Of::Answer(answer.id), who.id, (&tool, &with))
+                        .read(
+                            Of::Answer(answer.id),
+                            who.id,
+                            (&tool, &with),
+                            (&mut visit, &mut seen),
+                        )
                         .await?;
                     let first = sources.len() + 1;
                     let counted = found.proof.iter().zip(first..);

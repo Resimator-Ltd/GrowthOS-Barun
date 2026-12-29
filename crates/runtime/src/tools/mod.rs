@@ -2,6 +2,7 @@
 //! longer (R-22). A tool only reads. Whatever acts goes through the gate.
 
 mod own_records;
+pub(crate) mod public_pages;
 
 use growthos_domain::{AgentId, BusinessId};
 use growthos_store::{Error, Work};
@@ -12,7 +13,7 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::records::Agent;
+use crate::records::{self, Agent};
 use crate::tasks::Proof;
 
 /// Something that an agent can read with.
@@ -20,16 +21,19 @@ use crate::tasks::Proof;
 pub enum Tool {
     /// What Growth OS itself knows about the business of the agent.
     OwnRecords,
+    /// Public pages of the sites that the owner listed for the business (F26).
+    PublicPages,
 }
 
 impl Tool {
-    pub const ALL: [Self; 1] = [Self::OwnRecords];
+    pub const ALL: [Self; 2] = [Self::OwnRecords, Self::PublicPages];
 
     /// As it is stored, and as a model asks for it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::OwnRecords => "own_records",
+            Self::PublicPages => "public_pages",
         }
     }
 
@@ -37,6 +41,7 @@ impl Tool {
     pub(crate) const fn about(self) -> &'static str {
         match self {
             Self::OwnRecords => own_records::ABOUT,
+            Self::PublicPages => public_pages::ABOUT,
         }
     }
 
@@ -44,6 +49,7 @@ impl Tool {
     pub(crate) const fn doing(self) -> &'static str {
         match self {
             Self::OwnRecords => "Looking through the records of Growth OS",
+            Self::PublicPages => "Reading public pages",
         }
     }
 
@@ -51,6 +57,7 @@ impl Tool {
     pub(crate) fn schema(self) -> Value {
         match self {
             Self::OwnRecords => schema::<own_records::Arguments>(),
+            Self::PublicPages => schema::<public_pages::Arguments>(),
         }
     }
 }
@@ -160,6 +167,17 @@ pub async fn of(work: &mut Work, agent: AgentId) -> Result<Vec<Tool>, Error> {
         .collect())
 }
 
+/// What came of a wish to read.
+pub(crate) enum Reading {
+    /// It is read.
+    Done(Found),
+    /// Pages are to be read, which takes longer than a transaction may: these addresses, of these sites only.
+    Pages {
+        sites: Vec<String>,
+        addresses: Vec<String>,
+    },
+}
+
 /// Reads something for an agent, if that is on its list now and the arguments fit.
 pub(crate) async fn read(
     work: &mut Work,
@@ -167,10 +185,22 @@ pub(crate) async fn read(
     of_task: Option<BusinessId>,
     (name, with): (&str, &Value),
     now: OffsetDateTime,
-) -> Result<Found, Refused> {
+) -> Result<Reading, Refused> {
     let list = of(work, who.id).await?;
     let tool = list.into_iter().find(|tool| tool.name() == name);
     match tool.ok_or(Refused::NotOnTheList)? {
-        Tool::OwnRecords => own_records::read(work, who, of_task, &arguments(with)?, now).await,
+        Tool::OwnRecords => {
+            let found = own_records::read(work, who, of_task, &arguments(with)?, now).await?;
+            Ok(Reading::Done(found))
+        }
+        Tool::PublicPages => {
+            let addresses = arguments::<public_pages::Arguments>(with)?.addresses()?;
+            // As with the records: its own business, whatever the task is about.
+            let sites = match who.business.or(of_task) {
+                Some(business) => records::sites(work, business).await?,
+                None => Vec::new(),
+            };
+            Ok(Reading::Pages { sites, addresses })
+        }
     }
 }

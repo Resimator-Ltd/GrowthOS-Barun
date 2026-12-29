@@ -157,7 +157,7 @@ proves nothing by what it writes. It names a number that a tool counted in this 
 what the tool said, with its source and time (R-15 to R-17). Whoever checks sees the same proof.
 
 Once a task has seen personal data (`has_personal_data`), only models that may see such data go on with it, also
-when the kind of work is marked otherwise later. What Growth OS's own records say counts as personal.
+when the kind of work is marked otherwise later. What a tool brings back counts as personal.
 
 The owner can ask an agent (`router/asking.rs`, table `answers`). A job of the kind `answer.look` asks the agent, or
 the Chief, who may pass it on once to an agent of a list that the model is shown. It reads with the same tools, the same
@@ -175,6 +175,16 @@ takes only `https` addresses of a site that is on the list of the business (`bus
 It looks the name up itself at the moment of connecting, and refuses when one of the machines behind it is not
 public. It follows no redirect and says where the page is said to be now. A page has 20 seconds and 2 MB, and one
 try of a step 40 pages, those that were refused included. What it brings back is the words of a stranger.
+
+An agent makes up no address. A try begins at the front page of a site and opens only what a page that was read
+points to, so that a stranger's page cannot make it write what it knows into an address. Which link it opens can still
+tell a site a little: a page with a link for each of a thousand words could get one of them with each page. Only a site on
+the list, or a page of it that a stranger can write on, could try that, and a try of a step ends after 40 pages. Of an HTML page it gets the title, the words and
+the links (`fetch/words.rs`), without what is for the machine only and without signs that nobody sees. Nothing on a page is run or loaded. The tool
+`public_pages` reads up to ten pages at once, and looks before each one whether everything was stopped. It counts
+the pages that it looked at and those that are not there, each once, and names only the sites that answered. Each
+page that was read can be a proof, and one that did not open says so. A page that takes more than two seconds to
+take apart is not read, because a page can be made to take minutes.
 
 `src/worker.rs` is the one place that hands out jobs. Tasks run beside the actions of the gate, so that a
 model that thinks for minutes does not hold up what the owner approved.

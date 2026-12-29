@@ -6,6 +6,7 @@
 
 mod letters;
 mod public;
+mod words;
 
 use std::net::SocketAddr;
 use std::pin::Pin;
@@ -34,6 +35,11 @@ pub struct Fetch {
     scheme: &'static str,
     patience: Duration,
 }
+
+/// This machine has no list of trusted authorities, so no site can prove who it is.
+#[derive(Debug, thiserror::Error)]
+#[error("this machine has no list of trusted authorities: {0}")]
+pub struct NoAuthorities(reqwest::Error);
 
 /// The name leads to a machine that is not public.
 #[derive(Debug, thiserror::Error)]
@@ -92,7 +98,7 @@ impl Fetch {
     /// # Errors
     ///
     /// This machine has no list of trusted authorities.
-    pub fn new(clock: Arc<dyn Clock>) -> Result<Self, reqwest::Error> {
+    pub fn new(clock: Arc<dyn Clock>) -> Result<Self, NoAuthorities> {
         Self::with(clock, Names::default(), "https", PATIENCE)
     }
 
@@ -101,7 +107,7 @@ impl Fetch {
         names: Names,
         scheme: &'static str,
         patience: Duration,
-    ) -> Result<Self, reqwest::Error> {
+    ) -> Result<Self, NoAuthorities> {
         // The one that mail and the database use. Choosing it fails only when somebody chose before, which
         // then counts.
         #[expect(
@@ -116,7 +122,8 @@ impl Fetch {
             // A proxy from the environment would look the name up itself, and nobody would check where it leads.
             .no_proxy()
             .dns_resolver(names)
-            .build()?;
+            .build()
+            .map_err(NoAuthorities)?;
         Ok(Self {
             client,
             clock,
@@ -142,6 +149,10 @@ impl Fetch {
             return Err(NotRead::NotOnTheList);
         }
         url.set_fragment(None);
+        let is_front = url.path() == "/" && url.query().is_none();
+        if !is_front && !visit.has_found(url.as_str()) {
+            return Err(NotRead::NotFound);
+        }
         Ok(url)
     }
 
@@ -155,12 +166,14 @@ impl Fetch {
         let moved_to = head(&answer, LOCATION.as_str())
             .filter(|_| status.is_redirection())
             .and_then(|to| url.join(to).ok())
+            .map(without_mark)
             .filter(|to| matches!(to.scheme(), "http" | "https"))
             .map(String::from)
             .filter(|to| to.len() <= LONGEST_ADDRESS);
         let written = head(&answer, CONTENT_TYPE.as_str()).unwrap_or_default();
         let (kind, said) = written.split_once(';').unwrap_or((written, ""));
-        let kind = Some(kind.trim().to_ascii_lowercase()).filter(|kind| !kind.is_empty());
+        let kind =
+            Some(words::seen(kind.trim()).to_ascii_lowercase()).filter(|kind| !kind.is_empty());
         let said = said.to_owned();
         // Nobody asked for it to be packed.
         let is_packed = head(&answer, CONTENT_ENCODING.as_str())
@@ -170,24 +183,45 @@ impl Fetch {
         let is_text = kind.as_deref().is_some_and(|kind| {
             kind.starts_with("text/") || matches!(kind, "application/xhtml+xml" | "application/xml")
         });
-        let text = if is_text && !is_packed {
+        let source = if is_text && !is_packed {
             letters::read(&said, &read(answer).await?)
         } else {
             None
         };
         // Some letters take more room when they are read.
-        if text.as_ref().is_some_and(|text| text.len() > LONGEST) {
+        if source.as_ref().is_some_and(|text| text.len() > LONGEST) {
             return Err(NotRead::TooLong);
         }
+        let is_page = matches!(kind.as_deref(), Some("text/html" | "application/xhtml+xml"));
+        let words = match source {
+            Some(source) if is_page => {
+                let (url, is_xhtml) = (url.clone(), kind.as_deref() != Some("text/html"));
+                let read = move || words::of(&source, &url, is_xhtml);
+                let words = tokio::task::spawn_blocking(read).await;
+                words.ok().flatten().ok_or(NotRead::TooLong)?
+            }
+            text => words::Words {
+                text: text.as_deref().map(words::seen),
+                ..words::Words::default()
+            },
+        };
         Ok(Page {
             address: url.into(),
             status: status.as_u16(),
             moved_to,
             kind,
-            text,
+            title: words.title,
+            text: words.text,
+            links: words.links,
             at: self.clock.now(),
         })
     }
+}
+
+/// An address without what comes after "#", which only says where to look on the page.
+fn without_mark(mut address: Url) -> Url {
+    address.set_fragment(None);
+    address
 }
 
 fn head<'a>(answer: &'a Response, name: &str) -> Option<&'a str> {
@@ -233,7 +267,10 @@ impl Pages for Fetch {
             }
             let url = self.check(visit, address)?;
             let page = tokio::time::timeout(self.patience, self.get(url));
-            page.await.unwrap_or(Err(NotRead::NoAnswer))
+            let page = page.await.unwrap_or(Err(NotRead::NoAnswer))?;
+            visit.found(page.moved_to.iter().cloned());
+            visit.found(page.links.iter().map(|link| link.address.clone()));
+            Ok(page)
         })
     }
 }
@@ -264,7 +301,7 @@ impl Fetch {
         server: SocketAddr,
         names: impl IntoIterator<Item = (&'static str, Vec<SocketAddr>)>,
         patience: Duration,
-    ) -> Result<Self, reqwest::Error> {
+    ) -> Result<Self, NoAuthorities> {
         let names = names.into_iter().collect();
         let test = Some(Arc::new(TestNames { names, server }));
         Self::with(clock, Names { test }, "http", patience)
