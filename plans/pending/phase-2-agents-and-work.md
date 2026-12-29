@@ -396,7 +396,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.4 Tools | Not started | | |
 | 2.5 Public pages | Not started | | |
 | 2.6 One task | Merged. Built before 2.3, so the cost of the models is 0 until then | [39](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/39) | `just test-one task_screen` exits 0: 11 tests over HTTP with a real Postgres, and 28 of the page, each frame among them. Twenty-two faults put in one at a time, each caught |
-| 2.7 One agent | In review. Built with F30 as recommended. Models come with 2.18, lessons with 2.13 | [40](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/40) | `just test-one agent_screen` exits 0: 12 tests over HTTP with a real Postgres, and 24 of the page, each frame among them. `just test-one r10` exits 0. Twenty-two faults put in one at a time, each caught |
+| 2.7 One agent | Merged. Built with F30 as recommended. Models come with 2.18, lessons with 2.13 | [40](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/40) | `just test-one agent_screen` exits 0: 12 tests over HTTP with a real Postgres, and 24 of the page, each frame among them. `just test-one r10` exits 0. Twenty-two faults put in one at a time, each caught |
 | 2.8 First provider | Not started | | |
 | 2.9 First real task | Not started | | |
 | 2.10 Ask | Not started | | |
@@ -406,7 +406,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.14 Map and industry | Not started | | |
 | 2.15 Business, Now | Not started | | |
 | 2.16 Plan and results | Not started | | |
-| 2.17 Company chart | Not started | | |
+| 2.17 Company chart | Taken by the session that built the screens, server and screen, 29 December. Hiring is left out, as F25 recommends | branch `step/2.17-chart` | |
 | 2.18 Models | Not started | | |
 | 2.19 Overview | Not started | | |
 | 2.20 Command menu | Not started | | |
