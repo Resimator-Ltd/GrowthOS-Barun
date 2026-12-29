@@ -291,7 +291,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
                 <p role="status" className="inbox-unseen">
                   {wanted !== '' && en.memory.found(shown.length, wanted)}
                 </p>
-                {wanted !== '' && shown.length === 0 && (
+                {wanted !== '' && found.length === 0 && (
                   <EmptyState
                     title={en.memory.nothingFound(wanted)}
                     icon="search"
@@ -300,6 +300,9 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
                   >
                     {en.map.nothingFoundText}
                   </EmptyState>
+                )}
+                {found.length > 0 && shown.length === 0 && wanted !== '' && (
+                  <p className="ty-small inbox-soft">{en.memory.otherKind(found.length)}</p>
                 )}
                 {wanted === '' && shown.length === 0 && (
                   <p className="ty-small inbox-soft">

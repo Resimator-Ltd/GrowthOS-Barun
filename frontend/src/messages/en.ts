@@ -228,6 +228,10 @@ export const en = {
       `${count === 1 ? '1 result' : `${String(count)} results`} for "${letters}".`,
     nothingFound: (letters: string) => `Nothing in memory matches "${letters}"`,
     noneOfKind: 'Nothing of this kind yet.',
+    otherKind: (count: number) =>
+      count === 1
+        ? '1 result is of another kind.'
+        : `${String(count)} results are of another kind.`,
     noneLeft: 'Nothing is left.',
     empty: 'Nothing remembered yet',
     emptyText: 'Memory fills as you answer questions, make decisions and correct agents.',

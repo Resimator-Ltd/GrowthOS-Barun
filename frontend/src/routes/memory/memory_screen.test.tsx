@@ -137,7 +137,9 @@ test('R7-Memory-Search: it finds words, sources and who wrote it', async () => {
   look('app store');
   press('Lessons 2');
   expect(screen.getByRole('status', { name: '' }).textContent).toBe('0 results for "app store".');
-  screen.getByText('Nothing in memory matches "app store"');
+  // They are there, only not among the lessons.
+  screen.getByText('2 results are of another kind.');
+  expect(screen.queryByText('Nothing in memory matches "app store"')).toBeNull();
   expect(screen.queryByText('Nothing of this kind yet.')).toBeNull();
   press('All 6');
   look('zebra');

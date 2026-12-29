@@ -903,7 +903,7 @@ and with F30 as recommended.
    "Until 1 January 2027, 10:15", "It was not saved.", "It may not be saved.", "It was not deleted", "It may not
    be deleted", "It was not settled", "It may not be settled", "It did not come back", "It may not be back",
    "This memory was deleted meanwhile", "Say what to do differently.", "Lesson saved for Erik.", "Lesson saved
-   for every developer.", "Nothing is left.", "Saved. Agents use neither until you say which is right.", "The other
+   for every developer.", "Nothing is left.", "2 results are of another kind.", "Saved. Agents use neither until you say which is right.", "The other
    one is deleted. Another fact still disagrees.", "These two are settled. Another fact still disagrees.", "This
    has changed meanwhile. Look at it again, then decide." and "A memory can come back for 7 days."
 
