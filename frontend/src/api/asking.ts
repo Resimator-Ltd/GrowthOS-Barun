@@ -39,3 +39,22 @@ export const talkQuery = (id: string) =>
 export async function askAgent(question: NewQuestion): Promise<Talk> {
   return use(await ask(api.POST('/api/v1/ask', { body: question })));
 }
+
+/** What was said about a question of an agent before it is answered. Nothing when nothing was asked. */
+export const askedBackQuery = (question: string) =>
+  queryOptions({
+    // With the talks, so that it hears when something is said.
+    queryKey: ['talk', 'question', question],
+    queryFn: async (): Promise<Talk | null> => {
+      const params = { path: { id: question } };
+      return use(await ask(api.GET('/api/v1/questions/{id}/ask', { params }))).talk;
+    },
+    retry: false,
+    networkMode: 'always',
+  });
+
+/** Asks whoever asked. It is no answer to the question. */
+export async function askBack(question: string, text: string): Promise<Talk> {
+  const params = { path: { id: question } };
+  return use(await ask(api.POST('/api/v1/questions/{id}/ask', { params, body: { text } })));
+}

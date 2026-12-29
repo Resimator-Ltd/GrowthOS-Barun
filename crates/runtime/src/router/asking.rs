@@ -3,7 +3,9 @@
 //! An agent that does not know says so, and how to find out. An answer with a number names where it is
 //! from, or nobody sees it (R-16).
 
-use growthos_domain::{AgentId, AnswerId, ModelId};
+use std::collections::HashSet;
+
+use growthos_domain::{AgentId, AnswerId, ModelId, QuestionId};
 use growthos_gate as gate;
 use growthos_store::jobs::{self, Job};
 use serde::Deserialize;
@@ -45,6 +47,12 @@ If you do not know, never guess. Say so, and say how to find out, how long that 
 const PASS: &str = "When one of your \"colleagues\" knows it better than you, pass it on: {\"pass_to\": the number of \
 that colleague}. Choose the one whose role and business fit best.";
 
+const ABOUT: &str = "\"about\" is what you asked the owner. The owner wants to know something before answering \
+it. Nothing you say answers it, moves its deadline or changes what the owner decides about. Its \"proof\" and \
+the whole of it have numbers that you can name as \"sources\", and only for a number that stands in \"about\".";
+
+/// Where a number is from that the agent wrote into its own question.
+const ITSELF: &str = "The question of";
 const NOBODY: &str = "Nobody is there to ask.";
 const NO_MODEL: &str = "No AI model is set for this work.";
 const NOT_FOR_PERSONAL_DATA: &str =
@@ -58,6 +66,10 @@ const NO_END: &str = "The agent looked things up again and again and came to no 
 const UNUSABLE: &str = "The agent gave an answer that cannot be used.";
 const NO_SOURCE: &str =
     "The agent gave a number and could not say where it is from, so it is not shown.";
+/// What the agent is told about an answer that was thrown away.
+const NAMES_NONE: &str = "it has a number in it and names no source";
+const NOT_IN_QUESTION: &str = "it has a number in it that does not stand in \"about\". Its proof was not read, so it \
+proves no other number";
 const BROKEN: &str = "Something went wrong on our side. Ask again in a few minutes.";
 
 /// One of four: `answer` with or without `sources`, `unknown` with `way`, `use` with `with`, or `pass_to`.
@@ -295,6 +307,18 @@ impl Router {
             }
             row["number"] = sources.len().into();
         }
+        // From here on they are the question and its proof. The agent knows only the question itself.
+        let first_about = sources.len() + 1;
+        let about = match answer.about {
+            Some(about) => {
+                let (about, its_sources) = self.about(about, who, sources.len()).await?;
+                sources.extend(its_sources);
+                about
+            }
+            None => Value::Null,
+        };
+        let of_question = first_about..=sources.len();
+        let its_words = words_in(&about["words"]);
         let colleagues = others.iter().zip(1..).map(|(other, number)| {
             json!({ "number": number, "name": other.name, "role": other.role,
                     "business": other.business.is_some() })
@@ -303,6 +327,7 @@ impl Router {
             "you": { "name": who.name, "role": who.role },
             "question": answer.question,
             "before": before,
+            "about": about,
             "memory": memory,
             "colleagues": colleagues.collect::<Vec<_>>(),
         });
@@ -311,6 +336,9 @@ impl Router {
         } else {
             format!("{ANSWER}\n{PASS}")
         };
+        if answer.about.is_some() {
+            what = format!("{what}\n{ABOUT}");
+        }
         if !list.is_empty() {
             what = mind::with_list(&what, &list);
         }
@@ -335,13 +363,32 @@ impl Router {
                     with: None,
                     pass_to: None,
                 } => {
-                    let named = named_ones(&sources, named.unwrap_or_default())?;
-                    if named.is_empty() && has_a_number(&text) {
+                    let numbers = named.unwrap_or_default();
+                    let only_question =
+                        !numbers.is_empty() && numbers.iter().all(|one| of_question.contains(one));
+                    // A number from somewhere else does not get the proof of the question beside it,
+                    // because nobody read there that it is so.
+                    let is_new = answer.about.is_some() && has_other_numbers(&text, &its_words);
+                    let numbers = numbers
+                        .into_iter()
+                        .filter(|one| only_question || !is_new || !of_question.contains(one));
+                    let named = named_ones(&sources, numbers.collect())?;
+                    let has_no_source = if only_question {
+                        has_other_numbers(&text, &its_words)
+                    } else {
+                        named.is_empty() && has_a_number(&text)
+                    };
+                    if has_no_source {
                         if was_refused {
                             return Ok(Came::End(failed(NO_SOURCE)));
                         }
                         was_refused = true;
-                        document["thrown_away"] = thrown_away(&text);
+                        let why = if only_question {
+                            NOT_IN_QUESTION
+                        } else {
+                            NAMES_NONE
+                        };
+                        document["thrown_away"] = thrown_away(&text, why);
                         continue;
                     }
                     self.is_fit(&text).await?;
@@ -365,7 +412,7 @@ impl Router {
                             return Ok(Came::End(failed(NO_SOURCE)));
                         }
                         was_refused = true;
-                        document["thrown_away"] = thrown_away(&text);
+                        document["thrown_away"] = thrown_away(&text, NAMES_NONE);
                         continue;
                     }
                     self.is_fit(&text).await?;
@@ -426,6 +473,51 @@ impl Router {
         let mut work = self.store.begin(self.workspace).await?;
         let is_fit = text.len() <= LONGEST_TEXT && tasks::says_something(&mut work, text).await?;
         is_fit.then_some(()).ok_or(NoAnswer::Unusable)
+    }
+
+    /// What the agent asked the owner, for the agent, and where its numbers are from. They are counted on from
+    /// `from`, and the last one is the question itself.
+    async fn about(
+        &self,
+        id: QuestionId,
+        who: &Agent,
+        from: usize,
+    ) -> Result<(Value, Vec<Source>), NoAnswer> {
+        let mut work = self.store.begin(self.workspace).await?;
+        let found = gate::question(&mut work, id, self.clock.now()).await?;
+        drop(work);
+        // Only whoever asked it is told what it says.
+        let found = found.filter(|(shown, _)| shown.agent == who.id);
+        let (shown, proof) = found.ok_or(NoAnswer::Gate(gate::Error::Unknown))?;
+        let mut sources: Vec<Source> = proof
+            .into_iter()
+            .map(|proof| Source {
+                label: proof.label,
+                url: Some(proof.url),
+                at: proof.fetched_at,
+            })
+            .collect();
+        let rows: Vec<_> = sources
+            .iter()
+            .zip(from + 1..)
+            .map(|(one, number)| json!({ "number": number, "from": one.label, "url": one.url }))
+            .collect();
+        sources.push(Source {
+            label: format!("{ITSELF} {}", who.name),
+            url: None,
+            at: shown.asked_at,
+        });
+        let plan = shown.plan.iter().map(|step| &step.text);
+        let about = json!({
+            "number": from + sources.len(),
+            "words": {
+                "question": shown.question, "you_suggest": shown.recommendation, "why": shown.why,
+                "cost": shown.cost, "with_no_answer": shown.if_no_answer,
+                "if_yes": plan.collect::<Vec<_>>(), "last_time": shown.last_time,
+            },
+            "proof": rows,
+        });
+        Ok((about, sources))
     }
 
     async fn say(&self, id: AnswerId, agent: AgentId, text: String) -> Result<(), NoAnswer> {
@@ -505,27 +597,118 @@ fn as_told(before: &Answer, by: Option<&Agent>, who: &Agent, can_pass: bool) -> 
 }
 
 /// What the agent is told when it gets its second chance.
-fn thrown_away(text: &str) -> Value {
-    json!({ "answer": text, "why": "it has a number in it and names no source" })
+fn thrown_away(text: &str, why: &str) -> Value {
+    json!({ "answer": text, "why": why })
+}
+
+/// Every text in a value, each on a line of its own.
+fn words_in(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(all) => all.iter().map(words_in).collect::<Vec<_>>().join("\n"),
+        Value::Object(all) => all.values().map(words_in).collect::<Vec<_>>().join("\n"),
+        Value::Null | Value::Bool(_) | Value::Number(_) => String::new(),
+    }
+}
+
+/// "€1 600" is one number, as "€1,600" is.
+fn joined(text: &str) -> String {
+    let letters: Vec<_> = text.chars().collect();
+    let digit = |at: usize| letters.get(at).is_some_and(char::is_ascii_digit);
+    let mut joined = String::with_capacity(text.len());
+    // How many digits stand right before this place.
+    let mut before = 0;
+    for (at, &one) in letters.iter().enumerate() {
+        let is_group = digit(at + 1) && digit(at + 2) && digit(at + 3) && !digit(at + 4);
+        if matches!(one, ' ' | '\u{a0}' | '\u{2009}' | '\u{202f}' | '\'' | '’')
+            && (1..=3).contains(&before)
+            && is_group
+        {
+            joined.push(',');
+        } else {
+            joined.push(one);
+        }
+        before = if one.is_ascii_digit() { before + 1 } else { 0 };
+    }
+    joined
+}
+
+/// Whether a text has a number in it that `known` does not have.
+fn has_other_numbers(text: &str, known: &str) -> bool {
+    let known: HashSet<_> = numbers(known).collect();
+    numbers(text).any(|one| !known.contains(&one))
 }
 
 /// Whether a text says how many or how much, in digits or in words. "One" is left out, because it is
 /// mostly no number.
 fn has_a_number(text: &str) -> bool {
+    numbers(text).next().is_some()
+}
+
+/// Each number, as it is written: "1,200", "12.50" or "four".
+fn numbers(text: &str) -> impl Iterator<Item = String> {
     const WORDS: &str = "zero two three four five six seven eight nine ten eleven twelve thirteen fourteen \
         fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
         hundred hundreds thousand thousands million millions billion billions dozen dozens half twice \
         double triple none";
-    text.chars().any(char::is_numeric)
-        || text
-            .to_lowercase()
-            .split(|one: char| !one.is_alphabetic())
-            .any(|word| WORDS.split_whitespace().any(|number| number == word))
+    let text = joined(text).to_lowercase();
+    let is_part = |one: char| one.is_alphanumeric() || matches!(one, '.' | ',');
+    let words: Vec<_> = text
+        .split(|one| !is_part(one))
+        .map(|word| word.trim_matches(['.', ',']))
+        .filter(|word| {
+            word.chars().any(char::is_numeric)
+                || word
+                    .split(['.', ','])
+                    .any(|word| WORDS.split_whitespace().any(|number| number == word))
+        })
+        .map(ToOwned::to_owned)
+        .collect();
+    words.into_iter()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn r16_a_question_is_the_source_only_of_its_own_numbers() {
+        let question =
+            "Raise it from €450 to €1,600.50? Search ads brought 4 of the last six customers.";
+        for text in ["It is €450, and not €1,600.50.", "4 of six.", "Yes."] {
+            assert!(!has_other_numbers(text, question), "{text}");
+        }
+        for text in [
+            "It is €45.",
+            "€1,600",
+            "€1,600.5",
+            "Five of them.",
+            "450%, or 3",
+        ] {
+            assert!(has_other_numbers(text, question), "{text}");
+        }
+    }
+
+    #[test]
+    fn r16_a_number_is_read_whole_on_any_line() {
+        let question =
+            json!({ "why": "Search ads:\n450 a month", "plan": ["Spend €1 600", "Wait"] });
+        let known = words_in(&question);
+        for text in [
+            "It is 450.",
+            "€1 600",
+            "€1,600",
+            "€1\u{a0}600",
+            "€1\u{2009}600",
+            "€1'600",
+        ] {
+            assert!(!has_other_numbers(text, &known), "{text}");
+        }
+        for text in ["€600", "€1", "1 60", "600 of them"] {
+            assert!(has_other_numbers(text, &known), "{text}");
+        }
+        assert!(!has_other_numbers("In 2026", "In 2026 600 came"));
+    }
 
     #[test]
     fn r16_a_number_is_seen_in_digits_and_in_words() {

@@ -444,6 +444,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/questions/{id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the owner asked about a question, and what the agent said. */
+        get: operations["asked_back"];
+        put?: never;
+        /** Asks whoever asked, before the owner answers. It is no answer, and the deadline stays where it is. */
+        post: operations["ask_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/questions/{id}/undo": {
         parameters: {
             query?: never;
@@ -616,6 +634,10 @@ export interface components {
             /** @description Its industry or how far it is, in words. Empty when nothing is known. */
             note: string;
         };
+        /** @description What was said about a question before it is answered. */
+        AboutQuestion: {
+            talk: components["schemas"]["Talk"] | null;
+        };
         AgentChange: {
             permission: components["schemas"]["PermissionLevel"];
         };
@@ -690,6 +712,10 @@ export interface components {
             lately: components["schemas"]["AskedLately"][];
             /** @description Everybody else, those of headquarters first. */
             others: components["schemas"]["CanAnswer"][];
+        };
+        /** @description What the owner asks an agent about its question. */
+        AskedBack: {
+            text: string;
         };
         AskedLately: {
             /** Format: date-time */
@@ -2398,6 +2424,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnsweredQuestion"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    asked_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutQuestion"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ask_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskedBack"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Talk"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

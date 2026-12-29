@@ -204,6 +204,7 @@ export const en = {
     ifYes: 'If you say yes',
     lastTime: 'Last time',
     openInMemory: 'Open in Memory',
+    askFirst: 'Ask before you answer',
     saidYes: 'You said yes',
     saidNo: 'You said no',
     // F17
