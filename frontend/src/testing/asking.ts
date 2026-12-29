@@ -116,3 +116,49 @@ export function answering(fake: ReturnType<typeof fakeServer>, known: AskPage, t
   );
   return now;
 }
+
+const isLucky = line(null, 'question', 'What if the two new customers were a lucky week?');
+
+/** The frame R1-Question-AskBack. */
+export const askedBack = {
+  id: 'lucky',
+  state: 'answered',
+  to: 'clara',
+  lines: [
+    isLucky,
+    line(clara, 'step', 'Looking through the records of Growth OS'),
+    line(
+      clara,
+      'answer',
+      'Over eight weeks it is 6 customers for €680, so €113 each. Two weeks alone would be too few to trust.',
+    ),
+  ],
+  sources: [
+    {
+      label: 'Google Ads, the last eight weeks',
+      url: null,
+      updatedAt: '2026-12-25T09:40:00+02:00',
+    },
+  ],
+} satisfies Talk;
+
+/** The server takes what the owner asks about a question, and has this talk about it. */
+export function answeringBack(fake: ReturnType<typeof fakeServer>, talk?: Talk) {
+  const now: { talk: Talk | null } = { talk: talk ?? null };
+  fake.server.use(
+    http.get('*/api/v1/questions/:id/ask', () => HttpResponse.json(now)),
+    http.post<{ id: string }>('*/api/v1/questions/:id/ask', async ({ params: { id }, request }) => {
+      const { text } = (await request.json()) as { text: string };
+      fake.state.asked.push({ path: `ask about ${id}`, body: text });
+      now.talk = {
+        id: 'new',
+        state: 'looking',
+        to: 'clara',
+        lines: [...(now.talk?.lines ?? []), line(null, 'question', text)],
+        sources: [],
+      };
+      return HttpResponse.json(now.talk);
+    }),
+  );
+  return now;
+}

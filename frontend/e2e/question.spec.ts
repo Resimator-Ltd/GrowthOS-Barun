@@ -49,7 +49,10 @@ async function expectAsDesigned(page: Page) {
     return {
       pink,
       wrong: wrong.map((one) => one.className || one.tagName),
-      brand: view.querySelectorAll('.go-btn-brand').length,
+      // The field for asking first waits hidden while the question is answered.
+      brand: Array.from(view.querySelectorAll('.go-btn-brand')).filter((one) =>
+        one.checkVisibility(),
+      ).length,
     };
   }, mayBePink);
   expect(colours.pink).not.toBe('rgba(0, 0, 0, 0)');

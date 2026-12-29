@@ -495,7 +495,13 @@ mod tests {
         .execute(work.connection())
         .await
         .expect("a model");
-        let new = asking::ask(&mut work, "Which ads work best?", Some(clara), None, NOW).await;
+        let new = asking::New {
+            question: "Which ads work best?",
+            asked: Some(clara),
+            after: None,
+            about: None,
+        };
+        let new = asking::ask(&mut work, new, NOW).await;
         let id = new.expect("a question");
         work.commit().await.expect("saved");
         let working = std::pin::pin!(hand_out(

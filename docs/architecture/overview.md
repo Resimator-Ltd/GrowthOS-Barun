@@ -164,6 +164,8 @@ the source is taken from the memory or the count behind that number. One with a 
 database refuses it too (R-16). A question waits until the one before it is over. What the agent is told
 about that one brings its mark for personal data along, and leaves the answer out when the agent may not read it (R-10). All who
 look for one answer share the time, and pause, stop and time are looked at before every call and every read. After three tries it ends.
+Before answering a question of an agent, the owner can ask that agent about it. That is an answer with a `question_id`: the agent is
+told its own question and proof, the question itself is a source only for the numbers in it, and all of it counts as personal.
 
 `crates/connect/src/fetch/` holds the one function that reads from the web, and `domain::pages` its trait. It
 takes only `https` addresses of a site that is on the list of the business (`businesses.sites`), each name in full.

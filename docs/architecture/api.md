@@ -72,7 +72,8 @@ stop".
 | `GET /questions/:id` | One question with recommendation, why, proof, cost, what happens with no answer, plan, history and talk. |
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
-| `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
+| `GET /questions/:id/ask` | `{ talk }`: what the owner asked about it before answering, or null. |
+| `POST /questions/:id/ask` | `{ text }`: asks whoever asked, and answers nothing. Answers with the talk as it is then, and the rest comes as `talk.line`. A question that is over takes none (409). |
 | `GET /ask` | Whom the owner can ask, the Chief apart, and the last five questions. |
 | `POST /ask` | `{ text, to, after }`: asks one agent, or whoever knows best when `to` is null. `after` is the answer that the owner asks more about, or null. Answers with the talk as it is then. |
 | `GET /ask/:id` | One question with its steps, its answer and its sources, after the last ones before it in the same talk, 20 in all. |
