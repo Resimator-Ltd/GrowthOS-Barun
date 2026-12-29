@@ -417,7 +417,7 @@ test.each([0, 200, 290, 299, 300, 301, 310, 500])(
     );
     renderAt('/overview');
     await pass(3000);
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    await screen.findByRole('button', { name: 'Try again' });
     expect(asked).toBe(1);
   },
 );

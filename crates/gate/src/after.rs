@@ -117,14 +117,21 @@ pub async fn open_question(
     action: ActionId,
     now: OffsetDateTime,
 ) -> Result<Option<QuestionId>, Error> {
-    let id: Option<Uuid> = sqlx::query_scalar(
-        "select id from app.questions
-          where action_id = $1 and state = 'open' and replaced_at is null
-            and (expires_at is null or expires_at > $2)",
+    let open: Option<(Uuid, Uuid, bool)> = sqlx::query_as(
+        "select q.id, a.team_id, coalesce(q.expires_at <= $2, false)
+           from app.questions q join app.actions a on a.id = q.action_id
+          where q.action_id = $1 and q.state = 'open' and q.replaced_at is null",
     )
     .bind(Uuid::from(action))
     .bind(now)
     .fetch_optional(work.connection())
     .await?;
-    Ok(id.map(QuestionId::from))
+    let Some((id, team, is_over)) = open else {
+        return Ok(None);
+    };
+    // No question ends while its team is stopped (F15).
+    if is_over && !stop::is_stopped(work, team).await? {
+        return Ok(None);
+    }
+    Ok(Some(id.into()))
 }

@@ -67,6 +67,8 @@ pub(crate) enum TaskState {
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Worker {
+    #[schema(value_type = String)]
+    id: Uuid,
     name: String,
     role: String,
     #[schema(required)]
@@ -313,6 +315,7 @@ async fn worker(work: &mut Work, id: AgentId) -> Result<Worker, Problem> {
     let agent = records::agent(work, id).await?;
     let agent = agent.ok_or_else(Problem::server_error)?;
     Ok(Worker {
+        id: agent.id.into(),
         name: agent.name,
         role: agent.role,
         face: agent.face,

@@ -191,6 +191,76 @@ export const en = {
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
   },
+  // R2-Agent and the frames after it
+  agent: {
+    /** While the server has not said which one it is. */
+    title: 'Agent',
+    name: (name: string, role: string) => `${name} (${role})`,
+    note: (about: string | null, team: string, since: string) =>
+      `${about === null || about === team ? '' : `${about}, `}${team}. Works since ${since}.`,
+    more: (name: string) => `More for ${name}`,
+    now: 'Now',
+    nothing: 'Nothing to do right now',
+    started: (moment: string) => `Started ${moment}.`,
+    openTask: 'Open the task',
+    stands: { paused: 'Paused', stopped: 'Stopped', stuck: 'Stuck', idle: 'Free' },
+    results: 'Results this month',
+    withProof: 'Tasks with proof',
+    latest: 'Latest tasks',
+    noTasks: 'No tasks yet.',
+    running: (moment: string) => `Running since ${moment}`,
+    done: (day: string) => `Done ${day}`,
+    failed: (day: string) => `Failed ${day}`,
+    sentBack: 'Sent back',
+    proof: (what: string) => `Proof: ${what}`,
+    openQuestion: 'Open the question',
+    stuck: (name: string) => `${name} is stuck`,
+    allStopped: 'You stopped all agents',
+    startsWithTeam: (name: string) => `${name} goes on when you start the team again.`,
+    openSettings: 'Open Settings',
+    // What an agent may do
+    mayDo: (name: string) => `What ${name} may do`,
+    levels: { suggest: 'Suggest', ask: 'Ask', report: 'Act and report', act: 'Act' },
+    does: {
+      suggest: 'Can only propose.',
+      ask: 'Prepares the work and waits for a yes.',
+      report: 'Does the work and tells you.',
+      act: 'Does the work and logs it.',
+    },
+    itDoes: {
+      suggest: 'It can only propose.',
+      ask: 'It prepares the work and waits for a yes.',
+      report: 'It does the work and tells you.',
+      act: 'It does the work and logs it.',
+    },
+    always: 'Money, publishing, messages to real people and live trades always wait for you.',
+    alwaysAll:
+      'Money, publishing, messages to real people and live trades always wait for you, at every level.',
+    changePermission: 'Change permission',
+    doAlone: (name: string) => `What may ${name} do alone?`,
+    level: 'Permission level',
+    saveLimits: 'Save the limits',
+    keepLevel: 'Keep it as it is',
+    notSaved: 'It was not saved',
+    maybeNotSaved: 'It may not be saved',
+    saved: (name: string) => `Saved. It counts from ${name}'s next step.`,
+    // Pausing
+    pause: (name: string) => `Pause ${name}`,
+    pauseAsk: (name: string) => `Pause ${name}?`,
+    /** The gate still does what has a yes already (F50). */
+    pauseText: (name: string) =>
+      `${name} finishes the step in progress and starts nothing new. What you already approved still happens.`,
+    keepWorking: (name: string) => `Keep ${name} working`,
+    pausedAt: (day: string | null, time: string) =>
+      `Paused by you ${day === null ? '' : `${day} `}at ${time}`,
+    startsNothing: (name: string) =>
+      `${name} starts nothing new. What you already approved still happens.`,
+    startAgain: 'Start again',
+    mayStillWork: (name: string) => `${name} may still be working`,
+    notStarted: (name: string) => `${name} did not start again`,
+    mayWorkAgain: (name: string) => `${name} may be working again`,
+    worksWith: 'Works with',
+  },
   // R2-Task and the frames after it
   task: {
     /** While the server has not said which one it is. */
@@ -226,8 +296,6 @@ export const en = {
     failed: (name: string) => `${name} could not finish this`,
     tryAgain: (name: string) => `Let ${name} try again`,
     notStarted: (name: string) => `${name} did not start again`,
-    checkConnection: 'Check your connection, then try again.',
-    tryLater: 'Try again in a few minutes.',
     sendBack: 'Send it back',
     sendBackTo: (name: string) => `Send it back to ${name}`,
     whatToChange: 'What should change?',
@@ -238,6 +306,7 @@ export const en = {
     /** The frame says "Cancel". A button says what comes of it (R-38). */
     leave: 'Leave it done',
     notSent: (what: string) => `It was not sent. ${what}`,
+    maybeNotSent: (what: string) => `It may not have arrived. ${what}`,
     notSentBack: 'It was not sent back',
     sentThisBack: (who: string) => (who === 'you' ? 'You sent this back' : `${who} sent this back`),
     quoted: (text: string) => `"${text}"`,
@@ -247,6 +316,7 @@ export const en = {
     undone: 'Undone. The task stays done.',
     undoTooLate: 'Your Undo came too late',
     notUndone: 'It was not undone',
+    maybeNotUndone: 'Your Undo may not have arrived',
   },
   signIn: {
     title: 'Sign in',
@@ -357,6 +427,8 @@ export const en = {
     // R1-Overview-Offline
     connectionLost: 'Connection lost',
     tryAgain: 'Try again',
+    checkConnection: 'Check your connection, then try again.',
+    tryLater: 'Try again in a few minutes.',
     /** Without the promise that answers are sent later (F21). */
     knownAt: (time: string) => `Showing what we knew at ${time}.`,
   },

@@ -19,7 +19,15 @@ export class FakeEvents extends EventTarget {
   }
 
   /** The server answers, or says something. */
-  says(name: 'open' | 'question.created' | 'question.answered' | 'task.step' | 'stop.changed') {
+  says(
+    name:
+      | 'open'
+      | 'question.created'
+      | 'question.answered'
+      | 'task.step'
+      | 'agent.state'
+      | 'stop.changed',
+  ) {
     if (this.readyState === FakeEvents.CLOSED) throw new Error('nobody hears a closed stream');
     if (name === 'open') this.readyState = FakeEvents.OPEN;
     act(() => {

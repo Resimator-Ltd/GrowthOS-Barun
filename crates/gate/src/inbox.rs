@@ -324,3 +324,20 @@ pub async fn count_rules(work: &mut Work) -> Result<i64, Error> {
             .await?,
     )
 }
+
+/// The question of an agent that has waited longest for the owner, if one can be answered now.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn oldest_question(
+    work: &mut Work,
+    agent: AgentId,
+    now: OffsetDateTime,
+) -> Result<Option<Shown>, Error> {
+    // `inbox` gives the oldest first, and says of each whether its time is over.
+    let all = inbox(work, now, now).await?;
+    Ok(all
+        .into_iter()
+        .find(|one| one.agent == agent && matches!(one.state, State::Open)))
+}

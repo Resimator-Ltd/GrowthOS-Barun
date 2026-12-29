@@ -12,8 +12,9 @@ const address: keyof paths = '/api/v1/events';
 /** The shortest time between two rounds of asking, so that many events at once are few questions. */
 const PAUSE = 250;
 
-/** Every single task. They change with every step, so nothing else is asked for then. */
-const taskKey = ['task'];
+/** Every single task, and the agents that work on them. They change with every step, so nothing else is
+ * asked for then. */
+const stepKeys = [['task'], ['agent']];
 
 /** What the pages show of the questions and the agents. */
 const watched = [
@@ -64,12 +65,17 @@ export function useLiveEvents(signedIn: boolean) {
 
     // Each by itself, so that a slow answer about one does not hold up the others.
     const askers = watched.map((queryKey) => asker(queries, queryKey));
-    const askTask = asker(queries, taskKey);
-    const changed = () => {
+    const stepAskers = stepKeys.map((queryKey) => asker(queries, queryKey));
+    const asked = () => {
       for (const ask of askers) void ask();
     };
     const stepped = () => {
-      void askTask();
+      for (const ask of stepAskers) void ask();
+    };
+    const changed = () => {
+      asked();
+      // An agent waits or stands still, and so may its task.
+      stepped();
     };
     const checkConnection = () => {
       void queries.invalidateQueries(settingsQuery);
@@ -86,10 +92,9 @@ export function useLiveEvents(signedIn: boolean) {
       opened.addEventListener('open', () => {
         checkConnection();
         changed();
-        stepped();
       });
       opened.addEventListener('task.step', stepped);
-      for (const name of ['question.created', 'question.answered', 'stop.changed']) {
+      for (const name of ['question.created', 'question.answered', 'agent.state', 'stop.changed']) {
         opened.addEventListener(name, changed);
       }
       opened.addEventListener('error', () => {

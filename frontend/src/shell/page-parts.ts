@@ -82,7 +82,7 @@ export function oldNews(...known: Known[]): OldNews | null {
 }
 
 /** In this time, in milliseconds, nobody has read what is new on the page. */
-export const UNREAD = 500;
+const UNREAD = 500;
 /** How far apart two taps of one finger land, in pixels. Two buttons are further apart. */
 const SAME_PLACE = 40;
 
@@ -102,6 +102,24 @@ export function useSinglePresses() {
       event.stopPropagation();
       event.preventDefault();
     }
+  };
+}
+
+/** Closes a dialog, but not by the second half of the double click that opened it, and not while the server
+ * is asked: then nobody would hear that it was not done. */
+export function useCarefulClose(busy: boolean, onClose: () => void): () => void {
+  const opened = useRef(Infinity);
+  useEffect(() => {
+    opened.current = performance.now();
+  }, []);
+  // The dialog keeps the first function that it was given, so that one has to look here.
+  const latest = useRef({ busy, onClose });
+  useEffect(() => {
+    latest.current = { busy, onClose };
+  }, [busy, onClose]);
+  return () => {
+    const isRead = performance.now() - opened.current > UNREAD;
+    if (!latest.current.busy && isRead) latest.current.onClose();
   };
 }
 

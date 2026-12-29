@@ -713,8 +713,8 @@ the emergency stop holds that up.
 
 **F51. Where does the page of one task differ from its frames?** Built in step 2.6, filled in by F37.
 
-1. **Left out until their steps:** "Ask Erik" (2.10), "Do this differently next time" (2.13), the page of
-   an agent (2.7), the call (phase 8), and "See the 3 reports" and "See what customers wrote", which have
+1. **Left out until their steps:** "Ask Erik" (2.10), "Do this differently next time" (2.13), the call
+   (phase 8), and "See the 3 reports" and "See what customers wrote", which have
    no data. The page goes back to Overview until a business has its page (2.15).
 2. **The menu is the wide one**, as on every page so far. The frame has the narrow one.
 3. **A picture is not shown, only what it shows in words, with a link.** An agent gives the address, and
@@ -731,9 +731,48 @@ the emergency stop holds that up.
    "Open the question".
 10. **Other new words:** "Erik could not finish this", "Erik did not start again", "Maya sent this back",
     "Erik starts again in a moment.", "Erik is working on it again.", "Say what should change.", "Use at
-    most 2,000 letters.", "It was
-    not sent." with "Check your connection, then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
-    Undo came too late", "Undone. The task stays done.", "This task has moved on. Look at it again, then
-    decide.", "Open in" with the name of the site, and "2 h 55 min".
+    most 2,000 letters.", "It was not sent." or "It may not have arrived." with "Check your connection,
+    then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
+    Undo may not have arrived", "Your Undo came too late", "Undone. The task stays done.", "Erik may be
+    working again", "This task has moved on. Look at it again, then decide.", "Open in" with the name of
+    the site, and "2 h 55 min".
 
 **Answer: used**, by F37.
+
+**F52. Where does the page of one agent differ from its frames?** Built in step 2.7, filled in by F37 and
+with F30 as recommended.
+
+1. **Left out until they work:** "Ask" (2.10), "Call" (phase 8), "Models" (2.18), "What she learned"
+   (2.13), "Performance", "Suggest a tool" and "Monthly review" (phase 3). So are the figures without a
+   source: customers, cost per customer, and what the agent costs until the router counts calls (2.3).
+   "Part of today's plan" has no data. The page goes back to Overview until a business has its page.
+2. **A question is opened, not answered in place.** The frame has "Raise to €600" and "Keep €450" with one
+   line of why. The page of the question also has the cost and what happens with no answer (R-06), and the
+   box for "Always do this" (R-05). So there is one pink button, "Open the question".
+3. **Stuck means that the last task failed**, with its words and "Open the task". "Sign in again" comes with
+   the services of phase 3.
+4. **Before a pause it says** "Clara finishes the step in progress and starts nothing new. What you already
+   approved still happens." (F50) The frame says that the ads keep running, and that Maya is told, which
+   nothing does yet.
+5. **A pause without an answer** says "Clara may still be working", with "Try again". It never looks like a
+   pause that holds. A start that nobody answered says "Clara may be working again", and
+   a level "It may not be saved".
+6. **"Paused", "Stopped", "Stuck" and "Free"** stand beside the dot. The frame of a paused agent still says
+   "Working".
+7. **After an emergency stop**, in no frame: "You stopped all agents", "Clara goes on when you start the
+   team again." and "Open Settings".
+8. **"Keep it as it is" and "Keep Clara working"** in the dialogs (R-38). No text says "she" or "he".
+9. **Other new words:** "Nothing to do right now", "No tasks yet.", "It was not saved", "Clara did not start
+   again", "There is a newer pause. Look at it again, then decide.", "Saved. It counts from Clara's next step.", and the levels in a few words: "Can only propose.",
+   "Does the work and tells you.", "Does the work and logs it."
+10. **Every change is in the log:** a new permission, a pause and a start again, with who did it.
+
+**Answer: used**, by F37.
+
+**F53. What does R-10 mean while no agent can change another one?** Found in step 2.7. The rule says that a
+manager cannot change, pause or read past an auditor. Only the owner has a way to change or pause an agent
+today.
+Recommendation: the database refuses an auditor (Guard, Checker, Security reviewer) that reports to anyone but
+the owner, and one function says who stands above whom. The tools of step 2.4 ask it before an agent reads
+about another one.
+**Answer: used as recommended, not confirmed by the owner.**

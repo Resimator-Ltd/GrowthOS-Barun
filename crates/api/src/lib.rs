@@ -1,5 +1,6 @@
 //! HTTP routes, sign-in, sessions and live events.
 
+mod agents;
 pub mod auth;
 mod body;
 mod connection;
@@ -59,6 +60,9 @@ fn app() -> App {
         .route(Guarded::owner(routes!(questions::question)))
         .route(Guarded::owner(routes!(questions::answer)))
         .route(Guarded::owner(routes!(questions::undo)))
+        .route(Guarded::owner(routes!(agents::agent, agents::change_agent)))
+        .route(Guarded::owner(routes!(agents::pause)))
+        .route(Guarded::owner(routes!(agents::resume)))
         .route(Guarded::owner(routes!(tasks::task)))
         .route(Guarded::owner(routes!(tasks::send_back)))
         .route(Guarded::owner(routes!(tasks::undo_send_back)))

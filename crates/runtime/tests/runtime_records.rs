@@ -109,6 +109,9 @@ mod runtime_records {
             role: "Ads manager".to_owned(),
             face: None,
             permission: Permission::Ask,
+            checker: None,
+            since: NOW,
+            paused_at: None,
         };
         assert_eq!(
             records::agent(&mut work, clara).await.unwrap(),
@@ -120,6 +123,7 @@ mod runtime_records {
                 id: other,
                 team: shared,
                 business: None,
+                checker: Some(clara),
                 ..found
             })
         );
@@ -438,7 +442,7 @@ mod runtime_records {
         for change in [
             "update app.businesses set paused_at = now() where name = 'Paused'",
             "update app.businesses set dropped_at = now() where name = 'Dropped'",
-            "update app.agents set state = 'paused' where name = 'Resting'",
+            "update app.agents set state = 'paused', paused_at = now() where name = 'Resting'",
         ] {
             set(&mut work, change).await;
         }
@@ -464,7 +468,7 @@ mod runtime_records {
             ("stuck", 1),
             ("paused", 0),
         ] {
-            sqlx::query("update app.agents set state = $1")
+            sqlx::query("update app.agents set state = $1, paused_at = case when $1 = 'paused' then now() end")
                 .bind(state)
                 .execute(work.connection())
                 .await
@@ -549,7 +553,7 @@ mod runtime_records {
         // One that rests does not plan the day.
         set(
             &mut work,
-            "update app.agents set state = 'paused' where name = 'Victoria'",
+            "update app.agents set state = 'paused', paused_at = now() where name = 'Victoria'",
         )
         .await;
         let chief = records::facts(&mut work, Working::Every)

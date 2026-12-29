@@ -11,6 +11,13 @@ const date = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'long',
 });
+const dayOfMonth = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'long' });
+const dayOfYear = new Intl.DateTimeFormat('en-GB', {
+  timeZone,
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
 const parts = new Intl.DateTimeFormat('en-GB', {
   timeZone,
   year: 'numeric',
@@ -22,6 +29,14 @@ const parts = new Intl.DateTimeFormat('en-GB', {
 function dayOf(time: Date): number {
   const of = Object.fromEntries(parts.formatToParts(time).map(({ type, value }) => [type, value]));
   return Date.UTC(Number(of.year), Number(of.month) - 1, Number(of.day)) / 86_400_000;
+}
+
+/** 2 October, with the year when it is another one. */
+export function sinceDay(time: string, now: Date): string {
+  const year = (of: Date) => parts.formatToParts(of).find(({ type }) => type === 'year')?.value;
+  const then = new Date(time);
+  const isThisYear = year(then) === year(now);
+  return (isThisYear ? dayOfMonth : dayOfYear).format(then);
 }
 
 /** Friday 25 December. */

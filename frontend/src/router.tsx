@@ -19,6 +19,7 @@ import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
+import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
 import { Settings } from './routes/settings/Settings';
@@ -178,6 +179,16 @@ const task = createRoute({
   },
 });
 
+const agent = createRoute({
+  getParentRoute: () => owner,
+  path: '/agent/$agentId',
+  component: function AgentPage() {
+    const { agentId } = agent.useParams();
+    // Another agent is another page, with nothing left of the one before.
+    return <OneAgent key={agentId} id={agentId} />;
+  },
+});
+
 const settings = createRoute({
   getParentRoute: () => owner,
   path: '/settings',
@@ -201,7 +212,7 @@ export function makeRouter(history?: RouterHistory) {
     routeTree: root.addChildren([
       signIn,
       shell.addChildren([
-        owner.addChildren([home, overview, inbox, question, task, settings, ...ownerPages]),
+        owner.addChildren([home, overview, inbox, question, task, agent, settings, ...ownerPages]),
       ]),
     ]),
     context: { queries },

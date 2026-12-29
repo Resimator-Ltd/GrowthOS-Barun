@@ -1,7 +1,9 @@
 //! The audit log. It only grows: the database refuses anything else.
 
+use growthos_domain::gate::Permission;
+use growthos_domain::{AgentId, MemberId};
 use growthos_store::Work;
-use serde_json::Value;
+use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -42,4 +44,47 @@ pub(crate) async fn write(
     .execute(work.connection())
     .await?;
     Ok(())
+}
+
+/// What the owner did with an agent. It is no action, so nothing decides about it, but whoever reads the
+/// log later has to know what an agent could do then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Noted {
+    Permission { from: Permission, to: Permission },
+    Paused,
+    Resumed,
+}
+
+const fn word(permission: Permission) -> &'static str {
+    match permission {
+        Permission::Suggest => "suggest",
+        Permission::Ask => "ask",
+        Permission::ActAndReport => "report",
+        Permission::Act => "act",
+    }
+}
+
+/// Writes into the log what the owner did with an agent. Saved together with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn note(
+    work: &mut Work,
+    member: MemberId,
+    agent: AgentId,
+    what: Noted,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    let agent = Uuid::from(agent);
+    let (event, detail) = match what {
+        Noted::Permission { from, to } => (
+            "permission_changed",
+            json!({ "agent": agent, "from": word(from), "to": word(to) }),
+        ),
+        Noted::Paused => ("agent_paused", json!({ "agent": agent })),
+        Noted::Resumed => ("agent_resumed", json!({ "agent": agent })),
+    };
+    let owner = Actor::Owner(member.into());
+    write(work, now, owner, event, None, &detail).await
 }
