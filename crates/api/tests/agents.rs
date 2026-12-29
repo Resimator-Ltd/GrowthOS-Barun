@@ -142,6 +142,7 @@ mod agent_screen {
             let new = NewTask {
                 agent: self.clara,
                 business: None,
+                kind: "fixing",
                 title,
                 why: "It is part of the plan.",
                 steps: &[NewStep {

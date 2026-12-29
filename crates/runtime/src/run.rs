@@ -15,6 +15,7 @@ use growthos_store::{Store, Work};
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
+use crate::limit::{self, Standing};
 use crate::records;
 use crate::tasks::{self, Change, NewTask, Proof, State, Step, StepState, Task};
 
@@ -34,18 +35,56 @@ const TRIES: i32 = 3;
 
 /// What the owner reads when the agent itself had no word for it.
 const NO_PROOF: &str = "This try gave no proof that the work was done.";
+const NO_ANSWER: &str = "No AI model answered for more than an hour.";
+const NO_MODEL: &str = "No AI model is set for this kind of work.";
+const NOT_FOR_PERSONAL_DATA: &str =
+    "This work holds personal data, and no AI model that may see it is set for it.";
+const AT_LIMIT: &str = "The monthly limit for AI is reached, and it was not raised.";
 const UNUSABLE: &str = "The agent gave an answer that cannot be used.";
 const TOO_OFTEN: &str = "One step asked three times for something that was not done.";
 const MORE: &str = "One step wanted to do more after something had already been done.";
 const UNSURE: &str =
     "Nobody knows whether something was done, and the agent wanted to do it again.";
 
-type Later<'a, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send + 'a>>;
+/// After so many times in a row without an answer the owner hears of it. With the waits between them that
+/// is about an hour.
+const PATIENCE: i32 = 15;
+/// The longest that a text from an agent may be, in bytes, and the most proof that it gives at once. A
+/// person reads all of it.
+const LONGEST_TEXT: usize = 20_000;
+const MOST_PROOF: usize = 50;
 
-/// No answer came. It is asked again later.
-#[derive(Clone, Copy, Debug, thiserror::Error)]
-#[error("the agent gave no answer")]
-pub struct NoAnswer;
+pub(crate) type Later<'a, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send + 'a>>;
+
+/// Why no answer came.
+#[derive(Debug, thiserror::Error)]
+pub enum NoAnswer {
+    /// Nobody answered. It is asked again later, and for about an hour.
+    #[error("the agent gave no answer")]
+    Silent,
+    /// It is not asked, because it could pass the monthly limit of the agent. The owner was asked.
+    #[error("the monthly limit is reached")]
+    AtLimit,
+    /// Whether another call fits into the limit is known when the calls that go on now are over.
+    #[error("the agent waits for its other calls to end")]
+    Busy,
+    #[error("no model is set for this work")]
+    NoModel,
+    /// None of the models that are set may see personal data (R-20).
+    #[error("no model that is set may see personal data")]
+    NotForPersonalData,
+    /// Something came, and it is not an answer.
+    #[error("the answer cannot be used")]
+    Unusable,
+    #[error(transparent)]
+    Gate(#[from] gate::Error),
+}
+
+impl From<growthos_store::Error> for NoAnswer {
+    fn from(error: growthos_store::Error) -> Self {
+        Self::Gate(error.into())
+    }
+}
 
 /// Why a turn did not get done. The job comes back.
 #[derive(Debug, thiserror::Error)]
@@ -156,7 +195,7 @@ pub fn can_undo(task: &Task) -> bool {
 }
 
 /// The owner lets the agent try again after it failed. It goes on at the step that was not done. If
-/// all were done, it starts over.
+/// all were done, it starts over, unless the work itself was not the reason. Then only the check is left.
 ///
 /// # Errors
 ///
@@ -173,8 +212,15 @@ pub async fn try_again(
         .filter(|task| task.state == State::Failed)
         .ok_or(sqlx::Error::RowNotFound)?;
     tasks::change(work, id, round, Change::GoOn, now).await?;
-    let from = open_step(&failed).map_or(1, |step| step.position);
-    tasks::reopen(work, id, round + 1, from).await?;
+    let open = open_step(&failed).map(|step| step.position);
+    if failed.gave_up && open.is_none() {
+        // Nobody said that anything is wrong with it, so what it proved still counts.
+        for proof in &failed.proof {
+            tasks::prove(work, id, round + 1, proof).await?;
+        }
+    } else {
+        tasks::reopen(work, id, round + 1, open.unwrap_or(1)).await?;
+    }
     wake(work, id, now).await
 }
 
@@ -267,17 +313,37 @@ impl Runner {
         let Some((task, turn)) = self.begin(job).await? else {
             return Ok(());
         };
-        let thought = match &turn {
-            Turn::Step { position, ended } => {
-                Thought::Stepped(self.mind.step(&task, *position, ended).await?)
+        let thought = match self.think(&task, &turn).await {
+            Ok(thought) if is_fit(&thought, self.clock.now()) => thought,
+            Ok(_) | Err(NoAnswer::Unusable) => return self.give_up(job, &task, UNUSABLE).await,
+            Err(NoAnswer::NoModel) => return self.give_up(job, &task, NO_MODEL).await,
+            Err(NoAnswer::NotForPersonalData) => {
+                return self.give_up(job, &task, NOT_FOR_PERSONAL_DATA).await;
             }
-            Turn::Check { ended } => Thought::Checked(self.mind.check(&task, ended).await?),
-            Turn::Again => Thought::From(self.mind.again(&task).await?),
+            Err(NoAnswer::Silent) if job.attempts >= PATIENCE => {
+                return self.give_up(job, &task, NO_ANSWER).await;
+            }
+            Err(NoAnswer::AtLimit) => return self.wait(job, &task, true).await,
+            // Everything stopped in this moment, or other work comes first.
+            Err(NoAnswer::Gate(gate::Error::Stopped) | NoAnswer::Busy) => {
+                return self.wait(job, &task, false).await;
+            }
+            Err(error) => return Err(error.into()),
         };
         match self.save(job, &task, &turn, thought).await {
-            Err(error) if is_unusable(&error) => self.give_up(job, &task).await,
+            Err(error) if is_unusable(&error) => self.give_up(job, &task, UNUSABLE).await,
             saved => saved,
         }
+    }
+
+    async fn think(&self, task: &Task, turn: &Turn) -> Result<Thought, NoAnswer> {
+        Ok(match turn {
+            Turn::Step { position, ended } => {
+                Thought::Stepped(self.mind.step(task, *position, ended).await?)
+            }
+            Turn::Check { ended } => Thought::Checked(self.mind.check(task, ended).await?),
+            Turn::Again => Thought::From(self.mind.again(task).await?),
+        })
     }
 
     /// Finds what is to be done next, and says in the task that it is being done. Nothing when
@@ -335,6 +401,28 @@ impl Runner {
             Turn::Check { .. } => agent_may && checker_may,
             Turn::Step { .. } | Turn::Again => agent_may,
         });
+        let mut turn = turn;
+        if let Some(who) = turn.as_ref().map(|turn| turn.who(&task)) {
+            match limit::standing(&mut work, who, now).await? {
+                Standing::Free => {}
+                Standing::Waits => {
+                    // Also work that did not ask itself says that it waits for the owner.
+                    if task.state == State::Running {
+                        tasks::change(&mut work, id, round, Change::Wait, now).await?;
+                        jobs::go_on(&mut work, job, now + SOON).await?;
+                        work.commit().await?;
+                        return Ok(None);
+                    }
+                    turn = None;
+                }
+                Standing::Kept => {
+                    fail(&mut work, &task, AT_LIMIT, now).await?;
+                    jobs::finish(&mut work, job, now).await?;
+                    work.commit().await?;
+                    return Ok(None);
+                }
+            }
+        }
         let Some(turn) = turn else {
             // Whoever was at it is gone.
             if task.at_work.is_some() {
@@ -462,16 +550,31 @@ impl Runner {
         }
     }
 
-    /// Ends a task whose agent or checker gave an answer that nothing can be done with.
-    async fn give_up(&self, job: &Job, task: &Task) -> Result<(), Error> {
+    /// Ends a task that nobody can go on with. The owner reads why.
+    async fn give_up(&self, job: &Job, task: &Task, why: &str) -> Result<(), Error> {
         let now = self.clock.now();
         let mut work = self.store.begin(self.workspace).await?;
         if !still_at(&mut work, job, task).await? {
             return Ok(());
         }
-        let why = Change::Fail { why: UNUSABLE };
-        tasks::change(&mut work, task.id, task.round, why, now).await?;
+        fail(&mut work, task, why, now).await?;
         jobs::finish(&mut work, job, now).await?;
+        Ok(work.commit().await?)
+    }
+
+    /// Nothing may begin now, which is no fault. With `for_owner` the owner has a question to answer.
+    async fn wait(&self, job: &Job, task: &Task, for_owner: bool) -> Result<(), Error> {
+        let now = self.clock.now();
+        let mut work = self.store.begin(self.workspace).await?;
+        if !still_at(&mut work, job, task).await? {
+            return Ok(());
+        }
+        if for_owner && task.state == State::Running {
+            tasks::change(&mut work, task.id, task.round, Change::Wait, now).await?;
+        } else {
+            tasks::at_work(&mut work, task.id, task.round, None, now).await?;
+        }
+        jobs::go_on(&mut work, job, now + SOON).await?;
         Ok(work.commit().await?)
     }
 
@@ -490,6 +593,51 @@ impl Runner {
         }
         jobs::later(&mut work, job, self.clock.now() + wait).await?;
         Ok(work.commit().await?)
+    }
+}
+
+/// Lets a task fail for a reason that says nothing about the work. Work that was sent back begins a new
+/// try for that.
+async fn fail(work: &mut Work, task: &Task, why: &str, now: OffsetDateTime) -> Result<(), Error> {
+    let mut round = task.round;
+    if task.state != State::Running {
+        tasks::change(work, task.id, round, Change::GoOn, now).await?;
+        if task.state == State::SentBack {
+            round += 1;
+            // It has to be done again, and nobody said from where.
+            tasks::reopen(work, task.id, round, 1).await?;
+        }
+    }
+    Ok(tasks::change(work, task.id, round, Change::GiveUp { why }, now).await?)
+}
+
+/// Whether an answer has a size that a person can read, and no number from the future.
+fn is_fit(thought: &Thought, now: OffsetDateTime) -> bool {
+    let short = |text: &str| text.len() <= LONGEST_TEXT;
+    match thought {
+        Thought::Stepped(Stepped::Did { found, proof }) => {
+            short(found)
+                && proof.len() <= MOST_PROOF
+                && proof.iter().all(|proof| match proof {
+                    Proof::Number {
+                        value,
+                        label,
+                        source,
+                        fetched_at,
+                    } => short(value) && short(label) && short(source) && *fetched_at <= now,
+                    Proof::Link { label: text, url }
+                    | Proof::Picture {
+                        alt_text: text,
+                        url,
+                    } => short(text) && short(url),
+                })
+        }
+        Thought::Stepped(Stepped::Cannot { why }) | Thought::Checked(Verdict::NotGood { why }) => {
+            short(why)
+        }
+        Thought::Stepped(Stepped::Wants(_))
+        | Thought::Checked(Verdict::Good)
+        | Thought::From(_) => true,
     }
 }
 

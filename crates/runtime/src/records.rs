@@ -4,7 +4,7 @@
 //! Everything works inside a [`Work`], so that it is saved together with what the caller does.
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, BusinessId, IndustryId, Money, TeamId};
+use growthos_domain::{AgentId, BusinessId, Currency, IndustryId, Money, TeamId};
 use growthos_store::events::{self, Event};
 use growthos_store::{Error, Work};
 use sqlx::Row;
@@ -165,6 +165,8 @@ pub struct Agent {
     pub reports_to: Option<AgentId>,
     /// Who checks its work.
     pub checker: Option<AgentId>,
+    /// What it may spend on models in a month.
+    pub monthly_limit: Money,
     /// Since when it works here.
     pub since: OffsetDateTime,
     /// Since when the owner lets it stand still.
@@ -282,7 +284,8 @@ pub async fn add_agent(
 pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error> {
     let row = sqlx::query(
         "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission,
-                a.reports_to, a.checker_id, a.since, a.paused_at
+                a.reports_to, a.checker_id, a.since, a.paused_at,
+                a.monthly_limit_cents, a.currency
            from app.agents a join app.teams t on t.id = a.team_id
           where a.id = $1",
     )
@@ -300,7 +303,8 @@ pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error>
 pub async fn agents(work: &mut Work) -> Result<Vec<Agent>, Error> {
     let rows = sqlx::query(
         "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission,
-                a.reports_to, a.checker_id, a.since, a.paused_at
+                a.reports_to, a.checker_id, a.since, a.paused_at,
+                a.monthly_limit_cents, a.currency
            from app.agents a join app.teams t on t.id = a.team_id
           order by a.id",
     )
@@ -320,6 +324,11 @@ fn read_agent(row: &PgRow) -> Result<Agent, Error> {
         permission: read(row, "permission", Permission::ALL, stored)?,
         reports_to: optional_id(row, "reports_to")?,
         checker: optional_id(row, "checker_id")?,
+        monthly_limit: Money {
+            cents: row.try_get("monthly_limit_cents")?,
+            currency: Currency::parse(row.try_get("currency")?)
+                .ok_or_else(|| unknown("currency"))?,
+        },
         since: row.try_get("since")?,
         paused_at: row.try_get("paused_at")?,
     })

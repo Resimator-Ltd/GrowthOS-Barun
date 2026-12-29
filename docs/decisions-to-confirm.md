@@ -356,13 +356,13 @@ Businesses start in the idea factory (phase 5), and agents through the hiring fo
 roadmap does not place in a phase. No frame adds a business that already exists.
 Recommendation: a file with the business, its team and its agents, read by the owner and entered
 once by a command on the server. The hiring form and the performance pages are built in phase 3.
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F26. What may the first agents read?** Needed before step 2.4.
 Recommendation: Growth OS's own records, and public web pages at addresses the owner lists for each
 business. Nothing behind a sign-in. This adds one function that reads from the web and one table,
 `agent_tools`, for what each agent may use.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F27. What do an industry and a business look like without the 3D scene?** Needed before step 2.14.
 `R2-Industry` and the `R2-Biz-Now` frames float their panels over the city and the room, which wait
@@ -377,26 +377,26 @@ money comes from Stripe (phase 6) and the talks with buyers from phases 4 and 5.
 keep or drop in phase 2.
 Recommendation: leave each section out until its source is connected. Keep or drop and "All key
 numbers" move to the phase that connects them.
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F29. What is the first real task?** Needed before step 2.9.
 Recommendation: an agent reads the public pages of the first business and lists what is broken or
 out of date, such as dead links and old dates. It only reads, and its proof is a number and links
 the owner can open.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F30. Which parts of the built screens wait?** Needed before step 2.7.
 Recommendation: as in F16, a part is left out until it works. That covers call buttons (phase 8),
 the team index and "Performance" (phase 3), testing a model on past work and the suggested changes
 (phase 3, when there is past work), decision models (after the spike of Q17), and adding a file or
 a voice note to Memory (phase 3).
-**Answer: open.** Working choice: as recommended.
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F31. May phase 2 add `reqwest`, `schemars`, `jsonschema` and `scraper`?** Needed before step 2.4.
 They call the provider, describe and check a tool's arguments, and read a web page. Their licences
 are MIT, Apache 2.0 or ISC (crates.io, 28 December 2026).
 Recommendation: yes. Each still passes the intake checklist in `docs/quality/security.md`.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F32. May phase 2 add the tables the design needs and the data model lacks?** Needed before step
 2.3. `R2-Biz-Plan` shows a goal, a plan, wins and misses. `R2-Biz-FocusSet` has a focus that can be
@@ -404,7 +404,7 @@ undone. An answer can become a task. No table holds these. `providers` and `mode
 phase 3, and the router needs them, without a key, to know where a model runs.
 Recommendation: yes. `goals`, `results`, `focuses` and `answers` belong to `runtime`. `providers` and
 `models` belong to `connect` and are created early.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F33. How does the owner see and take back a rule given with "Always do this"?** Needed before
 step 2.13. The notes say such answers are kept in Memory. `R7-Memory` shows answers the owner gave
@@ -414,7 +414,7 @@ cannot be corrected there: a different amount needs a new yes. Bringing the row 
 shows it as a note, and the rule itself stays off until the owner gives it again. The line in
 `R1-Inbox` becomes "Money, publishing, messages to real people and live trades wait for you, except
 money moves you allowed in a rule." These are new words.
-**Answer: open.**
+**Answer: yes, as recommended**, by the owner on 29 December 2026.
 
 **F34. Which words do the errors of the server use?** Needed before a screen shows one, first in
 step 0.5.
@@ -908,3 +908,43 @@ and with F30 as recommended.
    has changed meanwhile. Look at it again, then decide." and "A memory can come back for 7 days."
 
 **Answer: used**, by F37.
+
+**F60. What does an agent do at its monthly limit, and what does the owner read?** Built in step 2.3. R-26 and
+`R7-Hire-4` say "At the limit she stops and asks." No frame shows the question itself.
+
+1. **The question** comes to the inbox under money: "Raise the monthly limit of Clara to €75?", "Raise it to €75,
+   or leave it until 1 January.", "Clara has used €49.98 of €50 for AI this month. The next step could pass the
+   limit.", "Up to €25 more a month." The buttons are "Raise the limit" and "Keep €50".
+2. **The new amount** is half as much again, in steps of €5, or more when the next call alone needs more. It
+   counts for later months too.
+3. **After a yes** the owner reads "Limit of Clara raised to €75" and "Clara goes on with the work." The agent goes
+   on within half a minute. "Undo" takes away what that yes added. What was spent stays spent. When something goes
+   wrong and the limit is not raised after a yes, the agent asks again about eleven minutes later.
+4. **After a no** the owner reads "Limit of Clara stays at €50" and "Clara stops until 1 January." Eleven minutes
+   later, when the no can no longer be undone, the open work of the agent ends as "Failed", with "The monthly
+   limit for AI is reached, and it was not raised." Otherwise it would say that it runs while nobody works on it.
+   From then on the agent does nothing until the next month. "Try again" fails at once, and it does not ask twice.
+5. **Without an answer** the question ends with the month: "the limit stays at €50, and Clara waits until 1 January."
+   Then the agent goes on with what the new month allows.
+6. **The month is that of Helsinki.** A call counts for the month in which it began. What a call can cost at most
+   counts until it is over, also when the provider never said how it ended. While a call goes on that is in the way of
+   the next one, the agent waits for it and the owner is not asked.
+7. **Other reasons why work fails:** "No AI model answered for more than an hour.", "No AI model is set for this kind of
+   work." and "This work holds personal data, and no AI model that may see it is set for it."
+   They say nothing about the work itself. So "Try again" goes on where the work was, and when only the check was
+   missing, only the check is done.
+8. **The checker** pays its own calls from its own limit, and also stops there. Then the task waits for that question.
+   Every open task of an agent at its limit says that it waits for the owner and leads to the question, also one
+   that was sent back.
+9. **What agents remember goes to their model.** Only the kind of work says whether it holds personal data. So a memory
+   with personal data can reach a model outside the EU when the work itself is marked as free of it. Until step
+   2.18 the owner chooses no models, and with one provider in the EU (F24) it cannot happen. Before a provider
+   outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
+   then only given to models that may see it. The same holds for a kind of work that is marked as free of personal data
+   after a task with such data began: the task goes on with the new choice. Step 2.18, where the owner chooses the
+   models, has to settle that for tasks that are open.
+10. **A stop that lasts past the end of a month** brings back a question about the month before, beside a new one with
+   the same title. A yes to both raises the limit once, and the other says that it was not done. This is rare and does
+   no harm, so it is left.
+
+**Answer: used as recommended, not confirmed by the owner.**

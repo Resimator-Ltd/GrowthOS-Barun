@@ -14,7 +14,9 @@ testing = []
 growthos-domain.workspace = true
 growthos-gate.workspace = true
 growthos-store.workspace = true
+sqlx.workspace = true
 time.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 growthos-connect = { workspace = true, features = ["testing"] }
@@ -22,10 +24,9 @@ growthos-gate = { workspace = true, features = ["testing"] }
 growthos-runtime.workspace = true
 growthos-store = { workspace = true, features = ["testing"] }
 serde.workspace = true
-sqlx.workspace = true
+serde_json.workspace = true
 tokio.workspace = true
 trybuild.workspace = true
-uuid.workspace = true
 
 [lints]
 workspace = true

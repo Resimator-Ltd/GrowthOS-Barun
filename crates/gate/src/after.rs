@@ -92,6 +92,23 @@ pub async fn end_of(
     }))
 }
 
+/// Whether the last word about an action was the owner's no, or that no answer came in time. An action that
+/// got a yes and was then not done is something else.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn is_refused(work: &mut Work, action: ActionId) -> Result<bool, Error> {
+    Ok(sqlx::query_scalar(
+        "select exists (select from app.questions
+                         where action_id = $1 and replaced_at is null
+                           and (state = 'expired' or (state = 'answered' and answer = 'no')))",
+    )
+    .bind(Uuid::from(action))
+    .fetch_one(work.connection())
+    .await?)
+}
+
 /// Whether an agent of this team may begin something. Called before `work` holds any row, and then a
 /// stop waits until `work` ends, so that whatever begins is seen by it.
 ///

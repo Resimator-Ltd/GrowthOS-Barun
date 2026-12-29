@@ -4,6 +4,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 pub mod gate;
+pub mod models;
 mod money;
 
 pub use money::{Currency, Money};
@@ -100,4 +101,12 @@ id!(
 id!(
     /// Something that agents remember.
     MemoryId
+);
+id!(
+    /// Somebody who runs models.
+    ProviderId
+);
+id!(
+    /// One model.
+    ModelId
 );

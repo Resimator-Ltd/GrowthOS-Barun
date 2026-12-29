@@ -80,6 +80,11 @@ pub enum Change<'a> {
     Fail {
         why: &'a str,
     },
+    /// It fails for a reason that says nothing about the work. What was wrong with that is known again in
+    /// the next try.
+    GiveUp {
+        why: &'a str,
+    },
     /// The checker looked at it, and it is not good enough.
     Return {
         by: AgentId,
@@ -133,6 +138,8 @@ pub struct NewTask<'a> {
     pub agent: AgentId,
     /// Nothing for work that is for no single business.
     pub business: Option<BusinessId>,
+    /// Which kind of work it is, such as "ad copy". The agent has a model for each.
+    pub kind: &'a str,
     pub title: &'a str,
     pub why: &'a str,
     pub steps: &'a [NewStep<'a>],
@@ -163,11 +170,15 @@ pub struct Task {
     pub agent: AgentId,
     pub business: Option<BusinessId>,
     pub checker: AgentId,
+    /// Which kind of work it is.
+    pub kind: String,
     pub title: String,
     pub why: String,
     pub state: State,
     /// What was wrong, when it failed or was sent back. Known until it is done.
     pub remark: Option<String>,
+    /// It failed for a reason that says nothing about the work.
+    pub gave_up: bool,
     /// What the owner wrote when sending it back. Known until it is done, also when a try failed since.
     pub owner_said: Option<String>,
     /// The checker, when it was the one who sent it back.
@@ -229,8 +240,10 @@ pub async fn start(
 ) -> Result<TaskId, Error> {
     let id = Uuid::now_v7();
     sqlx::query(
-        "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at)
-         values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6)",
+        "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at, kind,
+                                currency)
+         values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6, $7,
+                 coalesce((select currency from app.agents where id = $2), 'EUR'))",
     )
     .bind(id)
     .bind(Uuid::from(new.agent))
@@ -238,6 +251,7 @@ pub async fn start(
     .bind(new.title)
     .bind(new.why)
     .bind(now)
+    .bind(new.kind)
     .execute(work.connection())
     .await?;
     for (position, step) in (1_i32..).zip(new.steps) {
@@ -532,6 +546,7 @@ pub async fn change(
     hold(work, id, round).await?;
     // Where it starts is part of a change: finishing and taking back both end at done, and only the
     // owner takes back what the owner sent back.
+    let gives_up = matches!(change, Change::GiveUp { .. });
     let (from, state, remark, by): (&[State], _, _, _) = match change {
         Change::Wait => (&[State::Running], State::Waiting, None, None),
         Change::GoOn => (
@@ -541,7 +556,9 @@ pub async fn change(
             None,
         ),
         Change::Finish { by } => (&[State::Running], State::Done, None, Some(by)),
-        Change::Fail { why } => (&[State::Running], State::Failed, Some(why), None),
+        Change::Fail { why } | Change::GiveUp { why } => {
+            (&[State::Running], State::Failed, Some(why), None)
+        }
         Change::Return { by, text } => (&[State::Running], State::SentBack, Some(text), Some(by)),
         Change::SendBack { text } => (&[State::Done], State::SentBack, Some(text), None),
         Change::TakeBack => (&[State::SentBack], State::Done, None, None),
@@ -551,7 +568,11 @@ pub async fn change(
     sqlx::query(concat!(
         "update app.tasks
             set state = $2,
-                remark = case when $2 = 'done' then null else coalesce($3, remark) end,
+                remark = case when $2 = 'done' then null
+                              when gave_up then remark_before
+                              else coalesce($3, remark) end,
+                gave_up = $7,
+                remark_before = case when $7 then remark end,
                 finished_at = case when $2 in ('running', 'waiting') then null
                                    when state in ('done', 'sent_back') then finished_at
                                    else $4 end,
@@ -583,6 +604,7 @@ pub async fn change(
     .bind(now)
     .bind(from)
     .bind(by.map(Uuid::from))
+    .bind(gives_up)
     .fetch_one(work.connection())
     .await?;
     tell(work, id).await
@@ -700,7 +722,7 @@ pub async fn says_something(work: &mut Work, text: &str) -> Result<bool, Error> 
 /// Returns an error if the database cannot answer.
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
-        "select agent_id, business_id, checker_id, title, why, state, round, remark, started_at,
+        "select agent_id, business_id, checker_id, kind, title, why, state, round, remark, gave_up, started_at,
                 finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
                 at_work_since
            from app.tasks where id = $1",
@@ -732,10 +754,12 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
         agent: row.try_get::<Uuid, _>("agent_id")?.into(),
         business: optional_id(&row, "business_id")?,
         checker: row.try_get::<Uuid, _>("checker_id")?.into(),
+        kind: row.try_get("kind")?,
         title: row.try_get("title")?,
         why: row.try_get("why")?,
         state: read(&row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,
+        gave_up: row.try_get("gave_up")?,
         owner_said: row.try_get("owner_said")?,
         sent_back_by: optional_id(&row, "sent_back_by")?,
         returned: row.try_get("returned")?,

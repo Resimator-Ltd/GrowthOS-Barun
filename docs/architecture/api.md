@@ -116,8 +116,10 @@ Built in step 2.6, from the notes of `R2-Task`.
 - `proof` is that of this try. A number has `source` and `updatedAt` (R-16, R-17).
 - `state` is `waiting` only when `question` names one that the owner can answer now. An agent that waits
   for anything else is `running` for the page.
-- `cost.minutes` counts the time in which an agent was at it, and nothing else. `cost.ai` stays 0 until the model router counts
-  calls (step 2.3).
+- `cost.minutes` counts the time in which an agent was at it, and nothing else. `cost.ai` is the sum of
+  the calls of models for this task, also those of the checker, rounded up to a cent.
+- `question` is what the current step asks, or the question about the monthly limit of whoever is next at
+  the task (R-26).
 - Every answer to a `POST` is the task as it is then.
 
 ### What the inbox needs

@@ -162,6 +162,8 @@ mod run_loop {
         From(i32),
         Check(Verdict),
         Nothing,
+        /// Everything was stopped in this moment.
+        Stopped,
         /// This, but only when the test lets it go on.
         Slow(Box<Say>),
     }
@@ -215,12 +217,13 @@ mod run_loop {
             self.asked.lock().unwrap().push(asked);
             let say = self.says.lock().unwrap().pop_front();
             match say.expect("nobody should have asked") {
-                Say::Nothing => Err(NoAnswer),
+                Say::Nothing => Err(NoAnswer::Silent),
+                Say::Stopped => Err(NoAnswer::Gate(gate::Error::Stopped)),
                 Say::Slow(say) => {
                     self.thinking.notify_one();
                     self.go_on.notified().await;
                     match *say {
-                        Say::Nothing => Err(NoAnswer),
+                        Say::Nothing => Err(NoAnswer::Silent),
                         say => Ok(say),
                     }
                 }
@@ -341,6 +344,7 @@ mod run_loop {
         NewTask {
             agent,
             business: None,
+            kind: "fixing",
             title: "Fix the PDF import",
             why: "Three customers reported it.",
             steps: &[
@@ -741,7 +745,7 @@ mod run_loop {
                 };
                 match say {
                     Say::Step(step) => Ok(step),
-                    _ => Err(NoAnswer),
+                    _ => Err(NoAnswer::Silent),
                 }
             })
         }
@@ -1217,6 +1221,72 @@ mod run_loop {
         }
     }
 
+    /// A person has to read all of it, and nobody has read a number before it was there (R-17).
+    #[tokio::test]
+    async fn an_answer_has_a_size_and_no_number_from_the_future() {
+        const MOST: usize = 20_000;
+        let number = |size: usize, fetched_at| Proof::Number {
+            value: "2".to_owned(),
+            label: "Tests".to_owned(),
+            source: "a".repeat(size),
+            fetched_at,
+        };
+        let link = |size: usize| Proof::Link {
+            label: "a".repeat(size),
+            url: "https://example.com/report".to_owned(),
+        };
+        let picture = |size: usize| Proof::Picture {
+            alt_text: "a".repeat(size),
+            url: "https://example.com/a.png".to_owned(),
+        };
+        let far = |size: usize| Proof::Link {
+            label: "Report".to_owned(),
+            url: format!("https://{}", "a".repeat(size - 8)),
+        };
+        let with = |proof: Vec<Proof>| {
+            Say::Step(Stepped::Did {
+                found: "It fails".to_owned(),
+                proof,
+            })
+        };
+        for (say, fits) in [
+            (did(&"a".repeat(MOST)), true),
+            (did(&"a".repeat(MOST + 1)), false),
+            (with(vec![number(MOST, NOW)]), true),
+            (with(vec![number(MOST + 1, NOW)]), false),
+            (with(vec![number(1, NOW + SECOND)]), false),
+            (with(vec![link(MOST)]), true),
+            (with(vec![link(MOST + 1)]), false),
+            (with(vec![picture(MOST)]), true),
+            (with(vec![picture(MOST + 1)]), false),
+            (with(vec![far(MOST)]), true),
+            (with(vec![far(MOST + 1)]), false),
+            (with(vec![proof(); 50]), true),
+            (with(vec![proof(); 51]), false),
+        ] {
+            let world = World::new([say]).await;
+            world.turn().await.unwrap().unwrap();
+            let task = world.task().await;
+            assert_eq!(task.state == State::Running, fits, "{:?}", task.remark);
+            assert_eq!(task.steps[0].found.is_some(), fits);
+        }
+        for (why, fits) in [(MOST, true), (MOST + 1, false)] {
+            let said = "a".repeat(why);
+            let world = World::new([cannot(&said)]).await;
+            world.turn().await.unwrap().unwrap();
+            let remark = world.task().await.remark;
+            assert_eq!(remark.as_deref() == Some(&*said), fits);
+
+            let says = [did("a"), proves("b"), bad(&said)];
+            let world = World::new(says).await;
+            for _ in 0..3 {
+                world.turn().await.unwrap().unwrap();
+            }
+            let state = world.task().await.state;
+            assert_eq!(state == State::SentBack, fits, "{state:?}");
+        }
+    }
+
     #[tokio::test]
     async fn an_agent_that_does_not_answer_is_asked_again_later() {
         let world = World::new([Say::Nothing, Say::Nothing]).await;
@@ -1528,6 +1598,19 @@ mod run_loop {
         world.after(HALF).await;
         assert_eq!(world.notes.calls().len(), 2);
         assert_eq!(world.task().await.state, State::Done);
+    }
+
+    /// A stop in the moment before a model is asked is no silence, however often it happens (R-09).
+    #[tokio::test]
+    async fn r09_a_stop_while_an_agent_thinks_is_no_fault_of_the_work() {
+        let world = World::new([]).await;
+        for _ in 0..20 {
+            world.say([Say::Stopped]);
+            world.turns().await;
+            let task = world.task().await;
+            assert_eq!((task.state, task.at_work), (State::Running, None));
+            *world.clock.0.lock().unwrap() += HALF;
+        }
     }
 
     /// The checker is only another agent, so it cannot let something happen twice.
