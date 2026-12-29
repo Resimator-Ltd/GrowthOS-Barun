@@ -128,6 +128,9 @@ paused. The task hears what became of an action when the owner can no longer und
 been, the step asks for nothing more until the owner wants a new try. After three proposals of one step that led to nothing, or three times "not
 good enough" from the checker, the task fails and the owner sees why (F49).
 
+An agent can write a task of what it answered (`crates/runtime/src/written.rs`). When the task moves money, publishes,
+writes to a real person or trades, starting it is an action that goes to the gate. That yes covers the start alone (F68).
+
 The router is `crates/runtime/src/router/`. It is the only code that asks a model, and it knows models only
 through the trait `Models` in `domain`, which `connect` fulfils. For each step it looks up the model for this
 agent and kind of work, and its backup. One that may not see the data of the task is never asked, whatever

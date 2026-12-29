@@ -76,6 +76,7 @@ stop".
 | `POST /questions/:id/ask` | `{ text }`: asks whoever asked, and answers nothing. Answers with the talk as it is then, and the rest comes as `talk.line`. A question that is over takes none (409). |
 | `GET /ask` | Whom the owner can ask, the Chief apart, and the last five questions. |
 | `POST /ask` | `{ text, to, after }`: asks one agent, or whoever knows best when `to` is null. `after` is the answer that the owner asks more about, or null. Answers with the talk as it is then. |
+| `POST /ask/:id/task` | Whoever gave this answer writes a task of it. Answers with the talk as it is then, whose `task` says how it stands (writing, failed, asked, agreed, stopped, started, over). Pressed again it goes on with the same one, unless nothing came of it. Anything that is no answer has none (404). |
 | `GET /ask/:id` | One question with its steps, its answer and its sources, after the last ones before it in the same talk, 20 in all. |
 | `GET /memory` | What the company knows and the rules that count, the newest first, with its source and who uses it, the pairs that disagree, and what was deleted and can still come back. |
 | `PATCH /memory/:id` | `{ text }`. Other words; the old ones are kept. Not for a rule. Like every change here it answers with the whole page. |

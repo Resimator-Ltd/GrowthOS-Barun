@@ -1082,9 +1082,8 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
 7. **Asking more stays in the same talk.** The agent is told the question and the answer before it, and waits until that one is
    over. An answer goes on only to the agent who gave it, or to one of the same business. What an auditor found goes to
    auditors alone (R-10). The others are told only what you asked, and the Chief also who answered. "Ask" above the title leads to a
-   new question, so there is no button "Ask more".
-8. **Left out until their steps:** "Turn this into a task", "Let Sofia ask ten customers" and "Leave it" (2.11), "Set the
-   focus" (2.15), and "Or talk" with "Call Victoria" (phase 8). In the command menu "Ask" is a page, and Enter does not ask
+   new question. "Ask more" under an answer leads to the field (F68).
+8. **Left out until their steps:** "Set the focus" (2.15), and "Or talk" with "Call Victoria" (phase 8). In the command menu "Ask" is a page, and Enter does not ask
    the Chief, because a slip would cost money.
 9. **The suggestions "What needs me today?", "Which business lost money this week?" and "Show it per week" are left out**,
    because nobody could answer them yet: an agent reads only the records of its own business, and there is no money in them.
@@ -1094,9 +1093,9 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
    ask.", "You can ask as soon as an agent works here.", "Maya (Manager) answers.", "Looking through the records of Growth
    OS", and the reasons why there is no answer:
    - "Nobody is there to ask."
-   - "Clara is paused, so nobody looks this up."
-   - "The business of Clara is paused, so nobody looks this up."
-   - "The team of Clara is stopped, so nobody looks this up."
+   - "Clara is paused, so nobody works on this."
+   - "The business of Clara is paused, so nobody works on this."
+   - "The team of Clara is stopped, so nobody works on this."
    - "No AI model is set for this work."
    - "This work holds personal data, and no AI model that may see it is set for it."
    - "The monthly limit for AI is reached. The question is in your inbox."
@@ -1170,5 +1169,46 @@ The frame is `R1-Question-AskBack`, and the picture is `docs/evidence/step-2.11-
 7. **A question that failed stays in the talk** when you ask something else. Asked again right after that, in the same words, it
    takes the place of the one that failed. If you answer Clara while she still looks something up, she finishes that, and it can be read afterwards.
 8. **New words:** "The question of Clara". All others are those of F65.
+
+**Answer: used as recommended, not confirmed by the owner.**
+
+**F68. How does an answer become a task, and where does that differ from its frames?** Built in step 2.11, filled in by F37.
+The frames are `R3-Ask-Answer`, `R3-Ask-Unknown` and `R3-Ask-Task`, and the picture is `docs/evidence/step-2.11-task.jpg`.
+
+1. **Whoever answered writes the task, for itself.** It names the kind of work, one that it has an AI model for, and one to eight steps.
+   Writing it costs money like an answer (F65, point 5). A task with a number that nobody had said is thrown away (R-16).
+2. **A task that moves money, publishes, writes to real people or trades is a question first** (R-01). It starts only after your yes, once,
+   and when you can no longer undo that yes, which takes 10 minutes. Without an answer it does not start, and the question is over
+   after a week.
+3. **The agent itself says which of these its task does**, and is told to name one when it is not sure. It can be wrong. That
+   opens no second way: each step that acts asks you when it comes, whatever the agent said about the task. A yes to start a task is a yes to nothing else.
+   But its list alone decides which task asks you before it starts, so a task can begin that should have asked.
+4. **Any other task starts at once**, because you asked for it. It has no "Undo", because an agent works on it then. The page says "It has started." and leads to it.
+5. **"Undo" leaves the task**, which is a "no" to its question, and leads back to the answer. From there it can be turned into a task again.
+6. **"Turn this into a task" also stands under "This is a guess-free answer".** The frame has "Let Sofia ask ten customers", but no
+   agent writes the words of a button. The task goes to whoever answered, who may not be Sofia. "Leave it" leads to a new question.
+7. **One answer becomes one task.** A second press goes on with the first. Only when nothing came of it another one is written.
+   When you leave a task, have another one written, and then take back your "no", both can stand in the inbox. Only the
+   first that starts does. Of the other the inbox says "You said yes, and it did not work".
+8. **Added states:** while it is written, after your yes, stopped by the emergency stop before it started, started, left, when there is
+   no task, and when it is not known whether there is one. Pressing what did not arrive again never makes a second task.
+   After your yes "Open the question" leads to where you can still undo it. The line of a task has the same tick in every state, also when the task
+   does not start, because the part of the design system that it is made of always has one.
+9. **What the page "Ask" does not tell:** when you ask more after a task, the talk names the task and no longer how it stands. Whoever you ask knows the answer and the title of the task. "Asked
+   lately" holds your questions and no tasks. A task that waits stands in the inbox, and one that runs with its agent.
+10. **New words on the page:** "Writing the task", "There is no task", "There may be no task yet", "Everything was stopped before it
+   started. You are asked again when the team starts.", "You said yes, so it starts soon.", "It has started.", "It does not
+   start.", and after "It needs your yes because it": "trades with real money", "writes to real people", "publishes something". Those of the
+   question in the inbox: "Start this task for Clara: ...?", "Start it, because you turned an answer into this task.", "Nothing to start it. The
+   AI it uses counts toward the monthly limit of Clara, and anything else that a step costs is asked about when it comes.", "Start
+   the task", "Leave it", "Task for Clara approved", "Clara begins when this can no longer be undone, and each step that matters
+   still goes through you.", "Task for Clara left", "The task does not start." The reasons why there is no task:
+   - "Whoever gave this answer is not there any more."
+   - "The agent has no kind of work that this task could be."
+   - "Nobody checks the work of this agent, so it cannot get a task."
+   - "This answer is a task already."
+   - "The agent wrote a number into the task that nobody had said, so the task was thrown away."
+
+   The other reasons are those of F65.
 
 **Answer: used as recommended, not confirmed by the owner.**

@@ -88,6 +88,7 @@ fn app() -> App {
         .route(Guarded::owner(routes!(agents::resume)))
         .route(Guarded::owner(routes!(asking::who_answers, asking::ask)))
         .route(Guarded::owner(routes!(asking::talk)))
+        .route(Guarded::owner(routes!(asking::make_task)))
         .route(Guarded::owner(routes!(
             asking::asked_back,
             asking::ask_back

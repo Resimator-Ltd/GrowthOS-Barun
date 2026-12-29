@@ -2,16 +2,37 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
-import { askAgent, type AskPage, askQuery, type CanAnswer, talkQuery } from '../../api/asking';
+import {
+  askAgent,
+  type AskPage,
+  askQuery,
+  type CanAnswer,
+  makeTask,
+  type Talk,
+  talkQuery,
+} from '../../api/asking';
+import { useChanges } from '../../api/changes';
 import { NoAnswer } from '../../api/settings';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
-import { goOnAt, oldNews, useFocusAfterFailure, useNow } from '../../shell/page-parts';
+import { goOnAt, oldNews, useFocusAfterFailure, useNow, useToast } from '../../shell/page-parts';
 import { dayName, timeOf } from '../../shell/when';
-import { AskBar, Banner, EmptyState, ListRow, Section, Select, Skeleton } from '../../ui';
+import {
+  AgentState,
+  AskBar,
+  Banner,
+  Button,
+  EmptyState,
+  ListRow,
+  Section,
+  Select,
+  Skeleton,
+  Toast,
+} from '../../ui';
 import './ask.css';
 import { After, Lines, Lost, type NotSent, useField, withQuestion } from './talk';
+import { Written } from './Written';
 
 /** Whoever knows best. The Chief finds out who that is. */
 const BEST = 'best';
@@ -37,7 +58,12 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
   const bar = useRef<HTMLDivElement>(null);
   const [notSent, setNotSent] = useState<NotSentHere | null>(null);
   const [onItsWay, setOnItsWay] = useState<{ text: string; after: string | null } | null>(null);
-  const isBusy = onItsWay !== null;
+  /** The answer that is turned into a task, until the server has said that somebody writes it. */
+  const [making, setMaking] = useState<string | null>(null);
+  const [notMade, setNotMade] = useState<{ from: string; certain: boolean } | null>(null);
+  const [toast, setToast] = useToast<string>();
+  const changes = useChanges();
+  const isBusy = onItsWay !== null || making !== null;
   /** The talk that is open, and nothing after the owner left the page. */
   const here = useRef<string | null | undefined>(undefined);
   useEffect(() => {
@@ -51,6 +77,14 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
   useFocusAfterFailure(failed);
 
   useField(bar, isBusy);
+
+  // The owner waited for it here, so it is told when it comes.
+  const written = talk.data?.task ?? null;
+  const wrote = useRef<string | null>(null);
+  useEffect(() => {
+    if (written?.state === 'asked' && wrote.current === id) setToast(id);
+    wrote.current = written?.state === 'writing' ? id : null;
+  }, [id, written?.state, setToast]);
 
   // An old link leads to an empty page.
   if (id !== null && talk.data === null) return <Navigate to="/ask" replace />;
@@ -107,10 +141,81 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
     }
   }
 
+  async function turnIntoTask(from: string) {
+    if (isBusy) return;
+    goOnAt(null);
+    setNotMade(null);
+    setMaking(from);
+    const before = here.current;
+    try {
+      const talk = await makeTask(from);
+      queries.setQueryData(talkQuery(talk.id).queryKey, talk);
+      if (here.current === before) goTo(talk.id);
+    } catch (error) {
+      if (!(error instanceof NoAnswer)) throw error;
+      // Asked again, the server goes on with the one that there is.
+      setNotMade({ from, certain: error.failure !== 'no-answer' });
+    } finally {
+      setMaking(null);
+    }
+  }
+
+  /** To another part of the same talk. */
+  const goTo = (talkId: string) => {
+    void navigate({ to: '/ask', search: { ...(to !== null && { to }), talk: talkId } });
+  };
+
+  /** The task does not start, and the answer is there again. */
+  async function undoTask({ id: written, task }: Talk) {
+    if (!task || task.question === null) return;
+    goOnAt(null);
+    setToast(null);
+    const isLeft = await changes.answer(task.question, 'no');
+    // It may have arrived all the same, or somebody answered before.
+    void queries.invalidateQueries(talkQuery(written));
+    if (!isLeft) return;
+    if (here.current === written) goTo(task.from);
+  }
+
   const open = (talkId?: string) => {
     setNotSent(null);
+    setNotMade(null);
     void navigate({ to: '/ask', search: talkId === undefined ? {} : { talk: talkId } });
   };
+
+  const task = shown?.task ?? null;
+  // Where nothing came of a task, its answer can be turned into another one.
+  const answer = task?.from ?? id;
+  const isAnswer = shown?.state === 'answered' || shown?.state === 'unknown';
+  const actions =
+    isAnswer && answer !== null ? (
+      <>
+        <Button variant="quiet" disabled={isBusy} onClick={() => void turnIntoTask(answer)}>
+          {en.asking.makeTask}
+        </Button>
+        {shown.state === 'unknown' ? (
+          <Button
+            variant="quiet"
+            onClick={() => {
+              goOnAt(null);
+              open();
+            }}
+          >
+            {en.asking.leaveIt}
+          </Button>
+        ) : (
+          <Button
+            variant="quiet"
+            onClick={() => {
+              goOnAt(bar.current?.querySelector('input'));
+            }}
+          >
+            {en.asking.askMore}
+          </Button>
+        )}
+      </>
+    ) : null;
+  const isMaking = making !== null && making === answer;
 
   return (
     <Page
@@ -155,10 +260,37 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
               talk={shown}
               now={now}
               onAgain={(text) => {
+                if (task) {
+                  void turnIntoTask(task.from);
+                  return;
+                }
                 goOnAt(null);
                 void send(text);
               }}
+              {...(actions &&
+                task === null &&
+                !isMaking && { actions: <div className="ask-actions">{actions}</div> })}
             />
+          )}
+          {isMaking && (
+            <Section>
+              <AgentState state="looking">{en.asking.writing}</AgentState>
+            </Section>
+          )}
+          {shown && task && !isMaking && (
+            <Written task={task} onUndo={() => void undoTask(shown)} actions={actions} />
+          )}
+          {notMade?.from === answer && (
+            <Section>
+              <Banner
+                title={notMade.certain ? en.asking.noTask : en.asking.maybeNoTask}
+                tone="act"
+                action={en.errors.tryAgain}
+                onAction={() => void turnIntoTask(notMade.from)}
+              >
+                {notMade.certain ? en.errors.tryLater : en.errors.checkConnection}
+              </Banner>
+            </Section>
           )}
           {notSent && (
             <Lost
@@ -202,6 +334,13 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
           )}
         </div>
       </div>
+      {shown && task?.state === 'asked' && toast === shown.id && (
+        <div className="inbox-toast">
+          <Toast action={en.inbox.undo} onAction={() => void undoTask(shown)}>
+            {en.asking.taskWaits(task.who?.name ?? null)}
+          </Toast>
+        </div>
+      )}
     </Page>
   );
 }

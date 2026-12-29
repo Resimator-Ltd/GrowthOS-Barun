@@ -17,6 +17,7 @@ use growthos_runtime::limit::{self, RaiseLimit};
 use growthos_runtime::records;
 use growthos_runtime::router::{PATIENCE, Router};
 use growthos_runtime::run::{Runner, TASK};
+use growthos_runtime::written::{self, StartTask};
 use growthos_store::jobs::{self, Job, Which};
 use growthos_store::{Store, Work};
 use tokio::sync::watch;
@@ -77,6 +78,23 @@ impl Does<Reversal<RaiseLimit>> for Limits {
     }
 }
 
+/// Starts a task that an agent wrote, after the owner said yes.
+struct Starts {
+    store: Store,
+    workspace: WorkspaceId,
+    clock: Arc<dyn Clock>,
+}
+
+impl Does<StartTask> for Starts {
+    type Done = ();
+    type Failure = ();
+
+    async fn run(&self, approved: Approved<StartTask>) -> Result<(), Trouble<()>> {
+        let now = self.clock.now();
+        changed(written::begin(&self.store, self.workspace, approved, now).await)
+    }
+}
+
 /// Works until `stop`. What was begun by then is finished first, because an action that is cut off
 /// in the middle may or may not have been done.
 pub async fn run(store: Store, clock: Arc<dyn Clock>, stop: impl Future<Output = ()>) {
@@ -108,12 +126,19 @@ async fn hand_out(
         store: store.clone(),
         workspace,
     });
+    let starts = Arc::new(Starts {
+        store: store.clone(),
+        workspace,
+        clock: clock.clone(),
+    });
     let worker = Worker {
         store: store.clone(),
         workspace,
         clock: clock.clone(),
         // No service is connected yet. Whatever else was approved is given up, and the inbox says so.
-        services: Services::default().does_and_reverses::<RaiseLimit, _>(&limits),
+        services: Services::default()
+            .does_and_reverses::<RaiseLimit, _>(&limits)
+            .does::<StartTask, _>(&starts),
         permissions: Arc::new(Staff),
     };
     let router = Router {
@@ -211,7 +236,9 @@ mod tests {
     use std::time::Duration;
 
     use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
-    use growthos_domain::{Clock, Currency, MemberId, ModelId, Money, QuestionId, WorkspaceId};
+    use growthos_domain::{
+        AnswerId, Clock, Currency, MemberId, ModelId, Money, QuestionId, WorkspaceId,
+    };
     use growthos_gate::{self as gate, Answer};
     use growthos_runtime::choices::{Choice, choose};
     use growthos_runtime::records::{NewAgent, NewTeam};
@@ -279,7 +306,10 @@ mod tests {
                     std::future::pending::<()>().await;
                 }
                 self.clara.notify_one();
-                let says = if prompt.content.contains("Which ads work best?") {
+                let says = if prompt.content.contains("how_to_find_out") {
+                    r#"{"title": "Stop the social ads", "why": "They brought nobody.",
+                        "steps": ["Stop them"], "kind": "ad copy", "does": ["money"]}"#
+                } else if prompt.content.contains("Which ads work best?") {
                     r#"{"answer": "Search ads."}"#
                 } else {
                     r#"{"cannot": "No."}"#
@@ -373,6 +403,28 @@ mod tests {
         };
         run::start(work, task, start).await.expect("a task");
         agent
+    }
+
+    /// The models of its work answer the questions of the owner too.
+    async fn answers_too(work: &mut Work) {
+        sqlx::query(
+            "insert into app.agent_models
+               (id, agent_id, task_kind, model_id, backup_model_id, personal_data, chosen_at)
+             select $1, agent_id, $2, model_id, backup_model_id, personal_data, chosen_at
+               from app.agent_models",
+        )
+        .bind(Uuid::now_v7())
+        .bind(ASKING)
+        .execute(work.connection())
+        .await
+        .expect("a model");
+    }
+
+    /// Something when nobody looks for this answer any more.
+    async fn over(store: &Store, workspace: WorkspaceId, id: AnswerId) -> Option<()> {
+        let mut work = store.begin(workspace).await.ok()?;
+        let answer = asking::answer(&mut work, id).await.ok()??;
+        (answer.state != asking::State::Looking).then_some(())
     }
 
     /// Looks again and again, for some seconds.
@@ -483,18 +535,7 @@ mod tests {
         let workspace = store.create_workspace("One").await.expect("a workspace");
         let mut work = store.begin(workspace).await.expect("a database");
         let clara = busy_agent(&mut work, "Clara", 5_000, NOW).await;
-        // Her model answers questions too.
-        sqlx::query(
-            "insert into app.agent_models
-               (id, agent_id, task_kind, model_id, backup_model_id, personal_data, chosen_at)
-             select $1, agent_id, $2, model_id, backup_model_id, personal_data, chosen_at
-               from app.agent_models",
-        )
-        .bind(Uuid::now_v7())
-        .bind(ASKING)
-        .execute(work.connection())
-        .await
-        .expect("a model");
+        answers_too(&mut work).await;
         let new = asking::New {
             question: "Which ads work best?",
             asked: Some(clara),
@@ -519,6 +560,86 @@ mod tests {
         tokio::select! {
             () = working => panic!("the worker stopped"),
             text = answered => assert_eq!(text.as_deref(), Some("Search ads.")),
+        }
+    }
+
+    /// The whole way of a task from an answer (R-01): it moves money, so it starts only after the yes, and once.
+    #[tokio::test]
+    async fn r01_the_worker_starts_a_task_from_an_answer_only_after_the_yes() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.expect("a workspace");
+        let mut work = store.begin(workspace).await.expect("a database");
+        let owner = Uuid::now_v7();
+        sqlx::query("insert into app.members (id, email, role) values ($1, $2, 'owner')")
+            .bind(owner)
+            .bind("owner@example.com")
+            .execute(work.connection())
+            .await
+            .expect("an owner");
+        let clara = busy_agent(&mut work, "Clara", 5_000, NOW).await;
+        answers_too(&mut work).await;
+        let new = asking::New {
+            question: "Which ads work best?",
+            asked: Some(clara),
+            after: None,
+            about: None,
+        };
+        let new = asking::ask(&mut work, new, NOW).await;
+        let id = new.expect("a question");
+        work.commit().await.expect("saved");
+        let clock = Arc::new(Moved(Mutex::new(NOW)));
+        let mut working = std::pin::pin!(hand_out(
+            store.clone(),
+            workspace,
+            clock.clone(),
+            Arc::new(Slow::default()),
+            std::future::pending(),
+        ));
+        let tasks = async || {
+            let mut work = store.begin(workspace).await.expect("a database");
+            sqlx::query_scalar::<_, String>(
+                "select title from app.tasks where answer_id is not null",
+            )
+            .fetch_all(work.connection())
+            .await
+            .expect("the tasks")
+        };
+        let story = async {
+            until("the answer", async || over(store, workspace, id).await).await;
+            let mut work = store.begin(workspace).await.expect("a database");
+            let answer = asking::answer(&mut work, id).await.expect("a database");
+            let answer = answer.expect("the answer");
+            let written = asking::make_task(&mut work, &answer, NOW).await;
+            let written = written.expect("a task to write");
+            work.commit().await.expect("saved");
+            until("the task", async || over(store, workspace, written).await).await;
+            assert_eq!(tasks().await, [""; 0]);
+
+            let mut work = store.begin(workspace).await.expect("a database");
+            let question = sqlx::query_scalar::<_, Uuid>("select id from app.questions")
+                .fetch_one(work.connection())
+                .await
+                .expect("one question");
+            let yes = Answer::Yes { always: false };
+            gate::answer(&mut work, question.into(), owner.into(), yes, clock.now())
+                .await
+                .expect("an answer");
+            work.commit().await.expect("saved");
+            // It can be undone until then (R-08).
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(tasks().await, [""; 0]);
+            clock.pass(time::Duration::minutes(11));
+            until("the start", async || {
+                (!tasks().await.is_empty()).then_some(())
+            })
+            .await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(tasks().await, ["Stop the social ads"]);
+        };
+        tokio::select! {
+            () = &mut working => panic!("the worker stopped"),
+            () = story => {}
         }
     }
 

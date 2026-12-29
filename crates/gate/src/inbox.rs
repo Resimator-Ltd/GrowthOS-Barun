@@ -1,6 +1,6 @@
 //! What the owner reads: the questions, and what became of the answers.
 
-use growthos_domain::{AgentId, BusinessId, QuestionId, TeamId};
+use growthos_domain::{ActionId, AgentId, BusinessId, QuestionId, TeamId};
 use growthos_store::Work;
 use sqlx::FromRow;
 use sqlx::types::Json;
@@ -334,6 +334,23 @@ pub async fn question(
     .fetch_all(work.connection())
     .await?;
     Ok(Some((found, sources)))
+}
+
+/// The last question about an action, whatever became of it. Nothing when none was asked.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn question_about(
+    work: &mut Work,
+    action: ActionId,
+    now: OffsetDateTime,
+) -> Result<Option<Shown>, Error> {
+    let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!("{ROWS} and q.action_id = $1")))
+        .bind(Uuid::from(action))
+        .fetch_all(work.connection())
+        .await?;
+    Ok(shown(work, rows, now).await?.pop())
 }
 
 /// How many answers are kept as rules.

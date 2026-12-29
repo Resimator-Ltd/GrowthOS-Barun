@@ -6,6 +6,7 @@ use growthos_gate as gate;
 use growthos_runtime::asking::{self, Answer, State};
 use growthos_runtime::records::{self, Agent};
 use growthos_runtime::tasks;
+use growthos_runtime::written::{self, Need, Stands};
 use growthos_store::Work;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -83,6 +84,9 @@ pub(crate) struct Talk {
     #[schema(value_type = Option<String>, required)]
     to: Option<Uuid>,
     lines: Vec<TalkLine>,
+    /// The task that the owner wants made of the answer before it. Null when the last thing was a question.
+    #[schema(required)]
+    task: Option<WrittenTask>,
     /// Where the answers come from (R-16), those of the last one first, each once.
     sources: Vec<AnswerSource>,
 }
@@ -129,8 +133,71 @@ pub(crate) enum LineKind {
     Step,
     /// The answer, or that nobody knows, or how to find out.
     Answer,
-    /// Why there is no answer.
+    /// Why there is no answer, or no task.
     Failure,
+    /// The title of a task that was made of the answer before it.
+    Task,
+}
+
+/// A task that an agent makes of an answer.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct WrittenTask {
+    /// The answer that it comes from.
+    #[schema(value_type = String)]
+    from: Uuid,
+    /// The agent that writes it and does it. Null when that one is gone.
+    #[schema(required)]
+    who: Option<Speaker>,
+    state: WrittenState,
+    /// Without a full stop. Null while it is written, and when nothing came of it.
+    #[schema(required)]
+    title: Option<String>,
+    /// Why it needs the owner's yes. Empty when it does not.
+    needs: Vec<NeedsYes>,
+    /// The question that waits for the owner.
+    #[schema(value_type = Option<String>, required)]
+    question: Option<Uuid>,
+    /// The task, when it started.
+    #[schema(value_type = Option<String>, required)]
+    task: Option<Uuid>,
+}
+
+#[derive(Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum WrittenState {
+    Writing,
+    /// The last line says why there is no task.
+    Failed,
+    /// It waits for the owner's yes.
+    Asked,
+    /// The owner said yes, and it starts when that can no longer be undone.
+    Agreed,
+    /// The emergency stop came after the yes. The owner is asked again when the team starts.
+    Stopped,
+    Started,
+    /// It does not start: the owner left it, or did not answer in time.
+    Over,
+}
+
+/// Something in a task that always waits for the owner (R-01).
+#[derive(Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum NeedsYes {
+    Money,
+    LiveTrade,
+    Message,
+    Publish,
+}
+
+impl From<Need> for NeedsYes {
+    fn from(need: Need) -> Self {
+        match need {
+            Need::Money => Self::Money,
+            Need::LiveTrade => Self::LiveTrade,
+            Need::Message => Self::Message,
+            Need::Publish => Self::Publish,
+        }
+    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -224,9 +291,51 @@ pub(crate) async fn ask(
         about: None,
     };
     let id = asking::ask(&mut work, new, shared.clock.now()).await?;
-    let shown = show(&mut work, id).await?;
+    let shown = show(&mut work, id, shared.clock.now()).await?;
     work.commit().await?;
     Ok(Json(shown))
+}
+
+/// Turns an answer into a task for whoever gave it. The agent writes it, and `talk.line` tells when that is over.
+/// A task that moves money, publishes, writes to a real person or trades becomes a question first (R-01).
+/// Pressed twice, it is one task.
+#[utoipa::path(post, path = "/ask/{id}/task", params(("id" = String, Path)), responses((status = 200, body = Talk)))]
+pub(crate) async fn make_task(
+    Extension(shared): Extension<Shared>,
+    Id(id): Id,
+) -> Result<Json<Talk>, Problem> {
+    let now = shared.clock.now();
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let answer = asking::answer(&mut work, id.into()).await?;
+    let can = |answer: &Answer| {
+        !answer.makes_task
+            && answer.about.is_none()
+            && matches!(answer.state, State::Answered | State::Unknown)
+    };
+    let answer = answer.filter(can).ok_or_else(Problem::not_found)?;
+    let id = match going_on(&mut work, answer.id, now).await? {
+        Some(before) => before,
+        None => asking::make_task(&mut work, &answer, now).await?,
+    };
+    let shown = show(&mut work, id, now).await?;
+    work.commit().await?;
+    Ok(Json(shown))
+}
+
+/// The task that was made of an answer or is being made, unless nothing came of it.
+async fn going_on(
+    work: &mut Work,
+    answer: AnswerId,
+    now: OffsetDateTime,
+) -> Result<Option<AnswerId>, Problem> {
+    asking::hold(work, answer).await?;
+    for task in asking::tasks_of(work, answer).await? {
+        let stands = written::stands(work, &task, now).await?;
+        if task.state == State::Looking || stands.is_some_and(|stands| stands != Stands::Over) {
+            return Ok(Some(task.id));
+        }
+    }
+    Ok(None)
 }
 
 /// One question with its answer, and what was asked before it in the same talk.
@@ -236,7 +345,9 @@ pub(crate) async fn talk(
     Id(id): Id,
 ) -> Result<Json<Talk>, Problem> {
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    show(&mut work, id.into()).await.map(Json)
+    show(&mut work, id.into(), shared.clock.now())
+        .await
+        .map(Json)
 }
 
 /// Where nothing was said there is nothing to ask more about.
@@ -273,7 +384,7 @@ pub(crate) async fn asked_back(
     let found = gate::question(&mut work, id.into(), shared.clock.now()).await?;
     found.ok_or_else(Problem::not_found)?;
     let talk = match asking::last_about(&mut work, id.into()).await? {
-        Some(last) => Some(show(&mut work, last.id).await?),
+        Some(last) => Some(show(&mut work, last.id, shared.clock.now()).await?),
         None => None,
     };
     Ok(Json(AboutQuestion { talk }))
@@ -315,16 +426,20 @@ pub(crate) async fn ask_back(
         about: Some(question.id),
     };
     let id = asking::ask(&mut work, new, now).await?;
-    let shown = show(&mut work, id).await?;
+    let shown = show(&mut work, id, now).await?;
     work.commit().await?;
     Ok(Json(shown))
 }
 
-async fn show(work: &mut Work, id: AnswerId) -> Result<Talk, Problem> {
+async fn show(work: &mut Work, id: AnswerId, now: OffsetDateTime) -> Result<Talk, Problem> {
     let all = asking::talk(work, id, TALK).await?;
     let agents = records::agents(work).await?;
     let last = all.last().ok_or_else(Problem::not_found)?;
-    let (state, to) = (last.state.into(), last.asked.map(Uuid::from));
+    let task = task(work, last, &agents, now).await?;
+    // Whoever writes a task was not chosen by the owner.
+    let asked = all.iter().rfind(|one| !one.makes_task);
+    let to = asked.and_then(|one| one.asked).map(Uuid::from);
+    let state = last.state.into();
     let mut sources = Vec::new();
     for one in all.iter().rev().flat_map(|answer| &answer.sources) {
         let source = AnswerSource {
@@ -341,25 +456,65 @@ async fn show(work: &mut Work, id: AnswerId) -> Result<Talk, Problem> {
         state,
         to,
         lines: all.iter().flat_map(|one| lines(one, &agents)).collect(),
+        task,
         sources,
     })
 }
 
-fn lines(answer: &Answer, agents: &[Agent]) -> Vec<TalkLine> {
-    let who = |id: Uuid| {
-        let agent = agents.iter().find(|agent| Uuid::from(agent.id) == id);
-        agent.map(|agent| Speaker {
-            name: agent.name.clone(),
-            role: agent.role.clone(),
-            face: agent.face.clone(),
-        })
+/// The task that `last` is about, if it is about one.
+async fn task(
+    work: &mut Work,
+    last: &Answer,
+    agents: &[Agent],
+    now: OffsetDateTime,
+) -> Result<Option<WrittenTask>, Problem> {
+    let Some(from) = last.after.filter(|_| last.makes_task) else {
+        return Ok(None);
     };
-    let mut lines = vec![TalkLine {
-        who: None,
-        kind: LineKind::Question,
-        text: answer.question.clone(),
-        at: answer.asked_at,
-    }];
+    let (state, question, task) = match written::stands(work, last, now).await? {
+        Some(Stands::Asked(question)) => (WrittenState::Asked, Some(question.into()), None),
+        Some(Stands::Agreed(question)) => (WrittenState::Agreed, Some(question.into()), None),
+        Some(Stands::Stopped) => (WrittenState::Stopped, None, None),
+        Some(Stands::Started(task)) => (WrittenState::Started, None, Some(task.into())),
+        Some(Stands::Over) => (WrittenState::Over, None, None),
+        None if last.state == State::Looking => (WrittenState::Writing, None, None),
+        None => (WrittenState::Failed, None, None),
+    };
+    let title = last
+        .text
+        .as_deref()
+        .filter(|_| last.state == State::Answered);
+    Ok(Some(WrittenTask {
+        from: from.into(),
+        who: last.asked.and_then(|id| speaker(agents, id.into())),
+        state,
+        title: title.map(plain),
+        needs: last.needs.iter().copied().map(Into::into).collect(),
+        question,
+        task,
+    }))
+}
+
+fn speaker(agents: &[Agent], id: Uuid) -> Option<Speaker> {
+    let agent = agents.iter().find(|agent| Uuid::from(agent.id) == id);
+    agent.map(|agent| Speaker {
+        name: agent.name.clone(),
+        role: agent.role.clone(),
+        face: agent.face.clone(),
+    })
+}
+
+fn lines(answer: &Answer, agents: &[Agent]) -> Vec<TalkLine> {
+    let who = |id: Uuid| speaker(agents, id);
+    let mut lines = Vec::new();
+    if !answer.makes_task {
+        lines.push(TalkLine {
+            who: None,
+            kind: LineKind::Question,
+            text: answer.question.clone(),
+            at: answer.asked_at,
+        });
+    }
     lines.extend(answer.steps.iter().map(|step| TalkLine {
         who: who(step.agent),
         kind: LineKind::Step,
@@ -368,6 +523,7 @@ fn lines(answer: &Answer, agents: &[Agent]) -> Vec<TalkLine> {
     }));
     let kind = match answer.state {
         State::Failed => LineKind::Failure,
+        _ if answer.makes_task => LineKind::Task,
         State::Looking | State::Answered | State::Unknown => LineKind::Answer,
     };
     let said = answer.text.iter().chain(&answer.way);

@@ -3,7 +3,7 @@
 //! What may follow what, and that nothing is done without proof, is kept by the database itself
 //! (`migrations/0007_tasks.sql`). A refusal names the constraint.
 
-use growthos_domain::{ActionId, AgentId, BusinessId, Currency, Money, TaskId};
+use growthos_domain::{ActionId, AgentId, AnswerId, BusinessId, Currency, Money, TaskId};
 use growthos_store::events::{self, Event};
 use growthos_store::jobs::LEASE;
 use growthos_store::{Error, Work};
@@ -244,12 +244,31 @@ pub async fn start(
     new: NewTask<'_>,
     now: OffsetDateTime,
 ) -> Result<TaskId, Error> {
+    start_from(work, new, None, now).await
+}
+
+/// The task that an answer was turned into. Nothing when it did not start.
+pub(crate) async fn from_answer(work: &mut Work, id: AnswerId) -> Result<Option<TaskId>, Error> {
+    let found: Option<Uuid> = sqlx::query_scalar("select id from app.tasks where answer_id = $1")
+        .bind(Uuid::from(id))
+        .fetch_optional(work.connection())
+        .await?;
+    Ok(found.map(TaskId::from))
+}
+
+/// As [`start`]. `answer` is what the task was made of. The database takes each only once.
+pub(crate) async fn start_from(
+    work: &mut Work,
+    new: NewTask<'_>,
+    answer: Option<AnswerId>,
+    now: OffsetDateTime,
+) -> Result<TaskId, Error> {
     let id = Uuid::now_v7();
     sqlx::query(
         "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at, kind,
-                                currency)
+                                currency, answer_id)
          values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6, $7,
-                 coalesce((select currency from app.agents where id = $2), 'EUR'))",
+                 coalesce((select currency from app.agents where id = $2), 'EUR'), $8)",
     )
     .bind(id)
     .bind(Uuid::from(new.agent))
@@ -258,6 +277,7 @@ pub async fn start(
     .bind(new.why)
     .bind(now)
     .bind(new.kind)
+    .bind(answer.map(Uuid::from))
     .execute(work.connection())
     .await?;
     for (position, step) in (1_i32..).zip(new.steps) {

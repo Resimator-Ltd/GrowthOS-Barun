@@ -4,6 +4,7 @@
 
 mod asking;
 mod mind;
+mod writing;
 
 use std::sync::Arc;
 

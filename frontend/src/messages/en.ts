@@ -672,6 +672,31 @@ export const en = {
     noAnswer: 'There is no answer',
     notSent: 'Your question was not sent',
     maybeNotSent: 'Your question may not be sent',
+    makeTask: 'Turn this into a task',
+    askMore: 'Ask more',
+    leaveIt: 'Leave it',
+    writing: 'Writing the task',
+    noTask: 'There is no task',
+    maybeNoTask: 'There may be no task yet',
+    task: (name: string | null, title: string) =>
+      `Task${name === null ? '' : ` for ${name}`}: ${inSentence(title)}.`,
+    /** Goes on after the task. */
+    needsYes: (does: string) => `It needs your yes because it ${does}.`,
+    andLast: (others: string, last: string) => `${others} and ${last}`,
+    /** What a task does that needs the yes. */
+    does: {
+      money: 'moves money',
+      liveTrade: 'trades with real money',
+      message: 'writes to real people',
+      publish: 'publishes something',
+    },
+    startsSoon: 'You said yes, so it starts soon.',
+    wasStopped:
+      'Everything was stopped before it started. You are asked again when the team starts.',
+    hasStarted: 'It has started.',
+    doesNotStart: 'It does not start.',
+    taskWaits: (name: string | null) =>
+      `Task written${name === null ? '' : ` for ${name}`}. It waits for your yes.`,
   },
   // R2-Task and the frames after it
   task: {

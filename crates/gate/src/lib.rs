@@ -24,7 +24,7 @@ pub use approved::Approved;
 pub use growthos_domain::gate::Scope;
 pub use inbox::{
     Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox,
-    of_business, oldest_question, question,
+    of_business, oldest_question, question, question_about,
 };
 pub use later::{ask_again, asked_by, expire};
 pub use log::{Noted, note};
