@@ -273,6 +273,90 @@
         }
       }
     },
+    "/api/v1/businesses/{id}/goal": {
+      "put": {
+        "summary": "Sets the goal of the whole business. The one before is kept.",
+        "operationId": "set_goal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalToSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{id}/plan": {
+      "get": {
+        "summary": "One business, with its plan and its results. A business that was dropped has none.",
+        "operationId": "business_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events": {
       "get": {
         "summary": "Says what changed, for as long as the page is open: `question.created`, `question.answered`,\n`task.step`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been\nmissed, so the page opens it again and asks for everything.",
@@ -1428,6 +1512,90 @@
           "Act"
         ]
       },
+      "BusinessPlan": {
+        "type": "object",
+        "description": "Everything on the page of a business, on its tab \"Plan and results\".",
+        "required": [
+          "id",
+          "name",
+          "industry",
+          "launched",
+          "health",
+          "stage",
+          "running",
+          "agents",
+          "working",
+          "goal",
+          "teams",
+          "week"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanGoal",
+                "description": "What the whole business wants to reach. Null until somebody said it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "health": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessHealth",
+                "description": "Null until something measured it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "industry": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null while it is in no industry."
+          },
+          "launched": {
+            "type": "boolean",
+            "description": "Whether it was launched."
+          },
+          "name": {
+            "type": "string"
+          },
+          "running": {
+            "$ref": "#/components/schemas/BusinessRunning"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/BusinessStage"
+          },
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamPlan"
+            },
+            "description": "Its own teams, and shared ones that work for it today."
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekFigures"
+          },
+          "working": {
+            "type": "integer",
+            "description": "How many of them are not stopped or paused (R-09).",
+            "minimum": 0
+          }
+        }
+      },
       "BusinessRunning": {
         "type": "string",
         "enum": [
@@ -1774,6 +1942,45 @@
           "business",
           "role"
         ]
+      },
+      "GoalReached": {
+        "type": "object",
+        "description": "How far a goal is, who says so and when that was (R-17).",
+        "required": [
+          "amount",
+          "source",
+          "updatedAt"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "GoalToSet": {
+        "type": "object",
+        "description": "What the owner wants the business to reach.",
+        "required": [
+          "text",
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
       },
       "Headquarters": {
         "type": "object",
@@ -2185,6 +2392,24 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "MissShown": {
+        "type": "object",
+        "required": [
+          "text",
+          "learned"
+        ],
+        "properties": {
+          "learned": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -2607,6 +2832,34 @@
           "act"
         ]
       },
+      "PlanGoal": {
+        "type": "object",
+        "required": [
+          "text",
+          "target",
+          "reached"
+        ],
+        "properties": {
+          "reached": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GoalReached",
+                "description": "Null until something measured it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "PlanLine": {
         "type": "object",
         "required": [
@@ -2633,6 +2886,42 @@
           "doing",
           "next"
         ]
+      },
+      "PlannedState": {
+        "type": "string",
+        "enum": [
+          "doing",
+          "next",
+          "waiting",
+          "sent-back",
+          "still",
+          "done",
+          "failed"
+        ]
+      },
+      "PlannedTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "who",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PlannedState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string",
+            "description": "The agent that does it."
+          }
+        }
       },
       "Problem": {
         "type": "object",
@@ -2974,6 +3263,55 @@
           "next"
         ]
       },
+      "TeamPlan": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "goal",
+          "plan",
+          "wins",
+          "misses"
+        ],
+        "properties": {
+          "goal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlanGoal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "misses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissShown"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedTask"
+            },
+            "description": "What is not over, and then what ended today."
+          },
+          "wins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Win"
+            },
+            "description": "The last three, the newest first. As many as of what went wrong."
+          }
+        }
+      },
       "TeamState": {
         "type": "object",
         "required": [
@@ -3035,6 +3373,25 @@
           "round": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "WeekFigures": {
+        "type": "object",
+        "description": "Since Monday.",
+        "required": [
+          "doneWithProof",
+          "sentBack"
+        ],
+        "properties": {
+          "doneWithProof": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sentBack": {
+            "type": "integer",
+            "format": "int64",
+            "description": "By the owner, not by the checker."
           }
         }
       },
@@ -3185,6 +3542,22 @@
             "type": "string"
           },
           "yes": {
+            "type": "string"
+          }
+        }
+      },
+      "Win": {
+        "type": "object",
+        "description": "What went well. Its task is done, with proof (R-15).",
+        "required": [
+          "text",
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "text": {
             "type": "string"
           }
         }

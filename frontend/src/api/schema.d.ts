@@ -111,6 +111,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{id}/goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets the goal of the whole business. The one before is kept. */
+        put: operations["set_goal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One business, with its plan and its results. A business that was dropped has none. */
+        get: operations["business_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -559,6 +593,25 @@ export interface components {
         };
         /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
+        /** @description Everything on the page of a business, on its tab "Plan and results". */
+        BusinessPlan: {
+            agents: number;
+            goal: components["schemas"]["PlanGoal"] | null;
+            health: components["schemas"]["BusinessHealth"] | null;
+            id: string;
+            /** @description Null while it is in no industry. */
+            industry: string | null;
+            /** @description Whether it was launched. */
+            launched: boolean;
+            name: string;
+            running: components["schemas"]["BusinessRunning"];
+            stage: components["schemas"]["BusinessStage"];
+            /** @description Its own teams, and shared ones that work for it today. */
+            teams: components["schemas"]["TeamPlan"][];
+            week: components["schemas"]["WeekFigures"];
+            /** @description How many of them are not stopped or paused (R-09). */
+            working: number;
+        };
         /** @enum {string} */
         BusinessRunning: "none" | "partly" | "fully";
         /** @enum {string} */
@@ -663,6 +716,20 @@ export interface components {
         };
         /** @enum {string} */
         Follower: "agent" | "business" | "role";
+        /** @description How far a goal is, who says so and when that was (R-17). */
+        GoalReached: {
+            /** Format: int32 */
+            amount: number;
+            source: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description What the owner wants the business to reach. */
+        GoalToSet: {
+            /** Format: int32 */
+            target: number;
+            text: string;
+        };
         /** @description The team of the Chief, with the auditors. */
         Headquarters: {
             agents: number;
@@ -780,6 +847,10 @@ export interface components {
             /** @description In words, without a full stop. */
             label: string;
             url: string | null;
+        };
+        MissShown: {
+            learned: string | null;
+            text: string;
         };
         /** @description An agent as its page shows it. */
         OneAgent: {
@@ -911,6 +982,12 @@ export interface components {
          * @enum {string}
          */
         PermissionLevel: "suggest" | "ask" | "report" | "act";
+        PlanGoal: {
+            reached: components["schemas"]["GoalReached"] | null;
+            /** Format: int32 */
+            target: number;
+            text: string;
+        };
         PlanLine: {
             state: components["schemas"]["PlanState"];
             text: string;
@@ -918,6 +995,15 @@ export interface components {
         };
         /** @enum {string} */
         PlanState: "done" | "doing" | "next";
+        /** @enum {string} */
+        PlannedState: "doing" | "next" | "waiting" | "sent-back" | "still" | "done" | "failed";
+        PlannedTask: {
+            id: string;
+            state: components["schemas"]["PlannedState"];
+            text: string;
+            /** @description The agent that does it. */
+            who: string;
+        };
         /** @description An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret. */
         Problem: {
             /** @description What to do about it. */
@@ -1029,6 +1115,16 @@ export interface components {
         };
         /** @enum {string} */
         TaskStepState: "done" | "doing" | "next";
+        TeamPlan: {
+            goal: components["schemas"]["PlanGoal"] | null;
+            id: string;
+            misses: components["schemas"]["MissShown"][];
+            name: string;
+            /** @description What is not over, and then what ended today. */
+            plan: components["schemas"]["PlannedTask"][];
+            /** @description The last three, the newest first. As many as of what went wrong. */
+            wins: components["schemas"]["Win"][];
+        };
         TeamState: {
             /** @description How many agents it has. */
             agents: number;
@@ -1052,6 +1148,16 @@ export interface components {
         ThisTry: {
             /** Format: int32 */
             round: number;
+        };
+        /** @description Since Monday. */
+        WeekFigures: {
+            /** Format: int64 */
+            doneWithProof: number;
+            /**
+             * Format: int64
+             * @description By the owner, not by the checker.
+             */
+            sentBack: number;
         };
         /** @description What should change. */
         WhatToChange: {
@@ -1093,6 +1199,11 @@ export interface components {
             recommendation: string;
             why: string;
             yes: string;
+        };
+        /** @description What went well. Its task is done, with proof (R-15). */
+        Win: {
+            task: string;
+            text: string;
         };
         Worker: {
             face: string | null;
@@ -1343,6 +1454,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_goal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalToSet"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    business_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
             };
             /** @description What went wrong, and what to do about it. */
             default: {
