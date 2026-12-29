@@ -106,6 +106,8 @@ pub struct Business {
     pub stage: Stage,
     pub running: Running,
     pub health: Option<Health>,
+    /// The owner ended it.
+    pub dropped: bool,
 }
 
 /// A team to add.
@@ -157,12 +159,25 @@ pub struct Agent {
     /// Where the picture of its face is, when it has one.
     pub face: Option<String>,
     pub permission: Permission,
+    /// Nothing for one that reports to the owner.
+    pub reports_to: Option<AgentId>,
     /// Who checks its work.
     pub checker: Option<AgentId>,
     /// Since when it works here.
     pub since: OffsetDateTime,
     /// Since when the owner lets it stand still.
     pub paused_at: Option<OffsetDateTime>,
+}
+
+impl Agent {
+    /// Whether it is one of those who report to the owner and to no manager (R-10). The database knows
+    /// them by the same names.
+    #[must_use]
+    pub fn is_auditor(&self) -> bool {
+        let role = self.role.to_lowercase();
+        let words: Vec<_> = role.split_whitespace().collect();
+        matches!(words[..], ["guard" | "checker"] | ["security", "reviewer"])
+    }
 }
 
 /// Adds an industry.
@@ -265,7 +280,7 @@ pub async fn add_agent(
 pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error> {
     let row = sqlx::query(
         "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission,
-                a.checker_id, a.since, a.paused_at
+                a.reports_to, a.checker_id, a.since, a.paused_at
            from app.agents a join app.teams t on t.id = a.team_id
           where a.id = $1",
     )
@@ -283,7 +298,7 @@ pub async fn agent(work: &mut Work, id: AgentId) -> Result<Option<Agent>, Error>
 pub async fn agents(work: &mut Work) -> Result<Vec<Agent>, Error> {
     let rows = sqlx::query(
         "select a.id, a.team_id, t.business_id, a.name, a.role, a.face, a.permission,
-                a.checker_id, a.since, a.paused_at
+                a.reports_to, a.checker_id, a.since, a.paused_at
            from app.agents a join app.teams t on t.id = a.team_id
           order by a.id",
     )
@@ -301,6 +316,7 @@ fn read_agent(row: &PgRow) -> Result<Agent, Error> {
         role: row.try_get("role")?,
         face: Some(row.try_get("face")?).filter(|face: &String| !face.is_empty()),
         permission: read(row, "permission", Permission::ALL, stored)?,
+        reports_to: optional_id(row, "reports_to")?,
         checker: optional_id(row, "checker_id")?,
         since: row.try_get("since")?,
         paused_at: row.try_get("paused_at")?,
@@ -314,7 +330,8 @@ fn read_agent(row: &PgRow) -> Result<Agent, Error> {
 /// Returns an error if the database cannot answer.
 pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
     let rows = sqlx::query(
-        "select b.id, b.industry_id, i.name as industry_name, b.name, b.stage, b.running, b.health
+        "select b.id, b.industry_id, i.name as industry_name, b.name, b.stage, b.running, b.health,
+                b.dropped_at is not null as dropped
            from app.businesses b left join app.industries i on i.id = b.industry_id order by b.id",
     )
     .fetch_all(work.connection())
@@ -333,6 +350,7 @@ pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
                     .ok_or_else(|| unknown("stage"))?,
                 running: read(row, "running", Running::ALL, Running::stored)?,
                 health: health(row)?,
+                dropped: row.try_get("dropped")?,
             })
         })
         .collect()

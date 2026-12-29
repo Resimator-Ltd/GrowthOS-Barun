@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { OneTask } from '../../api/tasks';
+import { agents } from '../../testing/agents';
 import { FakeEvents } from '../../testing/events';
 import { renderAt } from '../../testing/render';
 import { fakeServer, problem } from '../../testing/server';
@@ -71,6 +72,15 @@ test('R2-Task: a running task, with its current step in words', async () => {
     expect(screen.queryByText(name)).toBeNull();
   }
   expect(screen.queryByRole('button', { name: 'Send it back' })).toBeNull();
+});
+
+test('it goes back to the agent', async () => {
+  fake.state.agent = { ...agents.working, id: 'erik', name: 'Erik' };
+  const { location } = await open(tasks.running);
+  press('Erik');
+  await vi.waitFor(() => {
+    expect(location()).toBe('/agent/erik');
+  });
 });
 
 test('a running task without any proof yet makes up no number', async () => {

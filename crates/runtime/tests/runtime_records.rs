@@ -109,6 +109,7 @@ mod runtime_records {
             role: "Ads manager".to_owned(),
             face: None,
             permission: Permission::Ask,
+            reports_to: None,
             checker: None,
             since: NOW,
             paused_at: None,
@@ -123,6 +124,7 @@ mod runtime_records {
                 id: other,
                 team: shared,
                 business: None,
+                reports_to: Some(clara),
                 checker: Some(clara),
                 ..found
             })
@@ -137,6 +139,7 @@ mod runtime_records {
                 stage: Stage::Selling,
                 running: Running::Fully,
                 health: Some(Health::Good),
+                dropped: false,
             }]
         );
         let team = |id, business, name: &str| Team {

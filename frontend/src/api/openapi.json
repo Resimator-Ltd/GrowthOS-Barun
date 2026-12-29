@@ -5,6 +5,33 @@
     "version": "1"
   },
   "paths": {
+    "/api/v1/agents/chart": {
+      "get": {
+        "summary": "Who reports to whom.",
+        "operationId": "chart",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents/{id}": {
       "get": {
         "summary": "One agent.",
@@ -1034,6 +1061,121 @@
           "id": {
             "type": "string",
             "description": "The question, the task or the agent, when the event is about one."
+          }
+        }
+      },
+      "Chart": {
+        "type": "object",
+        "description": "Everybody who works here, each once, in the group where the chart shows them.",
+        "required": [
+          "agents",
+          "headquarters",
+          "auditors",
+          "shared",
+          "businesses"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents there are.",
+            "minimum": 0
+          },
+          "auditors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartAgent"
+            },
+            "description": "They report to the owner and to no manager (R-10), whatever team they are in."
+          },
+          "businesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartUnit"
+            },
+            "description": "One for each business, without those that were dropped. The largest first."
+          },
+          "headquarters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartAgent"
+            }
+          },
+          "shared": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartUnit"
+            },
+            "description": "The teams that work for every business."
+          }
+        }
+      },
+      "ChartAgent": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "face",
+          "reportsTo"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reportsTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when that is the owner."
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "ChartUnit": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "reportsTo",
+          "mixed",
+          "agents"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartAgent"
+            },
+            "description": "Without its auditors, who stand apart. Empty when nobody else is in it."
+          },
+          "id": {
+            "type": "string"
+          },
+          "mixed": {
+            "type": "boolean",
+            "description": "They report to different people, so only each agent says to whom."
+          },
+          "name": {
+            "type": "string"
+          },
+          "reportsTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent to whom they report. Null when that is the owner, or when `mixed` is true."
           }
         }
       },

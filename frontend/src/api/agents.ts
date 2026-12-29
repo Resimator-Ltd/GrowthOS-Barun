@@ -11,6 +11,9 @@ type Schemas = components['schemas'];
 export type OneAgent = Schemas['OneAgent'];
 export type BriefTask = Schemas['BriefTask'];
 export type PermissionLevel = Schemas['PermissionLevel'];
+export type Chart = Schemas['Chart'];
+export type ChartUnit = Schemas['ChartUnit'];
+export type ChartAgent = Schemas['ChartAgent'];
 
 /** One agent. Whether there is one is part of the answer, because a link can be old. */
 export const agentQuery = (id: string) =>
@@ -23,6 +26,14 @@ export const agentQuery = (id: string) =>
     retry: false,
     networkMode: 'always',
   });
+
+/** Who reports to whom. */
+export const chartQuery = queryOptions({
+  queryKey: ['chart'],
+  queryFn: async (): Promise<Chart> => use(await ask(api.GET('/api/v1/agents/chart'))),
+  retry: false,
+  networkMode: 'always',
+});
 
 export async function setPermission(id: string, permission: PermissionLevel): Promise<OneAgent> {
   const request = api.PATCH('/api/v1/agents/{id}', {

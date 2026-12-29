@@ -73,13 +73,13 @@ export function OneAgent({ id }: { id: string }) {
   );
 }
 
-/** The frame goes back to the business, whose page comes with step 2.15. */
+/** The frame goes back to the business, whose page comes with step 2.15. Until then the chart leads here. */
 function useBack() {
   const navigate = useNavigate();
   return {
-    label: en.menu.overview,
+    label: en.pages.chart,
     onBack: () => {
-      void navigate({ to: '/overview' });
+      void navigate({ to: '/agents' });
     },
   };
 }
