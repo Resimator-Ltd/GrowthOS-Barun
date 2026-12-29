@@ -36,7 +36,7 @@ Name these for every change. A change that crosses one is on a trigger path.
 | An agent reaches only its services | A check at the connector border | R-22 |
 | Deny by default | Routes do not compile without a guard | Convention |
 | Webhooks are real and handled once | Signature check, stored event id | Convention |
-| Outbound fetches cannot reach inside | One fetch function: allowlist, no private addresses, no redirects | Convention |
+| Outbound fetches cannot reach inside | One fetch function (`crates/connect/src/fetch/`): allowlist, no private addresses, no redirects, limits on size, time and number | Convention |
 
 ## Agents and models
 

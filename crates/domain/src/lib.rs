@@ -6,6 +6,7 @@ use uuid::Uuid;
 pub mod gate;
 pub mod models;
 mod money;
+pub mod pages;
 
 pub use money::{Currency, Money};
 

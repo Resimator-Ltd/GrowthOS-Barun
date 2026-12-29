@@ -156,6 +156,12 @@ what the tool said, with its source and time (R-15 to R-17). Whoever checks sees
 Once a task has seen personal data (`has_personal_data`), only models that may see such data go on with it, also
 when the kind of work is marked otherwise later. What Growth OS's own records say counts as personal.
 
+`crates/connect/src/fetch/` holds the one function that reads from the web, and `domain::pages` its trait. It
+takes only `https` addresses of a site that is on the list of the business (`businesses.sites`), each name in full.
+It looks the name up itself at the moment of connecting, and refuses when one of the machines behind it is not
+public. It follows no redirect and says where the page is said to be now. A page has 20 seconds and 2 MB, and one
+try of a step 40 pages, those that were refused included. What it brings back is the words of a stranger.
+
 `src/worker.rs` is the one place that hands out jobs. Tasks run beside the actions of the gate, so that a
 model that thinks for minutes does not hold up what the owner approved.
 

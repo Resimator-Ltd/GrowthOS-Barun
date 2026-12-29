@@ -69,6 +69,65 @@ mod runtime_records {
     }
 
     #[tokio::test]
+    async fn fetch_the_sites_of_a_business_are_names_and_its_own() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        let mut work = store.begin(workspace).await.unwrap();
+        let one = records::add_business(&mut work, business(None))
+            .await
+            .unwrap();
+        let other = records::add_business(&mut work, business(None))
+            .await
+            .unwrap();
+        let sites = ["example.com", "www.my-shop.co.uk", "xn--bcher-kva.example"];
+        let sites = sites.map(str::to_owned);
+        records::set_sites(&mut work, one, &sites).await.unwrap();
+        assert_eq!(records::sites(&mut work, one).await.unwrap(), sites);
+        assert_eq!(records::sites(&mut work, other).await.unwrap(), [""; 0]);
+        work.commit().await.unwrap();
+
+        for name in [
+            "",
+            "example",
+            "Example.com",
+            "*.example.com",
+            "example.com.",
+            ".example.com",
+            "example..com",
+            "-a.example.com",
+            "example.com/prices",
+            "https://example.com",
+            "example.com:8080",
+            "127.0.0.1",
+            "[::1]",
+            "example.com\n",
+            "a b.com",
+            // Each part is short enough, and all of it is not.
+            &format!("{}com", "a.".repeat(126)),
+        ] {
+            let mut work = store.begin(workspace).await.unwrap();
+            let sites = ["example.com".to_owned(), name.to_owned()];
+            let set = records::set_sites(&mut work, one, &sites).await;
+            assert_eq!(refused_by(set), "sites_are_names", "{name:?}");
+        }
+
+        let mut work = store.begin(workspace).await.unwrap();
+        let nothing = sqlx::query("update app.businesses set sites = array[null]")
+            .execute(work.connection())
+            .await;
+        let refused = refused_by(nothing.map_err(Error::from));
+        assert_eq!(refused, "sites_are_names");
+        drop(work);
+
+        // Nor is it one of another workspace.
+        let elsewhere = store.create_workspace("Two").await.unwrap();
+        let mut work = store.begin(elsewhere).await.unwrap();
+        assert!(records::set_sites(&mut work, one, &[]).await.is_err());
+        assert!(records::sites(&mut work, one).await.is_err());
+    }
+
+    #[tokio::test]
     async fn an_agent_is_found_with_the_business_of_its_team() {
         let database = TestDatabase::new().await;
         let store = database.store();

@@ -1006,3 +1006,23 @@ a rule.
    the gate does is for you to decide.
 
 **Answer: points 1 to 9 are used**, by F33 and F37. **Point 10 is open.**
+
+**F63. How does an agent read public web pages?** Built in step 2.5 with F26 as recommended.
+
+1. **The owner lists sites, not single pages.** With "example.com" on the list, every public page of it can be read.
+   "www.example.com" is another site and is listed on its own.
+2. **Only `https` addresses.** A site that has none cannot be read.
+3. **An agent goes nowhere that a page points to.** It is told where the page is now, and can read that page when its
+   site is on the list too. So it cannot tell whether a link to a site that is not listed is dead.
+4. **The limits** are 20 seconds and 2 MB for a page, and 40 pages in one try of a step. Only pages in
+   UTF-8 or in western European letters are read as text. Of any other, an agent learns only its status and its kind.
+5. **Sites see "GrowthOS"** as the name of the reader. `robots.txt` is not looked at, because the owner lists the sites.
+6. **The list is a column of the business** and no new table. It is filled with the first business (step 2.9).
+7. **Turning a page into text** waits for the owner's answer about the package. `scraper`, which F31 allows, brings three
+   packages (`cssparser`, `selectors`, `dtoa-short`) under the MPL 2.0, which `deny.toml` does not allow. F31 did not say
+   so. Recommendation: `html5ever`, the reader inside `scraper`, on its own.
+8. **An address can carry words to a site.** An agent writes the address, and the site gets what it writes, for example
+   after a question mark. The next change closes this before any agent has the tool: an agent then opens only the front
+   page of a site and addresses that a page it read points to.
+
+**Answer: used as recommended, not confirmed by the owner. Point 7 is open.**

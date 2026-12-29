@@ -221,6 +221,40 @@ pub async fn add_business(work: &mut Work, new: NewBusiness<'_>) -> Result<Busin
     Ok(id.into())
 }
 
+/// Sets the public sites that agents may read for a business, such as "example.com", instead of those before.
+/// Only what the owner listed belongs here. No agent and no model may lead to this.
+///
+/// # Errors
+///
+/// One of them is no name of a site, the business is not known here, or the database cannot be reached.
+pub async fn set_sites(
+    work: &mut Work,
+    business: BusinessId,
+    sites: &[String],
+) -> Result<(), Error> {
+    sqlx::query(
+        "update app.businesses set sites = $2, updated_at = now() where id = $1 returning id",
+    )
+    .bind(Uuid::from(business))
+    .bind(sites)
+    .fetch_one(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// The public sites that agents may read for a business.
+///
+/// # Errors
+///
+/// The business is not known here, or the database cannot be reached.
+pub async fn sites(work: &mut Work, business: BusinessId) -> Result<Vec<String>, Error> {
+    let sites = sqlx::query_scalar("select sites from app.businesses where id = $1")
+        .bind(Uuid::from(business))
+        .fetch_one(work.connection())
+        .await?;
+    Ok(sites)
+}
+
 /// Adds a team.
 ///
 /// # Errors
