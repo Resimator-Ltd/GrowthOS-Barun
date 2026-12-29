@@ -44,13 +44,15 @@ create table app.results (
   text text not null check (app.says_something(text)),
   -- What it taught. Only of something that went wrong.
   learned text check (app.says_something(learned)),
-  -- The work that it came from.
+  -- The work that it came from, and which try of it. Another try has other proof.
   task_id uuid,
+  round integer check (round > 0),
   at timestamptz not null,
   created_at timestamptz not null default now(),
   constraint only_a_miss_teaches check (learned is null or not went_well),
   -- What went well has work with proof behind it (R-15).
-  constraint a_win_names_its_task check (not went_well or task_id is not null),
+  constraint a_win_names_its_task
+    check (not went_well or (task_id is not null and round is not null)),
   unique (workspace_id, id),
   foreign key (workspace_id, business_id) references app.businesses (workspace_id, id),
   foreign key (workspace_id, team_id) references app.teams (workspace_id, id),
@@ -59,6 +61,28 @@ create table app.results (
 create index on app.results (workspace_id, business_id, at);
 create index on app.results (workspace_id, team_id);
 create index on app.results (workspace_id, task_id);
+-- What is said twice, because the first answer was lost, stands there once.
+create unique index a_win_stands_there_once on app.results (workspace_id, task_id, round, text)
+  where went_well;
+
+-- A check cannot look at another table, so this is a trigger. A shared team works for every business.
+create function app.team_fits_business() returns trigger
+  language plpgsql
+as $$
+begin
+  if exists (select from app.teams t
+              where t.workspace_id = new.workspace_id and t.id = new.team_id
+                and t.business_id <> new.business_id) then
+    raise exception using errcode = 'check_violation', constraint = 'team_fits_business',
+      message = 'the team belongs to another business';
+  end if;
+  return new;
+end
+$$;
+create trigger team_fits_business before insert on app.goals
+  for each row execute function app.team_fits_business();
+create trigger team_fits_business before insert on app.results
+  for each row execute function app.team_fits_business();
 
 revoke update, delete on app.goals, app.results from growthos_app;
 grant update (reached, reached_source, reached_at, replaced_at) on app.goals to growthos_app;
@@ -78,3 +102,8 @@ create policy own_workspace on app.results
 -- other columns forget it when the work is done again.
 alter table app.tasks add column owner_sent_back timestamptz[] not null default '{}';
 grant update (owner_sent_back) on app.tasks to growthos_app;
+-- What is still known of the time before.
+alter table app.tasks no force row level security;
+update app.tasks set owner_sent_back = array[sent_back_at]
+ where sent_back_at is not null and sent_back_by is null;
+alter table app.tasks force row level security;

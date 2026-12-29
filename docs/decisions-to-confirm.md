@@ -1039,7 +1039,7 @@ as recommended.
 4. **Every figure of a goal names its source and time** (R-17): "From Stripe, 09:50." A goal that nothing measured says
    "Target 8. Nothing has measured it yet." Nothing measures goals until their sources are connected (F28).
 5. **What went well always leads to a task that is done, with proof** (R-15). When you send that task back, it is no win any
-   more. The last three of each are shown, so both have the same room. Agents write them from the first real task on (2.9).
+   more, also not when a later try is done. The last three of each are shown, so both have the same room. Agents write them from the first real task on (2.9).
 6. **When the words of a goal change, its figure goes**, because something else is counted then. With another target only,
    it stays. The old goals are kept in the database.
 7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a

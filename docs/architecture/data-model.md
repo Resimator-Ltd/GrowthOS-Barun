@@ -101,7 +101,7 @@ model outside the EU that is allowed for personal data, and a call with personal
 `goals` (runtime: `business_id`, `team_id null` for the whole business, `text`, `target`, `reached`, `reached_source` and
 `reached_at` all null until something measured it, `set_at`, `set_by null` for the owner, `replaced_at null`) has one that
 counts for each place. `results` (runtime: `business_id`, `team_id`, `went_well`, `text`, `learned null`, `task_id null`,
-`at`) keeps what went well and wrong. A win always names its task. `tasks.owner_sent_back` keeps when the owner sent work
+`round null`, `at`) keeps what went well and wrong. A win always names its task and the try that it came from. `tasks.owner_sent_back` keeps when the owner sent work
 back, because the other columns forget it. `focuses` and `answers` come in later steps (F32).
 
 ## Phase 3: access

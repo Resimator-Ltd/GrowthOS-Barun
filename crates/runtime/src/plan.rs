@@ -194,8 +194,8 @@ fn reached(row: &PgRow, amount: i32) -> Result<Reached, Error> {
     })
 }
 
-/// Keeps what went well with a task. Says no when the task is not done, because then nothing proves it,
-/// or when it is for no business.
+/// Keeps what went well with this try of a task, once. Says no when the task is not done, because then
+/// nothing proves it, or when it is for no business.
 ///
 /// # Errors
 ///
@@ -206,19 +206,25 @@ pub async fn went_well(
     text: &str,
     now: OffsetDateTime,
 ) -> Result<bool, Error> {
-    let kept = sqlx::query(
-        "insert into app.results (id, business_id, team_id, went_well, text, task_id, at)
-         select $1, t.business_id, a.team_id, true, $3, t.id, $4
-           from app.tasks t join app.agents a on a.id = t.agent_id
-          where t.id = $2 and t.state = 'done' and t.business_id is not null",
+    let kept: Option<bool> = sqlx::query_scalar(
+        "with done as (
+           select t.id, t.round, t.business_id, a.team_id
+             from app.tasks t join app.agents a on a.id = t.agent_id
+            where t.id = $2 and t.state = 'done' and t.business_id is not null
+         ), kept as (
+           insert into app.results (id, business_id, team_id, went_well, text, task_id, round, at)
+           select $1, business_id, team_id, true, $3, id, round, $4 from done
+           on conflict (workspace_id, task_id, round, text) where went_well do nothing
+         )
+         select true from done",
     )
     .bind(Uuid::now_v7())
     .bind(Uuid::from(task))
     .bind(text)
     .bind(now)
-    .execute(work.connection())
+    .fetch_optional(work.connection())
     .await?;
-    Ok(kept.rows_affected() == 1)
+    Ok(kept.is_some())
 }
 
 /// Keeps what went wrong, and what it taught.
@@ -244,7 +250,7 @@ pub async fn went_wrong(work: &mut Work, miss: Miss<'_>, now: OffsetDateTime) ->
 }
 
 /// The last things that went well and wrong in each team of a business, the newest first. What went well
-/// with a task that is not done any more, because the owner sent it back, is not among them.
+/// with a try that the owner sent back is not among them, also when a later try is done.
 ///
 /// # Errors
 ///
@@ -255,7 +261,7 @@ pub async fn outcomes(work: &mut Work, business: BusinessId) -> Result<Vec<Outco
            from (select r.*, row_number() over (partition by r.team_id, r.went_well
                                                 order by r.at desc, r.id desc) as place
                    from app.results r left join app.tasks t on t.id = r.task_id
-                  where r.business_id = $1 and (not r.went_well or t.state = 'done')) r
+                  where r.business_id = $1 and (not r.went_well or (t.state = 'done' and t.round = r.round))) r
           where place <= $2 order by at desc, id desc",
     )
     .bind(Uuid::from(business))

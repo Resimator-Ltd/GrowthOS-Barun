@@ -134,17 +134,25 @@ mod business_plan {
 
         async fn done(&mut self, title: &str, at: OffsetDateTime) -> TaskId {
             let task = self.start(title, at).await;
-            tasks::finish_step(&mut self.work, task, 1, 1, "It works.")
+            self.finish(task, 1, at).await;
+            task
+        }
+
+        async fn finish(&mut self, task: TaskId, round: i32, at: OffsetDateTime) {
+            tasks::finish_step(&mut self.work, task, round, 1, "It works.")
                 .await
                 .unwrap();
             let proof = Proof::Link {
                 label: "Report".to_owned(),
                 url: "https://example.com/report".to_owned(),
             };
-            tasks::prove(&mut self.work, task, 1, &proof).await.unwrap();
-            self.change(task, Change::Finish { by: self.maya }, at)
-                .await;
-            task
+            tasks::prove(&mut self.work, task, round, &proof)
+                .await
+                .unwrap();
+            let done = Change::Finish { by: self.maya };
+            tasks::change(&mut self.work, task, round, done, at)
+                .await
+                .unwrap();
         }
 
         async fn week(&mut self) -> Week {
@@ -306,6 +314,80 @@ mod business_plan {
         assert_eq!(office.outcomes().await.len(), 1);
     }
 
+    /// What the owner did not accept does not come back with the proof of another try.
+    #[tokio::test]
+    async fn a_win_belongs_to_the_try_that_it_came_from() {
+        let mut office = office().await;
+        let task = office.done("Pause two ads", NOW).await;
+        plan::went_well(&mut office.work, task, "The first try.", NOW)
+            .await
+            .unwrap();
+        let text = "The wrong two.";
+        office.change(task, Change::SendBack { text }, NOW).await;
+        office.change(task, Change::GoOn, NOW).await;
+        tasks::reopen(&mut office.work, task, 2, 1).await.unwrap();
+        office.finish(task, 2, NOW).await;
+        assert_eq!(office.outcomes().await, []);
+        // Said twice, because the first answer was lost, it stands there once.
+        for _ in 0..2 {
+            let kept = plan::went_well(&mut office.work, task, "The second try.", NOW).await;
+            assert!(kept.unwrap());
+        }
+        let texts: Vec<_> = office
+            .outcomes()
+            .await
+            .into_iter()
+            .map(|one| one.1)
+            .collect();
+        assert_eq!(texts, ["The second try."]);
+    }
+
+    #[tokio::test]
+    async fn a_team_of_another_business_has_no_goal_and_no_result_here() {
+        let mut goals = office().await;
+        let (_, theirs) = add_business(&mut goals.work, "Late payments").await;
+        let new = NewGoal {
+            team: Some(theirs),
+            ..goals.goal("Customers from ads", 6)
+        };
+        let refused = plan::set_goal(&mut goals.work, new, NOW).await.unwrap_err();
+        assert!(refused.to_string().contains("belongs to another business"));
+        let mut results = office().await;
+        let (_, theirs) = add_business(&mut results.work, "Late payments").await;
+        let miss = Miss {
+            team: theirs,
+            ..results.miss("It broke.")
+        };
+        let refused = plan::went_wrong(&mut results.work, miss, NOW)
+            .await
+            .unwrap_err();
+        assert!(refused.to_string().contains("belongs to another business"));
+        // One that all businesses share has results in each.
+        let mut shared = office().await;
+        let team = add_team(&mut shared.work, None).await;
+        let miss = Miss {
+            team,
+            ..shared.miss("It broke.")
+        };
+        plan::went_wrong(&mut shared.work, miss, NOW).await.unwrap();
+        assert_eq!(shared.outcomes().await.len(), 1);
+    }
+
+    /// In summer midnight in Helsinki is at 21:00 UTC, and at 22:00 in winter.
+    #[tokio::test]
+    async fn the_day_and_the_week_begin_at_midnight_in_summer_too() {
+        let mut office = office().await;
+        let monday = datetime!(2027-07-11 21:00 UTC);
+        let now = datetime!(2027-07-12 09:00 UTC);
+        office.done("On Sunday", monday - MOMENT).await;
+        let first = office.done("On Monday", monday).await;
+        let week = plan::this_week(&mut office.work, office.business, now).await;
+        assert_eq!(week.unwrap().done, 1);
+        let today = plan::today(&mut office.work, office.business, now).await;
+        let today: Vec<_> = today.unwrap().into_iter().map(|one| one.id).collect();
+        assert_eq!(today, [first]);
+    }
+
     #[tokio::test]
     async fn the_database_takes_no_win_without_a_task_and_no_lesson_from_one() {
         let mut first = office().await;
@@ -320,8 +402,9 @@ mod business_plan {
         let mut second = office().await;
         second.done("Pause two ads", NOW).await;
         let refused = sqlx::query(
-            "insert into app.results (id, business_id, team_id, went_well, text, learned, task_id, at)
-             select gen_random_uuid(), t.business_id, $1, true, 'Well', 'Do it again', t.id, now()
+            "insert into app.results
+               (id, business_id, team_id, went_well, text, learned, task_id, round, at)
+             select gen_random_uuid(), t.business_id, $1, true, 'Well', 'Do it again', t.id, 1, now()
                from app.tasks t",
         )
         .bind(Uuid::from(second.team))
