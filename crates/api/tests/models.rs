@@ -12,7 +12,7 @@ mod models_screen {
     use time::{Duration, OffsetDateTime};
     use uuid::Uuid;
 
-    use super::common::{Answer, Running};
+    use super::common::{Answer, Running, ask};
 
     const KIND: &str = "ad copy";
 
@@ -476,5 +476,21 @@ mod models_screen {
         assert_eq!(desk.ask("PUT", &nobody, &body).await.status, 404);
         assert_eq!(desk.ask("GET", &nobody, &Value::Null).await.status, 404);
         assert_eq!(desk.ads().await, before);
+    }
+
+    /// Each page needs one connection to the database at a time. With two, many at once would wait for each
+    /// other until all of them give up.
+    #[tokio::test]
+    async fn many_pages_at_once_all_get_an_answer() {
+        let desk = Desk::new().await;
+        let path = format!("/api/v1{}", desk.path());
+        let mut asked = tokio::task::JoinSet::new();
+        for _ in 0..40 {
+            let (address, path, cookie) = (desk.app.address, path.clone(), desk.cookie.clone());
+            asked.spawn(async move { ask(address, "GET", &path, &cookie, "").await.status });
+        }
+        let all = tokio::time::timeout(std::time::Duration::from_secs(10), asked.join_all()).await;
+        let all = all.expect("they do not wait for each other");
+        assert!(all.iter().all(|status| *status == 200), "{all:?}");
     }
 }

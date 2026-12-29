@@ -16,7 +16,7 @@ use crate::choices;
 use crate::limit::{self, Room};
 use crate::records;
 use crate::run::NoAnswer;
-use crate::tasks::{self, Task};
+use crate::tasks::{self, State, Task};
 
 /// The kind of work of an agent that checks what others did.
 pub const CHECKING: &str = "checking";
@@ -89,16 +89,21 @@ impl Router {
         prompt: Prompt<'_>,
         silent: &mut Vec<ModelId>,
     ) -> Result<String, NoAnswer> {
+        // Whoever asks where to begin again begins another try with that.
+        let since = match task.state {
+            State::SentBack | State::Failed => self.clock.now(),
+            State::Running | State::Waiting | State::Done => task.tried_at,
+        };
         let mut work = self.store.begin(self.workspace).await?;
         // As it is now. The task may have seen personal data since it was read.
         let (kept, of_task) = (
             tasks::seen_personal_data(&mut work, task.id).await?,
-            choices::for_work(&mut work, task.agent, &task.kind, task.tried_at).await?,
+            choices::for_work(&mut work, task.agent, &task.kind, since).await?,
         );
         let of_who = if who == task.agent {
             of_task
         } else {
-            choices::for_work(&mut work, who, CHECKING, task.tried_at).await?
+            choices::for_work(&mut work, who, CHECKING, since).await?
         };
         let agent = records::agent(&mut work, who).await?;
         let currency = agent.ok_or(NoAnswer::NoModel)?.monthly_limit.currency;

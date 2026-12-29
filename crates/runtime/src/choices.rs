@@ -145,8 +145,7 @@ pub async fn undo(
         kind: &before.kind,
         model: before.model,
         backup: before.backup,
-        // The stricter one, should that have changed.
-        personal_data: before.personal_data || made.personal_data,
+        personal_data: made.personal_data,
     };
     save(work, models, choice, Some(made), None, now).await
 }
@@ -193,6 +192,8 @@ async fn save(
             return Err(Refused::Currency(id));
         }
     }
+    // Also when the clock was set back, one choice follows the other.
+    let now = before.as_ref().map_or(now, |one| now.max(one.chosen_at));
     if let Some(before) = before {
         let is = (before.model, before.backup, before.personal_data);
         if is == (choice.model, choice.backup, choice.personal_data) {
@@ -386,9 +387,9 @@ pub async fn quiet(work: &mut Work, groups: &[Vec<ModelId>]) -> Result<Vec<Optio
     let rows: Vec<(i32, OffsetDateTime, Vec<Uuid>)> = sqlx::query_as(
         "with member as (select * from unnest($1::int[], $2::uuid[]) as m (place, model_id)),
               answered as (
-                select m.place, max(c.at) as at
-                  from member m join app.model_calls c on c.model_id = m.model_id and c.state = 'answered'
-                 group by m.place),
+                select m.place, max((select max(c.at) from app.model_calls c
+                                      where c.model_id = m.model_id and c.state = 'answered')) as at
+                  from member m group by m.place),
               silent as (
                 select m.place, min(c.at) as since
                   from member m

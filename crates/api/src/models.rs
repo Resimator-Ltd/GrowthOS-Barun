@@ -1,9 +1,10 @@
 //! Which model does which work, what it costs, and how the owner chooses another one.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::pin::Pin;
 
 use axum::{Extension, Json};
-use growthos_domain::models::Offer;
+use growthos_domain::models::{Away, Model, Models, Offer, Prompt, Reply, Silence};
 use growthos_domain::{AgentId, ChoiceId, Currency, ModelId, WorkspaceId};
 use growthos_gate::{self as gate, Noted};
 use growthos_runtime::choices::{self, Chosen, Quiet, Refused, Used};
@@ -182,7 +183,7 @@ pub(crate) struct ThisChoice {
 pub(crate) async fn models(
     Extension(shared): Extension<Shared>,
 ) -> Result<Json<AllModels>, Problem> {
-    let offers = offers(&shared).await?;
+    let Offers(offers) = offers(&shared).await?;
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let chosen = choices::all(&mut work).await?;
     let used = choices::used_this_month(&mut work, shared.clock.now()).await?;
@@ -248,8 +249,11 @@ pub(crate) async fn agent_models(
     Extension(shared): Extension<Shared>,
     Id(id): Id,
 ) -> Result<Json<AgentModels>, Problem> {
+    let offers = offers(&shared).await?;
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    show(&shared, &mut work, id.into()).await.map(Json)
+    show(&offers, &mut work, id.into(), shared.clock.now())
+        .await
+        .map(Json)
 }
 
 /// Takes other models for one kind of work, from the agent's next task on. It can be undone for ten minutes.
@@ -265,12 +269,13 @@ pub(crate) async fn change_models(
     }): Body<OtherModels>,
 ) -> Result<Json<AgentModels>, Problem> {
     let (agent, seen, now) = (AgentId::from(id), choice.into(), shared.clock.now());
+    let offers = offers(&shared).await?;
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     is_of_agent(&mut work, agent, seen).await?;
     let pair = (model.into(), backup.into());
-    let made = choices::change(&mut work, &*shared.models, seen, pair, now).await?;
+    let made = choices::change(&mut work, &offers, seen, pair, now).await?;
     note(&mut work, &owner, agent, (seen, made), now).await?;
-    let page = show(&shared, &mut work, agent).await?;
+    let page = show(&offers, &mut work, agent, now).await?;
     work.commit().await?;
     Ok(Json(page))
 }
@@ -284,11 +289,12 @@ pub(crate) async fn undo_models(
     Body(ThisChoice { choice }): Body<ThisChoice>,
 ) -> Result<Json<AgentModels>, Problem> {
     let (agent, made, now) = (AgentId::from(id), choice.into(), shared.clock.now());
+    let offers = offers(&shared).await?;
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     is_of_agent(&mut work, agent, made).await?;
-    let back = choices::undo(&mut work, &*shared.models, made, now).await?;
+    let back = choices::undo(&mut work, &offers, made, now).await?;
     note(&mut work, &owner, agent, (made, back), now).await?;
-    let page = show(&shared, &mut work, agent).await?;
+    let page = show(&offers, &mut work, agent, now).await?;
     work.commit().await?;
     Ok(Json(page))
 }
@@ -307,9 +313,33 @@ impl From<Refused> for Problem {
     }
 }
 
-async fn offers(shared: &Shared) -> Result<Vec<Offer>, Problem> {
+type Later<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// The models as they were read before the work began. Whoever reads them inside it needs a second
+/// connection to the database, and with many pages at once there is none left. The router looks again before
+/// it asks a model (R-20).
+struct Offers(Vec<Offer>);
+
+impl Models for Offers {
+    fn all(&self) -> Later<'_, Result<Vec<Offer>, Away>> {
+        Box::pin(async { Ok(self.0.clone()) })
+    }
+
+    fn about(&self, id: ModelId) -> Later<'_, Result<Option<Model>, Away>> {
+        let mut writing = self.0.iter().filter(|one| one.writes);
+        let model = writing.find(|one| one.model.id == id);
+        let model = model.map(|one| one.model.clone());
+        Box::pin(async { Ok(model) })
+    }
+
+    fn ask<'a>(&'a self, _: ModelId, _: Prompt<'a>) -> Later<'a, Result<Reply, Silence>> {
+        Box::pin(async { Err(Silence::Free) })
+    }
+}
+
+async fn offers(shared: &Shared) -> Result<Offers, Problem> {
     let offers = shared.models.all().await;
-    offers.map_err(|_| Problem::server_error())
+    offers.map(Offers).map_err(|_| Problem::server_error())
 }
 
 /// A choice of another agent is none of this one.
@@ -336,11 +366,14 @@ async fn note(
     Ok(())
 }
 
-async fn show(shared: &Shared, work: &mut Work, agent: AgentId) -> Result<AgentModels, Problem> {
-    let now = shared.clock.now();
+async fn show(
+    offers: &Offers,
+    work: &mut Work,
+    agent: AgentId,
+    now: OffsetDateTime,
+) -> Result<AgentModels, Problem> {
     let agent = records::agent(work, agent).await?;
     let agent = agent.ok_or_else(Problem::not_found)?;
-    let offers = offers(shared).await?;
     let used = choices::used_this_month(work, now).await?;
     let own = || used.iter().filter(|call| call.agent == agent.id);
     let chosen = choices::all(work).await?;
@@ -356,7 +389,7 @@ async fn show(shared: &Shared, work: &mut Work, agent: AgentId) -> Result<AgentM
                 model: one.model.into(),
                 backup: one.backup.into(),
                 cost: sum(used.iter().filter(|call| is_of(call, one))),
-                options: options(&offers, &agent, one, &used),
+                options: options(&offers.0, &agent, one, &used),
                 undo_until: one
                     .instead_of
                     .map(|_| one.chosen_at + choices::UNDO)

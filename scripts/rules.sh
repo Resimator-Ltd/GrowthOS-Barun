@@ -17,6 +17,9 @@ tests=$(mktemp -d)
 trap 'rm -rf "$tests"' EXIT
 cargo test --workspace --locked --quiet -- --list --format terse > "$tests/rust-all"
 cargo test --workspace --locked --quiet -- --list --format terse --ignored > "$tests/rust-ignored"
+# Not through a pipe further down: a reader that has found its line would end the writer, and that
+# would look like a rule without a test.
+grep -vxFf "$tests/rust-ignored" "$tests/rust-all" > "$tests/rust" || true
 (cd frontend && pnpm exec vitest list) > "$tests/app"
 (cd frontend && pnpm exec playwright test --list) >> "$tests/app"
 
@@ -31,7 +34,7 @@ for plan in "${plans[@]}"; do
     continue
   fi
   for rule in $rules; do
-    if ! grep -vxFf "$tests/rust-ignored" "$tests/rust-all" | grep -Eq "(^|::)r${rule#R-}_" &&
+    if ! grep -Eq "(^|::)r${rule#R-}_" "$tests/rust" &&
       ! grep -Eq "$rule\b" "$tests/app"; then
       echo "$rule has no test. ($plan)" >&2
       missing=$((missing + 1))

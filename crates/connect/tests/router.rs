@@ -2362,32 +2362,60 @@ mod router {
     #[tokio::test]
     async fn r20_the_owner_cannot_change_to_a_model_that_may_not_see_the_work() {
         let world = World::new(true, PLENTY).await;
-        let Known { large, abroad, .. } = world.known;
-        for pair in [(abroad, large), (large, abroad)] {
-            let refused = world.change(pair).await;
-            assert!(matches!(refused, Err(Refused::PersonalData(id)) if id == abroad));
-        }
-        // Also not by taking a change back, when what is personal has changed since.
-        let world = World::new(false, PLENTY).await;
         let Known {
             large,
             small,
             abroad,
             ..
         } = world.known;
-        world
-            .choose(world.clara, KIND, [abroad, large], false)
+        for pair in [(abroad, large), (large, abroad)] {
+            let refused = world.change(pair).await;
+            assert!(matches!(refused, Err(Refused::PersonalData(id)) if id == abroad));
+        }
+        // Also not by taking a change back to one that lost its permission since.
+        world.change((small, large)).await.unwrap();
+        let forbid = "update app.models set allowed_for_personal_data = false where id = $1";
+        world.write(forbid, large.into()).await;
+        let refused = world.undo().await;
+        assert!(matches!(refused, Err(Refused::PersonalData(id)) if id == large));
+        assert_eq!(world.chosen().await.model, small);
+    }
+
+    /// The clock of the computer was set back a little.
+    #[tokio::test]
+    async fn a_clock_that_goes_back_is_no_reason_to_refuse_a_choice() {
+        let world = World::new(false, PLENTY).await;
+        let Known { large, open, .. } = world.known;
+        world.pass(-Duration::seconds(1));
+        world.change((open, large)).await.unwrap();
+        assert_eq!(world.chosen().await.model, open);
+        world.undo().await.unwrap();
+        assert_eq!(world.chosen().await.model, large);
+    }
+
+    /// The first call of another try asks where to begin. It already takes the new choice, because the old
+    /// model can be the reason for it.
+    #[tokio::test]
+    async fn where_to_begin_again_is_asked_of_the_new_model() {
+        let world = World::new(false, PLENTY).await;
+        let Known { large, open, .. } = world.known;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        tasks::finish_step(&mut work, world.task, 1, 1, "The short one wins.")
             .await
             .unwrap();
-        world.change((large, small)).await.unwrap();
-        world
-            .write(
-                "update app.models set allowed_for_personal_data = false, hosted_in_eu = false where id = $1",
-                small.into(),
-            )
-            .await;
-        world.undo().await.unwrap();
-        assert_eq!(world.chosen().await.model, abroad);
+        let by = world.maya;
+        let text = "Compare them again.";
+        tasks::change(&mut work, world.task, 1, Change::Return { by, text }, now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        world.pass(Duration::minutes(1));
+        world.change((open, large)).await.unwrap();
+        world.say("open", [Say::Text(r#"{"from": 1}"#)]);
+        let task = world.task().await;
+        assert_eq!(world.router().again(&task).await.unwrap(), 1);
+        assert_eq!(world.asked_models(), ["open"]);
     }
 
     #[tokio::test]
@@ -2405,10 +2433,17 @@ mod router {
             if changed.is_ok() {
                 work.commit().await.unwrap();
             }
-            changed.is_ok()
+            changed
         };
-        let (one, other) = tokio::join!(change((open, large)), change((small, large)));
-        assert!(one != other, "{one} {other}");
+        let both = tokio::join!(change((open, large)), change((small, large)));
+        // The second one waits, and then hears that it looked at something old.
+        assert!(
+            matches!(
+                both,
+                (Ok(_), Err(Refused::Changed)) | (Err(Refused::Changed), Ok(_))
+            ),
+            "{both:?}"
+        );
     }
 
     #[tokio::test]

@@ -1066,7 +1066,7 @@ as recommended.
    table, "Try before a switch", who picks the model of a new agent, and "Add a provider". A decision model that a
    provider offers is listed, and nobody can choose it.
 2. **Another model counts from the next task.** A task goes on with the model that it began with. Another try of a task
-   takes what is chosen by then, so a new model helps when the old one did not answer.
+   takes what is chosen by then, from its first question on, so a new model helps when the old one did not answer.
 3. **The old model becomes the backup**, as in the frame. You can take another backup, and never none.
 4. **"Undo" brings back both** for as long as its message is shown. The server allows it for ten minutes, like an answer
    (R-08). It is in the log who changed what.

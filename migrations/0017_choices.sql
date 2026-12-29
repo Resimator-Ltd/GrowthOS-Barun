@@ -39,6 +39,10 @@ $$;
 create trigger a_choice_stays before update on app.agent_models
   for each row execute function app.a_choice_stays();
 
+-- For the last answer of a model, and what came after it.
+create index on app.model_calls (workspace_id, model_id, state, at);
+drop index app.model_calls_workspace_id_model_id_idx;
+
 -- When this try began. Empty for the first one, which began with the task.
 alter table app.tasks add column tried_at timestamptz;
 grant update (tried_at) on app.tasks to growthos_app;
