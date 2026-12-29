@@ -61,24 +61,41 @@ interface Known {
   refetch: () => unknown;
 }
 
-/** Whether something on the page is older than it should be. */
+/** How old the things on the page are. */
 export interface OldNews {
-  /** From when it is, or null when a part never came. */
+  /** The server did not answer about a part of it. */
+  lost: boolean;
+  /** From when that part is, or null when it never came. */
   since: Date | null;
+  /** From when the oldest part is that came. */
+  asOf: Date | null;
   tryAgain: () => void;
 }
 
-export function oldNews(...known: Known[]): OldNews | null {
+export function oldNews(...known: Known[]): OldNews {
   // The library forgets the error of a part that never came while it asks for it again.
   const old = known.filter((one) => (one.data ? one.error !== null : one.errorUpdateCount > 0));
-  if (old.length === 0) return null;
   const times = old.map((one) => (one.data ? one.dataUpdatedAt : null));
+  const came = known.filter(({ data }) => data !== undefined).map((one) => one.dataUpdatedAt);
   return {
-    since: times.includes(null) ? null : new Date(Math.min(...times.map(Number))),
+    lost: old.length > 0,
+    since:
+      old.length === 0 || times.includes(null) ? null : new Date(Math.min(...times.map(Number))),
+    asOf: came.length === 0 ? null : new Date(Math.min(...came)),
     tryAgain: () => {
-      for (const one of old) void one.refetch();
+      for (const one of old.length > 0 ? old : known) void one.refetch();
     },
   };
+}
+
+/** So old may a figure be without a word (R-17). It gets older while the computer sleeps, or behind another
+ * window, and then no question to the server has failed. */
+const FRESH = 15 * 60_000;
+
+/** From when the page is, once that is too long ago. */
+export function useAge(asOf: Date | null | undefined): Date | null {
+  const now = useNow();
+  return asOf && Number(now) - Number(asOf) > FRESH ? asOf : null;
 }
 
 /** In this time, in milliseconds, nobody has read what is new on the page. */

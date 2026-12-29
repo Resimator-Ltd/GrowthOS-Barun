@@ -356,7 +356,7 @@ Businesses start in the idea factory (phase 5), and agents through the hiring fo
 roadmap does not place in a phase. No frame adds a business that already exists.
 Recommendation: a file with the business, its team and its agents, read by the owner and entered
 once by a command on the server. The hiring form and the performance pages are built in phase 3.
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F26. What may the first agents read?** Needed before step 2.4.
 Recommendation: Growth OS's own records, and public web pages at addresses the owner lists for each
@@ -369,7 +369,7 @@ business. Nothing behind a sign-in. This adds one function that reads from the w
 for the prototype (Q13). No frame shows them without a scene.
 Recommendation: the owner has the pages drawn without the scene. Until then the map is a list, a
 business opens on "Plan and results", and steps 2.14 (industry) and 2.15 wait.
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F28. What happens to figures whose source is not connected?** Needed before step 2.19.
 `R1-Overview` shows money in and out, revenue for each agent, best and worst, and keep or drop. The
@@ -377,7 +377,7 @@ money comes from Stripe (phase 6) and the talks with buyers from phases 4 and 5.
 keep or drop in phase 2.
 Recommendation: leave each section out until its source is connected. Keep or drop and "All key
 numbers" move to the phase that connects them.
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F29. What is the first real task?** Needed before step 2.9.
 Recommendation: an agent reads the public pages of the first business and lists what is broken or
@@ -390,7 +390,7 @@ Recommendation: as in F16, a part is left out until it works. That covers call b
 the team index and "Performance" (phase 3), testing a model on past work and the suggested changes
 (phase 3, when there is past work), decision models (after the spike of Q17), and adding a file or
 a voice note to Memory (phase 3).
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F31. May phase 2 add `reqwest`, `schemars`, `jsonschema` and `scraper`?** Needed before step 2.4.
 They call the provider, describe and check a tool's arguments, and read a web page. Their licences
@@ -842,6 +842,22 @@ as recommended.
    here. Check your connection."
 
 **Answer: used**, by F37.
+
+**F57. Where does Overview with real data differ from its frame?** Built in step 2.19, filled in by F37 and
+with F28 as recommended.
+
+1. **Left out until they have a source:** money in, out and left over, revenue for each agent, the way to $1M,
+   AI spend (step 2.3 counts it first), best and worst, keep or drop, suggestions of the lab, and today's
+   calendar.
+2. **"Key numbers" has the agents that work and the businesses.** A business is live from the stage of selling
+   on. "Show all" comes with its page.
+3. **"For you to do" has the other decisions**, without the one that is asked beside it. Reminders with a date
+   come with the calendar.
+4. **"Happening now" is the same as on the map**, and says how many are stopped or paused.
+5. **What is older than 15 minutes says from when it is** (R-17), also when no question to the server has
+   failed, for example after the computer slept. Then the banner has "Showing what we knew at 10:15." alone,
+   without "Connection lost". That holds on every page.
+6. **New words:** "8 of them in live businesses" and "4 of them live".
 
 **F58. What does the memory of the agents do where the frames are silent?** Built in step 2.12, without its
 screen (step 2.13).

@@ -297,6 +297,17 @@ test('it always asks, whatever an older answer said (R-09)', async () => {
   expect(location()).toBe('/settings');
 });
 
+test('when what had the keyboard is gone, the page takes it', async () => {
+  renderAt('/calendar');
+  await screen.findByRole('navigation', { name: 'Main' });
+  const gone = document.body.appendChild(document.createElement('button'));
+  gone.focus();
+  keys();
+  gone.remove();
+  press('Escape');
+  expect(document.activeElement).toBe(screen.getByRole('main'));
+});
+
 test('while a stop is on its way it shows how far it is, and does not ask again', async () => {
   server.use(http.post('*/api/v1/stop-all', () => delay('infinite')));
   const { location, follow } = await open();

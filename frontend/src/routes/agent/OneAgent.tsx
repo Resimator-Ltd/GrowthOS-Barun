@@ -95,7 +95,7 @@ function titleOf({ what, certain }: Failed, name: string): string {
   return certain ? en.agent.notStarted(name) : en.agent.mayWorkAgain(name);
 }
 
-function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
+function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
   const { id, name, role, state, pausedAt, question, stuck, task } = agent;
   const navigate = useNavigate();
   const back = useBack();
