@@ -16,6 +16,7 @@ use crate::Shared;
 use crate::chart::CHIEF;
 use crate::problem::Problem;
 use crate::questions::{BusinessHealth, health};
+use crate::stop::Standing;
 
 /// Everything on the map. A dropped business is not on it, with all that is in it. Only its questions still
 /// wait, as in the inbox.
@@ -23,7 +24,7 @@ use crate::questions::{BusinessHealth, health};
 pub(crate) struct Map {
     /// How many agents there are.
     agents: usize,
-    /// How many of them are neither paused nor in a team that stands still after an emergency stop (R-09).
+    /// How many of them are not stopped or paused (R-09). One that finishes a step still works.
     working: usize,
     /// How many businesses there are.
     businesses: usize,
@@ -63,7 +64,7 @@ pub(crate) struct MapBusiness {
     stage: BusinessStage,
     running: BusinessRunning,
     agents: usize,
-    /// How many of them are neither paused nor stopped.
+    /// How many of them are not stopped or paused.
     working: usize,
     teams: usize,
     /// How many wait for the owner.
@@ -130,6 +131,7 @@ pub(crate) struct AtWork {
 pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map>, Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let standing = Standing::read(&mut work).await?;
     let everything = records::businesses(&mut work).await?;
     let businesses: Vec<_> = everything.iter().filter(|one| !one.dropped).collect();
     let is_there = |id: Option<BusinessId>| {
@@ -141,10 +143,7 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
     teams.retain(|team| is_there(team.business));
     let mut open = gate::inbox(&mut work, now, now).await?;
     open.retain(|one| matches!(one.state, gate::State::Open));
-    let stop = gate::last_stop(&mut work).await?;
-    let works = |agent: &Agent| {
-        agent.paused_at.is_none() && !stop.as_ref().is_some_and(|stop| stop.holds(agent.team))
-    };
+    let works = |agent: &Agent| !standing.stands_still(agent);
 
     let shown = |business: &Business| {
         let id = Some(business.id);

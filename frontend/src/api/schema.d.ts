@@ -604,7 +604,7 @@ export interface components {
             others: components["schemas"]["MapBusiness"][];
             /** @description The businesses that are not launched yet. */
             production: components["schemas"]["MapBusiness"][];
-            /** @description How many of them are neither paused nor in a team that stands still after an emergency stop (R-09). */
+            /** @description How many of them are not stopped or paused (R-09). One that finishes a step still works. */
             working: number;
         };
         /** @description One that needs the owner most comes first, then by name. */
@@ -620,7 +620,7 @@ export interface components {
             running: components["schemas"]["BusinessRunning"];
             stage: components["schemas"]["BusinessStage"];
             teams: number;
-            /** @description How many of them are neither paused nor stopped. */
+            /** @description How many of them are not stopped or paused. */
             working: number;
         };
         /** @description An agent as its page shows it. */

@@ -267,6 +267,36 @@ mod map_screen {
     }
 
     #[tokio::test]
+    async fn whoever_finishes_a_step_after_a_stop_still_works_as_in_settings() {
+        let desk = Desk::with_example().await;
+        let task = desk.sets_to_work("Clara", "Test a new headline").await;
+        desk.sets_to_work("Erik", "Fix the import").await;
+        // A pause lets the step end too.
+        desk.run("update app.agents set state = 'paused', paused_at = now() where name = 'Erik'")
+            .await;
+        assert_eq!(desk.map().await["working"], 36);
+        let stop = r#"{"confirm":true}"#;
+        let answer = desk
+            .app
+            .ask("POST", "/api/v1/stop-all", &desk.cookie, stop)
+            .await;
+        assert!(answer.status < 300, "{}", answer.body);
+        assert_eq!(desk.map().await["working"], 2);
+        let settings = desk
+            .app
+            .ask("GET", "/api/v1/stop-all", &desk.cookie, "")
+            .await;
+        assert_eq!(settings.body["stopped"], 34);
+
+        let mut work = desk.begin().await;
+        tasks::at_work(&mut work, task, 1, None, desk.app.clock.now())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(desk.map().await["working"], 1);
+    }
+
+    #[tokio::test]
     async fn it_says_who_is_at_which_task_now() {
         let desk = Desk::with_example().await;
         assert_eq!(desk.map().await["now"], json!([]));

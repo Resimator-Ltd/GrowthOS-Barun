@@ -72,7 +72,7 @@ stop".
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
-| `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are neither paused nor stopped. A business has a `health` or a `line` of null until something measured or somebody wrote it. |
+| `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are not stopped or paused; one that finishes a step still works, as in `/stop-all`. A business has a `health` or a `line` of null until something measured or somebody wrote it. |
 | `GET /agents/chart` | Who reports to whom: headquarters, auditors, shared teams and businesses, each agent once. A unit's `reportsTo` is null when that is the owner, and `mixed` is true when they report to different people. |
 | `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
 | `PATCH /agents/:id` | `{ permission }`: suggest, ask, report or act. It counts from the next step, and is in the log. |

@@ -403,7 +403,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.11 Ask back | Not started | | |
 | 2.12 Memory | Not started | | |
 | 2.13 Memory screen | Not started | | |
-| 2.14 Map and industry | The map as a list is in review. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 10 tests over HTTP with a real Postgres, and 21 of the page. Twenty-seven faults put in one at a time, each caught |
+| 2.14 Map and industry | The map as a list is in review. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
 | 2.15 Business, Now | Not started | | |
 | 2.16 Plan and results | Not started | | |
 | 2.17 Company chart | Merged. Hiring is left out, as F25 recommends. Costs come with 2.3 | [41](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/41) | `just test-one chart` exits 0: 9 tests over HTTP with a real Postgres, and 12 of the page, each frame among them. Thirteen faults put in one at a time, each caught |

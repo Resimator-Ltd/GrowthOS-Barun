@@ -1631,7 +1631,7 @@
           },
           "working": {
             "type": "integer",
-            "description": "How many of them are neither paused nor in a team that stands still after an emergency stop (R-09).",
+            "description": "How many of them are not stopped or paused (R-09). One that finishes a step still works.",
             "minimum": 0
           }
         }
@@ -1697,7 +1697,7 @@
           },
           "working": {
             "type": "integer",
-            "description": "How many of them are neither paused nor stopped.",
+            "description": "How many of them are not stopped or paused.",
             "minimum": 0
           }
         }
