@@ -71,8 +71,8 @@ question names an agent and a business, and the stop starts one team at a time.
 | `task_steps` | runtime | `task_id`, `position`, `text`, `who`, `state` (done, doing, next), `found null` (what it found or did), `action_id null`, `earlier_action_id null` (one that was done before that, or may have been), `proposals` (how often it asked the gate, in this try) |
 | `task_proof` | runtime | `task_id`, `round`, `kind` (number, link, picture), `value`, `label`, `source`, `fetched_at`, `url`, `alt_text` |
 | `model_calls` | runtime | `agent_id`, `task_id`, `model_id`, `input_tokens`, `output_tokens`, `cost_cents`, `ms`, `region`, `at` |
-| `memory` | runtime | `kind` (you, fact, event, method, lesson), `text`, `source_label`, `source_url`, `source_date`, `by`, `scope` (agent, business, role, all), `scope_id`, `deleted_at`, `undo_until` |
-| `memory_history` | runtime | `memory_id`, `text`, `changed_at`, `changed_by` |
+| `memory` | runtime | `kind` (you, fact, event, method, lesson), `text`, `source_label`, `source_url null`, `source_date`, `by_agent_id null` (empty when the owner said it), `scope` (agent, business, role, all) with `agent_id`, `business_id` or `role`, `disagrees_with null` (a fact that says something else), `changed_at null`, `changed_by null`, `deleted_at null`, `undo_until null` (seven days later) |
+| `memory_history` | runtime | `memory_id`, `text`, `changed_at`, `changed_by null`. Append-only. |
 
 A trigger on `tasks` and a test both refuse `state = 'done'` with no row in `task_proof` (R-15). It
 is a trigger because a check constraint cannot look at another table. It also refuses `done`
@@ -80,6 +80,11 @@ while a step is open or without the yes of the checker, who alone can also send 
 the owner. A task that failed or was sent back starts a new
 round, which needs new proof. Proof names its round, is only added, while
 the task runs, and is never changed or deleted. Steps change only while the task runs. A number carries what it counts, its source and when it was read (R-16, R-17).
+
+The words of a memory change only together with a row in `memory_history` that has the old ones, which a
+trigger checks. Its source never changes. An agent is given neither of two memories where one names the other
+in `disagrees_with`, as long as both are there. Nothing from the private side is stored (R-14): whoever
+remembers something says on which side it was said.
 
 `agent_tools` (runtime: `agent_id`, `tool`, `allowed jsonb`) is proposed for phase 2 (F26). So are
 `goals`, `results`, `focuses` and `answers` in `runtime`, and creating `providers` and `models`
