@@ -106,6 +106,14 @@ test('R2-Agent-Stuck: why, and the one thing to do', async () => {
   part('Now').getByText('Test a new headline on search ads');
 });
 
+test('it goes back to the company chart', async () => {
+  const { location } = await open(agents.working);
+  press('Company chart');
+  await vi.waitFor(() => {
+    expect(location()).toBe('/agents');
+  });
+});
+
 test('an agent with nothing to do says so', async () => {
   await open({ ...agents.working, state: 'idle', task: null, tasks: [], checker: null });
   part('Now').getByText('Nothing to do right now');

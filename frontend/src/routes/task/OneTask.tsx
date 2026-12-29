@@ -67,13 +67,15 @@ export function OneTask({ id }: { id: string }) {
   );
 }
 
-/** The frame goes back to the business, whose page comes with step 2.15. */
-function useBack() {
+/** The frame goes back to the business, whose page comes with step 2.15. Until then the page of the agent
+ * leads here. */
+function useBack(agent?: Task['agent']) {
   const navigate = useNavigate();
   return {
-    label: en.menu.overview,
+    label: agent?.name ?? en.menu.overview,
     onBack: () => {
-      void navigate({ to: '/overview' });
+      if (agent) void navigate({ to: '/agent/$agentId', params: { agentId: agent.id } });
+      else void navigate({ to: '/overview' });
     },
   };
 }
@@ -97,7 +99,7 @@ const placeOf = ({ state, round }: Task) => `${state} ${String(round)}`;
 function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
   const { agent, checker, about, state } = task;
   const navigate = useNavigate();
-  const back = useBack();
+  const back = useBack(agent);
   const now = useNow();
   const top = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);

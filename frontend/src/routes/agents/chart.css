@@ -1,0 +1,28 @@
+/* What the frames of the company chart set beside the design system. Sizes are those of R7-Chart. */
+.chart-owner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.chart-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.chart-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 14px;
+}
+.chart-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius-lg);
+}
+/* The rows of the design system have their own space at the sides. */
+.shell .chart-agents {
+  padding: 0;
+  margin: 8px -10px 0;
+  list-style: none;
+}

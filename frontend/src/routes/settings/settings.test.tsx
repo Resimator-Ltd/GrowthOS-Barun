@@ -135,7 +135,6 @@ test('the look changes at once and is kept', async () => {
 });
 
 test.each([
-  ['Agents', '/agents', 'Company chart', 'Settings'],
   ['Performance', '/agents/performance', 'Agent performance', 'Settings'],
   ['Models', '/agents/models', 'Models', 'Settings'],
   ['Costs and access', '/access', 'Costs and access', 'Settings'],

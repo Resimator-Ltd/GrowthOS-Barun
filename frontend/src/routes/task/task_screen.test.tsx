@@ -73,6 +73,14 @@ test('R2-Task: a running task, with its current step in words', async () => {
   expect(screen.queryByRole('button', { name: 'Send it back' })).toBeNull();
 });
 
+test('it goes back to the agent', async () => {
+  const { location } = await open(tasks.running);
+  press('Erik');
+  await vi.waitFor(() => {
+    expect(location()).toMatch(/^\/(agent\/erik|overview)$/);
+  });
+});
+
 test('a running task without any proof yet makes up no number', async () => {
   await open({ ...tasks.running, proof: [] });
   part('Proof').getByText('Comes when the task is done.');

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/agents/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who reports to whom. */
+        get: operations["chart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{id}": {
         parameters: {
             query?: never;
@@ -411,6 +428,33 @@ export interface components {
             /** @description The question, the task or the agent, when the event is about one. */
             id?: string;
         };
+        /** @description Everybody who works here, each once, in the group where the chart shows them. */
+        Chart: {
+            /** @description How many agents there are. */
+            agents: number;
+            /** @description They report to the owner and to no manager (R-10), whatever team they are in. */
+            auditors: components["schemas"]["ChartAgent"][];
+            /** @description One for each business, without those that were dropped. The largest first. */
+            businesses: components["schemas"]["ChartUnit"][];
+            headquarters: components["schemas"]["ChartAgent"][];
+            /** @description The teams that work for every business. */
+            shared: components["schemas"]["ChartUnit"][];
+        };
+        ChartAgent: {
+            face: string | null;
+            id: string;
+            name: string;
+            /** @description Null when that is the owner. */
+            reportsTo: string | null;
+            role: string;
+        };
+        ChartUnit: {
+            agents: components["schemas"]["ChartAgent"][];
+            id: string;
+            name: string;
+            /** @description The agent to whom most of them report. Null when that is the owner. */
+            reportsTo: string | null;
+        };
         Chief: {
             face: string | null;
             name: string;
@@ -800,6 +844,34 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    chart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chart"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     agent: {
         parameters: {
             query?: never;

@@ -19,6 +19,7 @@ import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
+import { CompanyChart } from './routes/agents/CompanyChart';
 import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
@@ -195,7 +196,13 @@ const settings = createRoute({
   component: Settings,
 });
 
-const built: string[] = ['/overview', '/inbox', '/settings'];
+const chart = createRoute({
+  getParentRoute: () => owner,
+  path: '/agents',
+  component: CompanyChart,
+});
+
+const built: string[] = ['/overview', '/inbox', '/settings', '/agents'];
 const ownerPages = [...pages, ...beyondSettings]
   .filter(({ path }) => !built.includes(path))
   .map(({ path, title, icon }) =>
@@ -212,7 +219,17 @@ export function makeRouter(history?: RouterHistory) {
     routeTree: root.addChildren([
       signIn,
       shell.addChildren([
-        owner.addChildren([home, overview, inbox, question, task, agent, settings, ...ownerPages]),
+        owner.addChildren([
+          home,
+          overview,
+          inbox,
+          question,
+          task,
+          agent,
+          chart,
+          settings,
+          ...ownerPages,
+        ]),
       ]),
     ]),
     context: { queries },

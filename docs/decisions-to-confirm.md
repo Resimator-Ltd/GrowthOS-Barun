@@ -715,7 +715,7 @@ the emergency stop holds that up.
 
 1. **Left out until their steps:** "Ask Erik" (2.10), "Do this differently next time" (2.13), the call
    (phase 8), and "See the 3 reports" and "See what customers wrote", which have
-   no data. The page goes back to Overview until a business has its page (2.15).
+   no data. The page goes back to its agent until a business has its page (2.15).
 2. **The menu is the wide one**, as on every page so far. The frame has the narrow one.
 3. **A picture is not shown, only what it shows in words, with a link.** An agent gives the address, and
    loading it would tell a stranger's server when the owner looks. It is shown once Growth OS keeps
@@ -745,7 +745,8 @@ with F30 as recommended.
 1. **Left out until they work:** "Ask" (2.10), "Call" (phase 8), "Models" (2.18), "What she learned"
    (2.13), "Performance", "Suggest a tool" and "Monthly review" (phase 3). So are the figures without a
    source: customers, cost per customer, and what the agent costs until the router counts calls (2.3).
-   "Part of today's plan" has no data. The page goes back to Overview until a business has its page.
+   "Part of today's plan" has no data. The page goes back to the company chart until a business has its
+   page.
 2. **A question is opened, not answered in place.** The frame has "Raise to €600" and "Keep €450" with one
    line of why. The page of the question also has the cost and what happens with no answer (R-06), and the
    box for "Always do this" (R-05). So there is one pink button, "Open the question".
@@ -776,3 +777,23 @@ Recommendation: the database refuses an auditor (Guard, Checker, Security review
 the owner, and one function says who stands above whom. The tools of step 2.4 ask it before an agent reads
 about another one.
 **Answer: used as recommended, not confirmed by the owner.**
+
+**F54. Where does the company chart differ from its frames?** Built in step 2.17, filled in by F37 and with
+F25 and F30 as recommended.
+
+1. **Left out until they work:** "Hire an agent", "Copy an agent" and the open positions (F25), "Performance"
+   (phase 3), "Models" (2.18), and what each team costs (2.3). So the line at the top says "Who reports to
+   whom. 36 agents."
+2. **Every agent of a business is in its card.** The frame shows up to three and says that the card opens the
+   whole team, which has no page. Every agent has to open its own (step 2.17).
+3. **The largest businesses come first.** The frame sorts by cost, which nobody counts yet. The line says it:
+   "Showing 4 of 11, the largest first."
+4. **What an agent is there for** ("Plans the day, leads the morning call") has no data yet.
+5. **The owner "Decides, and approves money and publishing".** Hiring and calls come later.
+6. **A unit reports to the agent to whom most of it reports**, and to "you" when that is the owner. In the
+   example data Expense notes reports to Victoria, as Ruth is no manager. The frame says Ruth.
+7. **Auditors stand apart by their role**, whatever team they are in (R-10).
+8. **New words:** "No agents yet" and "They stand here as soon as there is one."
+9. **"Back"** leads from an agent to the chart, and from a task to its agent, until a business has its page.
+
+**Answer: used**, by F37.

@@ -75,6 +75,8 @@ test('the owner stops all agents by keyboard and starts one team again', async (
   const show = page.getByRole('button', { name: 'Show', exact: true });
   if (await show.isVisible()) await show.click();
   for (let left = await start.count(); left > 0; left = await start.count()) {
+    // While one start is on its way every button is off, and the list can shrink before its answer.
+    await expect(start.first()).toBeEnabled();
     await start.first().press('Enter');
     await expect(start).toHaveCount(left - 1);
   }

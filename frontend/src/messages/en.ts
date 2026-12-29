@@ -191,6 +191,35 @@ export const en = {
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
   },
+  // R7-Chart and the frames after it, without cost and hiring
+  chart: {
+    opening: 'Opening the chart',
+    note: (agents: number) =>
+      `Who reports to whom. ${agents === 1 ? '1 agent' : `${String(agents)} agents`}.`,
+    you: 'You',
+    owner: 'The owner',
+    ownerDoes: 'Decides, and approves money and publishing',
+    headquarters: 'Headquarters',
+    auditors: 'Auditors',
+    auditorsNote: 'Report to you, not to the managers',
+    shared: 'Shared teams',
+    reports: (agents: number, boss: string | null) =>
+      `${agents === 1 ? 'Reports' : 'Report'} to ${boss ?? 'you'}`,
+    team: (agents: number, boss: string | null) =>
+      agents === 1
+        ? `1 agent, reports to ${boss ?? 'you'}`
+        : `${String(agents)} agents, report to ${boss ?? 'you'}`,
+    businesses: 'Businesses',
+    oneBusiness: 'One business so far. Shared teams appear when there are two.',
+    someBusinesses: (some: number, all: number) =>
+      `Showing ${String(some)} of ${String(all)}, the largest first.`,
+    allBusinesses: (all: number, agents: number) =>
+      `All ${String(all)} businesses, ${String(agents)} agents.`,
+    showAll: (all: number) => `All ${String(all)}`,
+    showFew: (few: number) => `Show ${String(few)}`,
+    nobody: 'No agents yet',
+    nobodyText: 'They stand here as soon as there is one.',
+  },
   // R2-Agent and the frames after it
   agent: {
     /** While the server has not said which one it is. */
