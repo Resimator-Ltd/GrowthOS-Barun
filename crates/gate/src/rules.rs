@@ -33,7 +33,7 @@ pub enum Ending {
 }
 
 const RULES: &str = "select r.id, r.scope, r.agent_id, r.business_id, r.role, r.text, r.made_at,
-                            r.revoked_at, a.id as action, a.agent_id as asked_by
+                            a.agent_id as asked_by
                        from app.standing_rules r
                        join app.questions q on q.id = r.made_from_question_id
                        join app.actions a on a.id = q.action_id";
@@ -82,6 +82,17 @@ pub async fn end_rule(
     now: OffsetDateTime,
 ) -> Result<Ending, Error> {
     stop::hold_one(work).await?;
+    // The action first and then the rule, as everywhere. An undo of the answer needs both too.
+    let action: Uuid = sqlx::query_scalar(
+        "select a.id from app.standing_rules r
+           join app.questions q on q.id = r.made_from_question_id
+           join app.actions a on a.id = q.action_id
+          where r.id = $1 for no key update of a",
+    )
+    .bind(Uuid::from(rule))
+    .fetch_optional(work.connection())
+    .await?
+    .ok_or(Error::Unknown)?;
     // Only one of two windows ends it.
     let ended = sqlx::query(
         "update app.standing_rules set revoked_at = $2 where id = $1 and revoked_at is null",
@@ -92,22 +103,13 @@ pub async fn end_rule(
     .await?;
     let row = sqlx::query(sqlx::AssertSqlSafe(format!("{RULES} where r.id = $1")))
         .bind(Uuid::from(rule))
-        .fetch_optional(work.connection())
-        .await?
-        .ok_or(Error::Unknown)?;
+        .fetch_one(work.connection())
+        .await?;
     if ended.rows_affected() == 0 {
         return Ok(Ending::Before);
     }
     let owner = Actor::Owner(member.into());
     let what = json!({ "rule": Uuid::from(rule) });
-    log::write(
-        work,
-        now,
-        owner,
-        "rule_ended",
-        row.try_get::<Uuid, _>("action")?,
-        &what,
-    )
-    .await?;
+    log::write(work, now, owner, "rule_ended", action, &what).await?;
     Ok(Ending::Ended(read(&row)?))
 }

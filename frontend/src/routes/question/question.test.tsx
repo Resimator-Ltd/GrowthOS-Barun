@@ -472,7 +472,8 @@ test('R-05: a tick counts for the words that were ticked, and for no others', as
   await open();
   fireEvent.click(always());
   const question = state.whole['ad-budget'];
-  if (question) question.always = 'Let Clara move up to €5,000 a month without asking.';
+  // Without a full stop, which the page adds.
+  if (question) question.always = 'Let Clara move up to €5,000 a month without asking';
   await pass(31_000);
   screen.getByText(
     'Let Clara move up to €5,000 a month without asking. You can take this back in Memory.',

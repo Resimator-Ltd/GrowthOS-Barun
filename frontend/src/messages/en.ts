@@ -17,6 +17,12 @@ const partOf = (count: number, of: number) =>
  * Every word on screen (D11). The words come from the frames in design/. Where a decision changed
  * them, it is named here.
  */
+/** What somebody wrote, as a whole sentence, because our own words follow it. */
+function stopped(text: string): string {
+  const words = text.trim();
+  return /[.!?…]$/.test(words) ? words : `${words}.`;
+}
+
 export const en = {
   /** The name of the browser tab. */
   tab: (title: string) => `${title} | Growth OS`,
@@ -203,7 +209,7 @@ export const en = {
     // F17
     countsOnce: 'This answer counts once.',
     isRule: 'This is now a rule. You can take it back in Memory.',
-    ruleNote: (rule: string) => `${rule} You can take this back in Memory.`,
+    ruleNote: (rule: string) => `${stopped(rule)} You can take this back in Memory.`,
     next: 'Next question',
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
@@ -257,19 +263,16 @@ export const en = {
     maybeNotSaved: (what: string) => `It may not be saved. ${what}`,
     deleteIt: 'Delete',
     deleteAsk: 'Delete this memory?',
-    quoted: (text: string) => {
-      const words = text.trim();
-      return /[.!?…]$/.test(words) ? `"${words}"` : `"${words}."`;
-    },
+    quoted: (text: string) => `"${stopped(text)}"`,
     deleteText: 'Agents stop using it at once. This cannot be undone after 7 days.',
     delete: 'Delete the memory',
     keep: 'Keep it',
     deleted: 'Deleted. Agents no longer use it.',
     ruleAsk: 'Take this rule back?',
-    ruleText: 'From now on you are asked again. It can come back for 7 days, but only as a note.',
+    ruleText: 'It ends at once. It can come back for 7 days, but only as a note.',
     ruleEnd: 'Take the rule back',
     ruleKeep: 'Keep the rule',
-    ruleEnded: 'The rule has ended. You are asked again from now on.',
+    ruleEnded: 'The rule has ended.',
     ruleCounts: 'The rule still counts',
     ruleMayCount: 'The rule may still count',
     notDeleted: 'It was not deleted',

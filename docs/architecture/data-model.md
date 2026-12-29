@@ -43,7 +43,7 @@ columns for the key and the counter may not fit.
 | `question_proof` | gate | `question_id`, `label`, `url`, `fetched_at` |
 | `question_talk` | gate | `question_id`, `from` (owner, agent), `text`, `step boolean`, `at`. Made in phase 2, with "Ask back". |
 | `approvals` | gate | `action_id` (one that counts for each action), `given_by` (owner, rule, permission), `member_id null`, `standing_rule_id null`, `payload_hash`, `approved_at`, `valid_until`, `taken_back_at null` (the owner undid the answer) |
-| `standing_rules` | gate | `scope` (agent, business, role) with `agent_id`, `business_id` or `role`, then `kind`, or `budget_id`, `up_to_cents` and `currency`, `text`, `made_from_question_id`, `made_at`, `revoked_at`. Memory shows those that count, and has no copy of them (F62) |
+| `standing_rules` | gate | `scope` (agent, business, role) with `agent_id`, `business_id` or `role`, then `kind`, or `budget_id`, `up_to_cents` and `currency`, `text`, `made_from_question_id`, `made_at`, `revoked_at`. One counts for the same thing: a new one ends the one before. Memory shows those that count, and has no copy of them (F62) |
 | `jobs` | store | `kind`, `subject_id`, `key unique`, `run_at`, `leased_until null`, `attempts`, `done_at null` |
 | `stops` | gate | `stopped_at`, `stopped_by`, `number` (counted by the database, because a clock can go back), `started_teams` (the teams that the owner started again), `settled_at` (from then on nothing is just being started any more), `over` (every team works again). Each press is a row. It is for every team, and the highest number counts. |
 | `audit_log` | gate | `at`, `actor` (owner, agent, system), `actor_id`, `event`, `action_id null`, `detail json`. Append-only: no update, no delete, enforced by a trigger. |

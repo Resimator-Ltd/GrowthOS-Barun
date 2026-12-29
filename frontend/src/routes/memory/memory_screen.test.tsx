@@ -476,20 +476,22 @@ test('F33: a rule stands under "About you", and can only be deleted', async () =
 });
 
 test('F33: deleting a rule says what follows, and offers no Undo that would not bring it back', async () => {
-  await open(withRule);
+  // Another rule still lets a part of it through, so nobody says that the owner is asked from now on.
+  const smaller = { ...rule, id: 'smaller', text: 'Let Clara move up to €50 a month.' };
+  await open({ ...withRule, all: [smaller, ...withRule.all] });
   await pick(rule.text, 'Delete');
   const asks = dialog('Take this rule back?');
   asks.getByText(`"${rule.text}"`);
-  asks.getByText(
-    /From now on you are asked again\. It can come back for 7 days, but only as a note\./,
-  );
+  asks.getByText(/It ends at once\. It can come back for 7 days, but only as a note\./);
   fireEvent.click(asks.getByRole('button', { name: 'Keep the rule' }));
   expect(state.asked).toEqual([]);
   await pick(rule.text, 'Delete');
   fireEvent.click(
     dialog('Take this rule back?').getByRole('button', { name: 'Take the rule back' }),
   );
-  await screen.findByText('The rule has ended. You are asked again from now on.');
+  await screen.findByText('The rule has ended.');
+  expect(screen.queryByText(/asked again/)).toBeNull();
+  expect(texts()).toContain(smaller.text);
   expect(state.asked).toEqual([{ path: 'delete rule', body: null }]);
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   expect(texts()).not.toContain(rule.text);
@@ -510,6 +512,19 @@ test('F33: when nobody knows whether the rule ended, the page does not say that 
   press('Take the rule back');
   await screen.findByText('The rule may still count');
   expect(screen.queryByText(/The rule has ended/)).toBeNull();
+});
+
+test('what is gone later is not said to be there', async () => {
+  await open(withRule);
+  // The answer is lost, and the server is slow to do it.
+  server.use(http.delete('*/api/v1/memory/:id', () => HttpResponse.error()));
+  await pick(rule.text, 'Delete');
+  press('Take the rule back');
+  await screen.findByText('The rule still counts');
+  state.memory = known;
+  await pass(31_000);
+  expect(texts()).not.toContain(rule.text);
+  expect(screen.queryByText('The rule still counts')).toBeNull();
 });
 
 test('F33: a rule that certainly did not end still counts', async () => {

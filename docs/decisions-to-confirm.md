@@ -955,11 +955,12 @@ a rule.
 
 1. **A rule stands under "About you"**, with "Your answer to Clara (Ads manager), 25 December." and for whom it counts.
    Its menu has only "Delete". Other words would allow something else, and that needs a new yes.
-2. **Deleting asks first:** "Take this rule back?", "From now on you are asked again. It can come back for 7 days, but only
-   as a note.", "Take the rule back" and "Keep the rule". Then "The rule has ended. You are asked again from now on."
+2. **Deleting asks first:** "Take this rule back?", "It ends at once. It can come back for 7 days, but only as a note.",
+   "Take the rule back" and "Keep the rule". Then "The rule has ended." It does not promise that you are asked from now
+   on, because another rule, or what the agent may do alone, can still cover it.
    There is no "Undo", because it would not bring the rule back.
-3. **What the rule let through and what has not started yet does not run.** The agent has to ask for it again, and then
-   the question comes to you. What was done stays done.
+3. **What the rule let through and what has not started yet does not run.** The agent has to ask for it again, and
+   then the question comes to you, unless another rule covers it. What was done stays done.
 4. **The note that can come back** says "No longer a rule: " and the old words, so that no agent takes it for a yes. A rule
    that ends with "Undo" on its answer leaves no note.
 5. **Only the gate knows which rules count.** Memory shows what the gate says, and agents are not told about their rules.
@@ -972,5 +973,8 @@ a rule.
 8. **Only for repeats (R-05):** the gate refuses an offer without "Last time", so you always read what you decided before.
    It does not check that this is true. The first agent that makes such an offer has to take it from the records.
 9. **When it is not certain:** "The rule still counts" and "The rule may still count".
+10. **A new "Always do this" for the same thing takes the place of the old one**, also when it allows less. Before, the larger
+   amount went on counting beside it. The same thing is the same budget or kind of work, for the same agent, business or
+   role. "Undo" on the new answer does not bring the old rule back, so then you are asked.
 
 **Answer: used**, by F33 and F37.
