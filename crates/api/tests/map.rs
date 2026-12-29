@@ -191,6 +191,82 @@ mod map_screen {
     }
 
     #[tokio::test]
+    async fn a_question_that_was_answered_or_ran_out_no_longer_waits() {
+        let desk = Desk::with_example().await;
+        let map = desk.map().await;
+        let all = map["decisions"].as_array().unwrap();
+        assert_eq!(all.len(), 4);
+        let find = |map: &Value, about: &str| {
+            let all = map["decisions"].as_array().unwrap();
+            let one = all.iter().find(|one| one["about"] == about);
+            one.map(|one| one["id"].as_str().unwrap().to_owned())
+        };
+        let id = find(&map, "Shift swap").unwrap();
+        let path = format!("/api/v1/questions/{id}/answer");
+        let answer = desk
+            .app
+            .ask("POST", &path, &desk.cookie, r#"{"choice":"no"}"#)
+            .await;
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        let after = desk.map().await;
+        assert_eq!(after["decisions"].as_array().unwrap().len(), 3);
+        assert_eq!(find(&after, "Shift swap"), None);
+
+        // Nobody answers the others, and one of them has its end at noon.
+        desk.app.clock.pass(time::Duration::hours(2));
+        let inbox = desk
+            .app
+            .ask("GET", "/api/v1/questions", &desk.cookie, "")
+            .await;
+        let open = inbox.body["open"].as_array().unwrap().len();
+        assert_eq!(open, 2);
+        let later = desk.map().await;
+        assert_eq!(later["decisions"].as_array().unwrap().len(), open);
+    }
+
+    #[tokio::test]
+    async fn a_question_about_headquarters_or_a_dropped_business_still_waits() {
+        let desk = Desk::with_example().await;
+        // Headquarters is where the Chief is, and one question comes from this team.
+        desk.run(
+            "update app.agents set team_id = (select id from app.teams where name = 'Idea factory')
+              where name = 'Victoria'",
+        )
+        .await;
+        desk.run("update app.businesses set dropped_at = now() where name = 'Invoice check'")
+            .await;
+        let map = desk.map().await;
+        assert_eq!(map["headquarters"]["questions"], 1);
+        // The inbox has all of them too.
+        assert_eq!(map["decisions"].as_array().unwrap().len(), 4);
+    }
+
+    #[tokio::test]
+    async fn it_says_how_many_work_after_a_stop_and_when_one_is_paused() {
+        let desk = Desk::with_example().await;
+        let invoices = |map: &Value| {
+            let one = &map["industries"][0]["businesses"][0];
+            (one["agents"].clone(), one["working"].clone())
+        };
+        assert_eq!(invoices(&desk.map().await), (json!(5), json!(5)));
+        desk.run("update app.agents set state = 'paused', paused_at = now() where name = 'Clara'")
+            .await;
+        let map = desk.map().await;
+        assert_eq!(invoices(&map), (json!(5), json!(4)));
+        assert_eq!((&map["agents"], &map["working"]), (&json!(36), &json!(35)));
+
+        let stop = r#"{"confirm":true}"#;
+        let answer = desk
+            .app
+            .ask("POST", "/api/v1/stop-all", &desk.cookie, stop)
+            .await;
+        assert!(answer.status < 300, "{}", answer.body);
+        let map = desk.map().await;
+        assert_eq!(invoices(&map), (json!(5), json!(0)));
+        assert_eq!(map["working"], 0);
+    }
+
+    #[tokio::test]
     async fn it_says_who_is_at_which_task_now() {
         let desk = Desk::with_example().await;
         assert_eq!(desk.map().await["now"], json!([]));
@@ -216,6 +292,27 @@ mod map_screen {
             .unwrap();
         work.commit().await.unwrap();
         assert_eq!(desk.map().await["now"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn one_to_watch_comes_before_a_good_one_and_every_team_counts() {
+        let desk = Desk::with_example().await;
+        desk.run("update app.businesses set health = 'watch' where name = 'Stock count'")
+            .await;
+        desk.run(
+            "update app.teams set business_id = (select id from app.businesses where name = 'Stock count')
+              where name = 'Care rota'",
+        )
+        .await;
+        let map = desk.map().await;
+        assert_eq!(
+            names(&map["production"])[..3],
+            ["Route day", "Stock count", "Care rota"]
+        );
+        let stock = &map["production"][1];
+        assert_eq!((&stock["teams"], &stock["agents"]), (&json!(2), &json!(2)));
+        let rota = &map["production"][2];
+        assert_eq!((&rota["teams"], &rota["agents"]), (&json!(0), &json!(0)));
     }
 
     #[tokio::test]
@@ -264,7 +361,7 @@ mod map_screen {
         assert_eq!(
             desk.map().await,
             json!({
-                "agents": 0, "businesses": 0, "production": [], "industries": [], "others": [],
+                "agents": 0, "working": 0, "businesses": 0, "production": [], "industries": [], "others": [],
                 "headquarters": { "agents": 0, "questions": 0, "chief": null },
                 "decisions": [], "now": [],
             })

@@ -584,7 +584,10 @@ export interface components {
          * @enum {string}
          */
         Look: "day" | "night" | "auto";
-        /** @description Everything on the map. A dropped business is not on it, with all that is in it. */
+        /**
+         * @description Everything on the map. A dropped business is not on it, with all that is in it. Only its questions still
+         *     wait, as in the inbox.
+         */
         Map: {
             /** @description How many agents there are. */
             agents: number;
@@ -601,6 +604,8 @@ export interface components {
             others: components["schemas"]["MapBusiness"][];
             /** @description The businesses that are not launched yet. */
             production: components["schemas"]["MapBusiness"][];
+            /** @description How many of them are neither paused nor in a team that stands still after an emergency stop (R-09). */
+            working: number;
         };
         /** @description One that needs the owner most comes first, then by name. */
         MapBusiness: {
@@ -615,6 +620,8 @@ export interface components {
             running: components["schemas"]["BusinessRunning"];
             stage: components["schemas"]["BusinessStage"];
             teams: number;
+            /** @description How many of them are neither paused nor stopped. */
+            working: number;
         };
         /** @description An agent as its page shows it. */
         OneAgent: {

@@ -17,11 +17,14 @@ use crate::chart::CHIEF;
 use crate::problem::Problem;
 use crate::questions::{BusinessHealth, health};
 
-/// Everything on the map. A dropped business is not on it, with all that is in it.
+/// Everything on the map. A dropped business is not on it, with all that is in it. Only its questions still
+/// wait, as in the inbox.
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Map {
     /// How many agents there are.
     agents: usize,
+    /// How many of them are neither paused nor in a team that stands still after an emergency stop (R-09).
+    working: usize,
     /// How many businesses there are.
     businesses: usize,
     /// The businesses that are not launched yet.
@@ -60,6 +63,8 @@ pub(crate) struct MapBusiness {
     stage: BusinessStage,
     running: BusinessRunning,
     agents: usize,
+    /// How many of them are neither paused nor stopped.
+    working: usize,
     teams: usize,
     /// How many wait for the owner.
     questions: usize,
@@ -125,8 +130,8 @@ pub(crate) struct AtWork {
 pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map>, Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    let mut businesses = records::businesses(&mut work).await?;
-    businesses.retain(|business| !business.dropped);
+    let everything = records::businesses(&mut work).await?;
+    let businesses: Vec<_> = everything.iter().filter(|one| !one.dropped).collect();
     let is_there = |id: Option<BusinessId>| {
         id.is_none_or(|id| businesses.iter().any(|business| business.id == id))
     };
@@ -135,7 +140,11 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
     let mut teams = records::teams(&mut work).await?;
     teams.retain(|team| is_there(team.business));
     let mut open = gate::inbox(&mut work, now, now).await?;
-    open.retain(|one| matches!(one.state, gate::State::Open) && is_there(one.business));
+    open.retain(|one| matches!(one.state, gate::State::Open));
+    let stop = gate::last_stop(&mut work).await?;
+    let works = |agent: &Agent| {
+        agent.paused_at.is_none() && !stop.as_ref().is_some_and(|stop| stop.holds(agent.team))
+    };
 
     let shown = |business: &Business| {
         let id = Some(business.id);
@@ -147,11 +156,15 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
             stage: stage(business.stage),
             running: running(business.running),
             agents: agents.iter().filter(|one| one.business == id).count(),
+            working: agents
+                .iter()
+                .filter(|one| one.business == id && works(one))
+                .count(),
             teams: teams.iter().filter(|one| one.business == id).count(),
             questions: open.iter().filter(|one| one.business == id).count(),
         }
     };
-    let mut in_order: Vec<_> = businesses.iter().collect();
+    let mut in_order = businesses.clone();
     in_order.sort_by_key(|one| (Reverse(urgency(one.health)), one.name.to_lowercase()));
     let (production, launched): (Vec<_>, Vec<_>) = in_order
         .into_iter()
@@ -176,7 +189,7 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
     industries.sort_by_key(|industry| industry.name.to_lowercase());
 
     let name_of = |id: BusinessId| {
-        let business = businesses.iter().find(|business| business.id == id);
+        let business = everything.iter().find(|business| business.id == id);
         business.map(|business| business.name.clone())
     };
     let decisions = open
@@ -213,6 +226,7 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
         .collect();
     Ok(Json(Map {
         agents: agents.len(),
+        working: agents.iter().filter(|one| works(one)).count(),
         businesses: businesses.len(),
         production: production.into_iter().map(shown).collect(),
         industries,

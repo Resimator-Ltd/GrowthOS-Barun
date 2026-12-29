@@ -1,6 +1,8 @@
 import type { CityMap, MapBusiness } from '../api/map';
 
 const business = (name: string, more: Partial<MapBusiness>): MapBusiness => ({
+  // Everybody works, unless a test says otherwise.
+  working: more.agents ?? 1,
   id: name.toLowerCase().replaceAll(' ', '-'),
   name,
   line: null,
@@ -16,6 +18,7 @@ const business = (name: string, more: Partial<MapBusiness>): MapBusiness => ({
 /** R2-Map-List, with some of its businesses. */
 export const city: CityMap = {
   agents: 46,
+  working: 46,
   businesses: 6,
   production: [
     business('Route day', {
@@ -51,8 +54,8 @@ export const city: CityMap = {
       businesses: [business('Table notes', { health: 'Watch', stage: 'Launching' })],
     },
   ],
-  others: [business('Quote maker', { health: null, running: 'partly' })],
-  headquarters: { agents: 5, questions: 0, chief: { name: 'Victoria', role: 'Chief' } },
+  others: [business('Quote maker', { health: null, running: 'partly', questions: 1 })],
+  headquarters: { agents: 5, questions: 1, chief: { name: 'Victoria', role: 'Chief' } },
   decisions: [
     { id: 'price-data', question: 'Sign in to the price data again?', about: 'Trading, on paper' },
     {
@@ -83,6 +86,7 @@ export const city: CityMap = {
 /** Before there is anything. */
 export const emptyCity: CityMap = {
   agents: 0,
+  working: 0,
   businesses: 0,
   production: [],
   industries: [],

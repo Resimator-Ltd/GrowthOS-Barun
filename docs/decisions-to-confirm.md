@@ -814,8 +814,10 @@ F27, F28 and F30 as recommended.
 6. **A business stands in Production until it launches**, and then in its industry. One without an industry
    stands under "Without an industry".
 7. **"Happening now" says who is at a task at this moment**, and since when.
-8. **Every industry has the same icon.** The frame gives each its own, which no data says.
-9. **New words:** "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
+8. **After a stop or a pause nothing is called running** (R-09): "Stopped or paused in 1 team", or "2 agents, 1
+   stopped or paused". The frame shows a day on which everybody works.
+9. **Every industry has the same icon.** The frame gives each its own, which no data says.
+10. **New words:** those of point 8, "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
    "Businesses are validated, designed and built here.", "Decisions for you", "Nobody is at a task right
    now.", "No business or place matches", "Check the spelling, or look for another word." and "in 1 team".
 

@@ -65,7 +65,7 @@ function Loaded({ map, old }: { map: City; old: OldNews | null }) {
   const search = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const places = find(placesOf(map), letters);
-  const { agents, businesses, decisions, now } = map;
+  const { agents, working, businesses, decisions, now } = map;
   return (
     <Page title={en.menu.map} old={old}>
       <div className="go-withside">
@@ -133,7 +133,7 @@ function Loaded({ map, old }: { map: City; old: OldNews | null }) {
               </div>
             ))}
           </Section>
-          <Section title={en.map.now} note={en.map.agents(agents, businesses)}>
+          <Section title={en.map.now} note={en.map.agents(agents, businesses, agents - working)}>
             {now.length === 0 ? (
               <p className="ty-small inbox-soft">{en.map.nobodyNow}</p>
             ) : (
@@ -194,12 +194,20 @@ function PlaceRow({ place }: { place: Place }) {
   );
 }
 
+/** How far a business is or how much of it runs, and who does it. What stands still is not called running. */
+function stateOf({ stage, running, agents, working, teams }: MapBusiness): [string, string] {
+  const still = agents - working;
+  if (running === 'none') return [en.map.stage[stage], en.map.agentsHere(agents, still)];
+  if (agents > 0 && working === 0) return [en.map.allStill, en.map.teams(teams, 0)];
+  return [en.map.running[running], en.map.teams(teams, still)];
+}
+
 /** The card of the design system, with its classes. That one calls a business good when nothing is known
  * about its health, and it has a line that would be empty. */
 function Card({ business }: { business: MapBusiness }) {
-  const { id, name, line, health, stage, running, agents, teams, questions } = business;
+  const { id, name, line, health, questions } = business;
   const navigate = useNavigate();
-  const isRunning = running !== 'none';
+  const [state, rest] = stateOf(business);
   return (
     <button
       type="button"
@@ -215,8 +223,7 @@ function Card({ business }: { business: MapBusiness }) {
       </span>
       {line !== null && <span className="go-line">{line}</span>}
       <span className="go-run">
-        <b>{isRunning ? en.map.running[running] : en.map.stage[stage]}</b>{' '}
-        {isRunning ? en.map.teams(teams) : en.map.agentsHere(agents)}
+        <b>{state}</b> {rest}
       </span>
     </button>
   );

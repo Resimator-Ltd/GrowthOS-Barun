@@ -1,5 +1,10 @@
 const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
 const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
+/** Goes on after a number of agents. */
+const someStill = (agents: number, still: number) => {
+  if (still === 0) return '';
+  return still === agents ? ', stopped or paused' : `, ${String(still)} stopped or paused`;
+};
 const businessCount = (count: number) =>
   count === 1 ? '1 business' : `${String(count)} businesses`;
 const partOf = (count: number, of: number) =>
@@ -231,16 +236,24 @@ export const en = {
       Growing: 'Growing',
     },
     running: { partly: 'Partly running', fully: 'Fully running' },
-    agentsHere: agentCount,
-    teams: (count: number) => (count === 1 ? 'in 1 team' : `in ${String(count)} teams`),
+    allStill: 'Stopped or paused',
+    agentsHere: (agents: number, still: number) =>
+      `${agentCount(agents)}${someStill(agents, still)}`,
+    teams: (count: number, still: number) => {
+      const teams = count === 1 ? 'in 1 team' : `in ${String(count)} teams`;
+      return still === 0 ? teams : `${teams}, ${agentCount(still)} stopped or paused`;
+    },
     decisions: (count: number) => {
       if (count === 0) return 'Decisions for you';
       return count === 1 ? '1 decision for you' : `${String(count)} decisions for you`;
     },
     nothingWaits: 'Nothing waits for you here.',
     now: 'Happening now',
-    agents: (agents: number, businesses: number) =>
-      `${agentCount(agents)} in ${businessCount(businesses)}`,
+    agents: (agents: number, businesses: number, still: number) => {
+      const all = `${agentCount(agents)} in ${businessCount(businesses)}`;
+      if (still > 0 && still === agents) return `${all}, all stopped or paused`;
+      return `${all}${someStill(agents, still)}`;
+    },
     nobodyNow: 'Nobody is at a task right now.',
     doing: (title: string, business: string) => `${title}, ${business}`,
     nothingFound: (letters: string) => `No business or place matches "${letters}"`,

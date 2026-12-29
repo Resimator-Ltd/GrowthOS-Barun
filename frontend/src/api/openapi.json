@@ -1568,9 +1568,10 @@
       },
       "Map": {
         "type": "object",
-        "description": "Everything on the map. A dropped business is not on it, with all that is in it.",
+        "description": "Everything on the map. A dropped business is not on it, with all that is in it. Only its questions still\nwait, as in the inbox.",
         "required": [
           "agents",
+          "working",
           "businesses",
           "production",
           "industries",
@@ -1627,6 +1628,11 @@
               "$ref": "#/components/schemas/MapBusiness"
             },
             "description": "The businesses that are not launched yet."
+          },
+          "working": {
+            "type": "integer",
+            "description": "How many of them are neither paused nor in a team that stands still after an emergency stop (R-09).",
+            "minimum": 0
           }
         }
       },
@@ -1641,6 +1647,7 @@
           "stage",
           "running",
           "agents",
+          "working",
           "teams",
           "questions"
         ],
@@ -1686,6 +1693,11 @@
           },
           "teams": {
             "type": "integer",
+            "minimum": 0
+          },
+          "working": {
+            "type": "integer",
+            "description": "How many of them are neither paused nor stopped.",
             "minimum": 0
           }
         }

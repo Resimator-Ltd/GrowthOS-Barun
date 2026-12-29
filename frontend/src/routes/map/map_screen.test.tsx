@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import type { CityMap } from '../../api/map';
+import type { CityMap, MapBusiness } from '../../api/map';
 import { FakeEvents } from '../../testing/events';
 import { city, emptyCity } from '../../testing/map';
 import { renderAt } from '../../testing/render';
@@ -86,6 +86,45 @@ test('health is a shape with its word, and nothing where nobody measured it', as
   expect(health('Quote maker')).toEqual([]);
 });
 
+test('after a stop nothing is called running, and a stage stays what it is', async () => {
+  const stand = (businesses: MapBusiness[]) =>
+    businesses.map((business) => ({ ...business, working: 0 }));
+  const [finance, food] = city.industries;
+  if (!finance || !food) throw new Error('no industries');
+  await open({
+    ...city,
+    working: 0,
+    production: stand(city.production),
+    industries: [{ ...finance, businesses: stand(finance.businesses) }, food],
+  });
+  expect(screen.getByRole('button', { name: /^Good Invoice check/ }).textContent).toMatch(
+    /Stopped or paused in 4 teams$/,
+  );
+  expect(screen.getByRole('button', { name: /Route day/ }).textContent).toMatch(
+    /Validating 2 agents, stopped or paused$/,
+  );
+  screen.getByText('46 agents in 6 businesses, all stopped or paused');
+});
+
+test('some who stand still are counted', async () => {
+  const [route] = city.production;
+  const [quotes] = city.others;
+  if (!route || !quotes) throw new Error('no businesses');
+  await open({
+    ...city,
+    working: 44,
+    production: [{ ...route, working: 1 }],
+    others: [{ ...quotes, agents: 5, working: 4 }],
+  });
+  expect(screen.getByRole('button', { name: /Route day/ }).textContent).toMatch(
+    /Validating 2 agents, 1 stopped or paused$/,
+  );
+  expect(screen.getByRole('button', { name: /Quote maker/ }).textContent).toMatch(
+    /Partly running in 1 team, 1 agent stopped or paused$/,
+  );
+  screen.getByText('46 agents in 6 businesses, 2 stopped or paused');
+});
+
 test('what waits for the owner is counted where it is, and opens the question', async () => {
   const { location } = await open();
   const waits = (name: string) => place(name).queryAllByLabelText(/for you$/).length;
@@ -95,6 +134,8 @@ test('what waits for the owner is counted where it is, and opens the question', 
   expect(waits('Restaurant & hospitality tech')).toBe(0);
   expect(waits('Idea factory')).toBe(1);
   expect(waits('R&D lab')).toBe(0);
+  expect(waits('Headquarters')).toBe(1);
+  expect(waits('Without an industry')).toBe(2);
   screen.getByRole('heading', { level: 2, name: '3 decisions for you' });
   press(/^Raise the ad budget/);
   await vi.waitFor(() => {
@@ -209,4 +250,18 @@ test('without the server the map says so, and comes after all', async () => {
   server.use(http.get('*/api/v1/map', () => HttpResponse.json(city)));
   press('Try again');
   await screen.findByRole('searchbox');
+  expect(document.activeElement).toBe(screen.getByRole('main'));
+});
+
+test('it asks again by itself, and says from when it is when no answer comes', async () => {
+  vi.setSystemTime(new Date('2026-12-25T10:15:00+02:00'));
+  await open();
+  state.map = { ...city, now: [] };
+  await pass(31_000);
+  screen.getByText('Nobody is at a task right now.');
+  server.use(http.get('*/api/v1/map', () => HttpResponse.error()));
+  await pass(31_000);
+  screen.getByText('Connection lost');
+  screen.getByText('Showing what we knew at 10:15.');
+  expect(places()).toHaveLength(8);
 });
