@@ -112,6 +112,10 @@ id!(
     ProviderId
 );
 id!(
+    /// Which model does one kind of work of an agent, as somebody chose it once.
+    ChoiceId
+);
+id!(
     /// One model.
     ModelId
 );

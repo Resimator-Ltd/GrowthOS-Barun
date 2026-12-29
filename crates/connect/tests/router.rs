@@ -16,10 +16,11 @@ mod router {
         TaskId, WorkspaceId,
     };
     use growthos_gate::{self as gate, Answer, Approved, End, Ended};
+    use growthos_runtime::choices::{self, Choice, Chosen, Quiet, Refused, Used, choose};
     use growthos_runtime::limit::{self, RaiseLimit};
     use growthos_runtime::memory::{self, NewMemory, Scope, Side, Source};
     use growthos_runtime::records::{self, NewAgent, NewBusiness, NewTeam, Running, Stage};
-    use growthos_runtime::router::{CHECKING, Choice, PATIENCE, Refused, Router, choose};
+    use growthos_runtime::router::{CHECKING, PATIENCE, Router};
     use growthos_runtime::run::{self, NoAnswer, Runner, Stepped, Thinks, Verdict};
     use growthos_runtime::tasks::{self, Change, NewStep, NewTask, Proof, State, Task};
     use growthos_runtime::tools::{self, Tool};
@@ -308,7 +309,7 @@ mod router {
                 backup,
                 personal_data,
             };
-            choose(&mut work, &self.connected(), choice).await?;
+            choose(&mut work, &self.connected(), choice, self.clock.now()).await?;
             work.commit().await?;
             Ok(())
         }
@@ -839,7 +840,7 @@ mod router {
             .await;
         assert!(matches!(refused, Err(Refused::Currency(id)) if id == dollars));
         let refused = world.choose(world.clara, KIND, [large, large], false).await;
-        assert!(matches!(refused, Err(Refused::Store(_))), "{refused:?}");
+        assert!(matches!(refused, Err(Refused::SameModel)), "{refused:?}");
     }
 
     /// Whatever is chosen, what the model is now decides.
@@ -2166,11 +2167,22 @@ mod router {
         world.step().await.unwrap();
         let pair = [world.known.open, world.known.abroad];
         world.choose(world.clara, KIND, pair, false).await.unwrap();
+        // This try goes on with what it began with, and the next one takes the new choice.
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        let mut work = world.work().await;
+        let why = "It did not work.";
+        let now = world.clock.now();
+        tasks::change(&mut work, world.task, 1, Change::Fail { why }, now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        world.try_again(1).await;
         assert!(matches!(
             world.step().await,
             Err(NoAnswer::NotForPersonalData)
         ));
-        assert_eq!(world.asked_models(), ["large"]);
+        assert_eq!(world.asked_models(), ["large", "large"]);
     }
 
     /// The checker's work holds personal data, and what it says goes back to the agent.
@@ -2203,6 +2215,330 @@ mod router {
         assert_eq!(
             (task.state, task.remark.as_deref()),
             (State::Failed, Some(said))
+        );
+    }
+
+    impl World {
+        /// What counts for the ads of Clara.
+        async fn chosen(&self) -> Chosen {
+            let mut work = self.work().await;
+            let all = choices::all(&mut work).await.unwrap();
+            all.into_iter().find(|one| one.kind == KIND).unwrap()
+        }
+
+        /// The owner takes other models for the ads, having seen what counts.
+        async fn change(&self, pair: (ModelId, ModelId)) -> Result<(), Refused> {
+            let seen = self.chosen().await.id;
+            let mut work = self.work().await;
+            let now = self.clock.now();
+            choices::change(&mut work, &self.connected(), seen, pair, now).await?;
+            work.commit().await?;
+            Ok(())
+        }
+
+        async fn undo(&self) -> Result<(), Refused> {
+            let made = self.chosen().await.id;
+            let mut work = self.work().await;
+            choices::undo(&mut work, &self.connected(), made, self.clock.now()).await?;
+            work.commit().await?;
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_task_goes_on_with_the_model_that_it_began_with() {
+        let world = World::new(false, PLENTY).await;
+        let Known { large, open, .. } = world.known;
+        world.pass(Duration::minutes(1));
+        world.change((open, large)).await.unwrap();
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert_eq!(world.asked_models(), ["large"]);
+        // The next one takes the new model.
+        let mut work = world.work().await;
+        let next = tasks::start(&mut work, new_task(world.clara), world.clock.now())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let next = world.read(next).await;
+        world.say("open", [Say::Text(FOUND)]);
+        world.router().step(&next, 1, &[]).await.unwrap();
+        assert_eq!(world.asked_models(), ["open"]);
+    }
+
+    /// The owner changes the model because it does not answer, and tries again.
+    #[tokio::test]
+    async fn another_try_takes_the_model_that_is_chosen_by_then() {
+        let world = World::new(false, PLENTY).await;
+        let Known { large, open, .. } = world.known;
+        let mut work = world.work().await;
+        let why = "No AI model answered.";
+        let now = world.clock.now();
+        tasks::change(&mut work, world.task, 1, Change::GiveUp { why }, now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        world.pass(Duration::minutes(1));
+        world.change((open, large)).await.unwrap();
+        world.pass(Duration::minutes(1));
+        world.try_again(1).await;
+        world.say("open", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert_eq!(world.asked_models(), ["open"]);
+        assert_eq!(world.task().await.started_at, NOW);
+    }
+
+    /// Somebody says later that this work holds personal data. That does not wait for the next task.
+    #[tokio::test]
+    async fn r20_what_is_personal_from_now_on_is_personal_for_open_work_too() {
+        let world = World::new(false, PLENTY).await;
+        let Known {
+            large, small, open, ..
+        } = world.known;
+        world
+            .choose(world.clara, KIND, [open, large], false)
+            .await
+            .unwrap();
+        world.pass(Duration::minutes(1));
+        world
+            .choose(world.clara, KIND, [large, small], true)
+            .await
+            .unwrap();
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        // The model of the choice that it began with may not see it, and its backup may.
+        assert_eq!(world.asked_models(), ["large"]);
+    }
+
+    #[tokio::test]
+    async fn the_owner_takes_a_choice_back_for_ten_minutes() {
+        let world = World::new(false, PLENTY).await;
+        let Known {
+            large, small, open, ..
+        } = world.known;
+        let first = world.chosen().await;
+        // What somebody else set cannot be undone.
+        assert!(matches!(world.undo().await, Err(Refused::Changed)));
+        world.change((open, large)).await.unwrap();
+        let made = world.chosen().await;
+        assert_eq!((made.model, made.backup), (open, large));
+        assert_eq!(made.instead_of, Some(first.id));
+        world.pass(choices::UNDO - Duration::seconds(1));
+        world.undo().await.unwrap();
+        let back = world.chosen().await;
+        assert_eq!((back.model, back.backup), (large, small));
+        // It is no change of the owner, so it cannot be undone again.
+        assert!(matches!(world.undo().await, Err(Refused::Changed)));
+        world.change((open, large)).await.unwrap();
+        world.pass(choices::UNDO);
+        assert!(matches!(world.undo().await, Err(Refused::TooLate)));
+        assert_eq!(world.chosen().await.model, open);
+    }
+
+    #[tokio::test]
+    async fn a_choice_that_counts_no_more_is_not_changed_and_the_same_one_changes_nothing() {
+        let world = World::new(false, PLENTY).await;
+        let Known {
+            large, small, open, ..
+        } = world.known;
+        let seen = world.chosen().await;
+        world.change((large, small)).await.unwrap();
+        assert_eq!(world.chosen().await, seen);
+        world.change((open, large)).await.unwrap();
+        let mut work = world.work().await;
+        let late = choices::change(
+            &mut work,
+            &world.connected(),
+            seen.id,
+            (small, large),
+            world.clock.now(),
+        )
+        .await;
+        assert!(matches!(late, Err(Refused::Changed)));
+        drop(work);
+        assert_eq!(world.chosen().await.model, open);
+    }
+
+    #[tokio::test]
+    async fn r20_the_owner_cannot_change_to_a_model_that_may_not_see_the_work() {
+        let world = World::new(true, PLENTY).await;
+        let Known { large, abroad, .. } = world.known;
+        for pair in [(abroad, large), (large, abroad)] {
+            let refused = world.change(pair).await;
+            assert!(matches!(refused, Err(Refused::PersonalData(id)) if id == abroad));
+        }
+        // Also not by taking a change back, when what is personal has changed since.
+        let world = World::new(false, PLENTY).await;
+        let Known {
+            large,
+            small,
+            abroad,
+            ..
+        } = world.known;
+        world
+            .choose(world.clara, KIND, [abroad, large], false)
+            .await
+            .unwrap();
+        world.change((large, small)).await.unwrap();
+        world
+            .write(
+                "update app.models set allowed_for_personal_data = false, hosted_in_eu = false where id = $1",
+                small.into(),
+            )
+            .await;
+        world.undo().await.unwrap();
+        assert_eq!(world.chosen().await.model, abroad);
+    }
+
+    #[tokio::test]
+    async fn two_windows_that_choose_at_once_leave_one_choice() {
+        let world = World::new(false, PLENTY).await;
+        let Known {
+            large, small, open, ..
+        } = world.known;
+        let seen = world.chosen().await.id;
+        let change = async |pair| {
+            let mut work = world.work().await;
+            let now = world.clock.now();
+            let changed = choices::change(&mut work, &world.connected(), seen, pair, now).await;
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            if changed.is_ok() {
+                work.commit().await.unwrap();
+            }
+            changed.is_ok()
+        };
+        let (one, other) = tokio::join!(change((open, large)), change((small, large)));
+        assert!(one != other, "{one} {other}");
+    }
+
+    #[tokio::test]
+    async fn a_stored_choice_never_changes() {
+        for change in [
+            "update app.agent_models set model_id = backup_model_id, backup_model_id = model_id, replaced_at = now() where agent_id = $1",
+            "update app.agent_models set replaced_at = null where agent_id = $1",
+            "update app.agent_models set personal_data = true where agent_id = $1",
+        ] {
+            let world = World::new(false, PLENTY).await;
+            let mut work = world.work().await;
+            let refused = sqlx::query(change)
+                .bind(Uuid::from(world.clara))
+                .execute(work.connection())
+                .await
+                .unwrap_err();
+            assert!(refused.to_string().contains("does not change"), "{refused}");
+        }
+    }
+
+    /// R-26: what the owner reads adds up to what is stored.
+    #[tokio::test]
+    async fn the_cost_of_the_month_adds_up_to_the_stored_calls() {
+        let world = World::new(false, PLENTY).await;
+        world.say("large", [Say::Text(FOUND), Say::Nothing(Silence::Free)]);
+        world.say("small", [Say::Text(FOUND), Say::Text(GOOD)]);
+        world.step().await.unwrap();
+        world.step().await.unwrap();
+        let task = world.task().await;
+        world.router().check(&task, &[]).await.unwrap();
+        // One of last month, and one that still goes on.
+        let last = datetime!(2026-11-30 21:59:59 UTC);
+        world.used(7, last).await;
+        let now = world.clock.now();
+        world.called(world.clara, world.task, "asked", 9, now).await;
+        let mut work = world.work().await;
+        let used = choices::used_this_month(&mut work, now).await.unwrap();
+        let Known { large, small, .. } = world.known;
+        let one = |agent, kind: &str, model| Used {
+            agent,
+            kind: kind.to_owned(),
+            model,
+            // 1,000 tokens in and 100 out.
+            millionths: 1_000 * 40 + 100 * 120,
+            currency: Currency::EUR,
+            input_tokens: 1_000,
+            output_tokens: 100,
+        };
+        let expected = [
+            one(world.clara, KIND, large),
+            one(world.clara, KIND, small),
+            one(world.maya, CHECKING, small),
+        ];
+        assert_eq!(used.len(), 3, "{used:?}");
+        for one in expected {
+            assert!(used.contains(&one), "{one:?} is not in {used:?}");
+        }
+        let stored: i64 = sqlx::query_scalar(
+            "select sum(cost_millionths)::bigint from app.model_calls where at >= $1 and state <> 'asked'",
+        )
+        .bind(NOW)
+        .fetch_one(work.connection())
+        .await
+        .unwrap();
+        assert_eq!(used.iter().map(|one| one.millionths).sum::<i64>(), stored);
+    }
+
+    #[tokio::test]
+    async fn a_model_is_quiet_from_its_first_silence_until_it_answers() {
+        let world = World::new(false, PLENTY).await;
+        let quiet = async || {
+            let mut work = world.work().await;
+            choices::quiet(&mut work).await.unwrap()
+        };
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert!(quiet().await.is_empty());
+        world.pass(Duration::minutes(1));
+        let since = world.clock.now();
+        world.say(
+            "large",
+            [Say::Nothing(Silence::Free), Say::Nothing(Silence::Unsure)],
+        );
+        world.say("small", [Say::Text(FOUND), Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        world.pass(Duration::minutes(1));
+        world.step().await.unwrap();
+        let expected = Quiet {
+            since,
+            agents: vec![world.clara],
+        };
+        assert_eq!(
+            quiet().await,
+            HashMap::from([(world.known.large, expected)])
+        );
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert!(quiet().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn every_model_is_listed_with_who_runs_it_and_where() {
+        use growthos_domain::models::Models;
+        let world = World::new(false, PLENTY).await;
+        let all = world.connected().all().await.unwrap();
+        let shown: Vec<_> = all
+            .iter()
+            .map(|one| {
+                let model = &one.model;
+                (
+                    one.provider.as_str(),
+                    one.name.as_str(),
+                    one.writes,
+                    model.hosted_in_eu,
+                    model.may_see_personal_data(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("Abroad", "abroad", true, false, false),
+                // The provider is not in the EU, whatever it says about the model.
+                ("Abroad", "half", true, false, false),
+                ("Script", "decision", false, true, true),
+                ("Script", "dollars", true, true, true),
+                ("Script", "large", true, true, true),
+                ("Script", "open", true, true, false),
+                ("Script", "small", true, true, true),
+            ]
         );
     }
 }

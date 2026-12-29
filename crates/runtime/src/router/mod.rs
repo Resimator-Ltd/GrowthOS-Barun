@@ -9,10 +9,10 @@ use std::sync::Arc;
 use growthos_domain::models::{Away, Model, Models, Prompt, Silence};
 use growthos_domain::{AgentId, BusinessId, Clock, Currency, ModelId, WorkspaceId};
 use growthos_store::{Error, Store, Work};
-use sqlx::Row;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::choices;
 use crate::limit::{self, Room};
 use crate::records;
 use crate::run::NoAnswer;
@@ -26,88 +26,6 @@ pub const PATIENCE: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// No provider wraps a prompt in more tokens than this.
 const WRAPPING: u32 = 1_000;
-
-/// Which model does one kind of work of an agent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Choice<'a> {
-    pub agent: AgentId,
-    /// As in the tasks, or [`CHECKING`].
-    pub kind: &'a str,
-    pub model: ModelId,
-    /// Takes over when the first one does not answer.
-    pub backup: ModelId,
-    /// Whether this work holds personal data.
-    pub personal_data: bool,
-}
-
-/// Why a choice was refused. Nothing was saved.
-#[derive(Debug, thiserror::Error)]
-pub enum Refused {
-    #[error(transparent)]
-    Store(#[from] Error),
-    /// It cannot be looked up now.
-    #[error("nobody can say which models there are")]
-    Away,
-    #[error("there is no such model")]
-    Unknown(ModelId),
-    /// It runs outside the EU, or is not allowed to see personal data (R-20).
-    #[error("this model may not see personal data")]
-    PersonalData(ModelId),
-    /// It is paid in another currency than the limit of the agent, so nobody could say when that is
-    /// reached.
-    #[error("this model is paid in another currency")]
-    Currency(ModelId),
-    #[error("there is no such agent")]
-    NoAgent,
-}
-
-impl From<Away> for Refused {
-    fn from(_: Away) -> Self {
-        Self::Away
-    }
-}
-
-/// Sets which model does one kind of work of an agent, from its next step on.
-///
-/// # Errors
-///
-/// One of the two may not do this work, or the database refuses, for example because the backup is the
-/// same model.
-pub async fn choose(
-    work: &mut Work,
-    models: &dyn Models,
-    choice: Choice<'_>,
-) -> Result<(), Refused> {
-    let agent = records::agent(work, choice.agent).await?;
-    let currency = agent.ok_or(Refused::NoAgent)?.monthly_limit.currency;
-    for id in [choice.model, choice.backup] {
-        let model = models.about(id).await?.ok_or(Refused::Unknown(id))?;
-        if choice.personal_data && !model.may_see_personal_data() {
-            return Err(Refused::PersonalData(id));
-        }
-        if model.price.currency != currency {
-            return Err(Refused::Currency(id));
-        }
-    }
-    sqlx::query(
-        "insert into app.agent_models
-           (id, agent_id, task_kind, model_id, backup_model_id, personal_data)
-         values ($1, $2, $3, $4, $5, $6)
-         on conflict (workspace_id, agent_id, task_kind) do update
-            set model_id = excluded.model_id, backup_model_id = excluded.backup_model_id,
-                personal_data = excluded.personal_data",
-    )
-    .bind(Uuid::now_v7())
-    .bind(Uuid::from(choice.agent))
-    .bind(choice.kind)
-    .bind(Uuid::from(choice.model))
-    .bind(Uuid::from(choice.backup))
-    .bind(choice.personal_data)
-    .execute(work.connection())
-    .await
-    .map_err(Error::from)?;
-    Ok(())
-}
 
 /// What the models of one agent cost for a business.
 pub(crate) struct Cost {
@@ -151,30 +69,6 @@ pub(crate) async fn cost_of_business(
         .collect()
 }
 
-/// The model and its backup, and whether the work holds personal data.
-async fn chosen(
-    work: &mut Work,
-    agent: AgentId,
-    kind: &str,
-) -> Result<Option<([ModelId; 2], bool)>, Error> {
-    let row = sqlx::query(
-        "select model_id, backup_model_id, personal_data from app.agent_models
-          where agent_id = $1 and task_kind = $2",
-    )
-    .bind(Uuid::from(agent))
-    .bind(kind)
-    .fetch_optional(work.connection())
-    .await?;
-    row.map(|row| {
-        let model = |column| Ok::<_, sqlx::Error>(row.try_get::<Uuid, _>(column)?.into());
-        Ok((
-            [model("model_id")?, model("backup_model_id")?],
-            row.try_get("personal_data")?,
-        ))
-    })
-    .transpose()
-}
-
 /// Asks models for agents, and thinks for them in the run loop.
 pub struct Router {
     pub store: Store,
@@ -199,12 +93,12 @@ impl Router {
         // As it is now. The task may have seen personal data since it was read.
         let (kept, of_task) = (
             tasks::seen_personal_data(&mut work, task.id).await?,
-            chosen(&mut work, task.agent, &task.kind).await?,
+            choices::for_work(&mut work, task.agent, &task.kind, task.tried_at).await?,
         );
         let of_who = if who == task.agent {
             of_task
         } else {
-            chosen(&mut work, who, CHECKING).await?
+            choices::for_work(&mut work, who, CHECKING, task.tried_at).await?
         };
         let agent = records::agent(&mut work, who).await?;
         let currency = agent.ok_or(NoAnswer::NoModel)?.monthly_limit.currency;

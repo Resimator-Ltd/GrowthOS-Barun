@@ -191,11 +191,11 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    use growthos_domain::models::{Away, Model, Models, Price, Prompt, Reply, Silence};
+    use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
     use growthos_domain::{Clock, Currency, MemberId, ModelId, Money, QuestionId, WorkspaceId};
     use growthos_gate::{self as gate, Answer};
+    use growthos_runtime::choices::{Choice, choose};
     use growthos_runtime::records::{NewAgent, NewTeam};
-    use growthos_runtime::router::{Choice, choose};
     use growthos_runtime::run;
     use growthos_runtime::tasks::{NewStep, NewTask};
     use growthos_store::testing::TestDatabase;
@@ -233,6 +233,10 @@ mod tests {
     }
 
     impl Models for Slow {
+        fn all(&self) -> Later<'_, Result<Vec<Offer>, Away>> {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+
         fn about(&self, id: ModelId) -> Later<'_, Result<Option<Model>, Away>> {
             Box::pin(async move {
                 Ok(Some(Model {
@@ -328,7 +332,7 @@ mod tests {
             backup: ids[1],
             personal_data: true,
         };
-        choose(work, &Slow::default(), choice)
+        choose(work, &Slow::default(), choice, NOW)
             .await
             .expect("a choice");
         let task = NewTask {
