@@ -403,7 +403,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.9 First real task | Not started | | |
 | 2.10 Ask | Not started | | |
 | 2.11 Ask back | Not started | | |
-| 2.12 Memory | Not started | | |
+| 2.12 Memory | Taken by the session that built the screens, 29 December | branch `step/2.12-memory` | |
 | 2.13 Memory screen | Not started | | |
 | 2.14 Map and industry | The map as a list is merged. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
 | 2.15 Business, Now | Not started | | |
