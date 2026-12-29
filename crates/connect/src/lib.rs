@@ -2,6 +2,7 @@
 
 #[cfg(feature = "testing")]
 pub mod fake;
+pub mod models;
 pub mod worker;
 
 use growthos_gate::Approved;

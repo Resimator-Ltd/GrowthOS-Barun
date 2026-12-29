@@ -535,6 +535,7 @@ dependencies = [
  "growthos-runtime",
  "growthos-store",
  "serde",
+ "serde_json",
  "sqlx",
  "time",
  "tokio",

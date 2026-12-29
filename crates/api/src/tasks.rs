@@ -4,7 +4,7 @@ use axum::{Extension, Json};
 use growthos_domain::{AgentId, TaskId, WorkspaceId};
 use growthos_gate as gate;
 use growthos_runtime::tasks::{self, Change, Proof, State, StepState, Task};
-use growthos_runtime::{records, run};
+use growthos_runtime::{limit, records, run};
 use growthos_store::{Error, Work};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -266,10 +266,22 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
     let can_undo = run::can_undo(&task);
     // The agent also waits while an action that nobody has to answer for has not run yet.
     let current = task.steps.iter().find(|one| one.state == StepState::Doing);
-    let question = match (task.state, current.and_then(|one| one.action)) {
+    let mut question = match (task.state, current.and_then(|one| one.action)) {
         (State::Waiting, Some(action)) => gate::open_question(work, action, now).await?,
         _ => None,
     };
+    // Whoever is next at it may stand still at its monthly limit (R-26).
+    if matches!(task.state, State::Waiting | State::SentBack) && question.is_none() {
+        let is_checked = task.steps.iter().all(|one| one.state == StepState::Done);
+        let next = if is_checked && task.state == State::Waiting {
+            task.checker
+        } else {
+            task.agent
+        };
+        if let Some(action) = limit::reached(work, next, now).await? {
+            question = gate::open_question(work, action, now).await?;
+        }
+    }
     let minutes = task.minutes(now);
     let failed = task.remark.clone().filter(|_| task.state == State::Failed);
     // What the owner wrote is kept through every later try. What the checker wrote is the remark.
@@ -283,7 +295,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         title: task.title,
         why: task.why,
         state: match task.state {
-            State::Waiting if question.is_some() => TaskState::Waiting,
+            State::Waiting | State::SentBack if question.is_some() => TaskState::Waiting,
             State::Running | State::Waiting => TaskState::Running,
             State::Done => TaskState::Done,
             State::Failed => TaskState::Failed,

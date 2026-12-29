@@ -86,6 +86,7 @@ mod memory_screen {
             let new = NewTask {
                 agent: erik,
                 business: Some(business),
+                kind: "fixing",
                 title: "Fix the PDF import for scanned invoices",
                 why: "Three customers reported it this week.",
                 steps: &[NewStep {

@@ -142,6 +142,7 @@ mod task_screen {
             let task = NewTask {
                 agent: erik,
                 business: Some(business),
+                kind: "fixing",
                 title: "Fix the PDF import for scanned invoices",
                 why: "Three customers reported it this week.",
                 steps: &[
@@ -567,6 +568,77 @@ mod task_screen {
         let answer = desk.app.ask("POST", "/api/v1/stop-all", &desk.cookie, stop);
         assert_eq!(answer.await.status, 200);
         assert_eq!(desk.read().await["state"], "waiting");
+    }
+
+    /// R-26. The question is about the agent, and the work waits for it all the same.
+    #[tokio::test]
+    async fn r26_a_task_whose_agent_is_at_its_limit_leads_to_the_question() {
+        let desk = Desk::new().await;
+        let at_limit = async |agent: AgentId, key: &str| {
+            let mut work = desk.begin().await;
+            let who = records::agent(&mut work, agent).await.unwrap().unwrap();
+            let from = Proposer {
+                agent: who.id,
+                team: who.team,
+                role: who.role,
+                business: who.business,
+                permission: Permission::Suggest,
+            };
+            let asks = question(Deadline::None);
+            let outcome = gate::propose(&mut work, &from, &Note, key, Some(&asks), NOW);
+            let Outcome::Asked(action, asked) = outcome.await.unwrap() else {
+                panic!("the owner is asked")
+            };
+            sqlx::query(
+                "update app.agents set limit_action_id = $2, limit_reached_at = $3,
+                                       limit_reached_cents = monthly_limit_cents
+                  where id = $1",
+            )
+            .bind(Uuid::from(agent))
+            .bind(Uuid::from(action))
+            .bind(NOW)
+            .execute(work.connection())
+            .await
+            .unwrap();
+            work.commit().await.unwrap();
+            json!(Uuid::from(asked))
+        };
+        let of_maya = at_limit(desk.maya, "maya").await;
+        desk.change(FIRST, Change::Wait, NOW).await;
+        // Erik is next at it, and he may go on.
+        assert_eq!(desk.read().await["state"], "running");
+        let of_erik = at_limit(desk.erik, "erik").await;
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["state"], &task["question"]),
+            (&json!("waiting"), &of_erik)
+        );
+
+        desk.change(FIRST, Change::GoOn, NOW).await;
+        assert_eq!(desk.read().await["state"], "running");
+        let mut work = desk.begin().await;
+        for position in [1, 2] {
+            tasks::finish_step(&mut work, desk.task, FIRST, position, "It works.")
+                .await
+                .unwrap();
+        }
+        work.commit().await.unwrap();
+        desk.change(FIRST, Change::Wait, NOW).await;
+        assert_eq!(desk.read().await["question"], of_maya);
+
+        // Work that was sent back waits as well, and it is Erik who does it again.
+        desk.change(FIRST, Change::GoOn, NOW).await;
+        let back = Change::Return {
+            by: desk.maya,
+            text: "The headline is missing.",
+        };
+        desk.change(FIRST, back, NOW).await;
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["state"], &task["question"]),
+            (&json!("waiting"), &of_erik)
+        );
+        assert_eq!(task["sentBack"]["text"], "The headline is missing.");
     }
 
     #[tokio::test]

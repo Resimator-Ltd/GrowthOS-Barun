@@ -128,6 +128,24 @@ paused. The task hears what became of an action when the owner can no longer und
 been, the step asks for nothing more until the owner wants a new try. After three proposals of one step that led to nothing, or three times "not
 good enough" from the checker, the task fails and the owner sees why (F49).
 
+The router is `crates/runtime/src/router/`. It is the only code that asks a model, and it knows models only
+through the trait `Models` in `domain`, which `connect` fulfils. For each step it looks up the model for this
+agent and kind of work, and its backup. One that may not see the data of the task is never asked, whatever
+was chosen earlier. The checker reads the same data, so the same holds for its model. Before a call it holds
+the agent and counts what the month has cost and what this call can cost at most. When that would pass the
+limit, no call is made. The agent asks the owner through the gate for a higher limit, once for each limit and
+month, and stands still. A yes changes the limit, and the agent goes on by itself. When the yes could not be
+carried out, it asks again. When the owner keeps the limit, the work fails and says so. When only calls that
+still go on are in the way, the agent waits for them and asks nobody. An agent whose models give no answer for more than an hour fails its task too.
+None of this says anything about the work (`gave_up`), so the next try keeps what was wrong with it before, and
+only checks it when all steps were done.
+
+What a model is told is in `router/mind.rs`. What others wrote is given as data beside our own words, never
+among them. A model has no tools before step 2.4, so it cannot prove anything, and no work can end as done.
+
+`src/worker.rs` is the one place that hands out jobs. Tasks run beside the actions of the gate, so that a
+model that thinks for minutes does not hold up what the owner approved.
+
 A task marked as a decision uses two models: a language model returns prospects, and a
 decision model picks one and says how sure it is. Below the bar it researches again, asks, or
 goes to the manager, as set for that task.

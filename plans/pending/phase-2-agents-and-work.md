@@ -1,9 +1,9 @@
 # Phase 2: Agents and work
 
 Status: draft of 28 December 2026. Phase 1 is done, so it can start. Read each step again against the code
-before building it. It is written as if the recommendations in F24 to F33 (`docs/decisions-to-confirm.md`) are
-accepted, and is corrected if an answer differs. Steps 2.1 and 2.2 need no answer. Each
-later step names the answer it waits for.
+before building it. The owner accepted the recommendations F25, F26 and F28 to F33 (`docs/decisions-to-confirm.md`) on
+29 December 2026. F24 (the provider) and F27 (pages without the 3D scene) are open, and the plan is
+written as if they were accepted too.
 
 Goal: a real agent on a real model does a read-only task for one business and shows proof. The
 owner can see the agent, the task, what it cost and where every number came from, can ask it a
@@ -25,7 +25,7 @@ R-26, and the 7-day undo for a memory in R-08.
 
 ## Dependencies proposed for this phase
 
-They need the owner's yes (F31), and each passes the intake checklist in
+The owner said yes to them (F31). Each passes the intake checklist in
 `docs/quality/security.md` at its step.
 
 - `reqwest`: calls the model provider and reads public pages.
@@ -384,7 +384,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 
 ## Not yet specified
 
-- F24 to F33, which wait for the owner's answer.
+- F24 and F27, which wait for the owner's answer.
 - What a run does when a model answers in a shape the provider's documentation does not name.
   Researched in step 2.0.
 
@@ -395,7 +395,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.0 Try the provider | Not started | | |
 | 2.1 Tasks and proof | Merged | #37 | `just test-one r15` exits 0: 21 tests against a real Postgres. Sixty faults put in one at a time, among them each check of the tables: 59 caught by these tests, and the last one, an open table, by the guard test of the store. A review found that a late "done" of an agent took back what the owner sent back, and that late proof counted for the next try. Both are refused now. A late "done" that comes when the agent works on it again is for step 2.2. |
 | 2.2 Run loop | Merged | #38 | `just test-one run_loop` exits 0: 42 tests with a real Postgres, an agent that says what the test tells it and a clock that the test moves. `just test-one r15` exits 0 with 28. One hundred and one faults put in one at a time and caught, 14 of them only after tests were added. One is not caught: the second look at the task before it is given up, directly after the same look when saving. Two reviews found that an agent could be told that nothing was done when something was, and that a new try forgot what an earlier one had done. Both are fixed. No task runs in the program yet, because no agent can think before step 2.3. |
-| 2.3 Model router | Not started | | |
+| 2.3 Model router | Merged. Built against a provider that answers from a script, because step 2.0 waits for F24. No model is connected | [47](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/47) | `just test-one router` exits 0: 39 tests with a real Postgres and a scripted provider, one of them the whole way from the question to the higher limit. One hundred and three faults put in one at a time and caught, seven of them only after tests were added. An eighth showed code that did nothing, which is gone. Two reviews found no way around the owner's yes, and that an agent could stand still for the rest of the month after a stop or a crash at the wrong moment, that other work of an agent at its limit said it was running, and that a new try after a silent checker did all work again. All are fixed. The costs on the agent page, the chart and the Overview are still to come |
 | 2.4 Tools | Not started | | |
 | 2.5 Public pages | Not started | | |
 | 2.6 One task | Merged. Built before 2.3, so the cost of the models is 0 until then | [39](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/39) | `just test-one task_screen` exits 0: 11 tests over HTTP with a real Postgres, and 28 of the page, each frame among them. Twenty-two faults put in one at a time, each caught |
@@ -405,7 +405,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.10 Ask | Not started | | |
 | 2.11 Ask back | Not started | | |
 | 2.12 Memory | Merged. Agents are handed what applies to them with the first model (2.3) | [45](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/45) | `just test-one memory` and `just test-one r14` exit 0: 15 tests with a real Postgres. Thirty-four faults put in one at a time and caught. One of them, a history that can be changed, needs both of its locks taken away. A review found that a contradiction among three facts could be lost, and that two windows could block each other. Both are fixed |
-| 2.13 Memory screen | In review: the page, correcting, deleting, two facts that disagree, and lessons. The rules of "Always do this" wait for F33 | [46](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/46) | `just test-one memory_screen` exits 0: 8 tests over HTTP with a real Postgres, and 26 of the page. Ten more of lessons on a task and on an agent. Thirty-six faults put in one at a time, each caught. A review found that a second window could say that something was settled when it was not. Now each press settles only what is shown, or nothing |
+| 2.13 Memory screen | Merged: the page, correcting, deleting, two facts that disagree, and lessons. The rules of "Always do this" come next (F33, answered on 29 December 2026) | [46](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/46) | `just test-one memory_screen` exits 0: 8 tests over HTTP with a real Postgres, and 26 of the page. Ten more of lessons on a task and on an agent. Thirty-six faults put in one at a time, each caught. A review found that a second window could say that something was settled when it was not. Now each press settles only what is shown, or nothing |
 | 2.14 Map and industry | The map as a list is merged. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
 | 2.15 Business, Now | Not started | | |
 | 2.16 Plan and results | Not started | | |

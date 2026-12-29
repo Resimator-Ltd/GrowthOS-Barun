@@ -111,6 +111,7 @@ mod runtime_records {
             permission: Permission::Ask,
             reports_to: None,
             checker: None,
+            monthly_limit: eur(5_000),
             since: NOW,
             paused_at: None,
         };
