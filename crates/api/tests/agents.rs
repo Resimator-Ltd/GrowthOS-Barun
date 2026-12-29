@@ -419,8 +419,11 @@ mod agent_screen {
     #[tokio::test]
     async fn the_owner_pauses_an_agent_and_starts_it_again() {
         let desk = Desk::new().await;
-        desk.task("Test a headline", NOW).await;
         let mut stream = Stream::open(desk.app.address, &desk.cookie).await;
+        desk.task("Test a headline", NOW).await;
+        // Taken here, or it could come between the others.
+        let (name, _) = stream.event().await.unwrap();
+        assert_eq!(name, "task.step");
         let paused = desk.ask("POST", "/pause", "").await;
         assert_eq!(paused.status, 200, "{}", paused.body);
         assert_eq!(paused.body["state"], "paused");

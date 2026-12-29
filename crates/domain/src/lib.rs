@@ -100,6 +100,10 @@ id!(
     TaskId
 );
 id!(
+    /// One question of the owner to an agent, with its answer.
+    AnswerId
+);
+id!(
     /// Something that agents remember.
     MemoryId
 );

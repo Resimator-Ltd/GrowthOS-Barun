@@ -1,0 +1,32 @@
+/* What the frames of asking set beside the design system. Sizes are those of R3-Ask. */
+.ask {
+  overflow-wrap: anywhere;
+}
+.ask > div {
+  min-width: 0;
+}
+.ask-main {
+  display: flex;
+  flex-direction: column;
+}
+/* The talk takes the room, so that the field stands at the foot of the page. */
+.ask-main > .ask-talk {
+  flex: 1;
+}
+.shell .ask-looking {
+  margin-top: 12px;
+}
+.ask-row + .ask-row {
+  border-top: 1px solid var(--seam);
+}
+/* A focus belongs to a business, and is set there with step 2.15 (F65). */
+.ask .go-askbar .go-tabs {
+  display: none;
+}
+/* R-39: the parts of the design system are lower than 44 px here. */
+.shell .ask .go-askbar button,
+.shell .ask .go-askrow input,
+.shell .ask-row .go-btn {
+  height: auto;
+  min-height: 44px;
+}

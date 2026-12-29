@@ -2,21 +2,27 @@
 //! work, keeps personal data in the EU (R-20), stops at the monthly limit (R-26), and writes down every
 //! call.
 
+mod asking;
 mod mind;
 
 use std::sync::Arc;
 
 use growthos_domain::models::{Away, Model, Models, Prompt, Silence};
-use growthos_domain::{AgentId, BusinessId, Clock, Currency, ModelId, WorkspaceId};
+use growthos_domain::{
+    AgentId, AnswerId, BusinessId, Clock, Currency, ModelId, TaskId, WorkspaceId,
+};
 use growthos_store::{Error, Store, Work};
 use sqlx::Row;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::asking as answers;
 use crate::limit::{self, Room};
 use crate::records;
 use crate::run::NoAnswer;
 use crate::tasks::{self, Task};
+
+pub use asking::ASKING;
 
 /// The kind of work of an agent that checks what others did.
 pub const CHECKING: &str = "checking";
@@ -118,7 +124,8 @@ pub(crate) struct Cost {
     pub calls: i64,
 }
 
-/// What each agent used for the tasks of a business since then, the most expensive first. Nobody knows yet
+/// What each agent used for the tasks of a business, and the agents of the business to answer the owner, since
+/// then, the most expensive first. Nobody knows yet
 /// what a call costs that is still going on, so it is left out.
 pub(crate) async fn cost_of_business(
     work: &mut Work,
@@ -128,8 +135,11 @@ pub(crate) async fn cost_of_business(
 ) -> Result<Vec<Cost>, Error> {
     let rows: Vec<(Uuid, i64, String, i64)> = sqlx::query_as(
         "select c.agent_id, sum(c.cost_millionths)::bigint as parts, c.currency::text, count(*)
-           from app.model_calls c join app.tasks t on t.id = c.task_id
-          where t.business_id = $1 and c.at >= $2 and (c.state <> 'asked' or c.at <= $3)
+           from app.model_calls c
+           left join app.tasks t on t.id = c.task_id
+           join app.agents a on a.id = c.agent_id
+           join app.teams of on of.id = a.team_id
+          where case when c.task_id is null then of.business_id else t.business_id end = $1 and c.at >= $2 and (c.state <> 'asked' or c.at <= $3)
           group by c.agent_id, c.currency order by parts desc, c.agent_id",
     )
     .bind(Uuid::from(business))
@@ -186,32 +196,40 @@ pub struct Router {
 }
 
 impl Router {
-    /// Asks the model of `who` for this task, or its backup, and gives the words that came. A model in
+    /// Asks the model of `who` for this work, or its backup, and gives the words that came. A model in
     /// `silent` did not answer a moment ago. It is not waited for again, and one that is silent now is added.
     async fn ask(
         &self,
-        task: &Task,
+        of: Of<'_>,
         who: AgentId,
         prompt: Prompt<'_>,
         silent: &mut Vec<ModelId>,
     ) -> Result<String, NoAnswer> {
         let mut work = self.store.begin(self.workspace).await?;
-        // As it is now. The task may have seen personal data since it was read.
-        let (kept, of_task) = (
-            tasks::seen_personal_data(&mut work, task.id).await?,
-            chosen(&mut work, task.agent, &task.kind).await?,
-        );
-        let of_who = if who == task.agent {
-            of_task
-        } else {
-            chosen(&mut work, who, CHECKING).await?
+        // As it is now. The work may have seen personal data since it was read.
+        let (kept, of_work, of_who) = match of {
+            Of::Task(task) => {
+                let of_work = chosen(&mut work, task.agent, &task.kind).await?;
+                let of_who = if who == task.agent {
+                    of_work
+                } else {
+                    chosen(&mut work, who, CHECKING).await?
+                };
+                let kept = tasks::seen_personal_data(&mut work, task.id).await?;
+                (kept, of_work, of_who)
+            }
+            Of::Answer(id) => {
+                let of_who = chosen(&mut work, who, ASKING).await?;
+                let kept = answers::seen_personal_data(&mut work, id).await?;
+                (kept, of_who, of_who)
+            }
         };
         let agent = records::agent(&mut work, who).await?;
         let currency = agent.ok_or(NoAnswer::NoModel)?.monthly_limit.currency;
         let (models, personal_data) = of_who.ok_or(NoAnswer::NoModel)?;
         // Whoever checks the work sees what is in it. When nobody said what that is, it counts as
         // personal.
-        let of_kind = of_task.is_none_or(|(_, personal_data)| personal_data);
+        let of_kind = of_work.is_none_or(|(_, personal_data)| personal_data);
         let personal_data = personal_data || of_kind || kept;
         drop(work);
 
@@ -235,7 +253,7 @@ impl Router {
                 Some(model) if model.price.currency == currency => {
                     asked = true;
                     let call = Call {
-                        task,
+                        of,
                         who,
                         instead_of,
                         personal_data,
@@ -281,19 +299,20 @@ impl Router {
         }
         if call.personal_data {
             // What comes back may hold some, also from a checker. So it stays personal for whoever goes on
-            // with the task, also when the owner says later that this kind of work has none.
-            tasks::has_seen_personal_data(&mut work, call.task.id).await?;
+            // with it, also when the owner says later that this kind of work has none.
+            call.of.has_seen_personal_data(&mut work).await?;
         }
         let id = Uuid::now_v7();
         sqlx::query(
             "insert into app.model_calls
-               (id, agent_id, task_id, model_id, instead_of_model_id, personal_data, region, at,
+               (id, agent_id, task_id, answer_id, model_id, instead_of_model_id, personal_data, region, at,
                 cost_millionths, currency)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
         )
         .bind(id)
         .bind(Uuid::from(call.who))
-        .bind(Uuid::from(call.task.id))
+        .bind(call.of.task().map(Uuid::from))
+        .bind(call.of.answer().map(Uuid::from))
         .bind(Uuid::from(model.id))
         .bind(call.instead_of.map(Uuid::from))
         .bind(call.personal_data)
@@ -338,7 +357,7 @@ impl Router {
         .execute(work.connection())
         .await
         .map_err(Error::from)?;
-        // Added up again each time, so that parts of a cent are not lost one by one.
+        // Added up again each time, so that parts of a cent are not lost one by one. An answer has no task.
         sqlx::query(
             "update app.tasks t
                 set ai_cost_cents = (select ceil(coalesce(sum(c.cost_millionths), 0) / 1000000)
@@ -346,7 +365,7 @@ impl Router {
                                       where c.task_id = t.id and c.currency = t.currency)
               where t.id = $1",
         )
-        .bind(Uuid::from(call.task.id))
+        .bind(call.of.task().map(Uuid::from))
         .execute(work.connection())
         .await
         .map_err(Error::from)?;
@@ -355,10 +374,41 @@ impl Router {
     }
 }
 
+/// What a model thinks about.
+#[derive(Clone, Copy)]
+enum Of<'a> {
+    Task(&'a Task),
+    /// A question of the owner.
+    Answer(AnswerId),
+}
+
+impl Of<'_> {
+    const fn task(self) -> Option<TaskId> {
+        match self {
+            Self::Task(task) => Some(task.id),
+            Self::Answer(_) => None,
+        }
+    }
+
+    const fn answer(self) -> Option<AnswerId> {
+        match self {
+            Self::Task(_) => None,
+            Self::Answer(id) => Some(id),
+        }
+    }
+
+    async fn has_seen_personal_data(self, work: &mut Work) -> Result<(), Error> {
+        match self {
+            Self::Task(task) => tasks::has_seen_personal_data(work, task.id).await,
+            Self::Answer(id) => answers::has_seen_personal_data(work, id).await,
+        }
+    }
+}
+
 /// Who asks, and for what.
 #[derive(Clone, Copy)]
 struct Call<'a> {
-    task: &'a Task,
+    of: Of<'a>,
     who: AgentId,
     /// The model that should have answered, when this is its backup.
     instead_of: Option<ModelId>,

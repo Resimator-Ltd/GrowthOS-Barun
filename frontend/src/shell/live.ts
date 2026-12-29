@@ -1,6 +1,7 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { askQuery } from '../api/asking';
 import { factsQuery, inboxQuery } from '../api/inbox';
 import { mapQuery } from '../api/map';
 import type { paths } from '../api/schema';
@@ -16,6 +17,9 @@ const PAUSE = 250;
 /** Every single task, the agents that work on them, the plan of a business, and the map, which says who is at what. They change
  * with every step, so nothing else is asked for then. */
 const stepKeys = [['task'], ['agent'], ['plan'], mapQuery.queryKey];
+
+/** What an agent said to the owner, or does to find out. */
+const talkKeys = [['talk'], askQuery.queryKey];
 
 /** What the pages show of the questions and the agents. */
 const watched = [
@@ -67,6 +71,10 @@ export function useLiveEvents(signedIn: boolean) {
     // Each by itself, so that a slow answer about one does not hold up the others.
     const askers = watched.map((queryKey) => asker(queries, queryKey));
     const stepAskers = stepKeys.map((queryKey) => asker(queries, queryKey));
+    const talkAskers = talkKeys.map((queryKey) => asker(queries, queryKey));
+    const talked = () => {
+      for (const ask of talkAskers) void ask();
+    };
     const asked = () => {
       for (const ask of askers) void ask();
     };
@@ -93,8 +101,10 @@ export function useLiveEvents(signedIn: boolean) {
       opened.addEventListener('open', () => {
         checkConnection();
         changed();
+        talked();
       });
       opened.addEventListener('task.step', stepped);
+      opened.addEventListener('talk.line', talked);
       for (const name of ['question.created', 'question.answered', 'agent.state', 'stop.changed']) {
         opened.addEventListener(name, changed);
       }

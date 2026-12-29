@@ -645,6 +645,23 @@ pub async fn is_above(work: &mut Work, manager: AgentId, other: AgentId) -> Resu
     .await?)
 }
 
+/// Everybody who stands still, because the agent or the business of its team is paused.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn paused(work: &mut Work) -> Result<Vec<AgentId>, Error> {
+    let paused: Vec<Uuid> = sqlx::query_scalar(
+        "select a.id from app.agents a
+           join app.teams t on t.id = a.team_id
+           left join app.businesses b on b.id = t.business_id
+          where a.state = 'paused' or b.paused_at is not null",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    Ok(paused.into_iter().map(AgentId::from).collect())
+}
+
 /// Whether an agent, the business of its team, or `business` is paused. It stays so until `work`
 /// ends. An agent that is gone counts as paused.
 ///

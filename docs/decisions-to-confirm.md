@@ -518,7 +518,7 @@ F37.
 1. The parts of `R1-Overview-FirstDay` show only while there is no business. After that only "Waiting for
    you" is there, until the phases that bring the numbers, the calendar and the agents at work.
 2. "Your first day" becomes the date and the time, as in `R1-Overview`, as soon as a question was asked.
-3. "Open the calendar" is quiet (F7), and "Ask Victoria" waits for phase 2 (F16).
+3. "Open the calendar" is quiet (F7), and "Ask Victoria" came with step 2.10 (F65).
 4. After an answer the next question takes its place, and Undo stands in the toast and in the inbox.
    On every page a second click within half a second and 40 pixels is part of the first one, apart from
    the menu. After the server has moved the questions, an answer counts only half a second later. A double click would otherwise
@@ -714,7 +714,7 @@ the emergency stop holds that up.
 
 **F51. Where does the page of one task differ from its frames?** Built in step 2.6, filled in by F37.
 
-1. **Left out until their steps:** "Ask Erik" (2.10), "Do this differently next time" (2.13), the call
+1. **Left out until their steps:** "Ask Erik" (came with 2.10), "Do this differently next time" (2.13), the call
    (phase 8), and "See the 3 reports" and "See what customers wrote", which have
    no data. The page goes back to its agent until a business has its page (2.15).
 2. **The menu is the wide one**, as on every page so far. The frame has the narrow one.
@@ -743,7 +743,7 @@ the emergency stop holds that up.
 **F52. Where does the page of one agent differ from its frames?** Built in step 2.7, filled in by F37 and
 with F30 as recommended.
 
-1. **Left out until they work:** "Ask" (2.10), "Call" (phase 8), "Models" (2.18), "What she learned"
+1. **Left out until they work:** "Ask" (came with 2.10), "Call" (phase 8), "Models" (2.18), "What she learned"
    (2.13), "Performance", "Suggest a tool" and "Monthly review" (phase 3). So are the figures without a
    source: customers, cost per customer, and what the agent costs until the router counts calls (2.3).
    "Part of today's plan" has no data. The page goes back to the company chart until a business has its
@@ -830,7 +830,7 @@ F27, F28 and F30 as recommended.
 **F56. Where does the command menu differ from its frame?** Built in step 2.20, filled in by F37 and with F30
 as recommended.
 
-1. **Calling someone and asking are left out** (phase 8 and step 2.10). So the field says "Go to a page, a
+1. **Calling someone and asking are left out** (phase 8, and step 2.10, which added "Ask" as a page). So the field says "Go to a page, a
    business or an agent", and when nothing fits "Nothing is called that.", without "Press Enter to ask the
    Chief instead."
 2. **Before anybody types** the inbox, the stop and the look come first, then every page, business, industry
@@ -1059,3 +1059,57 @@ as recommended.
    goal is saved.", "The goal was not saved.", "The goal may not be saved." and "No work today."
 
 **Answer: used**, by F37.
+
+**F65. How does asking an agent work, and where does it differ from its frames?** Built in step 2.10, filled in by F37.
+The picture is `docs/evidence/step-2.10-ask.jpg`.
+
+1. **Who answers.** "Whoever knows best" is the Chief, who answers or passes the question to one agent that is not paused or stopped.
+   It passes on once, and whoever gets it answers. Without a Chief you choose an agent.
+2. **A number names its source, or you do not see the answer.** An agent that gives a number without a source is told so and
+   has one more try. After that the page says that there is no answer, and why. A source is a memory that the agent was
+   shown, or something that Growth OS counted for this answer. "Nobody knows" with a number in it is refused in the same
+   way; only how to find out may have one, such as "ask ten customers". Whether a source fits the number is not checked: that is why
+   it stands there with its time. Numbers written as words, such as "four", are held to the same for the common ones.
+3. **The steps stay** above the answer. The frame drops them, but its own words promise "the steps they took".
+4. **"Clara knows this best, and looks it up now."** in place of "I am asking her."
+5. **A question costs money** like any work of an agent. It counts against the monthly limit of whoever answers, and of a
+   business when the agent works for one. The kind of work is called "answers", and each agent needs an AI model for it. Until
+   one is connected (F24), every question ends with "No AI model is set for this work."
+6. **After a stop or a pause nobody looks anything up**, and the page says so. That holds in the middle, too: no model is
+   asked and nothing is read any more. All agents who look for one answer share 4 minutes to begin something, and after three
+   tries that broke the page says that something went wrong.
+7. **Asking more stays in the same talk.** The agent is told the question and the answer before it, and waits until that one is
+   over. An answer goes on only to the agent who gave it, or to one of the same business. What an auditor found goes to
+   auditors alone (R-10). The others are told only what you asked, and the Chief also who answered. "Ask" above the title leads to a
+   new question, so there is no button "Ask more".
+8. **Left out until their steps:** "Turn this into a task", "Let Sofia ask ten customers" and "Leave it" (2.11), "Set the
+   focus" (2.15), and "Or talk" with "Call Victoria" (phase 8). In the command menu "Ask" is a page, and Enter does not ask
+   the Chief, because a slip would cost money.
+9. **The suggestions "What needs me today?", "Which business lost money this week?" and "Show it per week" are left out**,
+   because nobody could answer them yet: an agent reads only the records of its own business, and there is no money in them.
+   **Open: may the Chief read the records of every business?** Recommendation: yes, only to read, so that "What needs me
+   today?" can be answered. Until you say so, the Chief passes such questions on.
+10. **New words:** "There is no answer", "Your question was not sent", "Your question may not be sent", "Nobody is there to
+   ask.", "You can ask as soon as an agent works here.", "Maya (Manager) answers.", "Looking through the records of Growth
+   OS", and the reasons why there is no answer:
+   - "Nobody is there to ask."
+   - "Clara is paused, so nobody looks this up."
+   - "The business of Clara is paused, so nobody looks this up."
+   - "The team of Clara is stopped, so nobody looks this up."
+   - "No AI model is set for this work."
+   - "This work holds personal data, and no AI model that may see it is set for it."
+   - "The monthly limit for AI is reached. The question is in your inbox."
+   - "The monthly limit for AI is reached, and it was not raised."
+   - "The agent is busy with other work. Ask again in a few minutes."
+   - "The AI models gave no answer. Ask again in a few minutes."
+   - "The agent wanted to use something that it is not allowed to use."
+   - "The agent looked things up again and again and came to no result."
+   - "The agent gave an answer that cannot be used."
+   - "The agent gave a number and could not say where it is from, so it is not shown."
+   - "Something went wrong on our side. Ask again in a few minutes."
+11. **A question that is on its way** stands in the talk with "Looking it up", and the field waits until the server has it. If
+   you open another page meanwhile, you stay there, and find the question under "Asked lately" when it arrived. When it did not, only
+   the page "Ask" says so, and not after you left it. After "Your question may
+   not be sent", look there first: "Try again" can ask, and cost, a second time.
+
+**Answer: used as recommended, not confirmed by the owner. Point 9 is open.**

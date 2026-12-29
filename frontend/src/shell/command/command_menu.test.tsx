@@ -93,7 +93,9 @@ test('it finds pages, businesses, industries and agents, each with what it is', 
   expect(options()).toEqual(['Company chartPage']);
   type('route');
   expect(options()).toEqual(['Route dayBusiness, Validating']);
-  // Calling and asking come later.
+  type('ask');
+  expect(options()[0]).toBe('AskPage');
+  // Calling comes later.
   type('call');
   expect(options()).toEqual([]);
   screen.getByText('Nothing is called that.');
