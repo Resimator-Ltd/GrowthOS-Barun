@@ -258,6 +258,68 @@ pub async fn ask(
     }
 }
 
+/// An open stream of events, as a browser holds it.
+pub struct Stream {
+    pub head: String,
+    connection: TcpStream,
+    heard: String,
+}
+
+impl Stream {
+    pub async fn open(address: std::net::SocketAddr, cookie: &str) -> Self {
+        let mut connection = TcpStream::connect(address).await.unwrap();
+        let request = format!(
+            "GET /api/v1/events HTTP/1.1\r\nHost: test\r\nConnection: close\r\nCookie: {cookie}\r\n\r\n"
+        );
+        connection.write_all(request.as_bytes()).await.unwrap();
+        let mut stream = Self {
+            head: String::new(),
+            connection,
+            heard: String::new(),
+        };
+        stream.head = stream.until("\r\n\r\n").await.expect("a head");
+        stream
+    }
+
+    /// Everything up to the first `end`, or nothing when the stream is over before it.
+    pub async fn until(&mut self, end: &str) -> Option<String> {
+        let patience = std::time::Duration::from_secs(12);
+        tokio::time::timeout(patience, self.read_until(end))
+            .await
+            .expect("it is said in time")
+    }
+
+    async fn read_until(&mut self, end: &str) -> Option<String> {
+        loop {
+            if let Some(at) = self.heard.find(end) {
+                let rest = self.heard.split_off(at + end.len());
+                return Some(std::mem::replace(&mut self.heard, rest));
+            }
+            let mut bytes = [0; 4096];
+            let count = self.connection.read(&mut bytes).await.unwrap_or(0);
+            if count == 0 {
+                return None;
+            }
+            self.heard
+                .push_str(std::str::from_utf8(&bytes[..count]).unwrap());
+        }
+    }
+
+    /// The next event, with its name and what it carries. Nothing when the stream is over.
+    pub async fn event(&mut self) -> Option<(String, Value)> {
+        self.until("event: ").await?;
+        let name = self.until("\n").await?.trim().to_owned();
+        self.until("data: ").await?;
+        let data = self.until("\n").await?;
+        Some((name, serde_json::from_str(&data).unwrap()))
+    }
+
+    /// Whether it is over, without an event before that.
+    pub async fn is_over(&mut self) -> bool {
+        self.event().await.is_none()
+    }
+}
+
 pub fn token_in(mail: &Mail) -> String {
     let link = mail.text.lines().find(|line| line.starts_with("https://"));
     let (address, token) = link.expect("a link").split_once('#').expect("a token");

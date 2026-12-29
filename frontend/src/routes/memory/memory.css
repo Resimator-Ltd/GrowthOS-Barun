@@ -1,0 +1,75 @@
+/* What the frames of Memory set beside the design system. Sizes are those of R7-Memory. */
+.memory {
+  overflow-wrap: anywhere;
+}
+.memory > div {
+  min-width: 0;
+}
+.memory-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.memory-search {
+  flex: 0 1 320px;
+}
+/* R-39: the field of the design system has 42 px here. */
+.shell .memory-search input {
+  min-height: 44px;
+}
+.memory-rows {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.memory-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 0;
+}
+.memory-row + .memory-row {
+  border-top: 1px solid var(--seam);
+}
+.memory-row > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.memory-source {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ink-soft);
+}
+.memory-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.memory-fact {
+  padding: 16px;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius-lg);
+}
+/* R-39: the tabs of the design system have 40 px. */
+.shell .memory-find .go-tabs button {
+  min-height: 44px;
+}
+/* R-39: the small button of the design system has 36 px. */
+.shell .memory .go-btn {
+  height: auto;
+  min-height: 44px;
+}
+.shell .memory-fact .go-btn {
+  margin-top: 8px;
+}
+.shell .memory-after {
+  margin-top: 8px;
+}
+@media (width <= 720px) {
+  .memory-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

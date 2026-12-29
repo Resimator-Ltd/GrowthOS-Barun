@@ -7,6 +7,8 @@ import { isSignedOut, settingsQuery } from '../api/settings';
 import { en } from '../messages/en';
 import { PageHeader, Sidebar, Skeleton } from '../ui';
 import { ASK_EVERY, type Connection, ConnectionContext } from './connection';
+import { Commands } from './command/Commands';
+import { useLiveEvents } from './live';
 import { LookContext, useLook } from './look';
 import { menu, pageAt, pages, settings } from './menu';
 import { useSinglePresses } from './page-parts';
@@ -29,6 +31,7 @@ export function Shell() {
     enabled: data !== undefined,
     refetchInterval: ASK_EVERY,
   });
+  useLiveEvents(data !== undefined);
   const waiting = inbox?.open.length ?? 0;
   const onlyOnce = useSinglePresses();
 
@@ -79,6 +82,7 @@ export function Shell() {
         <LookContext.Provider value={choice}>
           <StopProvider>
             <Outlet />
+            {data !== undefined && <Commands waiting={waiting} night={night} onLook={change} />}
           </StopProvider>
         </LookContext.Provider>
       </ConnectionContext.Provider>

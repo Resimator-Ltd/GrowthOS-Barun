@@ -6,14 +6,15 @@ mod common;
 use std::time::Duration;
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, Currency, Money, TeamId, WorkspaceId};
+use growthos_domain::{AgentId, Clock, Currency, Money, TeamId, WorkspaceId};
 use growthos_runtime::records::{self, NewAgent, NewTeam};
+use growthos_runtime::tasks::{self, NewTask};
 use serde_json::{Value, json};
 use sqlx::{Connection as _, PgConnection};
 use time::macros::datetime;
 use uuid::Uuid;
 
-use common::{OWNER, Running, ask, start};
+use common::{OWNER, Running, Stream, ask, start};
 
 const CONFIRM: &str = r#"{"confirm":true}"#;
 
@@ -90,6 +91,20 @@ async fn r09_the_owner_stops_everything_and_starts_one_team_at_a_time() {
     assert_eq!(start(sales).await.body, is(0, &none, &both(false, false)));
 }
 
+#[tokio::test]
+async fn r09_an_open_page_hears_that_a_team_started_again() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    let (ads, _) = team(&app, "Ads").await;
+    let stopped = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
+    let mut stream = Stream::open(app.address, &cookie).await;
+    let path = format!("/api/v1/teams/{}/start", Uuid::from(ads));
+    let body = starts(&stopped.body["stoppedAt"]);
+    let answer = app.ask("POST", &path, &cookie, &body).await;
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert_eq!(stream.event().await.unwrap().0, "stop.changed");
+}
+
 /// The start waited somewhere on its way, and meanwhile the owner stopped everything again.
 #[tokio::test]
 async fn r09_a_late_start_does_not_lift_a_newer_stop() {
@@ -157,6 +172,46 @@ async fn r09_an_agent_that_still_runs_something_is_not_counted_as_stopped() {
         .await
         .unwrap();
     assert_eq!(states, ["running", "refused"]);
+}
+
+/// Neither has an agent that is in the middle of a step, until that step is saved.
+#[tokio::test]
+async fn r09_an_agent_that_works_on_a_step_is_not_counted_as_stopped() {
+    let app = Running::new().await;
+    let cookie = app.sign_in().await;
+    let (_, ada) = team(&app, "Ads").await;
+    let (_, bruno) = team(&app, "Sales").await;
+    let store = app.database.store();
+    let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+    sqlx::query("update app.agents set checker_id = $2 where id = $1")
+        .bind(Uuid::from(bruno))
+        .bind(Uuid::from(ada))
+        .execute(work.connection())
+        .await
+        .unwrap();
+    let new = NewTask {
+        agent: bruno,
+        business: None,
+        title: "Fix the PDF import",
+        why: "Three customers reported it.",
+        steps: &[],
+    };
+    let now = datetime!(2026-12-25 10:15 UTC);
+    let task = tasks::start(&mut work, new, now).await.unwrap();
+    tasks::at_work(&mut work, task, 1, Some(bruno), app.clock.now())
+        .await
+        .unwrap();
+    work.commit().await.unwrap();
+    let answer = app.ask("POST", "/api/v1/stop-all", &cookie, CONFIRM).await;
+    assert_eq!(answer.body["stopped"], 1);
+
+    let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+    tasks::at_work(&mut work, task, 1, None, app.clock.now())
+        .await
+        .unwrap();
+    work.commit().await.unwrap();
+    let answer = app.ask("GET", "/api/v1/stop-all", &cookie, "").await;
+    assert_eq!(answer.body["stopped"], 2);
 }
 
 #[tokio::test]

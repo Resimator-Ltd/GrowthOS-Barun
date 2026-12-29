@@ -4,7 +4,13 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
 import type { Facts, Inbox, WholeQuestion } from '../api/questions';
+import type { OneAgent } from '../api/agents';
 import type { components } from '../api/schema';
+import type { OneTask } from '../api/tasks';
+import { chart } from './chart';
+import type { MemoryPage } from '../api/memory';
+import { FakeEvents } from './events';
+import { city } from './map';
 
 type Problem = components['schemas']['Problem'];
 type OwnerSettings = components['schemas']['OwnerSettings'];
@@ -42,6 +48,13 @@ export function fakeServer() {
     inbox: nothing(),
     facts: firstDay(),
     whole: {} as Record<string, WholeQuestion>,
+    /** The only task there is. */
+    task: null as OneTask | null,
+    /** The only agent there is. */
+    agent: null as OneAgent | null,
+    chart: chart,
+    map: city,
+    memory: { all: [], conflicts: [], deleted: [] } as MemoryPage,
     /** How long an answer to a question takes. */
     slow: 0,
     /** What the server was asked, in order, apart from the settings. */
@@ -61,6 +74,17 @@ export function fakeServer() {
       if (!state.signedIn) return problem(401, 'not-signed-in');
       const question = state.whole[id];
       return question ? HttpResponse.json(question) : problem(404, 'not-found');
+    }),
+    http.get<{ id: string }>('*/api/v1/tasks/:id', ({ params: { id } }) => {
+      if (!state.signedIn) return problem(401, 'not-signed-in');
+      return state.task?.id === id ? HttpResponse.json(state.task) : problem(404, 'not-found');
+    }),
+    http.get('*/api/v1/memory', () => HttpResponse.json(state.memory)),
+    http.get('*/api/v1/map', () => HttpResponse.json(state.map)),
+    http.get('*/api/v1/agents/chart', () => HttpResponse.json(state.chart)),
+    http.get<{ id: string }>('*/api/v1/agents/:id', ({ params: { id } }) => {
+      if (!state.signedIn) return problem(401, 'not-signed-in');
+      return state.agent?.id === id ? HttpResponse.json(state.agent) : problem(404, 'not-found');
     }),
     http.patch('*/api/v1/settings', async ({ request }) => {
       const { look, language } = (await request.json()) as SettingsChange;
@@ -100,12 +124,15 @@ export function fakeServer() {
     vi.spyOn(window, 'fetch').mockImplementation((request, init) =>
       send(request, { signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }),
     );
+    FakeEvents.install();
     state.signedIn = true;
     state.settings = settings();
     state.stop = everyoneWorks();
     state.inbox = nothing();
     state.facts = firstDay();
     state.whole = {};
+    state.task = null;
+    state.agent = null;
     state.slow = 0;
     state.asked = [];
   });

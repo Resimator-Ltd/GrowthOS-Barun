@@ -1,7 +1,7 @@
 # Phase 2: Agents and work
 
-Status: draft of 28 December 2026. It starts when phase 1 is done. Read it again against the code
-then. It is written as if the recommendations in F24 to F33 (`docs/decisions-to-confirm.md`) are
+Status: draft of 28 December 2026. Phase 1 is done, so it can start. Read each step again against the code
+before building it. It is written as if the recommendations in F24 to F33 (`docs/decisions-to-confirm.md`) are
 accepted, and is corrected if an answer differs. Steps 2.1 and 2.2 need no answer. Each
 later step names the answer it waits for.
 
@@ -72,6 +72,12 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - Finished work goes to the checker named for the agent, who accepts it or sends it back. A task
     is done only with proof and the checker's yes. An agent never checks its own work, and
     a run does not start for an agent with no checker.
+  - After the owner sends work back, the next try waits until the message with "Undo" is gone (F48).
+  - Whatever an earlier try still says after the next one began is refused: a step, "done" and "failed"
+    too, not only proof. Two workers on one task do not block each other. What the owner asked for when
+    sending it back is still known when the next try fails. All found in the review of step 2.1.
+  - Found in the review: an agent hears that something was done, may have been done, or is still there, and
+    then the step asks for nothing more until the owner wants a new try.
 - Verification command: `just test-one run_loop`
 - Files likely touched: `crates/runtime/src/run/*`.
 - Test seams: the worker with a scripted provider and an injected clock.
@@ -86,8 +92,12 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - A model hosted outside the EU, or not marked as allowed for personal data, is refused for a
     task with personal data, also as a backup (R-20). The router learns this through a trait that
     `connect` fulfils, never from its tables.
+  - An agent is handed the memories that apply to it (`memory::for_agent`), with their sources.
   - Every call is stored with its tokens, cost, time and region. The call that would pass the
     agent's monthly limit is not made, and the agent stops and asks (R-26).
+  - Found in the review of step 2.2: a task whose agent gets no answer for long does not stay "Running"
+    without a word to the owner. What a model answers has a limit in size, and a number is not from the
+    future. The program has one place that hands out jobs, to the run loop and to the worker of the gate.
 - Verification command: `just test-one router`
 - Files likely touched: `crates/runtime/src/router/*`, `crates/connect/src/models/*`,
   `crates/domain/src/*` (the traits), `migrations/*` (`agent_models` and `model_calls` in `runtime`,
@@ -265,6 +275,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - The team, their tasks and an open question come from real data and change without a reload.
   - A new focus changes the plan and can be undone for 10 minutes.
   - Pausing a business stops its agents on the server and starts nothing when it ends early.
+  - What is paused is not called running: a paused business reads so on the map too. `GET /map` counts
+    paused agents and teams that stand still, and nothing sets `businesses.paused_at` yet.
 - Verification command: `just test-one business_now`
 - Files likely touched: `crates/api/src/businesses/*`, `frontend/src/routes/business/*`.
 - Test seams: HTTP, the rendered route.
@@ -381,24 +393,24 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
 | 2.0 Try the provider | Not started | | |
-| 2.1 Tasks and proof | Not started | | |
-| 2.2 Run loop | Not started | | |
+| 2.1 Tasks and proof | Merged | #37 | `just test-one r15` exits 0: 21 tests against a real Postgres. Sixty faults put in one at a time, among them each check of the tables: 59 caught by these tests, and the last one, an open table, by the guard test of the store. A review found that a late "done" of an agent took back what the owner sent back, and that late proof counted for the next try. Both are refused now. A late "done" that comes when the agent works on it again is for step 2.2. |
+| 2.2 Run loop | Merged | #38 | `just test-one run_loop` exits 0: 42 tests with a real Postgres, an agent that says what the test tells it and a clock that the test moves. `just test-one r15` exits 0 with 28. One hundred and one faults put in one at a time and caught, 14 of them only after tests were added. One is not caught: the second look at the task before it is given up, directly after the same look when saving. Two reviews found that an agent could be told that nothing was done when something was, and that a new try forgot what an earlier one had done. Both are fixed. No task runs in the program yet, because no agent can think before step 2.3. |
 | 2.3 Model router | Not started | | |
 | 2.4 Tools | Not started | | |
 | 2.5 Public pages | Not started | | |
-| 2.6 One task | Not started | | |
-| 2.7 One agent | Not started | | |
+| 2.6 One task | Merged. Built before 2.3, so the cost of the models is 0 until then | [39](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/39) | `just test-one task_screen` exits 0: 11 tests over HTTP with a real Postgres, and 28 of the page, each frame among them. Twenty-two faults put in one at a time, each caught |
+| 2.7 One agent | Merged. Built with F30 as recommended. Models come with 2.18, lessons with 2.13 | [40](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/40) | `just test-one agent_screen` exits 0: 12 tests over HTTP with a real Postgres, and 24 of the page, each frame among them. `just test-one r10` exits 0. Twenty-two faults put in one at a time, each caught |
 | 2.8 First provider | Not started | | |
 | 2.9 First real task | Not started | | |
 | 2.10 Ask | Not started | | |
 | 2.11 Ask back | Not started | | |
-| 2.12 Memory | Not started | | |
-| 2.13 Memory screen | Not started | | |
-| 2.14 Map and industry | Not started | | |
+| 2.12 Memory | Merged. Agents are handed what applies to them with the first model (2.3) | [45](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/45) | `just test-one memory` and `just test-one r14` exit 0: 15 tests with a real Postgres. Thirty-four faults put in one at a time and caught. One of them, a history that can be changed, needs both of its locks taken away. A review found that a contradiction among three facts could be lost, and that two windows could block each other. Both are fixed |
+| 2.13 Memory screen | In review: the page, correcting, deleting, two facts that disagree, and lessons. The rules of "Always do this" wait for F33 | [46](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/46) | `just test-one memory_screen` exits 0: 8 tests over HTTP with a real Postgres, and 26 of the page. Ten more of lessons on a task and on an agent. Thirty-six faults put in one at a time, each caught. A review found that a second window could say that something was settled when it was not. Now each press settles only what is shown, or nothing |
+| 2.14 Map and industry | The map as a list is merged. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
 | 2.15 Business, Now | Not started | | |
 | 2.16 Plan and results | Not started | | |
-| 2.17 Company chart | Not started | | |
+| 2.17 Company chart | Merged. Hiring is left out, as F25 recommends. Costs come with 2.3 | [41](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/41) | `just test-one chart` exits 0: 9 tests over HTTP with a real Postgres, and 12 of the page, each frame among them. Thirteen faults put in one at a time, each caught |
 | 2.18 Models | Not started | | |
-| 2.19 Overview | Not started | | |
-| 2.20 Command menu | Not started | | |
+| 2.19 Overview | Merged. AI spend comes with 2.3, because no call has a cost before | [44](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/44) | `just test-one overview` and `just test-one r17` exit 0: seven new tests of the page, one of R-17 on each of eight pages, and one over HTTP. Sixteen faults put in one at a time, each caught |
+| 2.20 Command menu | Merged. Calling waits for phase 8, and asking for 2.10 | [43](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/43) | `just test-one command_menu` exits 0: 24 tests of the shell. Twenty faults put in one at a time, each caught |
 | 2.21 Journey | Not started | | |

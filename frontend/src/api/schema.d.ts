@@ -4,6 +4,75 @@
  */
 
 export interface paths {
+    "/api/v1/agents/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who reports to whom. */
+        get: operations["chart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One agent. */
+        get: operations["agent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes what an agent may do alone. It counts from its next step. */
+        patch: operations["change_agent"];
+        trace?: never;
+    };
+    "/api/v1/agents/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pauses an agent. It finishes the step that it is at, and begins no other. */
+        post: operations["pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets a paused agent go on where it was. */
+        post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/link": {
         parameters: {
             query?: never;
@@ -42,6 +111,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Says what changed, for as long as the page is open: `question.created`, `question.answered`,
+         *     `task.step`, `agent.state` or `stop.changed`. The page then asks for what it shows. When the stream ends, something may have been
+         *     missed, so the page opens it again and asks for everything.
+         */
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -53,6 +143,109 @@ export interface paths {
         get: operations["health"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The city as a list. */
+        get: operations["map"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything that is remembered. */
+        get: operations["memory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a memory. No agent uses it from now on, and it can come back for seven days. */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        /** Gives a memory other words. The old ones are kept. */
+        patch: operations["correct"];
+        trace?: never;
+    };
+    "/api/v1/memory/{id}/both-right": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Both of two that disagree are right, so agents use both. */
+        post: operations["both_right"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Brings a deleted memory back. */
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{id}/right": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** This one of two that disagree is right. The other one is deleted, and can come back for seven days. */
+        post: operations["right"];
         delete?: never;
         options?: never;
         head?: never;
@@ -183,6 +376,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One task. */
+        get: operations["task"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/lesson": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saves what the owner wants to be done differently after a task. */
+        post: operations["lesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/send-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends finished work back, with what should change. The agent begins again when the time for "Undo" is
+         *     over.
+         */
+        post: operations["send_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/try-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets the agent try again after it failed. */
+        post: operations["try_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/undo-send-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes the sending back back, as long as the agent did not begin again. */
+        post: operations["undo_send_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/{id}/start": {
         parameters: {
             query?: never;
@@ -211,6 +492,25 @@ export interface components {
             /** @description Its industry or how far it is, in words. Empty when nothing is known. */
             note: string;
         };
+        AgentChange: {
+            permission: components["schemas"]["PermissionLevel"];
+        };
+        AgentQuestion: {
+            id: string;
+            question: string;
+            recommendation: string;
+        };
+        /**
+         * @description What an agent does at this moment. The first of these that is true, from the top.
+         * @enum {string}
+         */
+        AgentStands: "paused" | "stopped" | "waiting" | "stuck" | "working" | "idle";
+        /** @description In whole cents (R-25). */
+        Amount: {
+            /** Format: int64 */
+            cents: number;
+            currency: string;
+        };
         AnsweredQuestion: {
             about: components["schemas"]["About"];
             /** Format: date-time */
@@ -228,8 +528,76 @@ export interface components {
             name: string;
             role: string;
         };
+        AtWork: {
+            business: string | null;
+            name: string;
+            role: string;
+            /** Format: date-time */
+            since: string;
+            title: string;
+        };
+        /** @description Who uses it. */
+        Audience: {
+            kind: components["schemas"]["AudienceKind"];
+            /** @description The agent, the business or the role. Null when everyone uses it. */
+            name: string | null;
+        };
+        /** @enum {string} */
+        AudienceKind: "agent" | "business" | "role" | "all";
+        /** @enum {string} */
+        BriefState: "running" | "done" | "failed" | "sentBack";
+        BriefTask: {
+            /** Format: date-time */
+            finishedAt: string | null;
+            id: string;
+            /** @description The first proof in a few words, when it is done. */
+            proof: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            state: components["schemas"]["BriefState"];
+            title: string;
+        };
         /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
+        /** @enum {string} */
+        BusinessRunning: "none" | "partly" | "fully";
+        /** @enum {string} */
+        BusinessStage: "Brief" | "Validating" | "Designing" | "Building" | "Launching" | "Selling" | "Growing";
+        /** @description What an event carries: which one changed, and nothing about it. */
+        Changed: {
+            /** @description The question, the task or the agent, when the event is about one. */
+            id?: string;
+        };
+        /** @description Everybody who works here, each once, in the group where the chart shows them. */
+        Chart: {
+            /** @description How many agents there are. */
+            agents: number;
+            /** @description They report to the owner and to no manager (R-10), whatever team they are in. */
+            auditors: components["schemas"]["ChartAgent"][];
+            /** @description One for each business, without those that were dropped. The largest first. */
+            businesses: components["schemas"]["ChartUnit"][];
+            headquarters: components["schemas"]["ChartAgent"][];
+            /** @description The teams that work for every business. */
+            shared: components["schemas"]["ChartUnit"][];
+        };
+        ChartAgent: {
+            face: string | null;
+            id: string;
+            name: string;
+            /** @description Null when that is the owner. */
+            reportsTo: string | null;
+            role: string;
+        };
+        ChartUnit: {
+            /** @description Without its auditors, who stand apart. Empty when nobody else is in it. */
+            agents: components["schemas"]["ChartAgent"][];
+            id: string;
+            /** @description They report to different people, so only each agent says to whom. */
+            mixed: boolean;
+            name: string;
+            /** @description The agent to whom they report. Null when that is the owner, or when `mixed` is true. */
+            reportsTo: string | null;
+        };
         Chief: {
             face: string | null;
             name: string;
@@ -237,6 +605,43 @@ export interface components {
         };
         /** @enum {string} */
         Choice: "yes" | "no";
+        Colleague: {
+            face: string | null;
+            id: string;
+            name: string;
+            role: string;
+        };
+        /** @description What is true. */
+        Correction: {
+            text: string;
+        };
+        /** @description Counted by Growth OS, never told by an agent. */
+        Cost: {
+            ai: components["schemas"]["Amount"];
+            /**
+             * Format: int64
+             * @description How long an agent was at it. Not the time in which it waited or everything was stopped.
+             */
+            minutes: number;
+        };
+        CurrentTask: {
+            id: string;
+            /** Format: date-time */
+            startedAt: string;
+            title: string;
+        };
+        Decision: {
+            /** @description The business, or the team when it is about none. */
+            about: string;
+            id: string;
+            question: string;
+        };
+        DeletedMemory: {
+            id: string;
+            text: string;
+            /** Format: date-time */
+            undoUntil: string;
+        };
         ExpiredQuestion: {
             about: components["schemas"]["About"];
             /** @description As for an open question. */
@@ -255,6 +660,14 @@ export interface components {
             /** Format: date-time */
             at: string;
             text: string;
+        };
+        /** @enum {string} */
+        Follower: "agent" | "business" | "role";
+        /** @description The team of the Chief, with the auditors. */
+        Headquarters: {
+            agents: number;
+            chief: components["schemas"]["Lead"] | null;
+            questions: number;
         };
         Health: {
             status: components["schemas"]["HealthStatus"];
@@ -275,8 +688,33 @@ export interface components {
              */
             rules: number;
         };
+        Industry: {
+            businesses: components["schemas"]["MapBusiness"][];
+            id: string;
+            name: string;
+        };
         /** @enum {string} */
         Language: "en";
+        Lead: {
+            name: string;
+            role: string;
+        };
+        /** @description A lesson, which stands on the Memory page too. */
+        Learned: {
+            id: string;
+            /** @description Where it comes from, without a full stop. */
+            source: string;
+            text: string;
+        };
+        /** @description What to do differently next time, and who should follow it. */
+        Lesson: {
+            text: string;
+            who: components["schemas"]["Follower"];
+        };
+        /** @description Who follows a lesson that was saved. */
+        LessonSaved: {
+            usedBy: components["schemas"]["Audience"];
+        };
         LinkRequest: {
             email: string;
         };
@@ -285,6 +723,138 @@ export interface components {
          * @enum {string}
          */
         Look: "day" | "night" | "auto";
+        /**
+         * @description Everything on the map. A dropped business is not on it, with all that is in it. Only its questions still
+         *     wait, as in the inbox.
+         */
+        Map: {
+            /** @description How many agents there are. */
+            agents: number;
+            /** @description How many businesses there are. */
+            businesses: number;
+            /** @description What waits for the owner, the oldest first. */
+            decisions: components["schemas"]["Decision"][];
+            headquarters: components["schemas"]["Headquarters"];
+            /** @description Only those with a business that was launched. */
+            industries: components["schemas"]["Industry"][];
+            /** @description Who is at a task at this moment. Whoever began last comes first. */
+            now: components["schemas"]["AtWork"][];
+            /** @description The launched businesses that are in no industry. */
+            others: components["schemas"]["MapBusiness"][];
+            /** @description The businesses that are not launched yet. */
+            production: components["schemas"]["MapBusiness"][];
+            /** @description How many of them are not stopped or paused (R-09). One that finishes a step still works. */
+            working: number;
+        };
+        /** @description One that needs the owner most comes first, then by name. */
+        MapBusiness: {
+            agents: number;
+            health: components["schemas"]["BusinessHealth"] | null;
+            id: string;
+            /** @description What it does. Null until somebody wrote it. */
+            line: string | null;
+            name: string;
+            /** @description How many wait for the owner. */
+            questions: number;
+            running: components["schemas"]["BusinessRunning"];
+            stage: components["schemas"]["BusinessStage"];
+            teams: number;
+            /** @description How many of them are not stopped or paused. */
+            working: number;
+        };
+        /** @enum {string} */
+        MemoryKind: "you" | "fact" | "event" | "method" | "lesson";
+        /** @description Everything on the page. */
+        MemoryPage: {
+            /** @description The newest first. */
+            all: components["schemas"]["OneMemory"][];
+            /** @description Two facts that disagree, by their ids, the older one first. No agent uses either. */
+            conflicts: string[][];
+            /** @description What can still come back (R-08). What was deleted last comes first. */
+            deleted: components["schemas"]["DeletedMemory"][];
+        };
+        MemorySource: {
+            by: components["schemas"]["Writer"] | null;
+            /** Format: date-time */
+            date: string;
+            /** @description In words, without a full stop. */
+            label: string;
+            url: string | null;
+        };
+        /** @description An agent as its page shows it. */
+        OneAgent: {
+            /** @description The business of its team, when it has one. */
+            about: string | null;
+            checker: components["schemas"]["Colleague"] | null;
+            face: string | null;
+            id: string;
+            /** @description The latest lessons that are for this agent. */
+            learned: components["schemas"]["Learned"][];
+            name: string;
+            /** Format: date-time */
+            pausedAt: string | null;
+            permission: components["schemas"]["PermissionLevel"];
+            question: components["schemas"]["AgentQuestion"] | null;
+            role: string;
+            /**
+             * Format: date-time
+             * @description Since when it works here.
+             */
+            since: string;
+            state: components["schemas"]["AgentStands"];
+            stuck: components["schemas"]["Stuck"] | null;
+            task: components["schemas"]["CurrentTask"] | null;
+            /** @description The latest first. */
+            tasks: components["schemas"]["BriefTask"][];
+            /**
+             * Format: int64
+             * @description Done this month, in Helsinki. A task is never done without proof (R-15).
+             */
+            tasksWithProof: number;
+            team: string;
+        };
+        OneMemory: {
+            id: string;
+            kind: components["schemas"]["MemoryKind"];
+            source: components["schemas"]["MemorySource"];
+            text: string;
+            usedBy: components["schemas"]["Audience"];
+        };
+        /** @description A task as its page shows it. */
+        OneTask: {
+            /** @description The business, when it is for one. */
+            about: string | null;
+            agent: components["schemas"]["Worker"];
+            /** @description Who looks at the work before it is done. */
+            checker: components["schemas"]["Worker"];
+            cost: components["schemas"]["Cost"];
+            /** @description Why it failed, in the words of the agent or its checker. */
+            failed: string | null;
+            /**
+             * Format: date-time
+             * @description When it was done or failed.
+             */
+            finishedAt: string | null;
+            id: string;
+            /** @description Whether the agent works in that business. One of a shared team does not. */
+            isInBusiness: boolean;
+            /** @description Of this try. A task is never done without (R-15). */
+            proof: components["schemas"]["TaskProof"][];
+            /** @description The question that waits for the owner, when the task does. */
+            question: string | null;
+            /**
+             * Format: int32
+             * @description Which try this is. What the owner says goes to the try that the page showed.
+             */
+            round: number;
+            sentBack: components["schemas"]["SentBack"] | null;
+            /** Format: date-time */
+            startedAt: string;
+            state: components["schemas"]["TaskState"];
+            steps: components["schemas"]["TaskStep"][];
+            title: string;
+            why: string;
+        };
         OpenQuestion: {
             about: components["schemas"]["About"];
             agent: components["schemas"]["AskingAgent"];
@@ -335,6 +905,12 @@ export interface components {
             language: components["schemas"]["Language"];
             look: components["schemas"]["Look"];
         };
+        /**
+         * @description What an agent may do alone (R-02). Money, publishing, messages to real people and live trades wait
+         *     for the owner at every level (R-01).
+         * @enum {string}
+         */
+        PermissionLevel: "suggest" | "ask" | "report" | "act";
         PlanLine: {
             state: components["schemas"]["PlanState"];
             text: string;
@@ -354,7 +930,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "paused-again";
         ProofLink: {
             label: string;
             /** Format: date-time */
@@ -363,6 +939,19 @@ export interface components {
         };
         /** @enum {string} */
         QuestionFilter: "money" | "start" | "access";
+        SentBack: {
+            /** Format: date-time */
+            at: string;
+            /** @description The checker does this too. */
+            byOwner: boolean;
+            /**
+             * @description Whether it can still be taken back: not when the checker sent it back, and not once the agent
+             *     has begun.
+             */
+            canUndo: boolean;
+            /** @description What should change. */
+            text: string;
+        };
         SessionRequest: {
             /** @description The part of the link after the #. */
             token: string;
@@ -399,12 +988,79 @@ export interface components {
             stoppedAt: string | null;
             teams: components["schemas"]["TeamState"][];
         };
+        Stuck: {
+            task: string;
+            why: string;
+        };
+        TaskProof: {
+            /** @enum {string} */
+            kind: "number";
+            /** @description What it counts. */
+            label: string;
+            /** @description Where it is from (R-16). */
+            source: string;
+            /**
+             * Format: date-time
+             * @description When it was read there (R-17).
+             */
+            updatedAt: string;
+            /** @description Such as "40 of 40". */
+            value: string;
+        } | {
+            /** @enum {string} */
+            kind: "link";
+            /** @description What it opens. */
+            label: string;
+            url: string;
+        } | {
+            /** @description What it shows, for whoever cannot see it. */
+            altText: string;
+            /** @enum {string} */
+            kind: "picture";
+            url: string;
+        };
+        /** @enum {string} */
+        TaskState: "running" | "waiting" | "done" | "failed" | "sentBack";
+        TaskStep: {
+            state: components["schemas"]["TaskStepState"];
+            text: string;
+            /** @description In words, such as "Erik, after Maya checks". */
+            who: string;
+        };
+        /** @enum {string} */
+        TaskStepState: "done" | "doing" | "next";
         TeamState: {
             /** @description How many agents it has. */
             agents: number;
             id: string;
             name: string;
             stopped: boolean;
+        };
+        /** @description The other one of the two that the owner looked at. */
+        TheOther: {
+            other: string;
+        };
+        /** @description Which pause is to end. */
+        ThisPause: {
+            /**
+             * Format: date-time
+             * @description The one of the agent that the owner looked at. So a start that comes late ends no newer pause.
+             */
+            pausedAt: string;
+        };
+        /** @description Which try the owner looked at. */
+        ThisTry: {
+            /** Format: int32 */
+            round: number;
+        };
+        /** @description What should change. */
+        WhatToChange: {
+            /**
+             * Format: int32
+             * @description The one of the task that the owner looked at.
+             */
+            round: number;
+            text: string;
         };
         /** @description The answer to one question. */
         WholeAnswer: components["schemas"]["AnsweredQuestion"] & {
@@ -438,6 +1094,16 @@ export interface components {
             why: string;
             yes: string;
         };
+        Worker: {
+            face: string | null;
+            id: string;
+            name: string;
+            role: string;
+        };
+        Writer: {
+            name: string;
+            role: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -447,6 +1113,162 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    chart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chart"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisPause"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     send_link: {
         parameters: {
             query?: never;
@@ -533,6 +1355,34 @@ export interface operations {
             };
         };
     };
+    events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["Changed"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -548,6 +1398,224 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Map"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    memory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    both_right: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TheOther"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    right: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TheOther"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
                 };
             };
             /** @description What went wrong, and what to do about it. */
@@ -818,6 +1886,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopState"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    lesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonSaved"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    send_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatToChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    try_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisTry"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_send_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisTry"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OneTask"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

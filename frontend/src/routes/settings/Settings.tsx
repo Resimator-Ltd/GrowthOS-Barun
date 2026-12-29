@@ -31,7 +31,7 @@ export function Settings() {
   const { data, dataUpdatedAt, error, refetch } = known;
   const old = oldNews(known);
   // Also while it asks again.
-  const unknown = !data && old !== null;
+  const unknown = !data && old.lost;
   const { sending, press: stop, start, startFailedAt } = useStop();
   const [asking, setAsking] = useState(false);
 
@@ -103,6 +103,7 @@ export function Settings() {
             >
               {allHeld && !sending && !stopping ? en.stop.allStopped : en.stop.button}
             </Button>
+            <p className="ty-small inbox-soft settings-command">{en.stop.command}</p>
           </div>
         </div>
       </div>

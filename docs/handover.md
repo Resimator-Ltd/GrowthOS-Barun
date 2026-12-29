@@ -117,9 +117,8 @@ Say these out loud before relying on them.
 
 ## Blockers
 
-- Nothing blocks step 0.1.
-- Nothing blocks phase 1 once step 0.7 is done. The owner still confirms F12 to F18, F22 and
-  F23 in `docs/decisions-to-confirm.md`.
+- The steps after 2.2 wait for the answers F24 to F33. The owner still confirms F12 to F18, F22, F23 and F47 to F50 in
+  `docs/decisions-to-confirm.md`.
 - GitHub settings, needed before step 0.6. Only the owner can change them: protect `main` (a pull
   request is required, no approving review, see F6), and turn on secret scanning with push
   protection.
@@ -127,9 +126,10 @@ Say these out loud before relying on them.
 
 ## Next action
 
-Step 0.1 in `plans/pending/phase-0-foundation.md`, then step 0.4. A new session reads
-`CLAUDE.md` and that plan first, and follows the order given there. It does not ask the settled
-questions again.
+This was written before anything was built. Since then phase 1 is finished, and of phase 0 only
+staging is left (step 0.8). What comes next is in the progress table of
+`plans/pending/phase-2-agents-and-work.md`. A new session reads `CLAUDE.md` and that plan first.
+It does not ask the settled questions again.
 
 ## Verification
 

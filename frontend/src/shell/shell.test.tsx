@@ -5,12 +5,16 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { makeRouter } from '../router';
+import { agents } from '../testing/agents';
 import { mouse } from '../testing/mouse';
+import { answering } from '../testing/questions';
 import { renderAt } from '../testing/render';
 import { fakeServer, problem } from '../testing/server';
+import { tasks } from '../testing/tasks';
 import { menu } from './menu';
 
-const { server, state } = fakeServer();
+const fake = fakeServer();
+const { server, state } = fake;
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -37,14 +41,12 @@ test('R-40: the menu is the one in the frames, in this order', () => {
 });
 
 test.each([
-  ['Map', '/map', 'Map'],
   ['Calendar', '/calendar', 'Calendar'],
   ['Private', '/private', 'Private'],
   ['Ideas', '/ideas', 'Idea factory'],
   ['R&D', '/lab', 'R&D lab'],
   ['Trading', '/trading', 'Trading'],
   ['Finances', '/finances', 'Finances'],
-  ['Memory', '/memory', 'Memory'],
   ['World map', '/world', 'World map'],
 ])('%s opens %s, which says that it is not built yet', async (label, path, title) => {
   const { location } = renderAt(label === 'Overview' ? '/map' : '/overview');
@@ -206,8 +208,8 @@ async function openSlowly(address: string) {
 }
 
 test('R1-Overview-Loading: a slow server leaves no empty page, and the menu works', async () => {
-  await openSlowly('/memory');
-  expect(screen.getByRole('heading', { level: 1, name: 'Memory' })).toBeTruthy();
+  await openSlowly('/calendar');
+  expect(screen.getByRole('heading', { level: 1, name: 'Calendar' })).toBeTruthy();
   expect(screen.queryByText('Not built yet')).toBeNull();
   expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
   const night = menuButton('Night');
@@ -224,10 +226,10 @@ test('R1-Overview-Loading: a slow server leaves no empty page, and the menu work
 
 test('someone who had the night sees no day while the page loads', async () => {
   state.settings = { ...state.settings, look: 'night' };
-  renderAt('/memory');
+  renderAt('/calendar');
   await screen.findByText('Not built yet');
   cleanup();
-  await openSlowly('/memory');
+  await openSlowly('/calendar');
   expect(look()).toBe('dark');
 });
 
@@ -390,7 +392,7 @@ test('opening a page asks the server once, and going to another one not at all',
       return HttpResponse.json(state.settings);
     }),
   );
-  renderAt('/map');
+  renderAt('/calendar');
   await pass(5000);
   expect(screen.getByText('Not built yet')).toBeTruthy();
   expect(asked).toBe(1);
@@ -417,7 +419,7 @@ test.each([0, 200, 290, 299, 300, 301, 310, 500])(
     );
     renderAt('/overview');
     await pass(3000);
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    await screen.findByRole('button', { name: 'Try again' });
     expect(asked).toBe(1);
   },
 );
@@ -464,4 +466,41 @@ test('the switch in the menu takes every press', async () => {
   mouse(menuButton('Day'), [100, 880]);
   await pass(100);
   expect(look()).toBe('light');
+});
+
+test.each([
+  ['/overview', /Waiting for you/],
+  ['/map', /Idea factory/],
+  ['/inbox', /Raise the ad budget/],
+  ['/inbox/ad-budget', /Raise the ad budget/],
+  ['/agents', /The owner/],
+  ['/agent/clara', /What Clara may do/],
+  ['/task/pdf-import', /Steps taken/],
+  ['/settings', /Emergency stop/],
+])('R-17: %s says from when it is after 15 minutes, and blames nothing', async (path, seen) => {
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:15:00+02:00'), shouldAdvanceTime: true });
+  answering(fake);
+  state.agent = agents.working;
+  state.task = tasks.running;
+  renderAt(path);
+  await screen.findAllByText(seen);
+  await pass(300);
+  // The computer sleeps, and what is asked then has no answer yet.
+  server.use(http.get('*/api/v1/*', () => new Promise<Response>(() => undefined)));
+  server.use(http.get('*/api/v1/*/:id', () => new Promise<Response>(() => undefined)));
+  vi.setSystemTime(new Date('2026-12-25T10:29:50+02:00'));
+  await pass(5000);
+  expect(screen.queryByText(/Showing what we knew/)).toBeNull();
+  vi.setSystemTime(new Date('2026-12-25T10:31:00+02:00'));
+  await pass(5000);
+  screen.getByText('Showing what we knew at 10:15.');
+  expect(screen.queryByText('Connection lost')).toBeNull();
+
+  // As soon as an answer comes, that is over.
+  server.resetHandlers();
+  answering(fake);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => {
+    expect(screen.queryByText(/Showing what we knew/)).toBeNull();
+  });
 });

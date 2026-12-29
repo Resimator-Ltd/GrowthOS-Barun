@@ -1,4 +1,15 @@
 const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
+const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
+/** A role inside a sentence. One that begins with letters such as R&D or AI stays as it is. */
+const inSentence = (role: string) =>
+  /^\p{Lu}(\p{Ll}|$)/u.test(role) ? role.charAt(0).toLowerCase() + role.slice(1) : role;
+/** Goes on after a number of agents. */
+const someStill = (agents: number, still: number) => {
+  if (still === 0) return '';
+  return still === agents ? ', stopped or paused' : `, ${String(still)} stopped or paused`;
+};
+const businessCount = (count: number) =>
+  count === 1 ? '1 business' : `${String(count)} businesses`;
 const partOf = (count: number, of: number) =>
   `${String(count)} of ${questions(of)} ${count === 1 ? 'is' : 'are'}`;
 
@@ -47,6 +58,12 @@ export const en = {
     days: (count: number) => `${String(count)} days`,
     hours: (count: number) => (count === 1 ? '1 hour' : `${String(count)} hours`),
     minutes: (count: number) => (count === 1 ? '1 minute' : `${String(count)} minutes`),
+    /** How long agents worked, as short as in R2-Task. */
+    worked: (minutes: number) => {
+      const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+      if (hours === 0) return `${String(rest)} min`;
+      return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
+    },
   },
   // R1-Overview-FirstDay, -After, -Clear and -Loading.
   overview: {
@@ -64,6 +81,11 @@ export const en = {
         ? 'Nothing waits for you.'
         : `Nothing waits for you. You answered ${questions(count)} today.`,
     opening: 'Opening your city',
+    keyNumbers: 'Key numbers',
+    inLive: (agents: number) =>
+      `${String(agents)} of them in ${agents === 1 ? 'a live business' : 'live businesses'}`,
+    live: (businesses: number) => `${String(businesses)} of them live`,
+    toDo: 'For you to do',
     emptyCity: 'Your city is empty',
     emptyCityText:
       'The first building goes up when you start an idea. The idea factory can begin today.',
@@ -185,6 +207,334 @@ export const en = {
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
   },
+  // R7-Memory and the frames after it, without adding a note
+  memory: {
+    note: 'What the company knows, and where each thing came from.',
+    search: 'Search memory',
+    kind: 'Kind',
+    kinds: {
+      all: (count: number) => `All ${String(count)}`,
+      you: (count: number) => `About you ${String(count)}`,
+      fact: (count: number) => `Facts ${String(count)}`,
+      event: (count: number) => `Events ${String(count)}`,
+      method: (count: number) => `Methods ${String(count)}`,
+      lesson: (count: number) => `Lessons ${String(count)}`,
+    },
+    one: { you: 'About you', fact: 'Fact', event: 'Event', method: 'Method', lesson: 'Lesson' },
+    latest: 'Latest',
+    latestText: 'Newest first. Every line names its source.',
+    results: 'Search results',
+    found: (count: number, letters: string) =>
+      `${count === 1 ? '1 result' : `${String(count)} results`} for "${letters}".`,
+    nothingFound: (letters: string) => `Nothing in memory matches "${letters}"`,
+    noneOfKind: 'Nothing of this kind yet.',
+    otherKind: (count: number) =>
+      count === 1
+        ? '1 result is of another kind.'
+        : `${String(count)} results are of another kind.`,
+    noneLeft: 'Nothing is left.',
+    empty: 'Nothing remembered yet',
+    emptyText: 'Memory fills as you answer questions, make decisions and correct agents.',
+    writtenBy: (label: string, name: string, role: string, day: string) =>
+      `${label}. Written by ${name} (${role}), ${day}.`,
+    yours: (label: string, day: string) => `${label}, ${day}.`,
+    only: (name: string) => `Only ${name}`,
+    everyoneIn: (business: string) => `Everyone in ${business}`,
+    every: (role: string) => `Every ${inSentence(role)}`,
+    everyone: 'Everyone',
+    more: (text: string) => `More for: ${text}`,
+    correct: 'Correct',
+    correctThis: 'Correct this',
+    whatIsTrue: 'What is true',
+    sayWhat: 'Say what is true.',
+    oldWording: 'The old wording is kept in the history, with the date you changed it.',
+    saveCorrection: 'Save the correction',
+    keepOld: 'Keep the old words',
+    saved: 'Saved. Agents use the new words.',
+    savedAsked: 'Saved. Agents use neither until you say which is right.',
+    notSaved: (what: string) => `It was not saved. ${what}`,
+    maybeNotSaved: (what: string) => `It may not be saved. ${what}`,
+    deleteIt: 'Delete',
+    deleteAsk: 'Delete this memory?',
+    quoted: (text: string) => {
+      const words = text.trim();
+      return /[.!?…]$/.test(words) ? `"${words}"` : `"${words}."`;
+    },
+    deleteText: 'Agents stop using it at once. This cannot be undone after 7 days.',
+    delete: 'Delete the memory',
+    keep: 'Keep it',
+    deleted: 'Deleted. Agents no longer use it.',
+    notDeleted: 'It was not deleted',
+    maybeNotDeleted: 'It may not be deleted',
+    gone: 'This memory was deleted meanwhile',
+    deletedTitle: 'Deleted',
+    deletedText: 'Each of them can come back for 7 days.',
+    until: (day: string, time: string) => `Until ${day}, ${time}`,
+    bringBack: 'Bring it back',
+    bringBackThis: (text: string) => `Bring it back: ${text}`,
+    notBack: 'It did not come back',
+    maybeNotBack: 'It may not be back',
+    disagree: 'Two facts disagree',
+    disagreeText: 'Agents will not use either until you say which is right.',
+    right: 'This one is right',
+    rightIs: (text: string) => `This one is right: ${text}`,
+    both: 'Both are right',
+    oneIsRight: 'Settled. The other one is deleted.',
+    oneIsRightAsked: 'The other one is deleted. Another fact still disagrees.',
+    bothRight: 'Settled. Agents use both.',
+    bothRightAsked: 'These two are settled. Another fact still disagrees.',
+    notSettled: 'It was not settled',
+    maybeNotSettled: 'It may not be settled',
+    private: 'Private stays private',
+    privateText: 'Nothing from the private side is kept here.',
+  },
+  // R8-Command, without calling and asking
+  command: {
+    title: 'Go to',
+    placeholder: 'Go to a page, a business or an agent',
+    escape: 'Esc',
+    page: 'Page',
+    questions,
+    business: (about: string) => `Business, ${about}`,
+    agent: (role: string, where: string) => `${role}, ${where}`,
+    look: 'Change the look',
+    nothing: 'Nothing is called that.',
+    loading: 'Loading businesses and agents',
+    missing: 'Not all businesses and agents are here. Check your connection.',
+  },
+  // R2-Map-List, without money, goals and what waits for later phases
+  map: {
+    find: 'Find a business or a place',
+    open: 'Open',
+    openPlace: (name: string) => `Open ${name}`,
+    ideas: 'Idea factory',
+    ideasText: 'Finds problems people pay to solve.',
+    lab: 'R&D lab',
+    labText: 'Finds better ways to run everything.',
+    production: 'Production',
+    productionText: (businesses: number) => {
+      if (businesses === 0) return 'Businesses are validated, designed and built here.';
+      return businesses === 1
+        ? '1 business being validated, designed or built.'
+        : `${String(businesses)} businesses being validated, designed and built.`;
+    },
+    businesses: (count: number) => `${businessCount(count)}.`,
+    others: 'Without an industry',
+    headquarters: 'Headquarters',
+    headquartersText: (chief: { name: string; role: string } | null, agents: number) => {
+      if (!chief) return 'Nobody works here yet.';
+      const lead = `${chief.name} (${chief.role})`;
+      if (agents < 2) return `${lead}.`;
+      return `${lead} and ${agents === 2 ? '1 other' : `${String(agents - 1)} others`}.`;
+    },
+    private: 'Private home',
+    privateText: 'News, email and your own posts. Only you see it.',
+    stage: {
+      Brief: 'Brief',
+      Validating: 'Validating',
+      Designing: 'Designing',
+      Building: 'Building',
+      Launching: 'Launching',
+      Selling: 'Selling',
+      Growing: 'Growing',
+    },
+    running: { partly: 'Partly running', fully: 'Fully running' },
+    allStill: 'Stopped or paused',
+    agentsHere: (agents: number, still: number) =>
+      `${agentCount(agents)}${someStill(agents, still)}`,
+    teams: (count: number, still: number) => {
+      const teams = count === 1 ? 'in 1 team' : `in ${String(count)} teams`;
+      return still === 0 ? teams : `${teams}, ${agentCount(still)} stopped or paused`;
+    },
+    decisions: (count: number) => {
+      if (count === 0) return 'Decisions for you';
+      return count === 1 ? '1 decision for you' : `${String(count)} decisions for you`;
+    },
+    nothingWaits: 'Nothing waits for you here.',
+    now: 'Happening now',
+    agents: (agents: number, businesses: number, still: number) => {
+      const all = `${agentCount(agents)} in ${businessCount(businesses)}`;
+      if (still > 0 && still === agents) return `${all}, all stopped or paused`;
+      return `${all}${someStill(agents, still)}`;
+    },
+    nobodyNow: 'Nobody is at a task right now.',
+    doing: (title: string, business: string) => `${title}, ${business}`,
+    nothingFound: (letters: string) => `No business or place matches "${letters}"`,
+    nothingFoundText: 'Check the spelling, or look for another word.',
+    clear: 'Clear the search',
+    kind: { industry: 'Industry', business: 'Business' },
+  },
+  // R7-Chart and the frames after it, without cost and hiring
+  chart: {
+    opening: 'Opening the chart',
+    count: agentCount,
+    note: (agents: number) => `Who reports to whom. ${agentCount(agents)}.`,
+    you: 'You',
+    owner: 'The owner',
+    ownerDoes: 'Decides, and approves money and publishing',
+    headquarters: 'Headquarters',
+    auditors: 'Auditors',
+    auditorsNote: 'Report to you, not to the managers',
+    shared: 'Shared teams',
+    reports: (agents: number, boss: string | null) =>
+      `${agents === 1 ? 'Reports' : 'Report'} to ${boss ?? 'you'}`,
+    team: (agents: number, boss: string | null) =>
+      agents === 1
+        ? `1 agent, reports to ${boss ?? 'you'}`
+        : `${String(agents)} agents, report to ${boss ?? 'you'}`,
+    businesses: 'Businesses',
+    oneBusiness: 'One business so far.',
+    oneBusinessAlone: 'One business so far. Shared teams appear when there are two.',
+    someBusinesses: (some: number, all: number) =>
+      `Showing ${String(some)} of ${String(all)}, the largest first.`,
+    allBusinesses: (all: number, agents: number) =>
+      `All ${String(all)} businesses, ${String(agents)} agents.`,
+    showAll: (all: number) => `All ${String(all)}`,
+    showFew: (few: number) => `Show ${String(few)}`,
+    nobody: 'No agents yet',
+    nobodyText: 'They stand here as soon as there is one.',
+  },
+  // R2-Agent and the frames after it
+  agent: {
+    /** While the server has not said which one it is. */
+    title: 'Agent',
+    learned: (name: string) => `What ${name} learned`,
+    learnedFrom: (source: string) => `${source}.`,
+    name: (name: string, role: string) => `${name} (${role})`,
+    note: (about: string | null, team: string, since: string) =>
+      `${about === null || about === team ? '' : `${about}, `}${team}. Works since ${since}.`,
+    more: (name: string) => `More for ${name}`,
+    now: 'Now',
+    nothing: 'Nothing to do right now',
+    started: (moment: string) => `Started ${moment}.`,
+    openTask: 'Open the task',
+    stands: { paused: 'Paused', stopped: 'Stopped', stuck: 'Stuck', idle: 'Free' },
+    results: 'Results this month',
+    withProof: 'Tasks with proof',
+    latest: 'Latest tasks',
+    noTasks: 'No tasks yet.',
+    running: (moment: string) => `Running since ${moment}`,
+    done: (day: string) => `Done ${day}`,
+    failed: (day: string) => `Failed ${day}`,
+    sentBack: 'Sent back',
+    proof: (what: string) => `Proof: ${what}`,
+    openQuestion: 'Open the question',
+    stuck: (name: string) => `${name} is stuck`,
+    allStopped: 'You stopped all agents',
+    startsWithTeam: (name: string) => `${name} goes on when you start the team again.`,
+    openSettings: 'Open Settings',
+    // What an agent may do
+    mayDo: (name: string) => `What ${name} may do`,
+    levels: { suggest: 'Suggest', ask: 'Ask', report: 'Act and report', act: 'Act' },
+    does: {
+      suggest: 'Can only propose.',
+      ask: 'Prepares the work and waits for a yes.',
+      report: 'Does the work and tells you.',
+      act: 'Does the work and logs it.',
+    },
+    itDoes: {
+      suggest: 'It can only propose.',
+      ask: 'It prepares the work and waits for a yes.',
+      report: 'It does the work and tells you.',
+      act: 'It does the work and logs it.',
+    },
+    always: 'Money, publishing, messages to real people and live trades always wait for you.',
+    alwaysAll:
+      'Money, publishing, messages to real people and live trades always wait for you, at every level.',
+    changePermission: 'Change permission',
+    doAlone: (name: string) => `What may ${name} do alone?`,
+    level: 'Permission level',
+    saveLimits: 'Save the limits',
+    keepLevel: 'Keep it as it is',
+    notSaved: 'It was not saved',
+    maybeNotSaved: 'It may not be saved',
+    saved: (name: string) => `Saved. It counts from ${name}'s next step.`,
+    // Pausing
+    pause: (name: string) => `Pause ${name}`,
+    pauseAsk: (name: string) => `Pause ${name}?`,
+    /** The gate still does what has a yes already (F50). */
+    pauseText: (name: string) =>
+      `${name} finishes the step in progress and starts nothing new. What you already approved still happens.`,
+    keepWorking: (name: string) => `Keep ${name} working`,
+    pausedAt: (day: string | null, time: string) =>
+      `Paused by you ${day === null ? '' : `${day} `}at ${time}`,
+    startsNothing: (name: string) =>
+      `${name} starts nothing new. What you already approved still happens.`,
+    startAgain: 'Start again',
+    mayStillWork: (name: string) => `${name} may still be working`,
+    notStarted: (name: string) => `${name} did not start again`,
+    mayWorkAgain: (name: string) => `${name} may be working again`,
+    worksWith: 'Works with',
+  },
+  // R2-Task and the frames after it
+  task: {
+    /** While the server has not said which one it is. */
+    title: 'Task',
+    differently: 'Do this differently next time',
+    lessonWords: 'The lesson, in your words',
+    whoFollows: 'Who should follow it?',
+    everyRole: (role: string) => `Every ${inSentence(role)}, in every business`,
+    saveLesson: 'Save the lesson',
+    noLesson: 'Close without saving',
+    sayLesson: 'Say what to do differently.',
+    lessonUnsure: 'It may not be saved. Look in Memory before you save it again.',
+    lessonFor: (name: string) => `Lesson saved for ${name}.`,
+    lessonForAllIn: (business: string) => `Lesson saved for everyone in ${business}.`,
+    lessonForRole: (role: string) => `Lesson saved for every ${inSentence(role)}.`,
+    openMemory: 'Open Memory',
+    note: (name: string, role: string, about: string | null, where: string) =>
+      `${name} (${role})${about === null ? '' : `, ${about}`}. ${where}`,
+    moment: (day: string | null, time: string) => (day === null ? time : `${day}, ${time}`),
+    runningSince: (moment: string) => `Running since ${moment}.`,
+    doneAt: (day: string, time: string) => `Done ${day} at ${time}.`,
+    failedAt: (day: string, time: string) => `Failed ${day} at ${time}.`,
+    sentBackBy: (who: string, moment: string) => `Sent back by ${who} at ${moment}.`,
+    you: 'you',
+    needsAnswer: 'Needs your answer.',
+    waits: (name: string) => `${name} needs your answer`,
+    openQuestion: 'Open the question',
+    steps: 'Steps taken',
+    proof: 'Proof',
+    proofNote: 'An agent never says done without proof: a link, a number or a picture.',
+    proofLater: 'Comes when the task is done.',
+    soFar: (number: string) => `So far: ${number}.`,
+    number: 'A number',
+    link: 'A link',
+    picture: 'A picture',
+    openProof: 'Open the proof',
+    openIn: (host: string) => `Open in ${host}`,
+    why: 'Why',
+    who: 'Who',
+    did: 'Did the work',
+    checks: 'Checks the work',
+    cost: 'Cost',
+    ai: 'AI',
+    time: 'Time',
+    failed: (name: string) => `${name} could not finish this`,
+    tryAgain: (name: string) => `Let ${name} try again`,
+    notStarted: (name: string) => `${name} did not start again`,
+    sendBack: 'Send it back',
+    sendBackTo: (name: string) => `Send it back to ${name}`,
+    whatToChange: 'What should change?',
+    sayWhat: 'Say what should change.',
+    tooLong: 'Use at most 2,000 letters.',
+    startsAfter: (name: string) =>
+      `${name} starts again in a few seconds. Until then you can undo it.`,
+    /** The frame says "Cancel". A button says what comes of it (R-38). */
+    leave: 'Leave it done',
+    notSent: (what: string) => `It was not sent. ${what}`,
+    maybeNotSent: (what: string) => `It may not have arrived. ${what}`,
+    notSentBack: 'It was not sent back',
+    sentThisBack: (who: string) => (who === 'you' ? 'You sent this back' : `${who} sent this back`),
+    quoted: (text: string) => `"${text}"`,
+    startsSoon: (name: string) => `${name} starts again in a moment.`,
+    again: (name: string) => `${name} is working on it again.`,
+    sent: (name: string) => `Sent back to ${name}.`,
+    undone: 'Undone. The task stays done.',
+    undoTooLate: 'Your Undo came too late',
+    notUndone: 'It was not undone',
+    maybeNotUndone: 'Your Undo may not have arrived',
+  },
   signIn: {
     title: 'Sign in',
     intro: 'One owner, one city. No password: we send a link.',
@@ -236,6 +586,7 @@ export const en = {
     title: 'Emergency stop',
     text: 'Stops every agent in every business at once. Nothing is sent, spent, published or traded after you press it. Products keep running for customers.',
     button: 'Stop all agents',
+    command: 'Also reachable with Ctrl K, then "stop".',
     ask: (agents: string) => `Stop all ${agents} agents?`,
     askAll: 'Stop all agents?',
     askText:
@@ -294,6 +645,8 @@ export const en = {
     // R1-Overview-Offline
     connectionLost: 'Connection lost',
     tryAgain: 'Try again',
+    checkConnection: 'Check your connection, then try again.',
+    tryLater: 'Try again in a few minutes.',
     /** Without the promise that answers are sent later (F21). */
     knownAt: (time: string) => `Showing what we knew at ${time}.`,
   },

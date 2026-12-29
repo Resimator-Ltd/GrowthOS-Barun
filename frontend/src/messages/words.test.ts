@@ -74,6 +74,21 @@ const unseen = new Set([
   'Europe/Helsinki',
   '2-digit',
   '/inbox/$questionId',
+  '/task/$taskId',
+  '/agent/$agentId',
+  '/business/$businessId',
+  '/industry/$industryId',
+  // Stages of a business, as the server names them.
+  'Selling',
+  'Growing',
+  // The names of keys.
+  'ArrowDown',
+  'ArrowUp',
+  'Escape',
+  'Enter',
+  'Tab',
+  'https:',
+  'sentBack',
   'https://',
 ]);
 

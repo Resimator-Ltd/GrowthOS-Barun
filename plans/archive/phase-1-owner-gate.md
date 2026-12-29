@@ -1,17 +1,18 @@
 # Phase 1: The owner's yes
 
-Status: ready to start after step 0.7 (F11). The owner said on 28 December 2026 to continue the
-phases without stopping. The plan was checked against the rules, the frames and the notes that
-day. It follows the working choices in F12 to F18, F22 and F23 in
-`docs/decisions-to-confirm.md`, and is corrected if the owner changes one. Read it again against
-the code before starting: it was written before most of the code existed.
+Status: finished on 28 December 2026. Every step is merged, every rule named below has a test, and
+the journey test passes on GitHub. What was left out is under "Deferred". It rests on the working
+choices F12 to F18, F22, F23 and F47 in `docs/decisions-to-confirm.md` that the owner has not
+confirmed, and is corrected if one changes. It has only run on one machine and on GitHub, because there
+is no staging yet (step 0.8).
 
 Goal: prove the product's promise before any real agent exists. A scripted agent proposes an
 action. The owner sees why, the cost and what happens with no answer, and answers. A fake
 service receives exactly what was approved, once. Every step is in the log. The owner can
 undo, and can stop everything.
 
-Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35, R-38.
+Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08 (the 10 minutes), R-09, R-35,
+R-38.
 
 ## Always / Never
 
@@ -225,6 +226,13 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | `R8-Settings-Live`, `R8-Settings-Live-Confirm` | Phase 6 | Live trading. |
 | `R8-Command` | Phase 2 | Calls an agent. |
 | What was done with no answer, in the text of a question that ran out while something was left of an earlier yes (R-07) | Phase 2 | Until real agents ask, no question has both. The log has it. Found in the review of step 1.6. |
+| Alerts to a phone, in `R8-Settings` | No phase yet. To place when phase 3 is planned | F16. They need a service that sends them. |
+| The morning call, in `R8-Settings` | Phase 8 | F16. |
+| The line about Ctrl K, in `R8-Settings` | Phase 2, step 2.20 | F21. |
+| "Ask Clara" and "Ask before you answer", in `R1-Question` | Phase 2, step 2.11 | F16. They need a model. |
+| "See the task" on a question that ran out | Phase 2, with the task page | F39. There are no tasks yet. |
+| The chart in the proof, and "See the 6 customers" | When something real gives those figures | F40. |
+| Undo for 7 days of a dropped business and a deleted memory (R-08) | Memory in phase 2, step 2.12. A dropped business with keep or drop (F28) | Neither exists yet. |
 | The other Overview frames | Phase 2 | Need businesses, money and agents. |
 
 ## Decision log
@@ -259,7 +267,7 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 
 ## Not yet specified
 
-- Nothing known beyond F12 to F18, F22 and F23, which are working choices until the owner
+- Nothing known beyond F12 to F18, F22, F23 and F47, which are working choices until the owner
   confirms them.
 
 ## Progress
@@ -272,9 +280,9 @@ Rules proven in this phase: R-01, R-02, R-04, R-05, R-06, R-07, R-08, R-09, R-35
 | 1.3 Store | Merged, 28 December | #16 | `just test-one gate_store` exits 0: 28 tests against a real Postgres. Fifty faults put in one at a time, each caught by a test or the compiler. The search for words depends on the locale of the database, so it is checked again when the host is chosen (step 0.8). |
 | 1.4 Time and once | Merged, 28 December | #22 | `just test-one gate_time` exits 0: 31 tests against a real Postgres, with a clock that the test moves. Forty-eight faults put in one at a time: 47 caught by a test. The last one takes away a check that a second one stands behind. |
 | 1.5 Stop | Merged, 28 December | #24 | `just test-one r09` exits 0: 23 tests, through the worker and over HTTP, against a real Postgres. Forty-two faults put in one at a time, among them each lock: all caught. |
-| 1.6 API | The questions, their answers and Undo are merged, 28 December. The example questions too. The live events wait for the owner's word on a package | #29, #30 | `just test-one questions_api` exits 0: 12 tests over HTTP against a real Postgres. Fifty faults put in one at a time: 49 caught by a test. The last one takes away a filter in a query that a second one stands behind. |
+| 1.6 API | The questions, their answers and Undo are merged, 28 December. The example questions too, and the live events | #29, #30, #35 | `just test-one questions_api` exits 0: 15 tests over HTTP against a real Postgres. Fifty faults put in one at a time: 49 caught by a test. The last one takes away a filter in a query that a second one stands behind. For the live events: `cargo test -p growthos-api --test events` exits 0, and 38 faults put in one at a time were all caught. |
 | 1.7 Inbox | Merged, 28 December. The screen is joined to the api of 1.6 | #20 | `just test-one inbox` exits 0, with each frame of the step among the tests. |
 | 1.8 One question | Merged, 28 December. The screen is joined to the api of 1.6 | #20 | `just test-one question` exits 0, with each frame of the step among the tests. Of 32 faults put into the two screens, 31 were caught, and the last one changes nothing that can be seen. |
 | 1.9 Settings | Merged, 28 December | #31 | `just test-one settings` and `just test-one r09` exit 0: the start names its stop, and the page. `just e2e settings` exits 0 in a real browser. |
 | 1.10 Overview | Merged, 28 December | #27, #25 | `just test-one overview` exits 0. 32 faults were put into the screens, one at a time, and each was caught. |
-| 1.11 Journey | Two parts, 28 December. The worker is merged. The browser test goes from a proposal to one payment and to the stop. The question comes within 30 seconds until there are live events, and then the test gets a shorter limit | #32, #34 | `cargo test --test cli worker` and `just e2e question` exit 0. Ten faults were put into the worker, one at a time, and each was caught. |
+| 1.11 Journey | Two parts, both merged, 28 December. The browser test goes from a proposal to one payment and to the stop. With the live events of 1.6 the question has to come within 5 seconds | #32, #34, #35 | `cargo test --test cli worker` and `just e2e question` exit 0. Ten faults were put into the worker, one at a time, and each was caught. In closing the phase the browser test learned to answer in the inbox with Tab and Enter alone, and to check on each page of the journey that only what the design system lists is pink and that there is at most one blue button (R-35). Two faults put in for these were caught. |

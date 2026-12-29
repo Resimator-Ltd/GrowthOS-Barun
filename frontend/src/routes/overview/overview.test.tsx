@@ -2,7 +2,9 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { FakeEvents } from '../../testing/events';
 import { answers, expired, now } from '../../testing/inbox';
+import { city } from '../../testing/map';
 import { mouse } from '../../testing/mouse';
 import { answering } from '../../testing/questions';
 import { renderAt } from '../../testing/render';
@@ -144,7 +146,7 @@ test('with a business nothing says that the city is empty', async () => {
   answering(fake);
   state.facts = { businesses: 3, agentsWorking: 7, chief: null };
   await open();
-  expect(parts()).toEqual(['Waiting for you']);
+  expect(parts()).toEqual(['Waiting for you', 'Key numbers', 'For you to do', 'Happening now']);
   expect(screen.queryByText('Your city is empty')).toBeNull();
   expect(screen.queryByText('Nothing planned')).toBeNull();
 });
@@ -571,4 +573,83 @@ test('a lost answer that did arrive is not called lost', async () => {
   press('Pause trading');
   await screen.findByRole('heading', { level: 3, name: 'Ask buyers for €190 a month?' });
   expect(screen.queryByText('Your answer was not saved')).toBeNull();
+});
+
+/** A company that is at work, as in R1-Overview. */
+function atWork() {
+  answering(fake);
+  state.facts = { ...state.facts, businesses: 6, agentsWorking: 46 };
+  state.map = city;
+}
+
+test('R1-Overview: what waits, the key numbers, what else to do and what happens now', async () => {
+  atWork();
+  const { location } = await open();
+  expect(parts()).toEqual(['Waiting for you', 'Key numbers', 'For you to do', 'Happening now']);
+  const strip = document.querySelector('.go-strip')?.textContent;
+  // Invoice check, Late payments and Quote maker are selling or growing.
+  expect(strip).toContain('Agents working463 of them in live businesses');
+  expect(strip).toContain('Businesses63 of them live');
+  page().getByText('46 agents in 6 businesses');
+  page().getByText('Check old phones, Job photos');
+  // What has no source yet is not there, and no zero stands in for it (F28).
+  for (const later of [/€\d/, /AI spend/, /Best/, /Keep or drop/, /R&D lab/, /Calendar/]) {
+    expect(
+      page()
+        .queryAllByText(later)
+        .filter((one) => !one.closest('.go-todo, .go-q')),
+    ).toEqual([]);
+  }
+  fireEvent.click(page().getByRole('button', { name: 'Map' }));
+  await pass(100);
+  expect(location()).toBe('/map');
+});
+
+test('the other decisions stand under "For you to do", without the one that is asked', async () => {
+  atWork();
+  const { location } = await open();
+  screen.getByRole('heading', { level: 3, name: 'Sign in to the price data again?' });
+  const todo = () =>
+    [...document.querySelectorAll('.go-todo .go-tbody')].map((item) => item.textContent);
+  expect(todo()).toHaveLength(3);
+  expect(todo()).toContain('Raise the ad budget from €450 to €600?Invoice check');
+  expect(todo().join()).not.toContain('Sign in to the price data again?');
+  // Nothing here can be ticked off: only the owner's answer does that.
+  expect(screen.queryByRole('button', { name: /^Mark/ })).toBeNull();
+  press(/^Raise the ad budget/);
+  await pass(100);
+  expect(location()).toBe('/inbox/ad-budget');
+});
+
+test('with one decision there is nothing else to do', async () => {
+  atWork();
+  state.inbox.open = state.inbox.open.filter(({ id }) => id === 'price');
+  await open();
+  expect(parts()).toEqual(['Waiting for you', 'Key numbers', 'Happening now']);
+});
+
+test('what agents do changes without a reload', async () => {
+  atWork();
+  await open();
+  state.map = { ...city, working: 40, now: [] };
+  FakeEvents.live[0]?.says('task.step');
+  await screen.findByText('Nobody is at a task right now.');
+  page().getByText('46 agents in 6 businesses, 6 stopped or paused');
+  expect(document.querySelector('.go-strip')?.textContent).toContain('Agents working40');
+});
+
+test('it asks again by itself how many work', async () => {
+  atWork();
+  await open();
+  state.map = { ...city, working: 12 };
+  await pass(31_000);
+  expect(document.querySelector('.go-strip')?.textContent).toContain('Agents working12');
+});
+
+test('without the map the rest is there, and the page says that something is missing', async () => {
+  atWork();
+  server.use(http.get('*/api/v1/map', away));
+  await open();
+  expect(parts()).toEqual(['Waiting for you', 'For you to do']);
+  screen.getByText('Connection lost');
 });

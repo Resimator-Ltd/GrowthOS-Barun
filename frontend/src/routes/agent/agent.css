@@ -1,0 +1,47 @@
+/* What the frames of one agent set beside the design system. Sizes are those of R2-Agent. */
+.agent,
+.go-screen:has(> .agent) > .go-page {
+  overflow-wrap: anywhere;
+}
+.agent > div,
+.go-screen:has(> .agent) > .go-page > div:first-child {
+  min-width: 0;
+}
+.agent-main:focus {
+  outline: none;
+}
+.agent-now {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.shell .agent-does {
+  margin-top: 4px;
+}
+.shell .agent-link {
+  margin-top: 6px;
+}
+.agent-answer,
+.agent-change {
+  margin-top: 12px;
+}
+.agent-task + .agent-task {
+  border-top: 1px solid var(--seam);
+}
+.agent-level {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.shell .agent-always {
+  margin-top: 10px;
+}
+/* The rows of the design system have their own space at the sides. */
+.agent-who {
+  margin: 0 -10px;
+}
+/* R-39: the small button of the design system has 36 px. */
+.shell .agent-change .go-btn {
+  height: auto;
+  min-height: 44px;
+}

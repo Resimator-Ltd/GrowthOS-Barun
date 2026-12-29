@@ -39,6 +39,11 @@ pub enum ProblemType {
     UndoOver,
     /// What was approved cannot be taken back, or not at this moment.
     CannotBeTakenBack,
+    /// The task is no longer where it was when the owner looked at it.
+    TaskChanged,
+    MemoryChanged,
+    /// The agent was started and paused again since the owner looked at it.
+    PausedAgain,
 }
 
 /// An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret.
@@ -192,6 +197,50 @@ impl Problem {
             r#type: ProblemType::UndoOver,
             title: "This can no longer be undone",
             action: "An answer can be undone for 10 minutes.",
+        }
+    }
+
+    /// The seven days of a deleted memory are over.
+    #[must_use]
+    pub fn memory_gone() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::UndoOver,
+            title: "This can no longer be undone",
+            action: "A memory can come back for 7 days.",
+        }
+    }
+
+    /// A start for an earlier pause ends no later one.
+    #[must_use]
+    pub fn paused_again() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::PausedAgain,
+            title: "There is a newer pause",
+            action: "Look at it again, then decide.",
+        }
+    }
+
+    /// The agent went on, or the owner did this already, perhaps on another page.
+    #[must_use]
+    pub fn task_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::TaskChanged,
+            title: "This task has moved on",
+            action: "Look at it again, then decide.",
+        }
+    }
+
+    /// Two facts do not disagree any more, or one of them is gone.
+    #[must_use]
+    pub fn memory_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::MemoryChanged,
+            title: "This has changed meanwhile",
+            action: "Look at it again, then decide.",
         }
     }
 

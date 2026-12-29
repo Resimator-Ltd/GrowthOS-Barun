@@ -4,9 +4,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::{Extension, Json};
-use growthos_domain::{Clock, TeamId, WorkspaceId};
+use growthos_domain::{AgentId, Clock, TeamId, WorkspaceId};
 use growthos_gate as gate;
-use growthos_runtime::records;
+use growthos_runtime::records::{self, Agent};
+use growthos_runtime::tasks;
 use growthos_store::{Store, Work};
 use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, UtcOffset};
@@ -45,11 +46,40 @@ pub(crate) struct TeamState {
     stopped: bool,
 }
 
+/// The stop that lasts, and who still does something. Every page that says who stands still asks this.
+pub(crate) struct Standing {
+    stop: Option<gate::Stop>,
+    busy: Vec<AgentId>,
+}
+
+impl Standing {
+    pub(crate) async fn read(work: &mut Work) -> Result<Self, Problem> {
+        // The stop first. Once it is settled, whatever still started before it is seen as busy.
+        let stop = gate::last_stop(work).await?;
+        let mut busy = gate::busy(work).await?;
+        busy.extend(tasks::busy(work).await?);
+        Ok(Self { stop, busy })
+    }
+
+    fn holds(&self, team: TeamId) -> bool {
+        self.stop.as_ref().is_some_and(|stop| stop.holds(team))
+    }
+
+    /// Whether the stop holds it for certain. One that finishes a step is not stopped yet.
+    fn is_stopped(&self, agent: &Agent) -> bool {
+        self.stop.as_ref().is_some_and(|stop| stop.settled)
+            && self.holds(agent.team)
+            && !self.busy.contains(&agent.id)
+    }
+
+    /// Whether it is stopped or paused, and does nothing any more.
+    pub(crate) fn stands_still(&self, agent: &Agent) -> bool {
+        self.is_stopped(agent) || (agent.paused_at.is_some() && !self.busy.contains(&agent.id))
+    }
+}
+
 async fn state(work: &mut Work) -> Result<StopState, Problem> {
-    // The stop first. Once it is settled, whatever still started before it is seen as busy.
-    let stop = gate::last_stop(work).await?;
-    let holds = |team: TeamId| stop.as_ref().is_some_and(|stop| stop.holds(team));
-    let busy = gate::busy(work).await?;
+    let standing = Standing::read(work).await?;
     let agents = records::agents(work).await?;
     let teams: Vec<_> = records::teams(work)
         .await?
@@ -58,17 +88,16 @@ async fn state(work: &mut Work) -> Result<StopState, Problem> {
             id: team.id.into(),
             name: team.name,
             agents: agents.iter().filter(|agent| agent.team == team.id).count(),
-            stopped: holds(team.id),
+            stopped: standing.holds(team.id),
         })
         .collect();
-    let settled = stop.as_ref().is_some_and(|stop| stop.settled);
     Ok(StopState {
         stopped: agents
             .iter()
-            .filter(|agent| settled && holds(agent.team) && !busy.contains(&agent.id))
+            .filter(|agent| standing.is_stopped(agent))
             .count(),
         of: agents.len(),
-        stopped_at: stop.as_ref().map(|stop| stop.at),
+        stopped_at: standing.stop.as_ref().map(|stop| stop.at),
         teams,
     })
 }

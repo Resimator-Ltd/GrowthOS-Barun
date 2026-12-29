@@ -20,6 +20,8 @@ pub struct Job {
     pub subject: Uuid,
     /// How often it was delivered, with this time.
     pub attempts: i32,
+    /// Until when this worker has it. Whoever takes it after that has a later time.
+    leased_until: OffsetDateTime,
 }
 
 /// Asks for something at a time. A second time with the same key adds nothing.
@@ -60,25 +62,43 @@ pub async fn take(
     now: OffsetDateTime,
 ) -> Result<Option<Job>, Error> {
     let mut work = store.begin(workspace).await?;
-    let job: Option<(Uuid, String, Uuid, i32)> = sqlx::query_as(
+    let job: Option<(Uuid, String, Uuid, i32, OffsetDateTime)> = sqlx::query_as(
         "update app.jobs set leased_until = $2, attempts = attempts + 1
           where id = (select id from app.jobs
                        where done_at is null and run_at <= $1
                          and (leased_until is null or leased_until <= $1)
                        order by run_at, id for update skip locked limit 1)
-         returning id, kind, subject_id, attempts",
+         returning id, kind, subject_id, attempts, leased_until",
     )
     .bind(now)
     .bind(now + LEASE)
     .fetch_optional(work.connection())
     .await?;
     work.commit().await?;
-    Ok(job.map(|(id, kind, subject, attempts)| Job {
+    Ok(job.map(|(id, kind, subject, attempts, leased_until)| Job {
         id,
         kind,
         subject,
         attempts,
+        leased_until,
     }))
+}
+
+/// Whether this worker still has the job, and nobody took it since. It stays so until `work` ends.
+/// Being late alone does not lose it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn is_held(work: &mut Work, job: &Job) -> Result<bool, Error> {
+    let held: Option<bool> =
+        sqlx::query_scalar("select leased_until = $2 from app.jobs where id = $1 for update")
+            .bind(job.id)
+            .bind(job.leased_until)
+            .fetch_optional(work.connection())
+            .await?
+            .flatten();
+    Ok(held == Some(true))
 }
 
 /// Says that a job needs nothing more. Saved together with what the job changed.
@@ -105,6 +125,47 @@ pub async fn later(work: &mut Work, job: &Job, run_at: OffsetDateTime) -> Result
         "update app.jobs set run_at = $2, leased_until = null where id = $1 and done_at is null",
     )
     .bind(job.id)
+    .bind(run_at)
+    .execute(work.connection())
+    .await?;
+    Ok(())
+}
+
+/// Goes on with a job at `run_at`, after it got something done. What failed before does not count
+/// any more.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn go_on(work: &mut Work, job: &Job, run_at: OffsetDateTime) -> Result<(), Error> {
+    sqlx::query("update app.jobs set attempts = 0 where id = $1")
+        .bind(job.id)
+        .execute(work.connection())
+        .await?;
+    later(work, job, run_at).await
+}
+
+/// Asks for something at a time, also when the same was asked for and done before.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn wake(
+    work: &mut Work,
+    kind: &str,
+    key: &str,
+    subject: Uuid,
+    run_at: OffsetDateTime,
+) -> Result<(), Error> {
+    sqlx::query(
+        "insert into app.jobs (id, kind, key, subject_id, run_at) values ($1, $2, $3, $4, $5)
+         on conflict (workspace_id, key) do update
+            set run_at = excluded.run_at, done_at = null, leased_until = null, attempts = 0",
+    )
+    .bind(Uuid::now_v7())
+    .bind(kind)
+    .bind(key)
+    .bind(subject)
     .bind(run_at)
     .execute(work.connection())
     .await?;

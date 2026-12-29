@@ -53,7 +53,7 @@ flowchart LR
   runs. Same code, same database. They scale apart when they need to, and run as one process
   on a laptop.
 - **Postgres is the store, the queue and the event log.** Jobs are rows taken with
-  `FOR UPDATE SKIP LOCKED`. Events are rows announced with `LISTEN`/`NOTIFY` and sent to the
+  `FOR UPDATE SKIP LOCKED`. Events are announced with `LISTEN`/`NOTIFY` (F47) and sent to the
   browser as server-sent events. No message broker and no cache server until a measurement
   says one is needed.
 - **A modular monolith.** Modules are crates with one owner per table. A module reads another
@@ -66,7 +66,7 @@ Start with six crates. Split a module out when it earns it, not before.
 | Crate | Owns | Depends on |
 | --- | --- | --- |
 | `domain` | Pure types and rules: ids, money, permission levels, action classes, the gate policy as a pure function, the clock trait. No input or output. | nothing |
-| `store` | The connection pool, migrations, the transaction helper, the job queue, the event outbox. | `domain` |
+| `store` | The connection pool, migrations, the transaction helper, the job queue, the live events. | `domain` |
 | `gate` | Questions, approvals, standing rules, undo, the emergency stop, the audit log. The only place an action becomes approved. | `domain`, `store` |
 | `runtime` | Agents, tasks, steps, proof, the model router, memory. Agents propose actions to the gate. | `domain`, `store`, `gate` |
 | `connect` | The secret vault, connections, one adapter per third-party service, webhooks. Side effects need an approval from `gate`. | `domain`, `store`, `gate` |
@@ -117,7 +117,16 @@ it was:
 3. Run the step. A step that only reads runs. A step that acts becomes a `ProposedAction` and
    goes to the gate. If it waits for the owner, the task waits too.
 4. Collect proof. Without proof the task cannot be done (R-15).
-5. Hand it to the checker named for this agent.
+5. Hand it to the checker named for this agent, who says yes or sends it back.
+
+The loop is `crates/runtime/src/run.rs`. Each task has one job in the queue, and each delivery of that
+job does one thing: one step, the check, or the start of a new try. It thinks outside a transaction and
+saves what came of it, the end of the step and the next delivery together. A worker that lost its job to
+another one saves nothing. Nothing begins while the team is stopped or while the agent or the business is
+paused. The task hears what became of an action when the owner can no longer undo the answer
+(`growthos_gate::end_of`), and that nobody knows, when nobody does. Once something was done or may have
+been, the step asks for nothing more until the owner wants a new try. After three proposals of one step that led to nothing, or three times "not
+good enough" from the checker, the task fails and the owner sees why (F49).
 
 A task marked as a decision uses two models: a language model returns prospects, and a
 decision model picks one and says how sure it is. Below the bar it researches again, asks, or

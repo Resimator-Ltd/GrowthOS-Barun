@@ -377,7 +377,7 @@ Businesses start in the idea factory (phase 5), and agents through the hiring fo
 roadmap does not place in a phase. No frame adds a business that already exists.
 Recommendation: a file with the business, its team and its agents, read by the owner and entered
 once by a command on the server. The hiring form and the performance pages are built in phase 3.
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F26. What may the first agents read?** Needed before step 2.4.
 Recommendation: Growth OS's own records, and public web pages at addresses the owner lists for each
@@ -390,7 +390,7 @@ business. Nothing behind a sign-in. This adds one function that reads from the w
 for the prototype (Q13). No frame shows them without a scene.
 Recommendation: the owner has the pages drawn without the scene. Until then the map is a list, a
 business opens on "Plan and results", and steps 2.14 (industry) and 2.15 wait.
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F28. What happens to figures whose source is not connected?** Needed before step 2.19.
 `R1-Overview` shows money in and out, revenue for each agent, best and worst, and keep or drop. The
@@ -398,7 +398,7 @@ money comes from Stripe (phase 6) and the talks with buyers from phases 4 and 5.
 keep or drop in phase 2.
 Recommendation: leave each section out until its source is connected. Keep or drop and "All key
 numbers" move to the phase that connects them.
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F29. What is the first real task?** Needed before step 2.9.
 Recommendation: an agent reads the public pages of the first business and lists what is broken or
@@ -411,7 +411,7 @@ Recommendation: as in F16, a part is left out until it works. That covers call b
 the team index and "Performance" (phase 3), testing a model on past work and the suggested changes
 (phase 3, when there is past work), decision models (after the spike of Q17), and adding a file or
 a voice note to Memory (phase 3).
-**Answer: open.**
+**Answer: open.** Working choice: as recommended.
 
 **F31. May phase 2 add `reqwest`, `schemars`, `jsonschema` and `scraper`?** Needed before step 2.4.
 They call the provider, describe and check a tool's arguments, and read a web page. Their licences
@@ -674,7 +674,7 @@ picture is [step-1.9-settings.jpg](evidence/step-1.9-settings.jpg): each frame, 
 and by night.
 
 - **Left out until it works:** the alerts, the morning call and live trading (F16), the line about
-  Ctrl K (F21), the counts in the notes of "The company", and the version in "Signed in as". The words
+  Ctrl K (F21, there since step 2.20), the counts in the notes of "The company", and the version in "Signed in as". The words
   under the title leave out the alerts and the call time. The list of languages has only English
   (Q15). The five pages of "The company" say "Not built yet".
 - **"Follow the sun"** is worked out for Helsinki, as the words under it say. Before, it followed the
@@ -705,3 +705,244 @@ and by night.
   reader each button names its team: "Start again: Invoice check".
 - **Every time on a page is the time in Helsinki**, also when the page is opened elsewhere.
 - **Small buttons are 44 pixels high**, not 36 (R-39).
+
+**F47. Do live events need a table?** Found on 28 December 2026 in step 1.6. D2 says that events go to
+an outbox table. The event only tells a page to ask again, and the page asks for everything when it
+opens the stream, so a kept event would never be read. Nothing is lost without the table: when an
+event may have been missed, the stream ends and the page asks again.
+Recommendation: no table now. Postgres passes the event on when the change is saved. The table comes
+when something has to be sent on later, such as the lines of a talk that the page did not hear.
+The package `futures-core` was approved by the owner on 28 December 2026 for this step.
+**Answer: used as recommended, not confirmed by the owner.** It adds nothing, and the table can come at
+any time.
+
+**F48. Until when can "Send it back" on a task be undone?** Found on 28 December 2026 in step 2.1.
+`R2-Task-SentBack` offers "Undo" while Erik already works on it again. An undo then would call work
+done that is being changed.
+Recommendation: until the agent starts again. After that the page does not offer it. The run loop
+(step 2.2) leaves a moment for it, as long as the message with "Undo" is shown.
+**Answer: used as recommended, not confirmed by the owner.** It can change without losing anything.
+
+**F49. How often may an agent try before the owner sees it?** Found on 28 December 2026 in step 2.2.
+The journey "One task" shows a task that failed and one that the owner sent back. It does not say how
+often an agent and its checker may go back and forth, or how often one step may ask for something that
+the owner refuses.
+Recommendation: three times. Then the task is "Failed", with the last words of the checker, or with
+"One step asked three times for something that was not done." The owner decides what comes next. Two
+more reasons to fail have words of their own: "This try gave no proof that the work was done." and "The
+agent gave an answer that cannot be used."
+A new try needs new proof, also for work that was sent back in part. So the sentence speaks of this try.
+A step does one thing, until the owner sends the work back or lets the agent try again. The checker alone
+does not change that. If the step wants more, the task fails with "One step wanted to do more after
+something had already been done." or, when the service gave no clear answer, "Nobody knows whether
+something was done, and the agent wanted to do it again." So nothing happens twice without the owner.
+An agent also hears the owner's answer only eleven minutes later, when it can no longer be undone, so that
+it never goes on from an answer that changes.
+**Answer: used as recommended, not confirmed by the owner.** The number is one line in the program.
+
+**F50. Does an action that the owner already approved still run when its agent is paused?** Found on 28
+December 2026 in the review of step 2.2. A paused agent begins no step. But something the owner said yes
+to runs when its ten minutes are over, also when the agent was paused in between. The emergency stop is
+different: it takes the yes back.
+Recommendation: leave it. The owner said yes to that very thing. "Undo" takes it back, but only for ten
+minutes. Something approved for a later day runs on that day, also when the agent is paused by then. Only
+the emergency stop holds that up.
+**Answer: as it is now, not confirmed by the owner.**
+
+**F51. Where does the page of one task differ from its frames?** Built in step 2.6, filled in by F37.
+
+1. **Left out until their steps:** "Ask Erik" (2.10), "Do this differently next time" (2.13), the call
+   (phase 8), and "See the 3 reports" and "See what customers wrote", which have
+   no data. The page goes back to its agent until a business has its page (2.15).
+2. **The menu is the wide one**, as on every page so far. The frame has the narrow one.
+3. **A picture is not shown, only what it shows in words, with a link.** An agent gives the address, and
+   loading it would tell a stranger's server when the owner looks. It is shown once Growth OS keeps
+   pictures itself.
+4. **A number names its source and time** (R-16, R-17), which the frame does not.
+5. **"Leave it done"** in the dialog, where the frame says "Cancel" (R-38).
+6. **"Checks the work"** in place of "Checks before shipping", because most work is not shipped.
+7. **The dialog says** "Erik starts again in a few seconds. Until then you can undo it." The frame says "at
+   once", and promises that what was shipped stays live, which the page cannot know.
+8. **The time counts only while an agent is at it**, not in the queue, during a stop, or while the task
+   waits for the owner.
+9. **A task that waits for the owner is in no frame:** "Needs your answer.", "Erik needs your answer" and
+   "Open the question".
+10. **Other new words:** "Erik could not finish this", "Erik did not start again", "Maya sent this back",
+    "Erik starts again in a moment.", "Erik is working on it again.", "Say what should change.", "Use at
+    most 2,000 letters.", "It was not sent." or "It may not have arrived." with "Check your connection,
+    then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
+    Undo may not have arrived", "Your Undo came too late", "Undone. The task stays done.", "Erik may be
+    working again", "This task has moved on. Look at it again, then decide.", "Open in" with the name of
+    the site, and "2 h 55 min".
+
+**Answer: used**, by F37.
+
+**F52. Where does the page of one agent differ from its frames?** Built in step 2.7, filled in by F37 and
+with F30 as recommended.
+
+1. **Left out until they work:** "Ask" (2.10), "Call" (phase 8), "Models" (2.18), "What she learned"
+   (2.13), "Performance", "Suggest a tool" and "Monthly review" (phase 3). So are the figures without a
+   source: customers, cost per customer, and what the agent costs until the router counts calls (2.3).
+   "Part of today's plan" has no data. The page goes back to the company chart until a business has its
+   page.
+2. **A question is opened, not answered in place.** The frame has "Raise to €600" and "Keep €450" with one
+   line of why. The page of the question also has the cost and what happens with no answer (R-06), and the
+   box for "Always do this" (R-05). So there is one pink button, "Open the question".
+3. **Stuck means that the last task failed**, with its words and "Open the task". "Sign in again" comes with
+   the services of phase 3.
+4. **Before a pause it says** "Clara finishes the step in progress and starts nothing new. What you already
+   approved still happens." (F50) The frame says that the ads keep running, and that Maya is told, which
+   nothing does yet.
+5. **A pause without an answer** says "Clara may still be working", with "Try again". It never looks like a
+   pause that holds. A start that nobody answered says "Clara may be working again", and
+   a level "It may not be saved".
+6. **"Paused", "Stopped", "Stuck" and "Free"** stand beside the dot. The frame of a paused agent still says
+   "Working".
+7. **After an emergency stop**, in no frame: "You stopped all agents", "Clara goes on when you start the
+   team again." and "Open Settings".
+8. **"Keep it as it is" and "Keep Clara working"** in the dialogs (R-38). No text says "she" or "he".
+9. **Other new words:** "Nothing to do right now", "No tasks yet.", "It was not saved", "Clara did not start
+   again", "There is a newer pause. Look at it again, then decide.", "Saved. It counts from Clara's next step.", and the levels in a few words: "Can only propose.",
+   "Does the work and tells you.", "Does the work and logs it."
+10. **Every change is in the log:** a new permission, a pause and a start again, with who did it.
+
+**Answer: used**, by F37.
+
+**F53. What does R-10 mean while no agent can change another one?** Found in step 2.7. The rule says that a
+manager cannot change, pause or read past an auditor. Only the owner has a way to change or pause an agent
+today.
+Recommendation: the database refuses an auditor (Guard, Checker, Security reviewer) that reports to anyone but
+the owner, and one function says who stands above whom. The tools of step 2.4 ask it before an agent reads
+about another one.
+**Answer: used as recommended, not confirmed by the owner.**
+
+**F54. Where does the company chart differ from its frames?** Built in step 2.17, filled in by F37 and with
+F25 and F30 as recommended.
+
+1. **Left out until they work:** "Hire an agent", "Copy an agent" and the open positions (F25), "Performance"
+   (phase 3), "Models" (2.18), and what each team costs (2.3). So the line at the top says "Who reports to
+   whom. 36 agents."
+2. **Every agent of a business is in its card.** The frame shows up to three and says that the card opens the
+   whole team, which has no page. Every agent has to open its own (step 2.17).
+3. **The largest businesses come first.** The frame sorts by cost, which nobody counts yet. The line says it:
+   "Showing 4 of 11, the largest first."
+4. **What an agent is there for** ("Plans the day, leads the morning call") has no data yet.
+5. **The owner "Decides, and approves money and publishing".** Hiring and calls come later.
+6. **A card names one person only when all in it report to that one**, its manager aside, and says "you" when
+   that is the owner. Otherwise it says how many they are, and each agent says "Reports to Maya". In the
+   example data Expense notes reports to Victoria, as Ruth is no manager. The frame says Ruth.
+7. **Auditors stand apart by their role**, whatever team they are in (R-10).
+8. **New words:** "No agents yet", "They stand here as soon as there is one.", "0 agents" for a business
+   without its own, and "One business so far." when shared teams are there already.
+9. **"Back"** leads from an agent to the chart, and from a task to its agent, until a business has its page.
+
+**Answer: used**, by F37.
+
+**F55. Where does the map as a list differ from its frame?** Built in step 2.14, filled in by F37 and with
+F27, F28 and F30 as recommended.
+
+1. **Left out until they work:** the city and the switch to it (Q13), money, customers and goals on a card
+   (F28), the steps of the idea factory (phase 4), the next call (phase 8), and what a business does until
+   somebody wrote it.
+2. **The page has its name at the top**, as every other page. The frame begins with the search.
+3. **A business, an industry and Production open "Not built yet"** (F5), with the name from the map and the
+   way back. The page of an industry waits for its drawing without the city (F27).
+4. **What needs you most comes first** in each place: Act, then Watch, then by name. The frame has no rule.
+5. **A business that nobody measured has no health mark.** The card of the design system would call it good.
+6. **A business stands in Production until it launches**, and then in its industry. One without an industry
+   stands under "Without an industry".
+7. **"Happening now" says who is at a task at this moment**, and since when.
+8. **After a stop, or while its agents are paused, nothing is called running** (R-09): "Stopped or paused in
+   1 team", or "2 agents, 1 stopped or paused". Whoever finishes a step still works, as in Settings. A
+   business that is paused as a whole comes with step 2.15. The frame shows a day
+   on which everybody works.
+9. **Every industry has the same icon.** The frame gives each its own. The table has a place for one, which
+   nothing fills yet.
+10. **New words:** those of point 8, "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
+   "Businesses are validated, designed and built here.", "Decisions for you", "Nobody is at a task right
+   now.", "No business or place matches", "Check the spelling, or look for another word." and "in 1 team".
+
+**Answer: used**, by F37.
+
+**F56. Where does the command menu differ from its frame?** Built in step 2.20, filled in by F37 and with F30
+as recommended.
+
+1. **Calling someone and asking are left out** (phase 8 and step 2.10). So the field says "Go to a page, a
+   business or an agent", and when nothing fits "Nothing is called that.", without "Press Enter to ask the
+   Chief instead."
+2. **Before anybody types** the inbox, the stop and the look come first, then every page, business, industry
+   and agent. The frame shows six of them and no rule.
+3. **What begins with the letters comes first**, then a word inside the name, then the rest.
+4. **"Stop all agents" always asks the same question as Settings** (R-09), also when an older answer says that
+   every agent stands still. While a stop is on its way, Settings opens and says how far it is. The line "Also reachable with Ctrl K, then "stop"." is back in Settings (F21).
+5. **It does not open over another question** that waits for an answer.
+6. **New words:** "Page", "Industry", "Loading businesses and agents" and "Not all businesses and agents are
+   here. Check your connection."
+
+**Answer: used**, by F37.
+
+**F57. Where does Overview with real data differ from its frame?** Built in step 2.19, filled in by F37 and
+with F28 as recommended.
+
+1. **Left out until they have a source:** money in, out and left over, revenue for each agent, the way to $1M,
+   AI spend (step 2.3 counts it first), best and worst, keep or drop, suggestions of the lab, and today's
+   calendar.
+2. **"Key numbers" has the agents that work and the businesses.** A business is live from the stage of selling
+   on. "Show all" comes with its page.
+3. **"For you to do" has the other decisions**, without the one that is asked beside it. Reminders with a date
+   come with the calendar.
+4. **"Happening now" is the same as on the map**, and says how many are stopped or paused.
+5. **What is older than 15 minutes says from when it is** (R-17), also when no question to the server has
+   failed, for example after the computer slept. Then the banner has "Showing what we knew at 10:15." alone,
+   without "Connection lost". That holds on every page.
+6. **New words:** "8 of them in live businesses" and "4 of them live".
+
+**Answer: used**, by F37.
+
+**F58. What does the memory of the agents do where the frames are silent?** Built in step 2.12, without its
+screen (step 2.13).
+
+1. **A role is a word**, so "Every manager" is everyone whose role is "Manager", however it is written.
+2. **"This one is right" deletes the other fact**, which can come back for seven days like any other (R-08).
+   Then both disagree again.
+3. **Correcting one of two facts does not settle them.** The owner also says that both are right, as the frame
+   offers.
+4. **After seven days a deleted memory stays in the database**, and nobody can bring it back or see it. Whether
+   it is erased for good is a question for step 2.13.
+5. **No agent uses its memory yet.** The run loop hands it over with the first model (step 2.3).
+
+**Answer: used**, by F37.
+
+**F59. Where do the Memory page and lessons differ from their frames?** Built in step 2.13, filled in by F37
+and with F30 as recommended.
+
+1. **Left out until they work:** "Add" (phase 3), the lessons that agents use most (no agent uses its memory
+   before step 2.3), and the team of Linnea and Henrik.
+2. **The rules of "Always do this" are not here yet.** They wait for F33, so nothing changes for them.
+3. **What was deleted stands at the end of the page for seven days**, with "Bring it back". R-08 gives the seven
+   days, and no frame shows where.
+4. **The search finds while you type**, also in the source and in the names. So there is no button "Search".
+5. **"Both are right"** stands alone. The frame adds words that somebody would have to write.
+6. **Each pair of facts that disagree is asked by itself**, also when three disagree, and each press settles
+   only the two that are shown. When another window settled them already, nothing changes and the page says so.
+7. **No button is called "Cancel"** (R-38 beats the frame): "Keep the old words" and "Close without saving".
+8. **A lesson whose answer was lost says "It may not be saved. Look in Memory before you save it again."** Sent
+   twice it would stand there twice.
+9. **A lesson is meant for everyone in the business at first**, as in the frame, but for the agent alone when it
+   belongs to a shared team. Everyone in the business would not be the one who did the work.
+10. **The kind and the search are not in the address of the page**, as the notes have it. They end with the page.
+11. **After seven days a deleted memory stays in the database**, where nobody sees it (F58). Whether it is erased
+   for good then is your decision. Until you decide, nothing is erased.
+12. **"What Clara learned"** instead of "What she learned", because nobody says how an agent is called. It has
+   the last five lessons that are for this agent.
+13. **Other new words:** "Only Clara", "Everyone", "Every manager", "Nothing of this kind yet.", "Nothing in memory
+   matches", "Say what is true.", "Saved. Agents use the new words.", "Deleted. Agents no longer use it.",
+   "Settled. The other one is deleted.", "Settled. Agents use both.", "Each of them can come back for 7 days.",
+   "Until 1 January 2027, 10:15", "It was not saved.", "It may not be saved.", "It was not deleted", "It may not
+   be deleted", "It was not settled", "It may not be settled", "It did not come back", "It may not be back",
+   "This memory was deleted meanwhile", "Say what to do differently.", "Lesson saved for Erik.", "Lesson saved
+   for every developer.", "Nothing is left.", "2 results are of another kind.", "Saved. Agents use neither until you say which is right.", "The other
+   one is deleted. Another fact still disagrees.", "These two are settled. Another fact still disagrees.", "This
+   has changed meanwhile. Look at it again, then decide." and "A memory can come back for 7 days."
+
+**Answer: used**, by F37.

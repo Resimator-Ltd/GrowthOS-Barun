@@ -19,6 +19,12 @@ import { en } from './messages/en';
 import { filters, Inbox } from './routes/inbox/Inbox';
 import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
+import { CompanyChart } from './routes/agents/CompanyChart';
+import { CityMap } from './routes/map/CityMap';
+import { Memory } from './routes/memory/Memory';
+import { NotBuiltPlace } from './routes/map/NotBuiltPlace';
+import { OneAgent } from './routes/agent/OneAgent';
+import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
 import { Settings } from './routes/settings/Settings';
 import { SignIn } from './routes/sign-in/SignIn';
@@ -167,13 +173,86 @@ const question = createRoute({
   },
 });
 
+const task = createRoute({
+  getParentRoute: () => owner,
+  path: '/task/$taskId',
+  component: function TaskPage() {
+    const { taskId } = task.useParams();
+    // Another task is another page, with nothing left of the one before.
+    return <OneTask key={taskId} id={taskId} />;
+  },
+});
+
+const agent = createRoute({
+  getParentRoute: () => owner,
+  path: '/agent/$agentId',
+  component: function AgentPage() {
+    const { agentId } = agent.useParams();
+    // Another agent is another page, with nothing left of the one before.
+    return <OneAgent key={agentId} id={agentId} />;
+  },
+});
+
 const settings = createRoute({
   getParentRoute: () => owner,
   path: '/settings',
   component: Settings,
 });
 
-const built: string[] = ['/overview', '/inbox', '/settings'];
+const chart = createRoute({
+  getParentRoute: () => owner,
+  path: '/agents',
+  component: CompanyChart,
+});
+
+const map = createRoute({
+  getParentRoute: () => owner,
+  path: '/map',
+  component: CityMap,
+});
+
+const production = createRoute({
+  getParentRoute: () => owner,
+  path: '/production',
+  component: function ProductionPage() {
+    const navigate = production.useNavigate();
+    const back = {
+      label: en.menu.map,
+      onBack: () => {
+        void navigate({ to: '/map' });
+      },
+    };
+    return <NotBuilt title={en.map.production} icon="production" back={back} />;
+  },
+});
+
+const industry = createRoute({
+  getParentRoute: () => owner,
+  path: '/industry/$industryId',
+  component: function IndustryPage() {
+    const { industryId } = industry.useParams();
+    // Another one is another page, so that the keyboard begins there.
+    return <NotBuiltPlace key={industryId} kind="industry" id={industryId} />;
+  },
+});
+
+const business = createRoute({
+  getParentRoute: () => owner,
+  path: '/business/$businessId',
+  component: function BusinessPage() {
+    const { businessId } = business.useParams();
+    // Another one is another page, so that the keyboard begins there.
+    return <NotBuiltPlace key={businessId} kind="business" id={businessId} />;
+  },
+});
+
+const memory = createRoute({
+  getParentRoute: () => owner,
+  path: '/memory',
+  component: Memory,
+});
+
+const built: string[] = ['/overview', '/map', '/memory', '/inbox', '/settings', '/agents'];
 const ownerPages = [...pages, ...beyondSettings]
   .filter(({ path }) => !built.includes(path))
   .map(({ path, title, icon }) =>
@@ -190,7 +269,22 @@ export function makeRouter(history?: RouterHistory) {
     routeTree: root.addChildren([
       signIn,
       shell.addChildren([
-        owner.addChildren([home, overview, inbox, question, settings, ...ownerPages]),
+        owner.addChildren([
+          home,
+          overview,
+          inbox,
+          question,
+          task,
+          agent,
+          chart,
+          map,
+          memory,
+          production,
+          industry,
+          business,
+          settings,
+          ...ownerPages,
+        ]),
       ]),
     ]),
     context: { queries },

@@ -41,8 +41,20 @@ the server they live under `/api/v1`.
 One stream per signed-in browser: `GET /api/v1/events` (server-sent events). Event names
 follow the thing that changed: `question.created`, `question.answered`, `agent.state`,
 `task.step`, `talk.line`, `stop.changed`. A payload is small and carries ids. The browser
-refetches what it shows. When the stream breaks, the screen shows the "Connection lost" state
+refetches what it shows. When the server is away, the screen shows the "Connection lost" state
 from the frames and says how old its data is.
+
+Built so far: `question.created` when a question opens, with its `id`: a new one, one that
+is asked again under a new id, or one that is open again after Undo. `question.answered` when it was
+answered or its time is over, with its `id`. `stop.changed`
+after a stop or when a team starts again, with nothing in it. `task.step` when a task or one of its
+steps is somewhere else, with the `id` of the task. `agent.state` when an agent is
+paused, goes on or may do something else, with its `id`. The others come with what they are
+about. An event is not kept (F47). So the stream ends when one may have been missed, and the page
+opens it again and asks for everything. The server finds out within 12 seconds when it no longer hears
+the database. The stream also ends within 5 seconds after the session does. Only a
+page that is seen holds one, and it still asks by itself every 30 seconds, for a stream that breaks
+without a word.
 
 ## The endpoints of phase 1
 
@@ -60,11 +72,53 @@ stop".
 | `POST /questions/:id/answer` | `{ choice, always }`. Returns the answered question with `undoUntil`. |
 | `POST /questions/:id/undo` | Takes the answer back inside the window. |
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
+| `GET /memory` | What the company knows, the newest first, with its source and who uses it, the pairs that disagree, and what was deleted and can still come back. |
+| `PATCH /memory/:id` | `{ text }`. Other words; the old ones are kept. Like every change here it answers with the whole page. |
+| `DELETE /memory/:id`, `POST /memory/:id/restore` | Deletes it for the agents at once, and brings it back for seven days (R-08). After that `undo-over`. |
+| `POST /memory/:id/right`, `POST /memory/:id/both-right` | `{ other }`. Settles two that disagree: the first deletes the other one, the second keeps both. `memory-changed` when they do not disagree any more or one is gone. |
+| `POST /tasks/:id/lesson` | `{ text, who }`, where `who` is `agent`, `business` or `role`. Answers with who follows it. |
+| `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are not stopped or paused; one that finishes a step still works, as in `/stop-all`. A business has a `health` or a `line` of null until something measured or somebody wrote it. |
+| `GET /agents/chart` | Who reports to whom: headquarters, auditors, shared teams and businesses, each agent once. A unit's `reportsTo` is null when that is the owner, and `mixed` is true when they report to different people. |
+| `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
+| `PATCH /agents/:id` | `{ permission }`: suggest, ask, report or act. It counts from the next step, and is in the log. |
+| `POST /agents/:id/pause` | No new step begins. A second time changes nothing. |
+| `POST /agents/:id/resume` | `{ pausedAt }`: the agent goes on. It ends only that pause, so a start that comes late ends no newer one. |
+| `GET /tasks/:id` | One task: why, its steps, its proof, who works on it and who checks, what it cost, see below. |
+| `POST /tasks/:id/send-back` | `{ text, round }`: finished work goes back, with what should change. The agent begins again when the Undo is over. |
+| `POST /tasks/:id/undo-send-back` | `{ round }`: takes that back, until the agent begins. |
+| `POST /tasks/:id/try-again` | `{ round }`: another try after it failed. |
 | `GET /settings`, `PATCH /settings` | The look, the language, and the address that is signed in. A change works at once. |
 | `GET /stop-all` | `{ stopped, of, stoppedAt, teams }`: how many agents stand still, of how many, since when, and for each team `{ id, name, agents, stopped }`. An agent that still finishes something is not counted in `stopped`, and none is until the server is sure that nothing is just being started. |
 | `POST /stop-all` | `{ confirm: true }`. From this moment the server refuses every agent action (R-09), also when the page is closed before the answer, once the server knows who asks. Answers like `GET /stop-all`. |
 | `POST /teams/:id/start` | `{ stoppedAt }`: start one team again. It lifts only that stop, so a start that comes late cannot lift a newer one. Answers like `GET /stop-all`. |
 | `GET /events` | The live stream. |
+
+### What one agent needs
+
+Built in step 2.7, from the notes of `R2-Agent`. Models, lessons and costs come with their steps.
+
+- `state` is the first of these that is true: `paused` (by the owner, this agent), `stopped` (by the emergency
+  stop), `waiting` (there is a `question` that the owner can answer now), `stuck` (its last task failed and
+  nothing came after it), `working`, `idle`.
+- `task` is what it does or checks at this moment, or else the last one that it has not finished. It is there
+  also while the agent is paused or waits.
+- `tasksWithProof` counts the tasks done since the month began in Helsinki.
+
+### What one task needs
+
+Built in step 2.6, from the notes of `R2-Task`.
+
+- `round` counts the tries. What the owner says names the try that the page showed. When the task has moved
+  on since, the answer is a problem of the type `task-changed`, and nothing happened.
+- `failed` says why, and is null unless `state` is `failed`. `sentBack` is there until the work is done, so also while the
+  agent works on it again. `canUndo` in it is false when there is nothing to take back: the checker sent
+  it back, or the agent has begun.
+- `proof` is that of this try. A number has `source` and `updatedAt` (R-16, R-17).
+- `state` is `waiting` only when `question` names one that the owner can answer now. An agent that waits
+  for anything else is `running` for the page.
+- `cost.minutes` counts the time in which an agent was at it, and nothing else. `cost.ai` stays 0 until the model router counts
+  calls (step 2.3).
+- Every answer to a `POST` is the task as it is then.
 
 ### What the inbox needs
 

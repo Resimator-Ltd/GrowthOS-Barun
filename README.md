@@ -16,13 +16,14 @@ Two promises shape everything in it:
 
 ## Where it stands
 
-**The design is finished. The app has sign-in and the menu so far.** The first release is phases 0 to 4.
+**The design is finished. The app has sign-in, the menu, the inbox, questions,
+the settings and the emergency stop. No real agent works in it yet.** The first release is phases 0 to 4.
 
 | Phase | What it gives | Status |
 | --- | --- | --- |
-| 0 Foundation | Sign-in, the menu, the database and automatic checks | Being built |
-| 1 The owner's yes | Questions, the inbox, undo and the emergency stop | Planned |
-| 2 Agents and work | Real agents that do tasks and show proof | On the roadmap |
+| 0 Foundation | Sign-in, the menu, the database and automatic checks | Built, except staging |
+| 1 The owner's yes | Questions, the inbox, undo and the emergency stop | Built, with a scripted agent |
+| 2 Agents and work | Real agents that do tasks and show proof | Next. The plan is a draft |
 | 3 Access | Safe storage for keys, limits and costs | On the roadmap |
 | 4 Growth for one business | The first real message to a real person, after a yes | On the roadmap |
 
@@ -37,7 +38,7 @@ Later phases and their order are in the [roadmap](plans/roadmap.md).
 | What the product must always do | [docs/product/rules.md](docs/product/rules.md) |
 | How the system is put together | [docs/architecture/overview.md](docs/architecture/overview.md) |
 | Security, testing and CI | [docs/quality/](docs/quality/) |
-| The plan being built now | [plans/pending/phase-0-foundation.md](plans/pending/phase-0-foundation.md) |
+| The plan that comes next | [plans/pending/phase-2-agents-and-work.md](plans/pending/phase-2-agents-and-work.md) |
 | Every screen, with its words and states | [design/README.md](design/README.md) |
 | How Claude Code works in this repository | [CLAUDE.md](CLAUDE.md) |
 
@@ -57,7 +58,8 @@ just dev
 
 This starts Postgres, the api, the worker and the web page at http://localhost:24680. Sign in there as
 `owner@example.com`: every mail that the program sends on this machine is at http://localhost:24684.
-After that you see the menu, and pages that say they are not built yet.
+After that you see Overview, the inbox with example questions, and the settings. The other pages say
+that they are not built yet.
 
 Ctrl-C stops the program and the page. Postgres and the mail catcher keep running until
 `docker compose down`. Four components of the design system are at

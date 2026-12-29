@@ -14,7 +14,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use growthos_domain::Clock;
-use growthos_store::Store;
+use growthos_store::{Error, Store};
 use serde::Deserialize;
 use time::Duration;
 use tokio::sync::mpsc;
@@ -176,6 +176,13 @@ pub(crate) async fn end_session(
 pub(crate) struct Owner {
     pub(crate) member: Uuid,
     session: Uuid,
+}
+
+impl Owner {
+    /// Whether the session still lasts. An answer that takes long asks this again.
+    pub(crate) async fn is_signed_in(self, shared: &Shared) -> Result<bool, Error> {
+        store::lasts(&shared.store, self.session, shared.clock.now()).await
+    }
 }
 
 /// The guard of every route that is for the owner.
