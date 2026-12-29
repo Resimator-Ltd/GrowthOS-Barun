@@ -841,3 +841,20 @@ as recommended.
    here. Check your connection."
 
 **Answer: used**, by F37.
+
+**F57. Where does Overview with real data differ from its frame?** Built in step 2.19, filled in by F37 and
+with F28 as recommended.
+
+1. **Left out until they have a source:** money in, out and left over, revenue for each agent, the way to $1M,
+   AI spend (step 2.3 counts it first), best and worst, keep or drop, suggestions of the lab, and today's
+   calendar.
+2. **"Key numbers" has the agents that work and the businesses.** A business is live from the stage of selling
+   on. "Show all" comes with its page.
+3. **"For you to do" has the other decisions**, without the one that is asked beside it. Reminders with a date
+   come with the calendar.
+4. **"Happening now" is the same as on the map**, and says how many are stopped or paused.
+5. **What is older than 15 minutes says from when it is** (R-17) also before a question to the server fails, for
+   example after the computer slept. That holds on every page.
+6. **New words:** "8 of them in live businesses" and "4 of them live".
+
+**Answer: used**, by F37.

@@ -68,9 +68,14 @@ export interface OldNews {
   tryAgain: () => void;
 }
 
+/** So old may a figure be without a word (R-17). It gets older while the computer sleeps. */
+const FRESH = 15 * 60_000;
+
 export function oldNews(...known: Known[]): OldNews | null {
+  const isOld = ({ data, error, dataUpdatedAt }: Known) =>
+    data !== undefined && (error !== null || Date.now() - dataUpdatedAt > FRESH);
   // The library forgets the error of a part that never came while it asks for it again.
-  const old = known.filter((one) => (one.data ? one.error !== null : one.errorUpdateCount > 0));
+  const old = known.filter((one) => (one.data ? isOld(one) : one.errorUpdateCount > 0));
   if (old.length === 0) return null;
   const times = old.map((one) => (one.data ? one.dataUpdatedAt : null));
   return {

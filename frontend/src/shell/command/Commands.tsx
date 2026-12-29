@@ -20,7 +20,9 @@ export function Commands(props: { waiting: number; night: boolean; onLook: () =>
 
   function close() {
     setOpen(null);
-    before.current?.focus({ preventScroll: true });
+    // It can be gone since, and then the page takes the keyboard.
+    const back = before.current?.isConnected ? before.current : document.querySelector('main');
+    back?.focus({ preventScroll: true });
   }
 
   const toggle = useRef<(() => void) | null>(null);
@@ -77,10 +79,9 @@ export function Commands(props: { waiting: number; night: boolean; onLook: () =>
     return (
       <StopQuestion
         onStop={() => {
-          setOpen(null);
           press();
           // That page tells how far it is.
-          void navigate({ to: '/settings' });
+          goTo('/settings');
         }}
         onKeep={close}
       />

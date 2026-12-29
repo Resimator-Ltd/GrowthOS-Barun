@@ -78,6 +78,11 @@ export const en = {
         ? 'Nothing waits for you.'
         : `Nothing waits for you. You answered ${questions(count)} today.`,
     opening: 'Opening your city',
+    keyNumbers: 'Key numbers',
+    inLive: (agents: number) =>
+      `${String(agents)} of them in ${agents === 1 ? 'a live business' : 'live businesses'}`,
+    live: (businesses: number) => `${String(businesses)} of them live`,
+    toDo: 'For you to do',
     emptyCity: 'Your city is empty',
     emptyCityText:
       'The first building goes up when you start an idea. The idea factory can begin today.',
