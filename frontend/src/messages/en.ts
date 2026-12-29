@@ -1,5 +1,7 @@
 const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
 const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
+const businessCount = (count: number) =>
+  count === 1 ? '1 business' : `${String(count)} businesses`;
 const partOf = (count: number, of: number) =>
   `${String(count)} of ${questions(of)} ${count === 1 ? 'is' : 'are'}`;
 
@@ -191,6 +193,60 @@ export const en = {
     next: 'Next question',
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
+  },
+  // R2-Map-List, without money, goals and what waits for later phases
+  map: {
+    find: 'Find a business or a place',
+    open: 'Open',
+    openPlace: (name: string) => `Open ${name}`,
+    ideas: 'Idea factory',
+    ideasText: 'Finds problems people pay to solve.',
+    lab: 'R&D lab',
+    labText: 'Finds better ways to run everything.',
+    production: 'Production',
+    productionText: (businesses: number) => {
+      if (businesses === 0) return 'Businesses are validated, designed and built here.';
+      return businesses === 1
+        ? '1 business being validated, designed or built.'
+        : `${String(businesses)} businesses being validated, designed and built.`;
+    },
+    businesses: (count: number) => `${businessCount(count)}.`,
+    others: 'Without an industry',
+    headquarters: 'Headquarters',
+    headquartersText: (chief: { name: string; role: string } | null, agents: number) => {
+      if (!chief) return 'Nobody works here yet.';
+      const lead = `${chief.name} (${chief.role})`;
+      if (agents < 2) return `${lead}.`;
+      return `${lead} and ${agents === 2 ? '1 other' : `${String(agents - 1)} others`}.`;
+    },
+    private: 'Private home',
+    privateText: 'News, email and your own posts. Only you see it.',
+    stage: {
+      Brief: 'Brief',
+      Validating: 'Validating',
+      Designing: 'Designing',
+      Building: 'Building',
+      Launching: 'Launching',
+      Selling: 'Selling',
+      Growing: 'Growing',
+    },
+    running: { partly: 'Partly running', fully: 'Fully running' },
+    agentsHere: agentCount,
+    teams: (count: number) => (count === 1 ? 'in 1 team' : `in ${String(count)} teams`),
+    decisions: (count: number) => {
+      if (count === 0) return 'Decisions for you';
+      return count === 1 ? '1 decision for you' : `${String(count)} decisions for you`;
+    },
+    nothingWaits: 'Nothing waits for you here.',
+    now: 'Happening now',
+    agents: (agents: number, businesses: number) =>
+      `${agentCount(agents)} in ${businessCount(businesses)}`,
+    nobodyNow: 'Nobody is at a task right now.',
+    doing: (title: string, business: string) => `${title}, ${business}`,
+    nothingFound: (letters: string) => `No business or place matches "${letters}"`,
+    nothingFoundText: 'Check the spelling, or look for another word.',
+    clear: 'Clear the search',
+    kind: { industry: 'Industry', business: 'Business' },
   },
   // R7-Chart and the frames after it, without cost and hiring
   chart: {

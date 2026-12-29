@@ -1,0 +1,45 @@
+/* What R2-Map-List sets beside the design system. */
+.map-loader {
+  display: flex;
+  justify-content: center;
+}
+/* R-39: the field of the design system has 42 px here. */
+.shell .map-search input {
+  min-height: 44px;
+}
+.map-place {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.map-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.map-open {
+  margin-inline-start: auto;
+}
+.map-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+.map-cards > li {
+  display: flex;
+}
+.map-wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.map-decision + .map-decision {
+  border-top: 1px solid var(--seam);
+}
+@media (width <= 900px) {
+  .map-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

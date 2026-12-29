@@ -214,7 +214,7 @@ struct Names {
     businesses: HashMap<BusinessId, About>,
 }
 
-const fn health(health: records::Health) -> BusinessHealth {
+pub(crate) const fn health(health: records::Health) -> BusinessHealth {
     match health {
         records::Health::Good => BusinessHealth::Good,
         records::Health::Watch => BusinessHealth::Watch,

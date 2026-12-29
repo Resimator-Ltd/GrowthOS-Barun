@@ -16,6 +16,9 @@ The live designs, which open only for the owner:
 | [GrowthOS-platform](https://claude.ai/artifact/2iiwJmSD7G5CZUvNXFjmGg) | 496 frames, 59 journeys | `1798309838-d13e` |
 | [GrowthOS-platform, part 2](https://claude.ai/artifact/BgwATda1GuyE9BbYb5thMa) | 35 frames, trials and listings | `1798309666-fb0a` |
 
+The canvas GrowthOS-platform had the version `1798455783-dfba` on 29 December 2026. Every frame, the canvas file,
+the components, the styles and the fonts were compared by checksum then, and are the same as here.
+
 The design system is "Growth OS design system", version `1798307564-7fa1`: 81 components and
 74 icons. This version has the new logo, the galaxy. Both canvases use it, and every
 screenshot here was made with it. Twenty-five more patterns were approved as system additions. They are drawn in the

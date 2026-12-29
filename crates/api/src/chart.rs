@@ -14,7 +14,7 @@ use crate::Shared;
 use crate::problem::Problem;
 
 /// The role that leads headquarters.
-const CHIEF: &str = "Chief";
+pub(crate) const CHIEF: &str = "Chief";
 
 /// Everybody who works here, each once, in the group where the chart shows them.
 #[derive(Serialize, ToSchema)]
