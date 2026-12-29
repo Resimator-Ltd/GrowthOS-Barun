@@ -119,7 +119,8 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
     );
     if (why && !why.refused) {
       const isAboutWords = why.failure === 'unreadable-request';
-      return isAboutWords ? en.task.sayWhat : en.task.notSent(why.text);
+      if (isAboutWords) return en.task.sayWhat;
+      return why.certain ? en.task.notSent(why.text) : en.task.maybeNotSent(why.text);
     }
     setAsking(false);
     goOnAt(top.current);
@@ -135,7 +136,8 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
     else if (why.refused) setNotDone({ title: en.task.undoTooLate, text: why.text, unless: null });
     else {
       const unless = placeOf(task);
-      setNotDone({ title: en.task.notUndone, text: why.text, unless, undoOf: task.round });
+      const title = why.certain ? en.task.notUndone : en.task.maybeNotUndone;
+      setNotDone({ title, text: why.text, unless, undoOf: task.round });
     }
   }
 
@@ -144,7 +146,10 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
     if (!why) goOnAt(null);
     else {
       const unless = why.refused ? null : placeOf(task);
-      setNotDone({ title: en.task.notStarted(agent.name), text: why.text, unless });
+      const title = why.certain
+        ? en.task.notStarted(agent.name)
+        : en.agent.mayWorkAgain(agent.name);
+      setNotDone({ title, text: why.text, unless });
     }
   }
 
@@ -312,7 +317,8 @@ function Loaded({ task, old }: { task: Task; old: OldNews | null }) {
           }}
         />
       )}
-      {toast && (
+      {/* Taken back on another page, it is no longer sent back. */}
+      {toast && !(toast === 'sent' && state === 'done') && (
         <div className="inbox-toast">
           <Toast
             {...(toast === 'sent' &&

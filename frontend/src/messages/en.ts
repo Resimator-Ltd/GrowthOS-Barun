@@ -242,6 +242,7 @@ export const en = {
     saveLimits: 'Save the limits',
     keepLevel: 'Keep it as it is',
     notSaved: 'It was not saved',
+    maybeNotSaved: 'It may not be saved',
     saved: (name: string) => `Saved. It counts from ${name}'s next step.`,
     // Pausing
     pause: (name: string) => `Pause ${name}`,
@@ -305,6 +306,7 @@ export const en = {
     /** The frame says "Cancel". A button says what comes of it (R-38). */
     leave: 'Leave it done',
     notSent: (what: string) => `It was not sent. ${what}`,
+    maybeNotSent: (what: string) => `It may not have arrived. ${what}`,
     notSentBack: 'It was not sent back',
     sentThisBack: (who: string) => (who === 'you' ? 'You sent this back' : `${who} sent this back`),
     quoted: (text: string) => `"${text}"`,
@@ -314,6 +316,7 @@ export const en = {
     undone: 'Undone. The task stays done.',
     undoTooLate: 'Your Undo came too late',
     notUndone: 'It was not undone',
+    maybeNotUndone: 'Your Undo may not have arrived',
   },
   signIn: {
     title: 'Sign in',

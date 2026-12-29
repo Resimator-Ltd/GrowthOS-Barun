@@ -527,7 +527,7 @@ mod agent_screen {
         .await;
         let stranger = agent(&mut work, desk.team, "Rosa", "Manager", None, None).await;
         let mut auditors = Vec::new();
-        for role in ["Guard", "Checker", "Security reviewer", " guard "] {
+        for role in ["Guard", "Checker", "Security reviewer", " guard\t"] {
             auditors.push(agent(&mut work, desk.team, "Iris", role, None, None).await);
         }
         work.commit().await.unwrap();

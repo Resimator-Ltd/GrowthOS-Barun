@@ -56,7 +56,7 @@ export function MayDo(props: {
       />
       <p className="ty-small inbox-soft">{en.agent.alwaysAll}</p>
       {wrong && (
-        <Banner title={en.agent.notSaved} tone="act">
+        <Banner title={wrong.certain ? en.agent.notSaved : en.agent.maybeNotSaved} tone="act">
           {wrong.text}
         </Banner>
       )}

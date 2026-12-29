@@ -273,6 +273,46 @@ test('marks in the words of an agent do not turn ours around', async () => {
   part('Proof').getByText('From Test report, updated 10:04.');
 });
 
+test('without any answer the page says that nobody knows', async () => {
+  const goOffline = () => {
+    server.use(
+      http.all('*/api/v1/tasks/:id', () => HttpResponse.error()),
+      http.all('*/api/v1/tasks/:id/:what', () => HttpResponse.error()),
+    );
+  };
+  await open(tasks.failed);
+  goOffline();
+  press('Let Erik try again');
+  await screen.findByText('Erik may be working again');
+
+  cleanup();
+  server.resetHandlers();
+  await open(tasks.done);
+  goOffline();
+  await sendBack();
+  await screen.findByText('It may not have arrived. Check your connection, then try again.');
+
+  cleanup();
+  server.resetHandlers();
+  await open(tasks.done);
+  await sendBack();
+  await pass(600);
+  goOffline();
+  press('Undo');
+  await screen.findByText('Your Undo may not have arrived');
+});
+
+test('what was undone on another page is no longer called sent back', async () => {
+  await open(tasks.done);
+  await sendBack();
+  screen.getByText('Sent back to Erik.');
+  state.task = tasks.done;
+  FakeEvents.live[0]?.says('task.step');
+  await vi.waitFor(() => {
+    expect(screen.queryByText('Sent back to Erik.')).toBeNull();
+  });
+});
+
 test('what did arrive is not called lost, when only the answer was', async () => {
   await open(tasks.failed);
   lose('try-again', (task) => ({ ...task, state: 'running', round: 2, failed: null }));

@@ -90,9 +90,9 @@ interface Failed extends NotDone {
 }
 
 /** Without a word from the server nobody knows whether the agent works, and the page says so. */
-function titleOf({ what, refused }: Failed, name: string): string {
+function titleOf({ what, certain }: Failed, name: string): string {
   if (what === 'pause') return en.agent.mayStillWork(name);
-  return refused ? en.agent.notStarted(name) : en.agent.mayWorkAgain(name);
+  return certain ? en.agent.notStarted(name) : en.agent.mayWorkAgain(name);
 }
 
 function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {

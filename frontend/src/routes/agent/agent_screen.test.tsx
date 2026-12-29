@@ -305,6 +305,30 @@ test('a level is saved also when the page shows it already, because the page can
   expect(state.agent.permission).toBe('ask');
 });
 
+/** Nothing comes back any more, whatever was asked. */
+const goOffline = () => {
+  server.use(
+    http.all('*/api/v1/agents/:id', () => HttpResponse.error()),
+    http.all('*/api/v1/agents/:id/:what', () => HttpResponse.error()),
+  );
+};
+
+test.each(['Ask', 'Act and report'])(
+  'without any answer the page does not know whether %s was saved, and says so',
+  async (level) => {
+    await open(agents.working);
+    goOffline();
+    press('Change permission');
+    const asks = dialog('What may Clara do alone?');
+    fireEvent.click(asks.getByRole('radio', { name: new RegExp(`^${level} It`) }));
+    await pass(600);
+    fireEvent.click(asks.getByRole('button', { name: 'Save the limits' }));
+    await asks.findByText('It may not be saved');
+    expect(screen.queryByText(/^Saved\./)).toBeNull();
+    expect(screen.queryByText('It was not saved')).toBeNull();
+  },
+);
+
 test('whoever opens the menu by keyboard stands on its first item', async () => {
   await open(agents.working);
   const more = screen.getByRole('button', { name: 'More for Clara' });

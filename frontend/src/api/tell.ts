@@ -9,12 +9,15 @@ import { NoAnswer } from './settings';
 export interface NotDone {
   /** The words of the server when it refused, or else ours. */
   text: string;
-  /** Whether the server said no. Otherwise nobody knows whether it was done. */
+  /** Whether the server said no. */
   refused: boolean;
+  /** Whether it is certain that it was not done: the server said no, or it told how things are since.
+   * Otherwise nobody knows, and the page has to say so. */
+  certain: boolean;
   failure: Failure;
 }
 
-function reasonOf(error: unknown): NotDone {
+function reasonOf(error: unknown): Omit<NotDone, 'certain'> {
   if (!(error instanceof NoAnswer)) throw error;
   const { failure, reason } = error;
   if (reason !== null) return { text: reason, refused: true, failure };
@@ -44,8 +47,11 @@ export function useTell<Shown>(queryKey: QueryKey) {
     } catch (error) {
       const why = reasonOf(error);
       await queries.refetchQueries({ queryKey });
-      const after = queries.getQueryData<Shown | null>(queryKey);
-      return !why.refused && after && arrived(after) ? null : why;
+      // Without an answer this is an old copy, which knows nothing of what was asked.
+      const isFresh = queries.getQueryState(queryKey)?.error === null;
+      const after = isFresh ? queries.getQueryData<Shown | null>(queryKey) : null;
+      if (!why.refused && after && arrived(after)) return null;
+      return { ...why, certain: why.refused || isFresh };
     } finally {
       setBusy(false);
     }

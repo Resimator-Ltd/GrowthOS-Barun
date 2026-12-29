@@ -731,10 +731,11 @@ the emergency stop holds that up.
    "Open the question".
 10. **Other new words:** "Erik could not finish this", "Erik did not start again", "Maya sent this back",
     "Erik starts again in a moment.", "Erik is working on it again.", "Say what should change.", "Use at
-    most 2,000 letters.", "It was
-    not sent." with "Check your connection, then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
-    Undo came too late", "Undone. The task stays done.", "This task has moved on. Look at it again, then
-    decide.", "Open in" with the name of the site, and "2 h 55 min".
+    most 2,000 letters.", "It was not sent." or "It may not have arrived." with "Check your connection,
+    then try again." or "Try again in a few minutes.", "It was not sent back", "It was not undone", "Your
+    Undo may not have arrived", "Your Undo came too late", "Undone. The task stays done.", "Erik may be
+    working again", "This task has moved on. Look at it again, then decide.", "Open in" with the name of
+    the site, and "2 h 55 min".
 
 **Answer: used**, by F37.
 
@@ -754,7 +755,8 @@ with F30 as recommended.
    approved still happens." (F50) The frame says that the ads keep running, and that Maya is told, which
    nothing does yet.
 5. **A pause without an answer** says "Clara may still be working", with "Try again". It never looks like a
-   pause that holds. A start without an answer says "Clara may be working again".
+   pause that holds. A start that nobody answered says "Clara may be working again", and
+   a level "It may not be saved".
 6. **"Paused", "Stopped", "Stuck" and "Free"** stand beside the dot. The frame of a paused agent still says
    "Working".
 7. **After an emergency stop**, in no frame: "You stopped all agents", "Clara goes on when you start the
