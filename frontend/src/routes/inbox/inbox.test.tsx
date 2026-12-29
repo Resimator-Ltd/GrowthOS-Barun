@@ -54,7 +54,7 @@ test('R1-Inbox: every question with who asks, why, and what happens with no answ
     'Paper money',
     'Pains and ideas',
     '6 answers are kept as rules, so agents do not ask twice.',
-    'Money, publishing, messages to real people and live trades wait for you, whatever an agent may do alone.',
+    'Money, publishing, messages to real people and live trades wait for you, except money moves you allowed in a rule.',
   ]) {
     expect(screen.getByText(text)).toBeTruthy();
   }

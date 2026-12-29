@@ -21,7 +21,20 @@ const memory = (
     by: more.by ? { name: more.by[0], role: more.by[1] } : null,
   },
   usedBy: more.usedBy ?? { kind: 'all', name: null },
+  isRule: false,
 });
+
+/** What the owner allowed with "Always do this" (F33). */
+export const rule: OneMemory = {
+  ...memory(
+    'rule',
+    'you',
+    'Let Clara move up to €150 a month between ad channels without asking.',
+    ['Your answer to Clara (Ads manager)', '2026-12-25T09:55:00+02:00'],
+    { usedBy: { kind: 'agent', name: 'Clara' } },
+  ),
+  isRule: true,
+};
 
 /** R7-Memory. */
 export const known: MemoryPage = {
@@ -92,12 +105,16 @@ export function remembering({ server, state }: ReturnType<typeof fakeServer>) {
   const remove = (id: string) => {
     const gone = state.memory.all.find((one) => one.id === id);
     if (!gone) return;
-    taken.set(id, gone);
+    // A rule comes back only as a note that says so (F33).
+    const note = gone.isRule
+      ? { ...gone, id: `note of ${id}`, text: `No longer a rule: ${gone.text}`, isRule: false }
+      : gone;
+    taken.set(note.id, note);
     state.memory = {
       ...state.memory,
       all: state.memory.all.filter((one) => one.id !== id),
       conflicts: state.memory.conflicts.filter((pair) => !pair.includes(id)),
-      deleted: [{ id, text: gone.text, undoUntil: UNDO_UNTIL }, ...state.memory.deleted],
+      deleted: [{ id: note.id, text: note.text, undoUntil: UNDO_UNTIL }, ...state.memory.deleted],
     };
   };
   const taken = new Map<string, OneMemory>();

@@ -168,10 +168,19 @@ async fn hold(work: &mut Work, action: ActionId, now: OffsetDateTime) -> Result<
     if stop::is_stopped(work, stored.from.team).await? {
         return Err(Error::Stopped);
     }
-    let (approved, too_late): (Vec<u8>, bool) = sqlx::query_as(
-        "select p.payload_hash, p.valid_until <= $2 or r.revoked_at is not null
-           from app.approvals p left join app.standing_rules r on r.id = p.standing_rule_id
-          where p.action_id = $1 and p.taken_back_at is null",
+    // Held until this is saved, so that the owner never reads that a rule has ended while something still
+    // starts by it.
+    let rule_ended: Option<bool> = sqlx::query_scalar(
+        "select r.revoked_at is not null
+           from app.standing_rules r join app.approvals p on p.standing_rule_id = r.id
+          where p.action_id = $1 and p.taken_back_at is null for share of r",
+    )
+    .bind(id)
+    .fetch_optional(work.connection())
+    .await?;
+    let (approved, too_old): (Vec<u8>, bool) = sqlx::query_as(
+        "select payload_hash, valid_until <= $2 from app.approvals
+          where action_id = $1 and taken_back_at is null",
     )
     .bind(id)
     .bind(now)
@@ -185,7 +194,7 @@ async fn hold(work: &mut Work, action: ActionId, now: OffsetDateTime) -> Result<
         stored,
         reverses: row.try_get("reverses_action_id")?,
         approved,
-        too_late,
+        too_late: too_old || rule_ended == Some(true),
     })
 }
 

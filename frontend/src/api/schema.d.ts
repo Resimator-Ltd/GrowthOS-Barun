@@ -193,7 +193,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Deletes a memory. No agent uses it from now on, and it can come back for seven days. */
+        /**
+         * Deletes a memory. No agent uses it from now on, and it can come back for seven days. A rule ends, and
+         *     comes back only as a note that says so (F33).
+         */
         delete: operations["delete"];
         options?: never;
         head?: never;
@@ -815,6 +818,11 @@ export interface components {
         };
         OneMemory: {
             id: string;
+            /**
+             * @description A rule that the owner gave with "Always do this". It cannot be corrected, only deleted, and then
+             *     it ends at once (F33).
+             */
+            isRule: boolean;
             kind: components["schemas"]["MemoryKind"];
             source: components["schemas"]["MemorySource"];
             text: string;

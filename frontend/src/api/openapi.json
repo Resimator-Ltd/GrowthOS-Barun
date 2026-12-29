@@ -383,7 +383,7 @@
     },
     "/api/v1/memory/{id}": {
       "delete": {
-        "summary": "Deletes a memory. No agent uses it from now on, and it can come back for seven days.",
+        "summary": "Deletes a memory. No agent uses it from now on, and it can come back for seven days. A rule ends, and\ncomes back only as a note that says so (F33).",
         "operationId": "delete",
         "parameters": [
           {
@@ -2326,11 +2326,16 @@
           "kind",
           "text",
           "source",
-          "usedBy"
+          "usedBy",
+          "isRule"
         ],
         "properties": {
           "id": {
             "type": "string"
+          },
+          "isRule": {
+            "type": "boolean",
+            "description": "A rule that the owner gave with \"Always do this\". It cannot be corrected, only deleted, and then\nit ends at once (F33)."
           },
           "kind": {
             "$ref": "#/components/schemas/MemoryKind"

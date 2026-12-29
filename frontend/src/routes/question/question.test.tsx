@@ -123,7 +123,7 @@ test('"Always do this" is sent only when it was ticked, and says that it is a ru
   await open();
   fireEvent.click(screen.getByRole('checkbox', { name: /^Always do this/ }));
   press('Raise to €600');
-  await screen.findByText('This is now a rule. You can change it in Memory.');
+  await screen.findByText('This is now a rule. You can take it back in Memory.');
   expect(state.asked).toEqual([{ path: 'answer ad-budget', body: 'yes, always' }]);
   expect(screen.queryByText('This answer counts once.')).toBeNull();
 });
@@ -472,9 +472,12 @@ test('R-05: a tick counts for the words that were ticked, and for no others', as
   await open();
   fireEvent.click(always());
   const question = state.whole['ad-budget'];
-  if (question) question.always = 'Let Clara move up to €5,000 a month without asking.';
+  // Without a full stop, which the page adds.
+  if (question) question.always = 'Let Clara move up to €5,000 a month without asking';
   await pass(31_000);
-  screen.getByText('Let Clara move up to €5,000 a month without asking.');
+  screen.getByText(
+    'Let Clara move up to €5,000 a month without asking. You can take this back in Memory.',
+  );
   expect(always().checked).toBe(false);
   press('Raise to €600');
   await screen.findByText('This answer counts once.');
