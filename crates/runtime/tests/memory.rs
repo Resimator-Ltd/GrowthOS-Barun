@@ -226,7 +226,11 @@ mod memory {
         assert_eq!(pairs, [(weeks, day)]);
 
         // "This one is right" lets the other go, for seven days.
-        assert!(memory::is_right(&mut office.work, day, NOW).await.unwrap());
+        assert!(
+            memory::is_right(&mut office.work, day, weeks, NOW)
+                .await
+                .unwrap()
+        );
         assert_eq!(
             office.given(office.clara).await,
             [
@@ -298,11 +302,13 @@ mod memory {
                 let open = memory::conflicts(&mut office.work).await.unwrap();
                 assert_eq!(open.len(), 3, "{order:?} {sides}");
                 assert!(office.given(office.clara).await.is_empty());
-                assert!(
-                    memory::is_right(&mut office.work, all[1], NOW)
-                        .await
-                        .unwrap()
-                );
+                for wrong in [all[0], all[2]] {
+                    assert!(
+                        memory::is_right(&mut office.work, all[1], wrong, NOW)
+                            .await
+                            .unwrap()
+                    );
+                }
                 assert_eq!(office.given(office.clara).await, ["one week"]);
                 // Nothing is left for the next round.
                 assert!(memory::delete(&mut office.work, all[1], NOW).await.unwrap());
@@ -324,7 +330,7 @@ mod memory {
                     .unwrap()
             );
             assert!(
-                memory::is_right(&mut office.work, all[right], NOW)
+                memory::is_right(&mut office.work, all[right], all[wrong], NOW)
                     .await
                     .unwrap()
             );
@@ -367,6 +373,75 @@ mod memory {
         assert_eq!(memory::conflicts(&mut office.work).await.unwrap().len(), 1);
     }
 
+    /// The owner looked at two of them, and says nothing about a third.
+    #[tokio::test]
+    async fn that_one_is_right_settles_only_these_two() {
+        let mut office = office().await;
+        let mut all = Vec::new();
+        for text in ["A", "B", "C"] {
+            all.push(office.keep(text, &Scope::All).await);
+        }
+        for (one, other) in [(0, 1), (1, 2)] {
+            assert!(
+                memory::disagree(&mut office.work, all[one], all[other])
+                    .await
+                    .unwrap()
+            );
+        }
+        assert!(
+            memory::is_right(&mut office.work, all[1], all[0], NOW)
+                .await
+                .unwrap()
+        );
+        assert_eq!(memory::all(&mut office.work).await.unwrap().len(), 2);
+        assert_eq!(memory::conflicts(&mut office.work).await.unwrap().len(), 1);
+        assert!(office.given(office.clara).await.is_empty());
+    }
+
+    /// Another window was quicker, and this one shows what was before.
+    #[tokio::test]
+    async fn what_is_settled_already_is_not_settled_again() {
+        let mut office = office().await;
+        let one = office.keep("A", &Scope::All).await;
+        let other = office.keep("B", &Scope::All).await;
+        memory::disagree(&mut office.work, one, other)
+            .await
+            .unwrap();
+        assert!(
+            memory::both_are_right(&mut office.work, one, other)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !memory::is_right(&mut office.work, one, other, NOW)
+                .await
+                .unwrap()
+        );
+        assert_eq!(office.given(office.clara).await, ["A", "B"]);
+
+        memory::disagree(&mut office.work, one, other)
+            .await
+            .unwrap();
+        assert!(
+            memory::is_right(&mut office.work, one, other, NOW)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !memory::both_are_right(&mut office.work, one, other)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !memory::is_right(&mut office.work, other, one, NOW)
+                .await
+                .unwrap()
+        );
+        // So that the question is there again when the other one comes back.
+        memory::restore(&mut office.work, other, NOW).await.unwrap();
+        assert_eq!(memory::conflicts(&mut office.work).await.unwrap().len(), 1);
+    }
+
     #[tokio::test]
     async fn the_newest_comes_first() {
         let mut office = office().await;
@@ -401,9 +476,9 @@ mod memory {
             memory::disagree(&mut work, ids[0], ids[1]).await.unwrap();
             work.commit().await.unwrap();
 
-            let right = async |id| {
+            let right = async |id, other| {
                 let mut work = store.begin(workspace).await.unwrap();
-                let done = memory::is_right(&mut work, id, NOW).await.unwrap();
+                let done = memory::is_right(&mut work, id, other, NOW).await.unwrap();
                 work.commit().await.unwrap();
                 done
             };
@@ -412,10 +487,80 @@ mod memory {
                 memory::disagree(&mut work, ids[2], ids[0]).await.unwrap();
                 work.commit().await.unwrap();
             };
-            let (one, other, ()) = tokio::join!(right(ids[0]), right(ids[1]), apart);
+            let (one, other, ()) =
+                tokio::join!(right(ids[0], ids[1]), right(ids[1], ids[0]), apart);
             // Only one of the two can be right.
             assert!(one != other, "{one} {other}");
         }
+    }
+
+    /// Correcting and then saying that both are right is one press, and another window settles it meanwhile.
+    #[tokio::test]
+    async fn correcting_and_settling_at_once_do_not_block_each_other() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        for _ in 0..15 {
+            let mut work = store.begin(workspace).await.unwrap();
+            let mut ids = Vec::new();
+            for text in ["A", "B"] {
+                let id = memory::remember(&mut work, fact(text, &Scope::All)).await;
+                ids.push(id.unwrap().unwrap());
+            }
+            memory::disagree(&mut work, ids[0], ids[1]).await.unwrap();
+            work.commit().await.unwrap();
+            let both = async {
+                let mut work = store.begin(workspace).await.unwrap();
+                memory::correct(&mut work, ids[0], "A, at Apple", None, NOW)
+                    .await
+                    .unwrap();
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                memory::both_are_right(&mut work, ids[0], ids[1])
+                    .await
+                    .unwrap();
+                work.commit().await.unwrap();
+            };
+            let right = async {
+                let mut work = store.begin(workspace).await.unwrap();
+                memory::is_right(&mut work, ids[0], ids[1], NOW)
+                    .await
+                    .unwrap();
+                work.commit().await.unwrap();
+            };
+            let gone = async {
+                let mut work = store.begin(workspace).await.unwrap();
+                memory::delete(&mut work, ids[1], NOW).await.unwrap();
+                memory::restore(&mut work, ids[1], NOW).await.unwrap();
+                memory::is_right(&mut work, ids[1], ids[0], NOW)
+                    .await
+                    .unwrap();
+                work.commit().await.unwrap();
+            };
+            tokio::join!(both, right, gone);
+        }
+    }
+
+    /// Slow would be seconds. This is far from both, whatever the machine does meanwhile.
+    #[tokio::test]
+    async fn an_agent_gets_its_memory_soon_when_there_is_a_lot() {
+        let mut office = office().await;
+        sqlx::query(
+            "insert into app.memory (id, kind, text, source_label, source_date, scope)
+             select gen_random_uuid(), 'fact', 'Fact ' || n, 'A list', now(), 'all'
+               from generate_series(1, 5000) n",
+        )
+        .execute(office.work.connection())
+        .await
+        .unwrap();
+        let start = std::time::Instant::now();
+        assert_eq!(office.given(office.clara).await.len(), 5000);
+        assert!(
+            memory::conflicts(&mut office.work)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
     }
 
     #[tokio::test]

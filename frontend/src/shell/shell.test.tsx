@@ -47,7 +47,6 @@ test.each([
   ['R&D', '/lab', 'R&D lab'],
   ['Trading', '/trading', 'Trading'],
   ['Finances', '/finances', 'Finances'],
-  ['Memory', '/memory', 'Memory'],
   ['World map', '/world', 'World map'],
 ])('%s opens %s, which says that it is not built yet', async (label, path, title) => {
   const { location } = renderAt(label === 'Overview' ? '/map' : '/overview');
@@ -209,8 +208,8 @@ async function openSlowly(address: string) {
 }
 
 test('R1-Overview-Loading: a slow server leaves no empty page, and the menu works', async () => {
-  await openSlowly('/memory');
-  expect(screen.getByRole('heading', { level: 1, name: 'Memory' })).toBeTruthy();
+  await openSlowly('/calendar');
+  expect(screen.getByRole('heading', { level: 1, name: 'Calendar' })).toBeTruthy();
   expect(screen.queryByText('Not built yet')).toBeNull();
   expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
   const night = menuButton('Night');
@@ -227,10 +226,10 @@ test('R1-Overview-Loading: a slow server leaves no empty page, and the menu work
 
 test('someone who had the night sees no day while the page loads', async () => {
   state.settings = { ...state.settings, look: 'night' };
-  renderAt('/memory');
+  renderAt('/calendar');
   await screen.findByText('Not built yet');
   cleanup();
-  await openSlowly('/memory');
+  await openSlowly('/calendar');
   expect(look()).toBe('dark');
 });
 

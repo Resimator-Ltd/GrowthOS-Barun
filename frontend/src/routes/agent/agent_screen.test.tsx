@@ -53,6 +53,7 @@ test('R2-Agent: what she does, what she did and what she may do', async () => {
     'Results this month',
     'Latest tasks',
     'What Clara may do',
+    'What Clara learned',
     'Works with',
   ]);
   part('Now').getByText('Working');
@@ -114,6 +115,31 @@ test('it goes back to the company chart', async () => {
   await vi.waitFor(() => {
     expect(location()).toBe('/agents');
   });
+});
+
+test('what the agent learned stands there, and leads to Memory', async () => {
+  const { location } = await open(agents.working);
+  const learned = part('What Clara learned');
+  learned.getByText('From 30 days of social ads with no customers.');
+  fireEvent.click(learned.getByRole('button', { name: /^Bookkeepers search/ }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/memory');
+  });
+});
+
+test('without a lesson nothing is said about learning', async () => {
+  await open({ ...agents.working, learned: [] });
+  expect(screen.queryByRole('heading', { name: 'What Clara learned' })).toBeNull();
+});
+
+test('whoever does not pause goes on at the menu', async () => {
+  await open(agents.working);
+  press('More for Clara');
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Pause Clara' }));
+  await pass(600);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Keep/ }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More for Clara' }));
 });
 
 test('an agent with nothing to do says so', async () => {

@@ -4,6 +4,7 @@ use axum::{Extension, Json};
 use growthos_domain::gate::Permission;
 use growthos_domain::{AgentId, WorkspaceId};
 use growthos_gate::{self as gate, Noted};
+use growthos_runtime::memory::{self, Kind};
 use growthos_runtime::records::{self, Agent};
 use growthos_runtime::tasks::{self, Brief, Proof, State};
 use growthos_store::Work;
@@ -15,10 +16,14 @@ use uuid::Uuid;
 use crate::Shared;
 use crate::auth::Owner;
 use crate::body::{Body, Id};
+use crate::memory::plain;
 use crate::problem::Problem;
 
 /// How many of the latest tasks the page shows.
 const LATEST: i64 = 5;
+
+/// How many lessons stand on the page. Memory has all of them.
+const LESSONS: usize = 5;
 
 /// An agent as its page shows it.
 #[derive(Serialize, ToSchema)]
@@ -56,9 +61,21 @@ pub(crate) struct OneAgent {
     tasks_with_proof: i64,
     /// The latest first.
     tasks: Vec<BriefTask>,
+    /// The latest lessons that are for this agent.
+    learned: Vec<Learned>,
     /// Who checks its work.
     #[schema(required)]
     checker: Option<Colleague>,
+}
+
+/// A lesson, which stands on the Memory page too.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct Learned {
+    #[schema(value_type = String)]
+    id: Uuid,
+    text: String,
+    /// Where it comes from, without a full stop.
+    source: String,
 }
 
 /// What an agent does at this moment. The first of these that is true, from the top.
@@ -329,8 +346,21 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         permission: agent.permission.into(),
         tasks_with_proof: tasks::done_this_month(work, id, now).await?,
         tasks: latest.into_iter().map(brief).collect(),
+        learned: learned(work, id).await?,
         checker,
     })
+}
+
+async fn learned(work: &mut Work, id: AgentId) -> Result<Vec<Learned>, Problem> {
+    let all = memory::for_agent(work, id).await?.into_iter();
+    let lessons = all.filter(|one| one.kind == Kind::Lesson).take(LESSONS);
+    Ok(lessons
+        .map(|one| Learned {
+            id: one.id.into(),
+            source: plain(&one.source_label),
+            text: one.text,
+        })
+        .collect())
 }
 
 fn colleague(agent: Agent) -> Colleague {

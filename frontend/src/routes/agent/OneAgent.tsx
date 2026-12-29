@@ -309,6 +309,21 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
               </Button>
             </div>
           </Section>
+          {agent.learned.length > 0 && (
+            <Section title={en.agent.learned(name)}>
+              {agent.learned.map(({ id, text, source }) => (
+                <div key={id} className="agent-task">
+                  <ListRow
+                    title={text}
+                    note={en.agent.learnedFrom(source)}
+                    onClick={() => {
+                      void navigate({ to: '/memory' });
+                    }}
+                  />
+                </div>
+              ))}
+            </Section>
+          )}
           {agent.checker && (
             <Section title={en.agent.worksWith}>
               <div className="agent-who">

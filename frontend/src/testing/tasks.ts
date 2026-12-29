@@ -24,6 +24,7 @@ const running: OneTask = {
   question: null,
   round: 1,
   about: 'Invoice check',
+  isInBusiness: true,
   agent: { id: 'erik', name: 'Erik', role: 'Developer', face: null },
   checker: { id: 'maya', name: 'Maya', role: 'Manager', face: null },
   startedAt: '2026-12-25T09:20:00+02:00',

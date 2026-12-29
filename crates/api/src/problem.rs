@@ -41,6 +41,7 @@ pub enum ProblemType {
     CannotBeTakenBack,
     /// The task is no longer where it was when the owner looked at it.
     TaskChanged,
+    MemoryChanged,
     /// The agent was started and paused again since the owner looked at it.
     PausedAgain,
 }
@@ -199,6 +200,17 @@ impl Problem {
         }
     }
 
+    /// The seven days of a deleted memory are over.
+    #[must_use]
+    pub fn memory_gone() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::UndoOver,
+            title: "This can no longer be undone",
+            action: "A memory can come back for 7 days.",
+        }
+    }
+
     /// A start for an earlier pause ends no later one.
     #[must_use]
     pub fn paused_again() -> Self {
@@ -217,6 +229,17 @@ impl Problem {
             status: StatusCode::CONFLICT,
             r#type: ProblemType::TaskChanged,
             title: "This task has moved on",
+            action: "Look at it again, then decide.",
+        }
+    }
+
+    /// Two facts do not disagree any more, or one of them is gone.
+    #[must_use]
+    pub fn memory_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::MemoryChanged,
+            title: "This has changed meanwhile",
             action: "Look at it again, then decide.",
         }
     }

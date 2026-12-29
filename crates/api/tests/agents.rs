@@ -236,6 +236,7 @@ mod agent_screen {
                 "permission": "ask",
                 "tasksWithProof": 0,
                 "tasks": [],
+                "learned": [],
                 "checker": {
                     "id": Uuid::from(desk.maya), "name": "Maya", "role": "Manager", "face": null,
                 },

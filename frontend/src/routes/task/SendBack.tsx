@@ -5,7 +5,7 @@ import { useCarefulClose } from '../../shell/page-parts';
 import { Button, Dialog, Field } from '../../ui';
 
 /** In letters. The server takes a little more, whatever they are. */
-const LONGEST = 2000;
+export const LONGEST = 2000;
 
 /** Asks what should change before a task goes back (R2-Task-SendBack). `onSend` gives what is wrong, when
  * it was not sent. */

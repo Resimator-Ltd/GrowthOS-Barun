@@ -492,3 +492,93 @@ test('without the server the page says so, and comes after all', async () => {
   await screen.findByRole('heading', { level: 1, name: tasks.done.title });
   expect(document.activeElement).toBe(screen.getByRole('main'));
 });
+
+/** Takes lessons, as the server does, and gives who follows them. */
+const learning = () => {
+  server.use(
+    http.post<{ id: string }, { text: string; who: string }>(
+      '*/api/v1/tasks/:id/lesson',
+      async ({ request }) => {
+        const body = await request.json();
+        state.asked.push({ path: 'lesson', body });
+        const who = {
+          agent: { kind: 'agent', name: 'Erik' },
+          business: { kind: 'business', name: 'Invoice check' },
+          role: { kind: 'role', name: 'Developer' },
+        }[body.who];
+        return HttpResponse.json({ usedBy: who });
+      },
+    ),
+  );
+};
+const askForLesson = async () => {
+  press('Do this differently next time');
+  await pass(600);
+  return within(screen.getByRole('dialog', { name: 'Do this differently next time' }));
+};
+const write = (value: string) => {
+  const words = screen.getByRole('textbox', { name: 'The lesson, in your words' });
+  fireEvent.change(words, { target: { value } });
+};
+
+test.each([
+  [null, 'business', 'Lesson saved for everyone in Invoice check.'],
+  ['Erik', 'agent', 'Lesson saved for Erik.'],
+  ['Every developer, in every business', 'role', 'Lesson saved for every developer.'],
+])('R2-Task-Lesson: a lesson for %s', async (choice, who, said) => {
+  learning();
+  const { location } = await open(tasks.done);
+  const asks = await askForLesson();
+  asks.getByRole('group', { name: 'Who should follow it?' });
+  expect(asks.getAllByRole('radio')).toHaveLength(3);
+  expect(
+    asks.getByRole<HTMLInputElement>('radio', { name: 'Everyone in Invoice check' }).checked,
+  ).toBe(true);
+  if (choice !== null) fireEvent.click(asks.getByRole('radio', { name: choice }));
+  write('Test one invoice from each country.');
+  fireEvent.click(asks.getByRole('button', { name: 'Save the lesson' }));
+  await screen.findByText(said);
+  expect(state.asked).toEqual([
+    { path: 'lesson', body: { text: 'Test one invoice from each country.', who } },
+  ]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await pass(600);
+  press('Open Memory');
+  await vi.waitFor(() => {
+    expect(location()).toBe('/memory');
+  });
+});
+
+test('a task for no business offers no business', async () => {
+  await open({ ...tasks.done, about: null, isInBusiness: false });
+  const asks = await askForLesson();
+  expect(asks.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual([
+    'Erik',
+    'Every developer, in every business',
+  ]);
+  expect(asks.getByRole<HTMLInputElement>('radio', { name: 'Erik' }).checked).toBe(true);
+});
+
+test('for an agent of a shared team it is for the agent, unless the owner says otherwise', async () => {
+  await open({ ...tasks.done, isInBusiness: false });
+  const asks = await askForLesson();
+  expect(asks.getByRole<HTMLInputElement>('radio', { name: 'Erik' }).checked).toBe(true);
+  asks.getByRole('radio', { name: 'Everyone in Invoice check' });
+});
+
+test('a lesson without words, and one that did not arrive', async () => {
+  await open(tasks.done);
+  const asks = await askForLesson();
+  fireEvent.click(asks.getByRole('button', { name: 'Save the lesson' }));
+  await asks.findByText('Say what to do differently.');
+  write('Test one invoice from each country.');
+  server.use(http.post('*/api/v1/tasks/:id/lesson', () => HttpResponse.error()));
+  fireEvent.click(asks.getByRole('button', { name: 'Save the lesson' }));
+  // Sent twice it would stand there twice.
+  await asks.findByText('It may not be saved. Look in Memory before you save it again.');
+  server.use(http.post('*/api/v1/tasks/:id/lesson', () => problem(400, 'unreadable-request')));
+  fireEvent.click(asks.getByRole('button', { name: 'Save the lesson' }));
+  await asks.findByText('Say what to do differently.');
+  fireEvent.click(asks.getByRole('button', { name: 'Close without saving' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});

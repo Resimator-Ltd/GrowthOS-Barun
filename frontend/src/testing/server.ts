@@ -8,6 +8,7 @@ import type { OneAgent } from '../api/agents';
 import type { components } from '../api/schema';
 import type { OneTask } from '../api/tasks';
 import { chart } from './chart';
+import type { MemoryPage } from '../api/memory';
 import { FakeEvents } from './events';
 import { city } from './map';
 
@@ -53,6 +54,7 @@ export function fakeServer() {
     agent: null as OneAgent | null,
     chart: chart,
     map: city,
+    memory: { all: [], conflicts: [], deleted: [] } as MemoryPage,
     /** How long an answer to a question takes. */
     slow: 0,
     /** What the server was asked, in order, apart from the settings. */
@@ -77,6 +79,7 @@ export function fakeServer() {
       if (!state.signedIn) return problem(401, 'not-signed-in');
       return state.task?.id === id ? HttpResponse.json(state.task) : problem(404, 'not-found');
     }),
+    http.get('*/api/v1/memory', () => HttpResponse.json(state.memory)),
     http.get('*/api/v1/map', () => HttpResponse.json(state.map)),
     http.get('*/api/v1/agents/chart', () => HttpResponse.json(state.chart)),
     http.get<{ id: string }>('*/api/v1/agents/:id', ({ params: { id } }) => {
