@@ -70,7 +70,7 @@ pub async fn rules_given(work: &mut Work) -> Result<Vec<Rule>, Error> {
 }
 
 /// Takes a rule back. What it has let through and what has not started yet does not run: the agent has
-/// to propose it again, and then the owner is asked. What was done stays done.
+/// to propose it again, and then the owner is asked, unless another rule covers it. What was done stays done.
 ///
 /// # Errors
 ///
