@@ -19,7 +19,7 @@ use crate::records;
 pub(crate) const PARTS: i64 = 1_000_000;
 
 /// After this nobody waits for a call any more. If its end was not saved, nobody saw it.
-const LONGEST_CALL: Duration = Duration::minutes(10);
+pub(crate) const LONGEST_CALL: Duration = Duration::minutes(10);
 
 /// A new limit is a multiple of this, so that it is easy to read.
 const ROUND_CENTS: i64 = 500;
@@ -297,7 +297,7 @@ fn higher(limit_cents: i64, needed: i64) -> i64 {
 }
 
 /// In whole cents, never less than it is. So nothing that cost money looks free.
-fn whole_cents(parts: i64) -> i64 {
+pub(crate) fn whole_cents(parts: i64) -> i64 {
     parts / PARTS + i64::from(parts % PARTS > 0)
 }
 
@@ -311,7 +311,7 @@ const fn up_to_a_multiple(of: i64, step: i64) -> i64 {
 }
 
 /// Such as "€4,750" or "€12.50" (R-25).
-fn words(cents: i64, currency: Currency) -> String {
+pub(crate) fn words(cents: i64, currency: Currency) -> String {
     let (whole, rest) = (cents / 100, cents % 100);
     let digits = whole.to_string();
     let mut grouped = String::new();

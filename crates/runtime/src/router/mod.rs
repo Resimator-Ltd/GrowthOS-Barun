@@ -7,15 +7,16 @@ mod mind;
 use std::sync::Arc;
 
 use growthos_domain::models::{Away, Model, Models, Prompt, Silence};
-use growthos_domain::{AgentId, Clock, ModelId, WorkspaceId};
+use growthos_domain::{AgentId, BusinessId, Clock, Currency, ModelId, WorkspaceId};
 use growthos_store::{Error, Store, Work};
 use sqlx::Row;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::limit::{self, Room};
 use crate::records;
 use crate::run::NoAnswer;
-use crate::tasks::Task;
+use crate::tasks::{self, Task};
 
 /// The kind of work of an agent that checks what others did.
 pub const CHECKING: &str = "checking";
@@ -108,6 +109,48 @@ pub async fn choose(
     Ok(())
 }
 
+/// What the models of one agent cost for a business.
+pub(crate) struct Cost {
+    pub agent: AgentId,
+    /// In millionths of a cent.
+    pub parts: i64,
+    pub currency: Currency,
+    pub calls: i64,
+}
+
+/// What each agent used for the tasks of a business since then, the most expensive first. Nobody knows yet
+/// what a call costs that is still going on, so it is left out.
+pub(crate) async fn cost_of_business(
+    work: &mut Work,
+    business: BusinessId,
+    since: OffsetDateTime,
+    now: OffsetDateTime,
+) -> Result<Vec<Cost>, Error> {
+    let rows: Vec<(Uuid, i64, String, i64)> = sqlx::query_as(
+        "select c.agent_id, sum(c.cost_millionths)::bigint as parts, c.currency::text, count(*)
+           from app.model_calls c join app.tasks t on t.id = c.task_id
+          where t.business_id = $1 and c.at >= $2 and (c.state <> 'asked' or c.at <= $3)
+          group by c.agent_id, c.currency order by parts desc, c.agent_id",
+    )
+    .bind(Uuid::from(business))
+    .bind(since)
+    .bind(now - limit::LONGEST_CALL)
+    .fetch_all(work.connection())
+    .await?;
+    rows.into_iter()
+        .map(|(agent, parts, currency, calls)| {
+            let currency = Currency::parse(&currency)
+                .ok_or_else(|| sqlx::Error::Decode("this is no currency".into()))?;
+            Ok(Cost {
+                agent: agent.into(),
+                parts,
+                currency,
+                calls,
+            })
+        })
+        .collect()
+}
+
 /// The model and its backup, and whether the work holds personal data.
 async fn chosen(
     work: &mut Work,
@@ -143,27 +186,43 @@ pub struct Router {
 }
 
 impl Router {
-    /// Asks the model of `who` for this task, or its backup, and gives the words that came.
-    async fn ask(&self, task: &Task, who: AgentId, prompt: Prompt<'_>) -> Result<String, NoAnswer> {
+    /// Asks the model of `who` for this task, or its backup, and gives the words that came. A model in
+    /// `silent` did not answer a moment ago. It is not waited for again, and one that is silent now is added.
+    async fn ask(
+        &self,
+        task: &Task,
+        who: AgentId,
+        prompt: Prompt<'_>,
+        silent: &mut Vec<ModelId>,
+    ) -> Result<String, NoAnswer> {
         let mut work = self.store.begin(self.workspace).await?;
-        let of_task = chosen(&mut work, task.agent, &task.kind).await?;
+        // As it is now. The task may have seen personal data since it was read.
+        let (kept, of_task) = (
+            tasks::seen_personal_data(&mut work, task.id).await?,
+            chosen(&mut work, task.agent, &task.kind).await?,
+        );
         let of_who = if who == task.agent {
             of_task
         } else {
             chosen(&mut work, who, CHECKING).await?
         };
         let agent = records::agent(&mut work, who).await?;
-        drop(work);
         let currency = agent.ok_or(NoAnswer::NoModel)?.monthly_limit.currency;
         let (models, personal_data) = of_who.ok_or(NoAnswer::NoModel)?;
         // Whoever checks the work sees what is in it. When nobody said what that is, it counts as
         // personal.
-        let personal_data = personal_data || of_task.is_none_or(|(_, personal_data)| personal_data);
+        let of_kind = of_task.is_none_or(|(_, personal_data)| personal_data);
+        let personal_data = personal_data || of_kind || kept;
+        drop(work);
 
         let mut refused = NoAnswer::NoModel;
         let mut asked = false;
         let mut instead_of = None;
         for id in models {
+            if silent.contains(&id) {
+                (asked, instead_of) = (true, Some(id));
+                continue;
+            }
             let about = self
                 .models
                 .about(id)
@@ -184,6 +243,7 @@ impl Router {
                     if let Some(text) = self.call(call, &model, prompt).await? {
                         return Ok(text);
                     }
+                    silent.push(id);
                 }
                 Some(_) | None => {}
             }
@@ -218,6 +278,11 @@ impl Router {
                 work.commit().await?;
                 return Err(NoAnswer::AtLimit);
             }
+        }
+        if call.personal_data {
+            // What comes back may hold some, also from a checker. So it stays personal for whoever goes on
+            // with the task, also when the owner says later that this kind of work has none.
+            tasks::has_seen_personal_data(&mut work, call.task.id).await?;
         }
         let id = Uuid::now_v7();
         sqlx::query(

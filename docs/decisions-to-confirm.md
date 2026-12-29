@@ -940,11 +940,38 @@ and with F30 as recommended.
    with personal data can reach a model outside the EU when the work itself is marked as free of it. Until step
    2.18 the owner chooses no models, and with one provider in the EU (F24) it cannot happen. Before a provider
    outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
-   then only given to models that may see it. The same holds for a kind of work that is marked as free of personal data
-   after a task with such data began: the task goes on with the new choice. Step 2.18, where the owner chooses the
-   models, has to settle that for tasks that are open.
+   then only given to models that may see it. A task that began with personal data keeps
+   that, also when its kind of work is marked otherwise later (step 2.4).
 10. **A stop that lasts past the end of a month** brings back a question about the month before, beside a new one with
    the same title. A yes to both raises the limit once, and the other says that it was not done. This is rare and does
    no harm, so it is left.
+
+**Answer: used as recommended, not confirmed by the owner.**
+
+**F61. What do the first agents read, and what can they prove with it?** Built in step 2.4 with F26 as
+recommended.
+
+1. **An agent reads about its own business only.** One that belongs to no business reads about the business of its
+   task. Work for no single business reads nothing. Questions belong to the business of the agent who asks. What a
+   shared agent asks while it works for a business is not among them, and the words of the numbers say so.
+2. **It reads** the questions to the owner, the answers, the tasks, and what the AI models cost, of the last 24 hours, 7
+   days or 30 days.
+3. **What auditors asked and found is left out** for everybody but an auditor (R-10), also for managers. That includes
+   what was wrong with the work of others when an auditor checked it. What their
+   models cost is in the sum, because a sum without it would be wrong.
+4. **An agent can prove something only with a number that a tool counted.** It names the number, and Growth OS writes the
+   proof, with the source "Growth OS" and the time. The checker says whether that number shows the work.
+5. **Everything in these records counts as personal data**, because answers and tasks can name people. After reading,
+   only a model that may see personal data goes on with the task (R-20). The same holds after a checker whose work is
+   marked as personal, because what it says goes back to the agent.
+6. **Eight looks in one step are the most.** After that the work fails. A step whose models need more than four minutes
+   begins again, up to 15 times in one to two hours, and reads and pays again. The monthly limit counts all of it.
+7. **New words** for numbers that prove something: "Questions from agents of this business in the last 7 days", "Open
+   questions from agents of this business", "Answers to agents of this business in the last 7 days", "Tasks done in the
+   last 7 days", "Tasks that failed in the last 7 days", "Tasks that are not finished" and "Cost of AI in the last 7
+   days", also with "in the last 24 hours" and "in the last 30 days". A call that is still going on is not in the cost.
+8. **New words** when work fails: "The agent wanted to use something that it is not allowed to use.", "The agent looked
+   things up again and again and came to no result." and "The AI models were too slow to finish a step."
+9. **Nobody has a tool yet.** The first list comes with the first business (step 2.9), from a file that the owner reads.
 
 **Answer: used as recommended, not confirmed by the owner.**

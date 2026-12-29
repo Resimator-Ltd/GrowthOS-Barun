@@ -41,6 +41,9 @@ const NOT_FOR_PERSONAL_DATA: &str =
     "This work holds personal data, and no AI model that may see it is set for it.";
 const AT_LIMIT: &str = "The monthly limit for AI is reached, and it was not raised.";
 const UNUSABLE: &str = "The agent gave an answer that cannot be used.";
+const NOT_ON_THE_LIST: &str = "The agent wanted to use something that it is not allowed to use.";
+const NO_END: &str = "The agent looked things up again and again and came to no result.";
+const TOO_SLOW: &str = "The AI models were too slow to finish a step.";
 const TOO_OFTEN: &str = "One step asked three times for something that was not done.";
 const MORE: &str = "One step wanted to do more after something had already been done.";
 const UNSURE: &str =
@@ -73,6 +76,15 @@ pub enum NoAnswer {
     /// None of the models that are set may see personal data (R-20).
     #[error("no model that is set may see personal data")]
     NotForPersonalData,
+    /// It wanted something that is not on its list (R-22). Nothing was read.
+    #[error("the agent wanted to use something that is not on its list")]
+    NotOnTheList,
+    /// It read again and again, and never came to an answer.
+    #[error("the agent did not stop reading")]
+    NoEnd,
+    /// The models answered, and so slowly that the step took too long. A later try may go better.
+    #[error("the models were too slow")]
+    TooSlow,
     /// Something came, and it is not an answer.
     #[error("the answer cannot be used")]
     Unusable,
@@ -316,12 +328,19 @@ impl Runner {
         let thought = match self.think(&task, &turn).await {
             Ok(thought) if is_fit(&thought, self.clock.now()) => thought,
             Ok(_) | Err(NoAnswer::Unusable) => return self.give_up(job, &task, UNUSABLE).await,
+            Err(NoAnswer::NotOnTheList) => {
+                return self.give_up(job, &task, NOT_ON_THE_LIST).await;
+            }
+            Err(NoAnswer::NoEnd) => return self.give_up(job, &task, NO_END).await,
             Err(NoAnswer::NoModel) => return self.give_up(job, &task, NO_MODEL).await,
             Err(NoAnswer::NotForPersonalData) => {
                 return self.give_up(job, &task, NOT_FOR_PERSONAL_DATA).await;
             }
             Err(NoAnswer::Silent) if job.attempts >= PATIENCE => {
                 return self.give_up(job, &task, NO_ANSWER).await;
+            }
+            Err(NoAnswer::TooSlow) if job.attempts >= PATIENCE => {
+                return self.give_up(job, &task, TOO_SLOW).await;
             }
             Err(NoAnswer::AtLimit) => return self.wait(job, &task, true).await,
             // Everything stopped in this moment, or other work comes first.
