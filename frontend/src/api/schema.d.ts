@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who provides the models, and what the AI costs. */
+        get: operations["access"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/chart": {
         parameters: {
             query?: never;
@@ -659,6 +676,17 @@ export interface components {
         AboutQuestion: {
             talk: components["schemas"]["Talk"] | null;
         };
+        /** @description Everything on the page. A month is one in Helsinki, as for the limits of the agents. */
+        Access: {
+            /** @description What one finished task cost this month. Null when none was finished. */
+            perTask: components["schemas"]["Spent"][] | null;
+            /** @description The same for last month. */
+            perTaskBefore: components["schemas"]["Spent"][] | null;
+            /** @description By name. */
+            providers: components["schemas"]["ModelProvider"][];
+            /** @description What the AI cost this month. Each currency stands by itself, because nobody can add them. */
+            spent: components["schemas"]["AiSpent"][];
+        };
         AgentChange: {
             permission: components["schemas"]["PermissionLevel"];
         };
@@ -688,6 +716,21 @@ export interface components {
             model: string;
             name: string;
             role: string;
+        };
+        AiSpent: {
+            currency: string;
+            /** @description They add up to all of it. One without agents and without costs is left out. */
+            groups: components["schemas"]["SpentBy"][];
+            /**
+             * Format: int64
+             * @description What all agents together may spend in a month. Null when no agent has a limit in this currency.
+             */
+            limitCents: number | null;
+            /**
+             * Format: int64
+             * @description In millionths of a cent.
+             */
+            millionths: number;
         };
         /** @description Everything on the page of all models. What they cost is of this month. */
         AllModels: {
@@ -924,6 +967,8 @@ export interface components {
             target: number;
             text: string;
         };
+        /** @enum {string} */
+        Group: "businesses" | "shared-teams" | "headquarters";
         /** @description The team of the Chief, with the auditors. */
         Headquarters: {
             agents: number;
@@ -935,6 +980,11 @@ export interface components {
         };
         /** @enum {string} */
         HealthStatus: "ok";
+        /**
+         * @description Where the models of a provider run.
+         * @enum {string}
+         */
+        Hosted: "in-eu" | "outside-eu" | "both";
         /** @description Everything that the inbox shows. */
         Inbox: {
             /** @description Newest first. Also what is older than today and can still be undone. */
@@ -1074,6 +1124,19 @@ export interface components {
             provider: string;
             refused: components["schemas"]["WhyNot"] | null;
             wouldCost: components["schemas"]["Spent"] | null;
+        };
+        ModelProvider: {
+            /** @description Of this month. */
+            cost: components["schemas"]["Spent"][];
+            hosted: components["schemas"]["Hosted"];
+            /** @description How many of its models do work or are a backup. */
+            inUse: number;
+            /**
+             * Format: date-time
+             * @description When one of its models last answered. Null when none ever did.
+             */
+            lastUsedAt: string | null;
+            name: string;
         };
         /**
          * @description Something in a task that always waits for the owner (R-01).
@@ -1339,6 +1402,19 @@ export interface components {
              */
             millionths: number;
         };
+        SpentBy: {
+            /**
+             * @description How many of its agents have a limit in this currency, without those of a business that was dropped.
+             *     None can be left, although it cost something.
+             */
+            agents: number;
+            group: components["schemas"]["Group"];
+            /**
+             * Format: int64
+             * @description In millionths of a cent.
+             */
+            millionths: number;
+        };
         StartTeam: {
             /**
              * Format: date-time
@@ -1564,6 +1640,34 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     chart: {
         parameters: {
             query?: never;

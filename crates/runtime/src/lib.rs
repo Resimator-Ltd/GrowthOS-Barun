@@ -2,6 +2,7 @@
 
 pub mod asking;
 pub mod choices;
+pub mod costs;
 pub mod example;
 pub mod limit;
 pub mod memory;

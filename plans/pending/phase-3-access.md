@@ -188,7 +188,7 @@ What has to be answered first:
 
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
-| 3.1 What the AI costs | Not started | | |
+| 3.1 What the AI costs | Merged | [#58](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/58) | `just check`, `just e2e`, `cargo test -p growthos-api --test access` |
 | 3.2 A limit for a provider | Not started. Waits for F71, F74 and F75 | | |
 | 3.3 The vault | Not started. Waits for F69, F70 and F71 | | |
 | 3.4 Add a provider | Not started. Waits for F24, F72 and F74 | | |

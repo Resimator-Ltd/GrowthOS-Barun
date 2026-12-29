@@ -1,5 +1,6 @@
 //! HTTP routes, sign-in, sessions and live events.
 
+mod access;
 mod agents;
 mod asking;
 pub mod auth;
@@ -71,6 +72,7 @@ fn app() -> App {
         .route(Guarded::owner(routes!(map::map)))
         .route(Guarded::owner(routes!(plan::business_plan)))
         .route(Guarded::owner(routes!(plan::set_goal)))
+        .route(Guarded::owner(routes!(access::access)))
         .route(Guarded::owner(routes!(models::models)))
         .route(Guarded::owner(routes!(
             models::agent_models,

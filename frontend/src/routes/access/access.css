@@ -1,0 +1,12 @@
+/* What R7-Access sets beside the design system. */
+.shell .access-title {
+  margin-bottom: 10px;
+}
+.access-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}

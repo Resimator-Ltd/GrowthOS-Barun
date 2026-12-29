@@ -315,6 +315,46 @@ export const en = {
     missing: 'Not all businesses and agents are here. Check your connection.',
   },
   // R7-Models, R2-Agent-Model and R2-Agent-Model-Switched
+  access: {
+    note: 'Where the models of the agents come from, and what the AI costs.',
+    providers: 'Model providers',
+    providersText: "Where the agents' models come from. Each agent's model is chosen in Models.",
+    openModels: 'Open Models',
+    hosted: {
+      'in-eu': 'Hosted in the EU.',
+      'outside-eu': 'Hosted outside the EU, so no personal data.',
+      both: 'Hosted in the EU and outside it. What runs outside never sees personal data.',
+    },
+    provider: (inUse: number, hosted: string, cost: string, last: string) =>
+      `${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use. ${hosted} ${cost} this month. ${last}`,
+    lastUsed: (when: string) => `Last used ${when}.`,
+    lastDay: (day: string, time: string) => `${day} ${time}`,
+    notUsed: 'Not used yet.',
+    emptyText: 'Agents need a model to do any work. Connecting one here comes later.',
+    spend: 'AI spend this month',
+    all: 'All agents',
+    of: (spent: string, limit: string) => `${spent} of ${limit}`,
+    spentOf: (spent: string, limit: string) => `All agents spent ${spent} of ${limit}`,
+    spendText: 'The limit is that of all agents together. Each one has its own.',
+    left: (rest: string) => `${rest} left this month`,
+    allUsed: 'Nothing left this month',
+    groups: {
+      businesses: 'Businesses',
+      'shared-teams': 'Shared teams',
+      headquarters: 'Headquarters and auditors',
+    },
+    group: (name: string, agents: number) =>
+      agents === 0 ? name : `${name}, ${agentCount(agents)}`,
+    who: 'Who may use what',
+    whoText: 'Each agent only reaches the tools named for it.',
+    perTask: 'Cost per finished task',
+    thisMonth: 'This month',
+    lastMonth: 'Last month',
+    noTask: 'No task yet',
+    noTaskBefore: 'No task',
+    notLoaded: 'Costs and access could not be loaded',
+    notLoadedText: 'The agents keep working inside their limits. Only this page is missing.',
+  },
   models: {
     note: 'Which model does which work, and what it costs.',
     counts: (writing: number, deciding: number, providers: number) =>

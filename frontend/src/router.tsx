@@ -25,6 +25,7 @@ import { Business } from './routes/business/Business';
 import { type Tab, tabOf } from './routes/business/tabs';
 import { CityMap } from './routes/map/CityMap';
 import { Memory } from './routes/memory/Memory';
+import { Access } from './routes/access/Access';
 import { Models } from './routes/models/Models';
 import { NotBuiltIndustry } from './routes/map/NotBuiltIndustry';
 import { OneAgent } from './routes/agent/OneAgent';
@@ -286,7 +287,14 @@ const models = createRoute({
   },
 });
 
+const access = createRoute({
+  getParentRoute: () => owner,
+  path: '/access',
+  component: Access,
+});
+
 const built: string[] = [
+  '/access',
   '/agents/models',
   '/overview',
   '/map',
@@ -326,6 +334,7 @@ export function makeRouter(history?: RouterHistory) {
           industry,
           business,
           models,
+          access,
           settings,
           ...ownerPages,
         ]),
