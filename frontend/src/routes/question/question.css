@@ -41,3 +41,15 @@
   height: auto;
   min-height: 44px;
 }
+/* What is asked before the answer is one part of the page, with the seam of a part above it. */
+.go-section + .question-ask {
+  border-top: 1px solid var(--seam);
+}
+.question-ask > .go-section + .go-section {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.question-ask > [hidden] {
+  display: none;
+}

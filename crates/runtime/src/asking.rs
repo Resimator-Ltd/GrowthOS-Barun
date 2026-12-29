@@ -1,6 +1,6 @@
 //! What the owner asked an agent, what it did to find out, and what came of it.
 
-use growthos_domain::{AgentId, AnswerId};
+use growthos_domain::{AgentId, AnswerId, QuestionId};
 use growthos_store::events::{self, Event};
 use growthos_store::{Error, Work, jobs};
 use serde::{Deserialize, Serialize};
@@ -66,6 +66,8 @@ pub struct Answer {
     pub asked: Option<AgentId>,
     /// The one before it in the same talk.
     pub after: Option<AnswerId>,
+    /// The question of this agent that the owner is about to answer.
+    pub about: Option<QuestionId>,
     pub asked_at: OffsetDateTime,
     /// Who answers, once that is known.
     pub agent: Option<AgentId>,
@@ -87,28 +89,34 @@ pub(crate) enum End {
     Failed { why: String },
 }
 
+/// What the owner asks, and whom.
+#[derive(Clone, Copy, Debug)]
+pub struct New<'a> {
+    pub question: &'a str,
+    /// Nothing for whoever knows best.
+    pub asked: Option<AgentId>,
+    pub after: Option<AnswerId>,
+    /// The question that the owner asks about before answering it. Then `asked` is whoever asked it.
+    pub about: Option<QuestionId>,
+}
+
 /// Asks. An agent looks for the answer as soon as a worker is free.
 ///
 /// # Errors
 ///
 /// The database refuses, for example because the question says nothing or there is no such agent.
-pub async fn ask(
-    work: &mut Work,
-    question: &str,
-    asked: Option<AgentId>,
-    after: Option<AnswerId>,
-    now: OffsetDateTime,
-) -> Result<AnswerId, Error> {
+pub async fn ask(work: &mut Work, new: New<'_>, now: OffsetDateTime) -> Result<AnswerId, Error> {
     let id = Uuid::now_v7();
     sqlx::query(
-        "insert into app.answers (id, question, asked_agent_id, after_id, asked_at)
-         values ($1, $2, $3, $4, $5)",
+        "insert into app.answers (id, question, asked_agent_id, after_id, asked_at, question_id)
+         values ($1, $2, $3, $4, $5, $6)",
     )
     .bind(id)
-    .bind(question)
-    .bind(asked.map(Uuid::from))
-    .bind(after.map(Uuid::from))
+    .bind(new.question)
+    .bind(new.asked.map(Uuid::from))
+    .bind(new.after.map(Uuid::from))
     .bind(now)
+    .bind(new.about.map(Uuid::from))
     .execute(work.connection())
     .await?;
     jobs::add(work, ANSWER, &format!("{ANSWER}:{id}"), id, now).await?;
@@ -117,7 +125,7 @@ pub async fn ask(
 
 const COLUMNS: &str =
     "select id, question, asked_agent_id, after_id, asked_at, agent_id, state, steps, text,
-        way, sources, over_at from app.answers";
+        way, sources, over_at, question_id from app.answers";
 
 /// Finds one. Nothing if there is none with this id in this workspace.
 ///
@@ -154,14 +162,47 @@ pub async fn talk(work: &mut Work, id: AnswerId, count: i32) -> Result<Vec<Answe
     found.iter().map(read).collect()
 }
 
-/// The last ones that the owner asked, the newest first.
+/// The last one that the owner asked about a question of an agent. Until `work` ends nobody else asks about
+/// it, so that two at once do not both go on from the same one.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn hold_last_about(
+    work: &mut Work,
+    question: QuestionId,
+) -> Result<Option<Answer>, Error> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('ask back ' || $1, 0))")
+        .bind(Uuid::from(question).to_string())
+        .execute(work.connection())
+        .await?;
+    last_about(work, question).await
+}
+
+/// The last one that the owner asked about a question of an agent.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn last_about(work: &mut Work, question: QuestionId) -> Result<Option<Answer>, Error> {
+    // By the id, which is made while the question is held. The time was read before that.
+    let found = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "{COLUMNS} where question_id = $1 order by id desc limit 1"
+    )))
+    .bind(Uuid::from(question))
+    .fetch_optional(work.connection())
+    .await?;
+    found.as_ref().map(read).transpose()
+}
+
+/// The last ones that the owner asked, the newest first, without those about a question of an agent.
 ///
 /// # Errors
 ///
 /// The database cannot answer.
 pub async fn lately(work: &mut Work, count: i64) -> Result<Vec<Answer>, Error> {
     let found = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "{COLUMNS} order by asked_at desc, id desc limit $1"
+        "{COLUMNS} where question_id is null order by asked_at desc, id desc limit $1"
     )))
     .bind(count)
     .fetch_all(work.connection())
@@ -180,6 +221,9 @@ fn read(row: &PgRow) -> Result<Answer, Error> {
         question: row.try_get("question")?,
         asked: agent("asked_agent_id")?.map(Into::into),
         after: agent("after_id")?.map(Into::into),
+        about: row
+            .try_get::<Option<Uuid>, _>("question_id")?
+            .map(Into::into),
         asked_at: row.try_get("asked_at")?,
         agent: agent("agent_id")?.map(Into::into),
         state: state.ok_or_else(|| sqlx::Error::Decode("this is no state of an answer".into()))?,
@@ -202,10 +246,14 @@ pub(crate) async fn waits(work: &mut Work, id: AnswerId) -> Result<bool, Error> 
     .await?)
 }
 
-/// Begins to look, also again after a worker was gone. Nothing when it is over.
+/// Begins to look, also again after a worker was gone. What an agent wrote to the owner in a
+/// question can be personal. Nothing when it is over.
 pub(crate) async fn begin(work: &mut Work, id: AnswerId) -> Result<Option<Answer>, Error> {
     sqlx::query(
-        "update app.answers set steps = '[]', agent_id = null where id = $1 and state = 'looking'",
+        "update app.answers
+            set steps = '[]', agent_id = null,
+                has_personal_data = has_personal_data or question_id is not null
+          where id = $1 and state = 'looking'",
     )
     .bind(Uuid::from(id))
     .execute(work.connection())

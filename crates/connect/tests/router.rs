@@ -2591,7 +2591,17 @@ mod router {
         async fn owner_asks(&self, asked: Option<AgentId>, after: Option<AnswerId>) -> AnswerId {
             let mut work = self.work().await;
             let now = self.clock.now();
-            let id = asking::ask(&mut work, WHICH, asked, after, now).await;
+            let id = asking::ask(
+                &mut work,
+                asking::New {
+                    question: WHICH,
+                    asked,
+                    after,
+                    about: None,
+                },
+                now,
+            )
+            .await;
             work.commit().await.unwrap();
             id.unwrap()
         }
@@ -3433,5 +3443,172 @@ mod router {
         let time = std::time::Duration::from_secs(20);
         let (done, ()) = tokio::time::timeout(time, both).await.unwrap();
         done.unwrap();
+    }
+
+    /// Clara asks for a higher limit, with a proof, and the owner asks her something about it.
+    async fn asked_back(world: &World) -> (QuestionId, AnswerId) {
+        world.used(PLENTY * 1_000_000, NOW).await;
+        world.turns().await;
+        let (question, _) = world.questions().await.remove(0);
+        // Next month she has room again, and the question is as it was.
+        let mut work = world.work().await;
+        sqlx::query("update app.agents set monthly_limit_cents = $1")
+            .bind(PLENTY * 9)
+            .execute(work.connection())
+            .await
+            .unwrap();
+        sqlx::query(
+            "insert into app.question_proof (id, question_id, label, url, fetched_at)
+             values ($1, $2, 'Mistral, December', 'https://mistral.example/december', $3)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(Uuid::from(question))
+        .bind(NOW)
+        .execute(work.connection())
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        world.contents();
+        (question, ask_back(world, question, world.clara).await)
+    }
+
+    async fn ask_back(world: &World, question: QuestionId, asked: AgentId) -> AnswerId {
+        let mut work = world.work().await;
+        let new = asking::New {
+            question: WHICH,
+            asked: Some(asked),
+            after: None,
+            about: Some(question),
+        };
+        let id = asking::ask(&mut work, new, world.clock.now()).await;
+        work.commit().await.unwrap();
+        id.unwrap()
+    }
+
+    async fn delivered(world: &World, id: AnswerId) -> asking::Answer {
+        let job = world.answer_job().await.unwrap();
+        world.router().deliver(&job).await.unwrap();
+        world.found(id).await
+    }
+
+    /// Whoever asked knows its question, and names where the numbers in it are from.
+    #[tokio::test]
+    async fn ask_back_is_answered_from_the_question_and_its_proof() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, true).await;
+        let (question, id) = asked_back(&world).await;
+        world.remembers("In December 4 customers came.").await;
+        // The memory is 1, the proof 2, and the question itself 3.
+        let said = r#"{"answer": "It went to €50 in December.", "sources": [2]}"#;
+        world.say("large", [Say::Text(said)]);
+        let answer = delivered(&world, id).await;
+        assert_eq!(answer.state, asking::State::Answered);
+        assert_eq!(answer.about, Some(question));
+        assert_eq!(answer.sources[0].label, "Mistral, December");
+        let asked = world.asked();
+        assert!(asked[0].instructions.contains("Nothing you say answers it"));
+        let told: serde_json::Value = serde_json::from_str(&asked[0].content).unwrap();
+        let about = &told["about"];
+        let words = about["words"]["question"].as_str().unwrap();
+        assert!(words.starts_with("Raise the monthly limit of Clara"));
+        assert_eq!(
+            (&about["proof"][0]["number"], &about["number"]),
+            (&2.into(), &3.into())
+        );
+
+        // The question still waits for the owner, with the deadline that it had.
+        let mut work = world.work().await;
+        let (shown, _) = gate::question(&mut work, question, NOW)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(shown.state, gate::State::Open);
+        assert_eq!(world.proposed().await, 1);
+    }
+
+    /// An agent cannot prove something new with what it wrote itself.
+    #[tokio::test]
+    async fn r16_ask_back_a_question_proves_only_its_own_numbers() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, true).await;
+        let (question, id) = asked_back(&world).await;
+        let limit = r#"{"answer": "The limit is €50.", "sources": [2]}"#;
+        world.say("large", [Say::Text(limit)]);
+        let answer = delivered(&world, id).await;
+        assert_eq!(answer.state, asking::State::Answered, "{answer:?}");
+        assert_eq!(answer.sources[0].label, "The question of Clara");
+        // She was never shown what the proof says either, so it proves nothing new.
+        for made_up in [
+            r#"{"answer": "It brought €447.", "sources": [2]}"#,
+            r#"{"answer": "It brought €447.", "sources": [1]}"#,
+            r#"{"answer": "It brought €447.", "sources": [1, 2]}"#,
+        ] {
+            world.say("large", [Say::Text(made_up), Say::Text(made_up)]);
+            let id = ask_back(&world, question, world.clara).await;
+            let answer = delivered(&world, id).await;
+            assert_eq!(answer.state, asking::State::Failed, "{made_up}");
+            assert!(answer.text.unwrap().starts_with("The agent gave a number"));
+            let told = &world.contents().pop().unwrap()["thrown_away"]["why"];
+            assert!(told.as_str().unwrap().contains("does not stand in"));
+        }
+    }
+
+    /// A memory can say more. Then the proof of the question does not stand beside a number that it was not read for.
+    #[tokio::test]
+    async fn r16_ask_back_a_new_number_shows_only_where_it_is_from() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, true).await;
+        world.remembers("In December 4 customers came.").await;
+        let (question, id) = asked_back(&world).await;
+        let labels = |answer: asking::Answer| -> Vec<String> {
+            answer.sources.into_iter().map(|one| one.label).collect()
+        };
+        let said = r#"{"answer": "4 customers came for €50.", "sources": [1, 2, 3]}"#;
+        world.say("large", [Say::Text(said)]);
+        assert_eq!(labels(delivered(&world, id).await), ["Stripe, December"]);
+        let said = r#"{"answer": "The limit is €50.", "sources": [1, 2]}"#;
+        world.say("large", [Say::Text(said)]);
+        let id = ask_back(&world, question, world.clara).await;
+        assert_eq!(
+            labels(delivered(&world, id).await),
+            ["Stripe, December", "Mistral, December"]
+        );
+    }
+
+    #[tokio::test]
+    async fn r16_ask_back_a_number_on_a_new_line_stands_in_the_question() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, true).await;
+        // Her name stands in the question, and this one has a new line right before a number.
+        let name = "update app.agents set name = E'Clara\\n447' where id = $1";
+        world.write(name, world.clara.into()).await;
+        let (_, id) = asked_back(&world).await;
+        world.say(
+            "large",
+            [Say::Text(r#"{"answer": "It is 447.", "sources": [2]}"#)],
+        );
+        let answer = delivered(&world, id).await;
+        assert_eq!(answer.state, asking::State::Answered, "{answer:?}");
+    }
+
+    /// What stands in a question can be personal, and is told to nobody but whoever asked it.
+    #[tokio::test]
+    async fn r20_ask_back_stays_in_the_eu_and_with_whoever_asked() {
+        let world = World::new(false, PLENTY).await;
+        let open = [world.known.open, world.known.abroad];
+        world
+            .choose(world.clara, ASKING, open, false)
+            .await
+            .unwrap();
+        let (question, id) = asked_back(&world).await;
+        let answer = delivered(&world, id).await;
+        let said = "This work holds personal data, and no AI model that may see it is set for it.";
+        assert_eq!(answer.text.as_deref(), Some(said));
+        world.may_answer(world.maya, true).await;
+        let id = ask_back(&world, question, world.maya).await;
+        let job = world.answer_job().await.unwrap();
+        world.router().deliver(&job).await.unwrap_err();
+        assert_eq!(world.found(id).await.state, asking::State::Looking);
+        assert_eq!(world.asked_models(), [""; 0]);
     }
 }

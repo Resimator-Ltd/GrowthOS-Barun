@@ -259,7 +259,7 @@ Recommendation: leave each part out until it works, so that no switch or button 
 Links to pages that are not built show the words of F5. New words for the header, which need the
 owner's yes: "Day or night, language, and one button that stops all agents." Until then the
 header shows the title only.
-**Answer: open.** Working choice: as recommended.
+**Answer: open.** Working choice: as recommended. Asking before you answer came with step 2.11 (F67).
 
 **F17. The line under "You said yes" asks for something the screen cannot do.**
 `R1-Question-Answered` says "This answer counts once. Tick "Always do this" to make it a rule."
@@ -1149,3 +1149,26 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
    back", "This model may not do this work. Choose another one." and "Choose the model again."
 
 **Answer: used**, by F37.
+
+**F67. How does asking before you answer work, and where does it differ from its frame?** Built in step 2.11, filled in by F37.
+The frame is `R1-Question-AskBack`, and the picture is `docs/evidence/step-2.11-ask-back.jpg`.
+
+1. **You ask whoever asked you**, and nobody else. It is told its own question with the proof, and answers by the same rules as
+   on the page "Ask" (F65). Asking answers nothing, moves no deadline, and changes nothing that you decide about.
+2. **"Ask Clara" beside yes and no** leads to the field. Both are there while the question is open. After your answer, or when the
+   time is over, the talk can still be read, without a field.
+3. **"Where this comes from"** stands under the talk, as on the page "Ask", because each number names its source (R-16). The frame has
+   none. A number that already stands in the question may name "The question of Clara" or a proof of it as its source. No other
+   number may, because Clara is not shown again what the proof says. It needs a memory or something she looks up, and then only
+   that is shown as its source.
+4. **What an agent wrote into a question counts as personal data.** Nobody can tell whether it holds a name, so only AI models
+   that may see personal data answer here (R-20).
+5. **Left out:** the first line of Clara, who says nothing before she is asked, and the suggestions "What if it stops working?" and
+   "Show the cost per week", because no agent writes suggestions yet. "Set the focus" waits for 2.15, as in F65.
+6. **When Clara has reached her monthly limit for AI** and asks you to raise it, she cannot answer about that question either. The page
+   says that the limit is reached.
+7. **A question that failed stays in the talk** when you ask something else. Asked again right after that, in the same words, it
+   takes the place of the one that failed. If you answer Clara while she still looks something up, she finishes that, and it can be read afterwards.
+8. **New words:** "The question of Clara". All others are those of F65.
+
+**Answer: used as recommended, not confirmed by the owner.**

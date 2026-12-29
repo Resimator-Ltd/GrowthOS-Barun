@@ -1,50 +1,26 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import {
-  type AnswerSource,
-  askAgent,
-  type AskPage,
-  askQuery,
-  type CanAnswer,
-  type Talk as Talked,
-  type TalkLine,
-  talkQuery,
-} from '../../api/asking';
+import { askAgent, type AskPage, askQuery, type CanAnswer, talkQuery } from '../../api/asking';
 import { NoAnswer } from '../../api/settings';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
 import { goOnAt, oldNews, useFocusAfterFailure, useNow } from '../../shell/page-parts';
 import { dayName, timeOf } from '../../shell/when';
-import {
-  AgentState,
-  AskBar,
-  Banner,
-  Button,
-  EmptyState,
-  ListRow,
-  Section,
-  Select,
-  Skeleton,
-  Talk,
-} from '../../ui';
-import { LONGEST } from '../task/SendBack';
+import { AskBar, Banner, EmptyState, ListRow, Section, Select, Skeleton } from '../../ui';
 import './ask.css';
+import { After, Lines, Lost, type NotSent, useField, withQuestion } from './talk';
 
 /** Whoever knows best. The Chief finds out who that is. */
 const BEST = 'best';
 
-/** A question that did not reach the server, or perhaps did. */
-interface NotSent {
-  text: string;
+interface NotSentHere extends NotSent {
   /** The answer that it asks more about. */
   after: string | null;
   /** Who was asked, and nothing for whoever knows best. */
   to: string | null;
-  /** Whether the server said no. Otherwise nobody knows. */
-  certain: boolean;
 }
 
 /** The owner asks an agent, and sees what it does to find out (R3-Ask). */
@@ -59,7 +35,7 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
   const navigate = useNavigate();
   const now = useNow();
   const bar = useRef<HTMLDivElement>(null);
-  const [notSent, setNotSent] = useState<NotSent | null>(null);
+  const [notSent, setNotSent] = useState<NotSentHere | null>(null);
   const [onItsWay, setOnItsWay] = useState<{ text: string; after: string | null } | null>(null);
   const isBusy = onItsWay !== null;
   /** The talk that is open, and nothing after the owner left the page. */
@@ -74,14 +50,7 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
   const failed = parts.some((one) => one.data === undefined && one.errorUpdateCount > 0);
   useFocusAfterFailure(failed);
 
-  // The field of the design system takes no limit, and the server refuses what is longer. One question goes
-  // at a time, and nothing that is typed meanwhile is lost. Each talk that opens has a new field.
-  useEffect(() => {
-    const field = bar.current?.querySelector('input');
-    if (!field) return;
-    field.maxLength = LONGEST;
-    field.readOnly = isBusy;
-  });
+  useField(bar, isBusy);
 
   // An old link leads to an empty page.
   if (id !== null && talk.data === null) return <Navigate to="/ask" replace />;
@@ -181,22 +150,24 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
               </EmptyState>
             )}
           </div>
-          {shown && <After talk={shown} now={now} onAgain={(text) => void send(text)} />}
+          {shown && (
+            <After
+              talk={shown}
+              now={now}
+              onAgain={(text) => {
+                goOnAt(null);
+                void send(text);
+              }}
+            />
+          )}
           {notSent && (
-            <Section>
-              <Banner
-                title={notSent.certain ? en.asking.notSent : en.asking.maybeNotSent}
-                tone="act"
-                action={en.errors.tryAgain}
-                onAction={() => {
-                  goOnAt(bar.current?.querySelector('input'));
-                  void send(notSent.text, notSent.after, notSent.to);
-                }}
-              >
-                <p>{notSent.text}</p>
-                <p>{notSent.certain ? en.errors.tryLater : en.errors.checkConnection}</p>
-              </Banner>
-            </Section>
+            <Lost
+              notSent={notSent}
+              onAgain={() => {
+                goOnAt(bar.current?.querySelector('input'));
+                void send(notSent.text, notSent.after, notSent.to);
+              }}
+            />
           )}
           {who.agent && (
             <div ref={bar} className="go-section">
@@ -235,13 +206,6 @@ export function Ask({ to, talk: id }: { to: string | null; talk: string | null }
   );
 }
 
-/** The talk with a question that the server has not taken yet. */
-function withQuestion(talk: Talked | null, text: string, now: Date): Talked {
-  const line = { who: null, kind: 'question', text, at: now.toISOString() } as const;
-  const { lines, ...rest } = talk ?? { id: '', to: null, lines: [], sources: [] };
-  return { ...rest, state: 'looking', lines: [...lines, line] };
-}
-
 /** Who can be chosen, and who is. */
 function whoAnswers({ chief, others }: AskPage, wanted: string) {
   const name = ({ name, role, about }: CanAnswer) => en.asking.agent(name, role, about);
@@ -263,114 +227,6 @@ function whoAnswers({ chief, others }: AskPage, wanted: string) {
   const placeholder =
     agent === null || agent === chief ? en.asking.askChief : en.asking.ask(agent.name);
   return { options, agent, note, placeholder, value: isBest ? BEST : (agent?.id ?? BEST) };
-}
-
-/** What was said. An agent that still looks has three moving dots behind each step. */
-function Lines({ talk: { lines, state } }: { talk: Talked }) {
-  const last = lines.at(-1);
-  // Why there is no answer stands under the talk, and nobody said it.
-  const said = lines.filter(({ kind }) => kind !== 'failure');
-  return (
-    <>
-      <Talk
-        lines={said.map((line) => {
-          if (line.kind === 'question') return { you: true, text: line.text };
-          return {
-            ...(line.who && {
-              name: line.who.name,
-              role: line.who.role,
-              ...(line.who.face && { face: line.who.face }),
-            }),
-            text: line.text,
-            time: timeOf(line.at),
-            step: line.kind === 'step' && isOpen(lines, line),
-          };
-        })}
-      />
-      {state === 'looking' && last?.kind === 'question' && (
-        <div className="ask-looking">
-          <AgentState state="looking">{en.asking.looking}</AgentState>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Whether nobody has answered yet what this step is for. */
-function isOpen(lines: TalkLine[], step: TalkLine): boolean {
-  const after = lines.slice(lines.indexOf(step) + 1);
-  const next = after.find(({ kind }) => kind !== 'step');
-  return next === undefined || next.kind === 'question';
-}
-
-/** What stands under a talk: where it comes from, or why there is no answer. */
-function After(props: { talk: Talked; now: Date; onAgain: (text: string) => void }) {
-  const { talk, now, onAgain } = props;
-  const { state, lines, sources } = talk;
-  let banner: ReactNode = null;
-  if (state === 'unknown') {
-    banner = (
-      <Banner title={en.asking.guessFree} tone="info" icon="info">
-        {en.asking.guessFreeText}
-      </Banner>
-    );
-  } else if (state === 'failed') {
-    const question = lines.findLast(({ kind }) => kind === 'question');
-    banner = (
-      <Banner
-        title={en.asking.noAnswer}
-        tone="act"
-        {...(question && {
-          action: en.errors.tryAgain,
-          onAction: () => {
-            goOnAt(null);
-            onAgain(question.text);
-          },
-        })}
-      >
-        {lines.at(-1)?.text}
-      </Banner>
-    );
-  }
-  return (
-    <>
-      {banner && <Section>{banner}</Section>}
-      {sources.length > 0 && (
-        <Section title={en.asking.from}>
-          {sources.map((source) => (
-            <Source key={JSON.stringify(source)} source={source} now={now} />
-          ))}
-        </Section>
-      )}
-    </>
-  );
-}
-
-function Source({ source: { label, url, updatedAt }, now }: { source: AnswerSource; now: Date }) {
-  const address = safe(url);
-  const day = dayName(updatedAt, now);
-  return (
-    <div className="ask-row">
-      <ListRow
-        title={label}
-        note={en.asking.updated(day === en.time.today ? null : day, timeOf(updatedAt))}
-        icon="link"
-        end={
-          address && (
-            <Button variant="plain" size="sm" href={address}>
-              {en.task.openIn(new URL(address).hostname)}
-            </Button>
-          )
-        }
-      />
-    </div>
-  );
-}
-
-/** An agent gave the address, so it is a link only when it is a safe one. */
-function safe(url: string | null): string | null {
-  if (url === null || !URL.canParse(url)) return null;
-  return new URL(url).protocol === 'https:' ? url : null;
 }
 
 /** "Today, 08:50", as the frame has it, or the day alone. */

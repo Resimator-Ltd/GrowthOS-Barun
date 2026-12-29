@@ -11,6 +11,7 @@ mod questions_api {
         self as gate, Action, Always, AlwaysFor, Deadline, Decided, Filter, NewQuestion, NoAnswer,
         Outcome, Proof, Proposer, Step,
     };
+    use growthos_runtime::asking;
     use growthos_runtime::records::{
         self, Health, NewAgent, NewBusiness, NewTeam, Running as Runs, Stage,
     };
@@ -824,5 +825,169 @@ mod questions_api {
         let id = desk.asked(&clara, NOW, &question()).await;
         let created = ("question.created".to_owned(), json!({ "id": id }));
         assert_eq!(stream.event().await, Some(created));
+    }
+
+    impl Desk {
+        async fn ask_back(&self, id: Uuid, text: &str) -> Answer {
+            let path = format!("/api/v1/questions/{id}/ask");
+            let body = json!({ "text": text }).to_string();
+            self.app.ask("POST", &path, &self.cookie, &body).await
+        }
+
+        async fn said(&self, id: Uuid) -> Value {
+            let path = format!("/api/v1/questions/{id}/ask");
+            let answer = self.app.ask("GET", &path, &self.cookie, "").await;
+            assert_eq!(answer.status, 200, "{}", answer.body);
+            answer.body["talk"].clone()
+        }
+
+        /// What came of the last question of the owner, as the worker writes it.
+        async fn ends(&self, set: &str) {
+            let mut work = self.begin().await;
+            sqlx::query(AssertSqlSafe(format!(
+                "update app.answers set {set}, over_at = '2026-12-25T10:17:00Z',
+                        agent_id = asked_agent_id where state = 'looking'"
+            )))
+            .execute(work.connection())
+            .await
+            .unwrap();
+            work.commit().await.unwrap();
+        }
+    }
+
+    /// Asking first is no answer, and the question waits as it did.
+    #[tokio::test]
+    async fn ask_back_neither_answers_the_question_nor_moves_its_deadline() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let mut asks = question();
+        asks.deadline = Deadline::At(NOW + Duration::hours(2));
+        let id = desk.asked(&clara, NOW, &asks).await;
+        let before = desk.one(id).await.body;
+        assert_eq!(desk.said(id).await, Value::Null);
+
+        let answer = desk.ask_back(id, " Was it a lucky week? ").await;
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        assert_eq!(answer.body["state"], "looking");
+        assert_eq!(answer.body["to"], json!(Uuid::from(clara.agent)));
+        assert_eq!(answer.body["lines"][0]["text"], "Was it a lucky week?");
+        assert_eq!(desk.said(id).await, answer.body);
+        desk.ends("state = 'failed', text = 'No AI model is set for this work.'")
+            .await;
+        // Asked again, what failed is gone. Something else does not push it out.
+        let again = desk.ask_back(id, "Was it a lucky week?").await.body;
+        assert_eq!(again["lines"].as_array().unwrap().len(), 1);
+        desk.ends("state = 'failed', text = 'No AI model is set for this work.'")
+            .await;
+        let more = desk.ask_back(id, "Was it?").await.body;
+        assert_eq!(more["lines"].as_array().unwrap().len(), 3);
+        desk.ends("state = 'answered', text = 'No.'").await;
+        let more = desk.ask_back(id, "Are you sure?").await.body;
+        let said: Vec<_> = more["lines"].as_array().unwrap().iter().collect();
+        let said: Vec<_> = said.iter().map(|line| line["text"].as_str()).collect();
+        let failure = Some("No AI model is set for this work.");
+        assert_eq!(
+            said,
+            [
+                Some("Was it a lucky week?"),
+                failure,
+                Some("Was it?"),
+                Some("No."),
+                Some("Are you sure?")
+            ]
+        );
+
+        assert_eq!(desk.one(id).await.body, before);
+        assert_eq!(ids(&desk.inbox().await["open"]), [id]);
+        // It stands with the question, and not among what was asked on the page for that.
+        let page = desk.app.ask("GET", "/api/v1/ask", &desk.cookie, "").await;
+        assert_eq!(page.body["lately"], json!([]));
+        let body = json!({ "text": "And?", "to": null, "after": more["id"] }).to_string();
+        let other = desk
+            .app
+            .ask("POST", "/api/v1/ask", &desk.cookie, &body)
+            .await;
+        assert_eq!(other.status, 404);
+    }
+
+    /// Two windows ask at once. Both questions stand in the one talk.
+    #[tokio::test]
+    async fn ask_back_twice_at_once_loses_nothing() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        for _ in 0..5 {
+            let id = desk.asked(&clara, NOW, &question()).await;
+            let (one, other) = tokio::join!(desk.ask_back(id, "Why?"), desk.ask_back(id, "When?"));
+            assert_eq!((one.status, other.status), (200, 200));
+            assert_eq!(desk.said(id).await["lines"].as_array().unwrap().len(), 2);
+        }
+    }
+
+    /// Whoever waited for the other one can carry an earlier time.
+    #[tokio::test]
+    async fn ask_back_shows_what_was_asked_last_whatever_its_time() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let id = desk.asked(&clara, NOW, &question()).await;
+        assert_eq!(desk.ask_back(id, "Why?").await.status, 200);
+        let mut work = desk.begin().await;
+        let first = asking::hold_last_about(&mut work, id.into()).await.unwrap();
+        let second = asking::New {
+            question: "When?",
+            asked: Some(clara.agent),
+            after: first.map(|first| first.id),
+            about: Some(id.into()),
+        };
+        let earlier = NOW - Duration::minutes(1);
+        asking::ask(&mut work, second, earlier).await.unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(desk.said(id).await["lines"][1]["text"], "When?");
+    }
+
+    #[tokio::test]
+    async fn ask_back_is_over_when_the_question_is() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let id = desk.asked(&clara, NOW, &question()).await;
+        for text in [String::new(), " ".to_owned(), "a".repeat(2_001)] {
+            assert_eq!(desk.ask_back(id, &text).await.status, 400, "{text}");
+        }
+        assert_eq!(desk.ask_back(id, &"a".repeat(2_000)).await.status, 200);
+        assert_eq!(desk.say(id, NO).await.status, 200);
+        assert_eq!(desk.ask_back(id, "Why?").await.status, 409);
+        // What was said can still be read.
+        assert_eq!(desk.said(id).await["state"], "looking");
+        assert_eq!(desk.undo(id).await.status, 200);
+        assert_eq!(desk.ask_back(id, "Why?").await.status, 200);
+
+        let mut asks = question();
+        asks.deadline = Deadline::At(NOW + Duration::minutes(5));
+        let late = desk.asked(&clara, NOW - Duration::hours(1), &asks).await;
+        let mut work = desk.begin().await;
+        sqlx::query("update app.questions set state = 'expired' where id = $1")
+            .bind(late)
+            .execute(work.connection())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(desk.ask_back(late, "Why?").await.status, 409);
+        let nobody = Uuid::now_v7();
+        assert_eq!(desk.ask_back(nobody, "Why?").await.status, 404);
+        let path = format!("/api/v1/questions/{nobody}/ask");
+        let answer = desk.app.ask("GET", &path, &desk.cookie, "").await;
+        assert_eq!(answer.status, 404);
+    }
+
+    #[tokio::test]
+    async fn ask_back_is_for_the_owner_only() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let id = desk.asked(&clara, NOW, &question()).await;
+        let path = format!("/api/v1/questions/{id}/ask");
+        for method in ["GET", "POST"] {
+            let answer = desk.app.ask(method, &path, "", r#"{"text":"Why?"}"#).await;
+            assert_eq!(answer.status, 401, "{method}");
+        }
+        assert_eq!(desk.said(id).await, Value::Null);
     }
 }

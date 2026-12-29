@@ -78,6 +78,7 @@ export function fakeServer() {
       const question = state.whole[id];
       return question ? HttpResponse.json(question) : problem(404, 'not-found');
     }),
+    http.get('*/api/v1/questions/:id/ask', () => HttpResponse.json({ talk: null })),
     http.get<{ id: string }>('*/api/v1/tasks/:id', ({ params: { id } }) => {
       if (!state.signedIn) return problem(401, 'not-signed-in');
       return state.task?.id === id ? HttpResponse.json(state.task) : problem(404, 'not-found');

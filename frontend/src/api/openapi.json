@@ -1071,6 +1071,88 @@
         }
       }
     },
+    "/api/v1/questions/{id}/ask": {
+      "get": {
+        "summary": "What the owner asked about a question, and what the agent said.",
+        "operationId": "asked_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AboutQuestion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Asks whoever asked, before the owner answers. It is no answer, and the deadline stays where it is.",
+        "operationId": "ask_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskedBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/questions/{id}/undo": {
       "post": {
         "summary": "Takes an answer back within 10 minutes (R-08), and answers with the inbox as it is then.",
@@ -1535,6 +1617,26 @@
           }
         }
       },
+      "AboutQuestion": {
+        "type": "object",
+        "description": "What was said about a question before it is answered.",
+        "required": [
+          "talk"
+        ],
+        "properties": {
+          "talk": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Talk",
+                "description": "Null when nothing was asked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "AgentChange": {
         "type": "object",
         "required": [
@@ -1810,6 +1912,19 @@
             "description": "Everybody else, those of headquarters first."
           }
         }
+      },
+      "AskedBack": {
+        "type": "object",
+        "description": "What the owner asks an agent about its question.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "AskedLately": {
         "type": "object",

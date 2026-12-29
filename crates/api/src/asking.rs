@@ -2,6 +2,7 @@
 
 use axum::{Extension, Json};
 use growthos_domain::{AgentId, AnswerId, WorkspaceId};
+use growthos_gate as gate;
 use growthos_runtime::asking::{self, Answer, State};
 use growthos_runtime::records::{self, Agent};
 use growthos_runtime::tasks;
@@ -210,17 +211,19 @@ pub(crate) async fn ask(
     let after = match after {
         Some(after) => {
             let before = asking::answer(&mut work, after).await?;
-            let before = before.ok_or_else(Problem::not_found)?;
-            // Where nothing was said there is nothing to ask more about.
-            if before.state == State::Failed {
-                before.after
-            } else {
-                Some(after)
-            }
+            // What was asked about a question of an agent goes on there.
+            let before = before.filter(|before| before.about.is_none());
+            goes_on_from(&before.ok_or_else(Problem::not_found)?)
         }
         None => None,
     };
-    let id = asking::ask(&mut work, text, to, after, shared.clock.now()).await?;
+    let new = asking::New {
+        question: text,
+        asked: to,
+        after,
+        about: None,
+    };
+    let id = asking::ask(&mut work, new, shared.clock.now()).await?;
     let shown = show(&mut work, id).await?;
     work.commit().await?;
     Ok(Json(shown))
@@ -234,6 +237,87 @@ pub(crate) async fn talk(
 ) -> Result<Json<Talk>, Problem> {
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     show(&mut work, id.into()).await.map(Json)
+}
+
+/// Where nothing was said there is nothing to ask more about.
+fn goes_on_from(before: &Answer) -> Option<AnswerId> {
+    if before.state == State::Failed {
+        before.after
+    } else {
+        Some(before.id)
+    }
+}
+
+/// What the owner asks an agent about its question.
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AskedBack {
+    text: String,
+}
+
+/// What was said about a question before it is answered.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct AboutQuestion {
+    /// Null when nothing was asked.
+    #[schema(required)]
+    talk: Option<Talk>,
+}
+
+/// What the owner asked about a question, and what the agent said.
+#[utoipa::path(get, path = "/questions/{id}/ask", params(("id" = String, Path)), responses((status = 200, body = AboutQuestion)))]
+pub(crate) async fn asked_back(
+    Extension(shared): Extension<Shared>,
+    Id(id): Id,
+) -> Result<Json<AboutQuestion>, Problem> {
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let found = gate::question(&mut work, id.into(), shared.clock.now()).await?;
+    found.ok_or_else(Problem::not_found)?;
+    let talk = match asking::last_about(&mut work, id.into()).await? {
+        Some(last) => Some(show(&mut work, last.id).await?),
+        None => None,
+    };
+    Ok(Json(AboutQuestion { talk }))
+}
+
+/// Asks whoever asked, before the owner answers. It is no answer, and the deadline stays where it is.
+#[utoipa::path(post, path = "/questions/{id}/ask", params(("id" = String, Path)), request_body = AskedBack, responses((status = 200, body = Talk)))]
+pub(crate) async fn ask_back(
+    Extension(shared): Extension<Shared>,
+    Id(id): Id,
+    Body(AskedBack { text }): Body<AskedBack>,
+) -> Result<Json<Talk>, Problem> {
+    let text = text.trim();
+    let now = shared.clock.now();
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    if text.chars().count() > LONGEST || !tasks::says_something(&mut work, text).await? {
+        return Err(Problem::unreadable());
+    }
+    let found = gate::question(&mut work, id.into(), now).await?;
+    let (question, _) = found.ok_or_else(Problem::not_found)?;
+    match question.state {
+        gate::State::Open => {}
+        gate::State::Expired(_) => return Err(Problem::question_expired()),
+        gate::State::Answered(_) => return Err(Problem::already_answered()),
+    }
+    let before = asking::hold_last_about(&mut work, question.id).await?;
+    // Only here does it stand, so another question does not push out one that failed.
+    let after = before.and_then(|before| {
+        if before.question == text {
+            goes_on_from(&before)
+        } else {
+            Some(before.id)
+        }
+    });
+    let new = asking::New {
+        question: text,
+        asked: Some(question.agent),
+        after,
+        about: Some(question.id),
+    };
+    let id = asking::ask(&mut work, new, now).await?;
+    let shown = show(&mut work, id).await?;
+    work.commit().await?;
+    Ok(Json(shown))
 }
 
 async fn show(work: &mut Work, id: AnswerId) -> Result<Talk, Problem> {
