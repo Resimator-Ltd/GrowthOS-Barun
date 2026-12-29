@@ -74,15 +74,6 @@ test('R2-Task: a running task, with its current step in words', async () => {
   expect(screen.queryByRole('button', { name: 'Send it back' })).toBeNull();
 });
 
-test('it goes back to the agent', async () => {
-  fake.state.agent = { ...agents.working, id: 'erik', name: 'Erik' };
-  const { location } = await open(tasks.running);
-  press('Erik');
-  await vi.waitFor(() => {
-    expect(location()).toBe('/agent/erik');
-  });
-});
-
 test('a running task without any proof yet makes up no number', async () => {
   await open({ ...tasks.running, proof: [] });
   part('Proof').getByText('Comes when the task is done.');
@@ -471,8 +462,25 @@ test('times of another day name the day, and long work has hours', async () => {
 });
 
 test('work for no single business names none', async () => {
-  await open({ ...tasks.running, about: null });
+  await open({ ...tasks.running, business: null });
   screen.getByText('Erik (Developer). Running since 09:20.');
+});
+
+test('Back leads to the business', async () => {
+  const { location } = await open(tasks.running);
+  fireEvent.click(screen.getByRole('button', { name: 'Invoice check' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/business/invoice-check');
+  });
+});
+
+test('Back from work for no single business leads to the agent', async () => {
+  fake.state.agent = { ...agents.working, id: 'erik', name: 'Erik' };
+  const { location } = await open({ ...tasks.running, business: null });
+  fireEvent.click(screen.getByRole('button', { name: 'Erik' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/agent/erik');
+  });
 });
 
 test('a task that is not there opens Overview (F21)', async () => {
@@ -550,7 +558,7 @@ test.each([
 });
 
 test('a task for no business offers no business', async () => {
-  await open({ ...tasks.done, about: null, isInBusiness: false });
+  await open({ ...tasks.done, business: null, isInBusiness: false });
   const asks = await askForLesson();
   expect(asks.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual([
     'Erik',

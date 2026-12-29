@@ -14,7 +14,7 @@ import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { goOnAt, useFocusAfterFailure, useToast } from '../../shell/page-parts';
 import { Banner, ListRow, Section, Skeleton, Toast } from '../../ui';
-import { amountsOf, inFront } from '../models/words';
+import { amountsOf, inFront, kindOf } from '../models/words';
 import { ModelDialog } from './ModelDialog';
 
 /** What was changed, and which choice Undo takes back. */
@@ -60,7 +60,7 @@ export function ModelsOf({ id, name }: { id: string; name: string }) {
       const isBackup = model === work.model;
       const chosen = nameOf(work, isBackup ? backup : model);
       const says = isBackup ? en.models.hasBackup : en.models.uses;
-      setChanged({ text: says(name, chosen, work.kind), choice });
+      setChanged({ text: says(name, chosen, kindOf(work.kind)), choice });
     }
     return null;
   }
@@ -103,7 +103,7 @@ export function ModelsOf({ id, name }: { id: string; name: string }) {
           {data.work.map((work) => (
             <div key={work.kind} className="agent-task">
               <ListRow
-                title={inFront(work.kind)}
+                title={inFront(kindOf(work.kind))}
                 note={en.models.pair(nameOf(work, work.model), nameOf(work, work.backup))}
                 onClick={() => {
                   begin();

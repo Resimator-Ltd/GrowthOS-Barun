@@ -95,11 +95,21 @@ pub(crate) struct AgentWork {
     cost: Vec<Spent>,
 }
 
+/// A business, with what leads to its page.
 #[derive(Clone, Serialize, ToSchema)]
 pub(crate) struct WorkPlace {
     #[schema(value_type = String)]
     id: Uuid,
     name: String,
+}
+
+impl From<records::Business> for WorkPlace {
+    fn from(business: records::Business) -> Self {
+        Self {
+            id: business.id.into(),
+            name: business.name,
+        }
+    }
 }
 
 /// The models of one agent.

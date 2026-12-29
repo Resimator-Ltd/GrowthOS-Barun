@@ -414,6 +414,27 @@ test('R-17: old models of an agent say how old they are', async () => {
   row(/^Ad copy/);
 });
 
+test('what agents do for you and for each other says so', async () => {
+  const [ads] = modelsOfClara.work;
+  if (!ads) throw new Error('no work');
+  const named = (kind: string) => ({ ...ads, choice: kind, kind });
+  await openClara({ ...modelsOfClara, work: [named('answers'), named('checking')] });
+  row(/^Checking the work of others/);
+  await askFor(/^Answers to your questions/);
+  dialog('A model for answers to your questions');
+});
+
+test('models outside the EU are offered only when one of them may do it', async () => {
+  const [ads, ...others] = modelsOfClara.work;
+  if (!ads) throw new Error('no work');
+  const options = ads.options.map((one) =>
+    one.hostedInEu ? one : { ...one, refused: 'currency' as const },
+  );
+  await openClara({ ...modelsOfClara, work: [{ ...ads, options }, ...others] });
+  await askFor(/^Ad copy/);
+  screen.getByText('This work holds no personal data.');
+});
+
 test('an undo that came too late says so', async () => {
   await openClara();
   await askFor(/^Ad copy/);

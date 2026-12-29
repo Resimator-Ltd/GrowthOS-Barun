@@ -1038,8 +1038,7 @@ export interface components {
         };
         /** @description An agent as its page shows it. */
         OneAgent: {
-            /** @description The business of its team, when it has one. */
-            about: string | null;
+            business: components["schemas"]["WorkPlace"] | null;
             checker: components["schemas"]["Colleague"] | null;
             face: string | null;
             id: string;
@@ -1114,9 +1113,8 @@ export interface components {
         };
         /** @description A task as its page shows it. */
         OneTask: {
-            /** @description The business, when it is for one. */
-            about: string | null;
             agent: components["schemas"]["Worker"];
+            business: components["schemas"]["WorkPlace"] | null;
             /** @description Who looks at the work before it is done. */
             checker: components["schemas"]["Worker"];
             cost: components["schemas"]["Cost"];
@@ -1472,6 +1470,7 @@ export interface components {
             task: string;
             text: string;
         };
+        /** @description A business, with what leads to its page. */
         WorkPlace: {
             id: string;
             name: string;

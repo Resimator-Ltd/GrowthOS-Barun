@@ -797,7 +797,8 @@ F25 and F30 as recommended.
 7. **Auditors stand apart by their role**, whatever team they are in (R-10).
 8. **New words:** "No agents yet", "They stand here as soon as there is one.", "0 agents" for a business
    without its own, and "One business so far." when shared teams are there already.
-9. **"Back"** leads from an agent to the chart, and from a task to its agent, until a business has its page.
+9. **"Back"** leads from an agent and from a task to the business, as in the frames. Without a single business it leads
+   from an agent to the chart, and from a task to its agent.
 
 **Answer: used**, by F37.
 
@@ -1045,7 +1046,7 @@ as recommended.
 7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a
    plan now". The page without a plan says "The work of an agent stands here as soon as it has a task."
 8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
-9. **"Back" leads to the map**, until the page of an industry is there (F27). A task still goes back to its agent.
+9. **"Back" leads to the map**, until the page of an industry is there (F27). An agent and a task go back to their business (F54).
 10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
 11. **While it loads**, the page has the name and the state that the map already knew. Opened by a link it says "Business"
    until the answer is there. "Good, selling" is made of the health and the step, so the reason in "Act, too few talks" and
@@ -1144,7 +1145,7 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
    this work, so there is no backup. Nothing can be changed.", "Keep it as it is", "Clara uses ... for ad copy from the next
    task.", "Clara has ... as the backup for ad copy from the next
    task.", "Another model was chosen meanwhile", "A model that is gone", "This work holds no personal data, so models outside
-   the EU may do it too.", "Nothing was changed.", "It may not be changed.", "The model was not changed back", "The model may not be changed
+   the EU may do it too.", "This work holds no personal data.", "Answers to your questions", "Checking the work of others", "Nothing was changed.", "It may not be changed.", "The model was not changed back", "The model may not be changed
    back", "This model may not do this work. Choose another one." and "Choose the model again."
 
 **Answer: used**, by F37.

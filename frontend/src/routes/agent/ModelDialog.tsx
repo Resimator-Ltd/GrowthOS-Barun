@@ -5,7 +5,7 @@ import { en } from '../../messages/en';
 import { useCarefulClose } from '../../shell/page-parts';
 import { Button, Dialog, RadioGroup, Select } from '../../ui';
 import '../models/models.css';
-import { amountsOf } from '../models/words';
+import { amountsOf, kindOf } from '../models/words';
 
 /** Asks which model does one kind of work (R2-Agent-Model). Trying one on past work comes later (F30). */
 export function ModelDialog(props: {
@@ -38,7 +38,7 @@ export function ModelDialog(props: {
   return (
     <Dialog
       open
-      title={en.models.askFor(work.kind)}
+      title={en.models.askFor(kindOf(work.kind))}
       onClose={() => {
         // Escape closes the open list first.
         if (document.querySelector('[role=listbox]') === null) close();
@@ -60,7 +60,7 @@ export function ModelDialog(props: {
       }
     >
       <div className="models-dialog">
-        <p className="ty-small inbox-soft">{whoMay(work, refused.length > 0)}</p>
+        <p className="ty-small inbox-soft">{whoMay(work)}</p>
         <RadioGroup
           label={en.models.model}
           value={model}
@@ -111,9 +111,11 @@ export function ModelDialog(props: {
   );
 }
 
-function whoMay({ personalData }: KindOfWork, notAll: boolean): string {
+function whoMay({ personalData, options }: KindOfWork): string {
   if (personalData) return en.models.personal;
-  return notAll ? en.models.notPersonalNotAll : en.models.notPersonal;
+  if (options.every((one) => one.refused === null)) return en.models.notPersonal;
+  const isOneOutside = options.some((one) => !one.hostedInEu && one.refused === null);
+  return isOneOutside ? en.models.notPersonalNotAll : en.models.notPersonalAtAll;
 }
 
 function noteOf(option: ModelOption, work: KindOfWork): string {

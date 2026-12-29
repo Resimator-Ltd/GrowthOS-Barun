@@ -10,7 +10,7 @@ import { sinceDay, timeOf } from '../../shell/when';
 import { Banner, EmptyState, Icon, Section, Select, Skeleton, Tag } from '../../ui';
 import '../inbox/inbox.css';
 import './models.css';
-import { amountsOf, inFront, usedFor } from './words';
+import { amountsOf, inFront, kindOf, usedFor } from './words';
 
 /** The agents that belong to no single business, in the address. */
 const NONE = 'none';
@@ -247,7 +247,7 @@ function ByAgent({ work, business }: { work: AgentWork[]; business: string | und
                       {en.agent.name(name, role)}
                     </Link>
                   </th>
-                  <td>{inFront(kind)}</td>
+                  <td>{inFront(kindOf(kind))}</td>
                   <td>{model}</td>
                   <td>{backup}</td>
                   <td className="models-number">{amountsOf(cost)}</td>

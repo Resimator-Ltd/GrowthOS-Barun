@@ -17,6 +17,7 @@ use crate::Shared;
 use crate::auth::Owner;
 use crate::body::{Body, Id};
 use crate::memory::plain;
+use crate::models::WorkPlace;
 use crate::problem::Problem;
 
 /// How many of the latest tasks the page shows.
@@ -37,7 +38,7 @@ pub(crate) struct OneAgent {
     face: Option<String>,
     /// The business of its team, when it has one.
     #[schema(required)]
-    about: Option<String>,
+    business: Option<WorkPlace>,
     team: String,
     /// Since when it works here.
     #[serde(with = "time::serde::rfc3339")]
@@ -288,7 +289,7 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
     let team = teams.into_iter().find(|team| team.id == agent.team);
     let team = team.ok_or_else(Problem::server_error)?;
     let businesses = records::businesses(work).await?;
-    let about = businesses
+    let business = businesses
         .into_iter()
         .find(|one| Some(one.id) == agent.business);
     let checker = match agent.checker {
@@ -327,7 +328,7 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         name: agent.name,
         role: agent.role,
         face: agent.face,
-        about: about.map(|business| business.name),
+        business: business.map(WorkPlace::from),
         team: team.name,
         since: agent.since,
         state,

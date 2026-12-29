@@ -3050,7 +3050,7 @@
           "name",
           "role",
           "face",
-          "about",
+          "business",
           "team",
           "since",
           "state",
@@ -3065,12 +3065,16 @@
           "checker"
         ],
         "properties": {
-          "about": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The business of its team, when it has one."
+          "business": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace",
+                "description": "The business of its team, when it has one."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "checker": {
             "oneOf": [
@@ -3316,7 +3320,7 @@
           "state",
           "question",
           "round",
-          "about",
+          "business",
           "isInBusiness",
           "agent",
           "checker",
@@ -3329,15 +3333,19 @@
           "cost"
         ],
         "properties": {
-          "about": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The business, when it is for one."
-          },
           "agent": {
             "$ref": "#/components/schemas/Worker"
+          },
+          "business": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace",
+                "description": "The business, when it is for one."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "checker": {
             "$ref": "#/components/schemas/Worker",
@@ -4454,6 +4462,7 @@
       },
       "WorkPlace": {
         "type": "object",
+        "description": "A business, with what leads to its page.",
         "required": [
           "id",
           "name"

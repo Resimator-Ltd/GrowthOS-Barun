@@ -6,7 +6,7 @@ mod common;
 /// In a module, so that `just test-one agent_screen` finds them.
 mod agent_screen {
     use growthos_domain::gate::{Act, Permission};
-    use growthos_domain::{AgentId, Currency, Money, TaskId, TeamId, WorkspaceId};
+    use growthos_domain::{AgentId, BusinessId, Currency, Money, TaskId, TeamId, WorkspaceId};
     use growthos_gate::{
         self as gate, Action, Deadline, Decided, NewQuestion, NoAnswer, Outcome, Proposer,
     };
@@ -81,6 +81,7 @@ mod agent_screen {
     struct Desk {
         app: Running,
         cookie: String,
+        business: BusinessId,
         team: TeamId,
         maya: AgentId,
         clara: AgentId,
@@ -126,6 +127,7 @@ mod agent_screen {
             Self {
                 app,
                 cookie,
+                business,
                 team,
                 maya,
                 clara,
@@ -226,7 +228,7 @@ mod agent_screen {
                 "name": "Clara",
                 "role": "Ads manager",
                 "face": null,
-                "about": "Invoice check",
+                "business": { "id": Uuid::from(desk.business), "name": "Invoice check" },
                 "team": "Marketing",
                 "since": "2026-10-02T06:00:00Z",
                 "state": "idle",

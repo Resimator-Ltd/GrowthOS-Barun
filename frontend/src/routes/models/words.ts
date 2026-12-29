@@ -20,12 +20,18 @@ export function amountsOf(spent: Spent[]): string {
   return en.models.and(...spent.map(amountOf));
 }
 
+/** Two kinds of work are named by Growth OS and not by an agent, in a word that is too short to show. */
+export function kindOf(kind: string): string {
+  if (kind === 'answers') return en.models.answers;
+  return kind === 'checking' ? en.models.checking : kind;
+}
+
 /** A word of an agent, such as "ad copy", at the beginning of a line. */
 export const inFront = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
 
 /** What a model does. */
 export function usedFor({ usedFor: kinds, isBackup, writes }: OneModel): string {
-  const work = kinds.length > 0 ? inFront(kinds.join(', ')) : null;
+  const work = kinds.length > 0 ? inFront(kinds.map(kindOf).join(', ')) : null;
   let does: string = en.models.unused;
   if (work !== null) does = isBackup ? en.models.andBackup(work) : work;
   else if (isBackup) does = en.models.onlyBackup;
