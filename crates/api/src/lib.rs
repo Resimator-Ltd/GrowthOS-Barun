@@ -10,6 +10,7 @@ mod health;
 mod map;
 mod memory;
 mod overview;
+mod plan;
 pub mod problem;
 mod questions;
 pub mod routing;
@@ -65,6 +66,8 @@ fn app() -> App {
         .route(Guarded::owner(routes!(questions::undo)))
         .route(Guarded::owner(routes!(chart::chart)))
         .route(Guarded::owner(routes!(map::map)))
+        .route(Guarded::owner(routes!(plan::business_plan)))
+        .route(Guarded::owner(routes!(plan::set_goal)))
         .route(Guarded::owner(routes!(memory::memory)))
         .route(Guarded::owner(routes!(memory::correct, memory::delete)))
         .route(Guarded::owner(routes!(memory::restore)))
