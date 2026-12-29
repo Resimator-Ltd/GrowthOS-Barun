@@ -18,6 +18,15 @@ const items = [
 ] as const;
 
 async function expectNoAccessibilityProblem(page: Page) {
+  // What still moves or fades has other colours.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
   // The EmptyState of the design system has a third-level heading, straight under the title of the
   // page. See the known leftovers in design/README.md. Every other rule holds.
   const checker = new AxeBuilder({ page }).disableRules('heading-order');
