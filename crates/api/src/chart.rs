@@ -148,13 +148,18 @@ fn first(unit: &ChartUnit) -> Option<Uuid> {
 }
 
 /// To whom all of them report: an agent, or the owner (`Some(None)`). Nothing when it is not the same for
-/// all. Whoever leads others in the unit reports to somebody else, so that one does not count.
+/// all. An agent who leads all the others here reports to somebody else, outside.
 fn boss_of(agents: &[&Agent]) -> Option<Option<AgentId>> {
-    let leads = |one: &Agent| agents.iter().any(|agent| agent.reports_to == Some(one.id));
-    let mut bosses = agents
-        .iter()
-        .filter(|agent| !leads(agent))
-        .map(|agent| agent.reports_to);
-    let boss = bosses.next()?;
-    bosses.all(|other| other == boss).then_some(boss)
+    let is_here = |boss: AgentId| agents.iter().any(|agent| agent.id == boss);
+    let leads = |boss: Option<AgentId>| {
+        agents.iter().all(|agent| {
+            if boss == Some(agent.id) {
+                !agent.reports_to.is_some_and(is_here)
+            } else {
+                agent.reports_to == boss
+            }
+        })
+    };
+    let mut bosses = agents.iter().map(|agent| agent.reports_to);
+    bosses.find(|boss| leads(*boss))
 }

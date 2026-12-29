@@ -198,6 +198,31 @@ mod chart {
     }
 
     #[tokio::test]
+    async fn a_team_with_two_levels_names_neither_of_them() {
+        let chart = after(
+            "update app.agents set reports_to = (select id from app.agents where name = 'Lena')
+              where name in ('Tomas', 'Mei')",
+        )
+        .await;
+        // Lena herself reports to Paolo.
+        let tables = unit(&chart, "businesses", "Table notes");
+        assert_eq!(
+            (&tables["reportsTo"], &tables["mixed"]),
+            (&Value::Null, &json!(true))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_leader_who_reports_into_the_own_team_is_not_named_alone() {
+        let chart = after(
+            "update app.agents set reports_to = (select id from app.agents where name = 'Erik')
+              where name = 'Maya'",
+        )
+        .await;
+        assert_eq!(unit(&chart, "businesses", "Invoice check")["mixed"], true);
+    }
+
+    #[tokio::test]
     async fn a_business_stays_when_its_only_agent_is_an_auditor() {
         let chart =
             after("update app.agents set role = 'Checker', reports_to = null where name = 'Alice'")
