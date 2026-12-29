@@ -885,18 +885,26 @@ and with F30 as recommended.
    days, and no frame shows where.
 4. **The search finds while you type**, also in the source and in the names. So there is no button "Search".
 5. **"Both are right"** stands alone. The frame adds words that somebody would have to write.
-6. **Each pair of facts that disagree is asked by itself**, also when three disagree.
+6. **Each pair of facts that disagree is asked by itself**, also when three disagree, and each press settles
+   only the two that are shown. When another window settled them already, nothing changes and the page says so.
 7. **No button is called "Cancel"** (R-38 beats the frame): "Keep the old words" and "Close without saving".
 8. **A lesson whose answer was lost says "It may not be saved. Look in Memory before you save it again."** Sent
    twice it would stand there twice.
-9. **"What Clara learned"** instead of "What she learned", because nobody says how an agent is called. It has
+9. **A lesson is meant for everyone in the business at first**, as in the frame, but for the agent alone when it
+   belongs to a shared team. Everyone in the business would not be the one who did the work.
+10. **The kind and the search are not in the address of the page**, as the notes have it. They end with the page.
+11. **After seven days a deleted memory stays in the database**, where nobody sees it (F58). Whether it is erased
+   for good then is your decision. Until you decide, nothing is erased.
+12. **"What Clara learned"** instead of "What she learned", because nobody says how an agent is called. It has
    the last five lessons that are for this agent.
-10. **Other new words:** "Only Clara", "Everyone", "Every manager", "Nothing of this kind yet.", "Nothing in memory
+13. **Other new words:** "Only Clara", "Everyone", "Every manager", "Nothing of this kind yet.", "Nothing in memory
    matches", "Say what is true.", "Saved. Agents use the new words.", "Deleted. Agents no longer use it.",
    "Settled. The other one is deleted.", "Settled. Agents use both.", "Each of them can come back for 7 days.",
    "Until 1 January 2027, 10:15", "It was not saved.", "It may not be saved.", "It was not deleted", "It may not
    be deleted", "It was not settled", "It may not be settled", "It did not come back", "It may not be back",
    "This memory was deleted meanwhile", "Say what to do differently.", "Lesson saved for Erik.", "Lesson saved
-   for every developer." and "A memory can come back for 7 days."
+   for every developer.", "Nothing is left.", "Saved. Agents use neither until you say which is right.", "The other
+   one is deleted. Another fact still disagrees.", "These two are settled. Another fact still disagrees.", "This
+   has changed meanwhile. Look at it again, then decide." and "A memory can come back for 7 days."
 
 **Answer: used**, by F37.

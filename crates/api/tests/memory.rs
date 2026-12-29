@@ -190,7 +190,10 @@ mod memory_screen {
         assert!(!desk.given("Clara").await.contains(&DAY.to_owned()));
         let page = desk.page().await;
         let (weeks, day) = (id(&page, WEEKS), id(&page, DAY));
-        let answer = desk.ask("POST", &format!("/memory/{day}/right"), "").await;
+        let this = json!({ "other": weeks }).to_string();
+        let answer = desk
+            .ask("POST", &format!("/memory/{day}/right"), &this)
+            .await;
         assert_eq!(answer.status, 200, "{}", answer.body);
         assert_eq!(answer.body["conflicts"], json!([]));
         assert_eq!(words(&answer.body["deleted"]), [WEEKS]);
@@ -222,11 +225,16 @@ mod memory_screen {
         assert_eq!(answer.body["all"].as_array().unwrap().len(), 6);
         let given = desk.given("Clara").await;
         assert!(given.contains(&DAY.to_owned()) && given.contains(&WEEKS.to_owned()));
-        // Said a second time, for example in another window, it is so already.
-        let again = desk
-            .ask("POST", &path, &json!({ "other": day }).to_string())
-            .await;
-        assert_eq!(again.status, 200);
+        // Another window still shows the two, and says that one of them is right.
+        let this = json!({ "other": day }).to_string();
+        for late in ["right", "both-right"] {
+            let path = format!("/memory/{weeks}/{late}");
+            let again = desk.ask("POST", &path, &this).await;
+            assert_eq!(again.status, 409, "{late}");
+            assert_eq!(again.body["title"], "This has changed meanwhile");
+            assert_eq!(again.body["action"], "Look at it again, then decide.");
+        }
+        assert_eq!(desk.page().await["all"].as_array().unwrap().len(), 6);
     }
 
     #[tokio::test]
@@ -372,7 +380,7 @@ mod memory_screen {
             ("PATCH", format!("/memory/{nil}"), r#"{"text":"Words"}"#),
             ("DELETE", format!("/memory/{nil}"), ""),
             ("POST", format!("/memory/{nil}/restore"), ""),
-            ("POST", format!("/memory/{nil}/right"), ""),
+            ("POST", format!("/memory/{nil}/right"), other.as_str()),
             ("POST", format!("/memory/{nil}/both-right"), other.as_str()),
             (
                 "POST",

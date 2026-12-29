@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, useRef, useState } from 'react';
 
 import {
@@ -84,15 +84,16 @@ interface Asking {
   one: OneMemory;
 }
 
-/** What was done, and which can come back for that. */
+/** What was done, and which one Undo brings back. */
 interface Done {
   text: string;
-  back: string[];
+  back?: string;
 }
 
 function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
   const { all, conflicts, deleted } = page;
   const now = useNow();
+  const queries = useQueryClient();
   const { busy, tell } = useTell<MemoryPage>(memoryQuery.queryKey);
   const [letters, setLetters] = useState('');
   const [kind, setKind] = useState<MemoryKind | 'all'>('all');
@@ -113,6 +114,12 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
     else setNotDone({ title: why.certain ? not : maybe, text: why.text });
   }
 
+  /** Whether the last page that came still has a question about one of these. */
+  const isAsked = (...ids: string[]) =>
+    queries
+      .getQueryData<MemoryPage>(memoryQuery.queryKey)
+      ?.conflicts.some((pair) => ids.some((id) => pair.includes(id))) === true;
+
   /** Gives what is wrong, while what was written stays in the dialog. */
   async function onCorrect(one: OneMemory, text: string): Promise<string | null> {
     begin();
@@ -124,8 +131,10 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
       return why.certain ? en.memory.notSaved(why.text) : en.memory.maybeNotSaved(why.text);
     }
     setAsking(null);
-    if (why) report(why, ['', '']);
-    else setDone({ text: en.memory.saved, back: [] });
+    if (why) {
+      report(why, ['', '']);
+      goOnAt(null);
+    } else setDone({ text: isAsked(one.id) ? en.memory.savedAsked : en.memory.saved });
     return null;
   }
 
@@ -135,42 +144,43 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
     setAsking(null);
     goOnAt(null);
     if (why) report(why, [en.memory.notDeleted, en.memory.maybeNotDeleted]);
-    else setDone({ text: en.memory.deleted, back: [id] });
+    else setDone({ text: en.memory.deleted, back: id });
   }
 
-  async function onRight(id: string) {
+  /** `pair` is what the owner looked at, the right one first. */
+  async function onRight(pair: [string, string]) {
     begin();
-    // Those that disagree with it go, and Undo brings all of them back.
-    const others = conflicts.filter((pair) => pair.includes(id)).flat();
+    const [id, other] = pair;
     const why = await tell(
-      isRight(id),
-      (after) => has(id)(after) && !after.conflicts.some((pair) => pair.includes(id)),
+      isRight(id, other),
+      (after) => has(id)(after) && after.deleted.some((one) => one.id === other),
     );
     goOnAt(null);
     if (why) report(why, [en.memory.notSettled, en.memory.maybeNotSettled]);
-    else setDone({ text: en.memory.oneIsRight, back: others.filter((other) => other !== id) });
+    else {
+      const text = isAsked(id) ? en.memory.oneIsRightAsked : en.memory.oneIsRight;
+      setDone({ text, back: other });
+    }
   }
 
   async function onBoth(one: string, other: string) {
     begin();
     const why = await tell(
       bothAreRight(one, other),
-      (after) => !after.conflicts.some((pair) => pair.includes(one) && pair.includes(other)),
+      (after) =>
+        has(one)(after) &&
+        has(other)(after) &&
+        !after.conflicts.some((pair) => pair.includes(one) && pair.includes(other)),
     );
     goOnAt(null);
     if (why) report(why, [en.memory.notSettled, en.memory.maybeNotSettled]);
-    else setDone({ text: en.memory.bothRight, back: [] });
+    else setDone({ text: isAsked(one, other) ? en.memory.bothRightAsked : en.memory.bothRight });
   }
 
-  async function onBack(ids: string[]) {
+  async function onBack(id: string) {
     begin();
-    for (const id of ids) {
-      const why = await tell(restore(id), has(id));
-      if (why) {
-        report(why, [en.memory.notBack, en.memory.maybeNotBack]);
-        break;
-      }
-    }
+    const why = await tell(restore(id), has(id));
+    if (why) report(why, [en.memory.notBack, en.memory.maybeNotBack]);
     goOnAt(null);
   }
 
@@ -251,7 +261,9 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
                               disabled={busy}
                               aria-label={en.memory.rightIs(fact.text)}
                               onClick={() => {
-                                void onRight(fact.id);
+                                void onRight(
+                                  fact.id === one.id ? [one.id, other.id] : [other.id, one.id],
+                                );
                               }}
                             >
                               {en.memory.right}
@@ -273,22 +285,26 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
               })}
               <Section
                 title={title}
-                note={wanted === '' ? en.memory.latestText : en.memory.found(found.length, wanted)}
+                note={wanted === '' ? en.memory.latestText : en.memory.found(shown.length, wanted)}
               >
-                <div role="status">
-                  {wanted !== '' && found.length === 0 && (
-                    <EmptyState
-                      title={en.memory.nothingFound(wanted)}
-                      icon="search"
-                      action={en.map.clear}
-                      onAction={clear}
-                    >
-                      {en.map.nothingFoundText}
-                    </EmptyState>
-                  )}
-                </div>
-                {shown.length === 0 && found.length > 0 && (
-                  <p className="ty-small inbox-soft">{en.memory.noneOfKind}</p>
+                {/* Whoever types does not see how the list changes, but hears it. */}
+                <p role="status" className="inbox-unseen">
+                  {wanted !== '' && en.memory.found(shown.length, wanted)}
+                </p>
+                {wanted !== '' && shown.length === 0 && (
+                  <EmptyState
+                    title={en.memory.nothingFound(wanted)}
+                    icon="search"
+                    action={en.map.clear}
+                    onAction={clear}
+                  >
+                    {en.map.nothingFoundText}
+                  </EmptyState>
+                )}
+                {wanted === '' && shown.length === 0 && (
+                  <p className="ty-small inbox-soft">
+                    {all.length === 0 ? en.memory.noneLeft : en.memory.noneOfKind}
+                  </p>
                 )}
                 {shown.length > 0 && (
                   <ul aria-label={title} className="memory-rows">
@@ -322,7 +338,7 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
                           disabled={busy}
                           aria-label={en.memory.bringBackThis(text)}
                           onClick={() => {
-                            void onBack([id]);
+                            void onBack(id);
                           }}
                         >
                           {en.memory.bringBack}
@@ -366,10 +382,10 @@ function Loaded({ page, old }: { page: MemoryPage; old: OldNews }) {
       {done && (
         <div className="inbox-toast">
           <Toast
-            {...(done.back.length > 0 && {
+            {...(done.back !== undefined && {
               action: en.inbox.undo,
               onAction: () => {
-                void onBack(done.back);
+                void onBack(done.back ?? '');
               },
             })}
           >

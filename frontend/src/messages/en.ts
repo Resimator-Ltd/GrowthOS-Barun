@@ -228,6 +228,7 @@ export const en = {
       `${count === 1 ? '1 result' : `${String(count)} results`} for "${letters}".`,
     nothingFound: (letters: string) => `Nothing in memory matches "${letters}"`,
     noneOfKind: 'Nothing of this kind yet.',
+    noneLeft: 'Nothing is left.',
     empty: 'Nothing remembered yet',
     emptyText: 'Memory fills as you answer questions, make decisions and correct agents.',
     writtenBy: (label: string, name: string, role: string, day: string) =>
@@ -246,11 +247,15 @@ export const en = {
     saveCorrection: 'Save the correction',
     keepOld: 'Keep the old words',
     saved: 'Saved. Agents use the new words.',
+    savedAsked: 'Saved. Agents use neither until you say which is right.',
     notSaved: (what: string) => `It was not saved. ${what}`,
     maybeNotSaved: (what: string) => `It may not be saved. ${what}`,
     deleteIt: 'Delete',
     deleteAsk: 'Delete this memory?',
-    quoted: (text: string) => `"${text.replace(/[.\s]+$/, '')}."`,
+    quoted: (text: string) => {
+      const words = text.trim();
+      return /[.!?…]$/.test(words) ? `"${words}"` : `"${words}."`;
+    },
     deleteText: 'Agents stop using it at once. This cannot be undone after 7 days.',
     delete: 'Delete the memory',
     keep: 'Keep it',
@@ -271,7 +276,9 @@ export const en = {
     rightIs: (text: string) => `This one is right: ${text}`,
     both: 'Both are right',
     oneIsRight: 'Settled. The other one is deleted.',
+    oneIsRightAsked: 'The other one is deleted. Another fact still disagrees.',
     bothRight: 'Settled. Agents use both.',
+    bothRightAsked: 'These two are settled. Another fact still disagrees.',
     notSettled: 'It was not settled',
     maybeNotSettled: 'It may not be settled',
     private: 'Private stays private',

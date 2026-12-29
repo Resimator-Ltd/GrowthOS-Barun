@@ -124,13 +124,22 @@ test('R7-Memory-Search: it finds words, sources and who wrote it', async () => {
   await open();
   look('app store');
   screen.getByRole('heading', { level: 2, name: 'Search results' });
-  screen.getByText('2 results for "app store".');
+  // Seen and heard.
+  expect(screen.getAllByText('2 results for "app store".')).toHaveLength(2);
   expect(texts()).toEqual([DAY, WEEKS]);
   look(' CLARA ');
   expect(texts()).toEqual(['Bookkeepers search, they do not scroll']);
-  screen.getByText('1 result for "CLARA".');
+  // Seen and heard.
+  expect(screen.getAllByText('1 result for "CLARA".')).toHaveLength(2);
   look('morning call');
   expect(texts()).toEqual([WEEKS]);
+  // What is counted is what is shown, and it is heard.
+  look('app store');
+  press('Lessons 2');
+  expect(screen.getByRole('status', { name: '' }).textContent).toBe('0 results for "app store".');
+  screen.getByText('Nothing in memory matches "app store"');
+  expect(screen.queryByText('Nothing of this kind yet.')).toBeNull();
+  press('All 6');
   look('zebra');
   screen.getByText('Nothing in memory matches "zebra"');
   press('Clear the search');
@@ -156,7 +165,7 @@ test('R7-Memory-Conflict: the one that is right stays, and Undo brings the other
   ]);
   press(`This one is right: ${DAY}`);
   await screen.findByText('Settled. The other one is deleted.');
-  expect(state.asked).toEqual([{ path: 'right day', body: null }]);
+  expect(state.asked).toEqual([{ path: 'right day', body: 'weeks' }]);
   expect(screen.queryByText('Two facts disagree')).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole('main'));
   await pass(600);
@@ -174,7 +183,29 @@ test('both can be right', async () => {
   expect(texts()).toHaveLength(6);
 });
 
-test('three facts that disagree are asked about in pairs', async () => {
+test('three facts that disagree are asked about in pairs, and each press settles one', async () => {
+  const three: MemoryPage = {
+    ...known,
+    conflicts: [
+      ['weeks', 'day'],
+      ['search', 'day'],
+    ],
+  };
+  await open(three);
+  const pairs = () => screen.queryAllByRole('heading', { name: 'Two facts disagree' }).length;
+  expect(pairs()).toBe(2);
+  const [first] = screen.getAllByRole('button', { name: `This one is right: ${DAY}` });
+  if (!first) throw new Error('no button');
+  fireEvent.click(first);
+  await screen.findByText('The other one is deleted. Another fact still disagrees.');
+  expect(pairs()).toBe(1);
+  expect(texts()).toHaveLength(5);
+  await pass(600);
+  press('Both are right');
+  await screen.findByText('Settled. Agents use both.');
+});
+
+test('both are right, and one of them still disagrees with a third', async () => {
   await open({
     ...known,
     conflicts: [
@@ -182,8 +213,30 @@ test('three facts that disagree are asked about in pairs', async () => {
       ['search', 'day'],
     ],
   });
-  expect(screen.getAllByRole('heading', { name: 'Two facts disagree' })).toHaveLength(2);
+  const [first] = screen.getAllByRole('button', { name: 'Both are right' });
+  if (!first) throw new Error('no button');
+  fireEvent.click(first);
+  await screen.findByText('These two are settled. Another fact still disagrees.');
+  expect(screen.queryByText('Settled. Agents use both.')).toBeNull();
 });
+
+test.each([[`This one is right: ${DAY}`], ['Both are right']])(
+  'what another window settled meanwhile is not settled again: %s',
+  async (button) => {
+    await open(disagreeing);
+    // There somebody said that the other one is right.
+    state.memory = {
+      ...known,
+      all: known.all.filter(({ id }) => id !== 'day'),
+      deleted: [{ id: 'day', text: DAY, undoUntil: '2027-01-01T10:15:00+02:00' }],
+    };
+    press(button);
+    await screen.findByText('It was not settled');
+    screen.getByText('This has changed meanwhile. Look at it again, then decide.');
+    expect(screen.queryByText(/^Settled/)).toBeNull();
+    expect(texts()).not.toContain(DAY);
+  },
+);
 
 test('R7-Memory-Correct: other words count at once', async () => {
   await open();
@@ -202,6 +255,54 @@ test('R7-Memory-Correct: other words count at once', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(texts()).toContain('Apple takes three weeks');
   expect(state.asked).toEqual([{ path: 'correct weeks', body: 'Apple takes three weeks' }]);
+});
+
+test('other words for one that still disagrees reach no agent, and it says so', async () => {
+  await open(disagreeing);
+  await pick(WEEKS, 'Correct');
+  const asks = dialog('Correct this');
+  fireEvent.change(asks.getByRole('textbox'), { target: { value: 'Apple takes three weeks' } });
+  fireEvent.click(asks.getByRole('button', { name: 'Save the correction' }));
+  await screen.findByText('Saved. Agents use neither until you say which is right.');
+});
+
+test('the keyboard goes back to the menu of the row, whatever was decided', async () => {
+  await open();
+  const menu = () => row(WEEKS).getByRole('button', { name: `More for: ${WEEKS}` });
+  for (const [item, button] of [
+    ['Correct', 'Keep the old words'],
+    ['Delete', 'Keep it'],
+  ] as const) {
+    await pick(WEEKS, item);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: button }));
+    expect(document.activeElement).toBe(menu());
+  }
+  await pick(WEEKS, 'Correct');
+  const asks = dialog('Correct this');
+  fireEvent.change(asks.getByRole('textbox'), { target: { value: `${WEEKS} or more` } });
+  fireEvent.click(asks.getByRole('button', { name: 'Save the correction' }));
+  await screen.findByText('Saved. Agents use the new words.');
+  expect(document.activeElement).toBe(
+    row(WEEKS).getByRole('button', { name: `More for: ${WEEKS} or more` }),
+  );
+});
+
+test('a correction has a length', async () => {
+  await open();
+  await pick(WEEKS, 'Correct');
+  const asks = dialog('Correct this');
+  fireEvent.change(asks.getByRole('textbox'), { target: { value: 'a'.repeat(2001) } });
+  fireEvent.click(asks.getByRole('button', { name: 'Save the correction' }));
+  await asks.findByText('Use at most 2,000 letters.');
+  expect(state.asked).toEqual([]);
+});
+
+test('a question is quoted as it is', async () => {
+  const [first, ...others] = known.all;
+  if (!first) throw new Error('nothing known');
+  await open({ ...known, all: [{ ...first, text: 'Why do they leave us?' }, ...others] });
+  await pick('Why do they leave us?', 'Delete');
+  expect(screen.getByRole('dialog').textContent).toContain('"Why do they leave us?" Agents stop');
 });
 
 test('what was written stays when it did not arrive', async () => {
@@ -257,6 +358,15 @@ test('R-08: what was deleted stands there for seven days, with its end', async (
     expect(texts()).toContain(WEEKS);
   });
   expect(screen.queryByRole('heading', { name: 'Deleted' })).toBeNull();
+});
+
+test('when only deleted ones are left, it says that nothing is left', async () => {
+  await open({
+    ...nothingKnown,
+    deleted: [{ id: 'old', text: 'Something old', undoUntil: '2027-01-01T10:15:00+02:00' }],
+  });
+  screen.getByText('Nothing is left.');
+  screen.getByRole('button', { name: 'Bring it back: Something old' });
 });
 
 test('when the seven days are over, the page says so', async () => {

@@ -465,7 +465,7 @@
     },
     "/api/v1/memory/{id}/both-right": {
       "post": {
-        "summary": "Both are right, so agents use both.",
+        "summary": "Both of two that disagree are right, so agents use both.",
         "operationId": "both_right",
         "parameters": [
           {
@@ -481,7 +481,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BothRight"
+                "$ref": "#/components/schemas/TheOther"
               }
             }
           },
@@ -549,7 +549,7 @@
     },
     "/api/v1/memory/{id}/right": {
       "post": {
-        "summary": "This one is right. Those that disagree with it are deleted, and can come back for seven days.",
+        "summary": "This one of two that disagree is right. The other one is deleted, and can come back for seven days.",
         "operationId": "right",
         "parameters": [
           {
@@ -561,6 +561,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TheOther"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -1360,18 +1370,6 @@
           "role",
           "all"
         ]
-      },
-      "BothRight": {
-        "type": "object",
-        "description": "The other one of two that disagree.",
-        "required": [
-          "other"
-        ],
-        "properties": {
-          "other": {
-            "type": "string"
-          }
-        }
       },
       "BriefState": {
         "type": "string",
@@ -2359,6 +2357,7 @@
           "question",
           "round",
           "about",
+          "isInBusiness",
           "agent",
           "checker",
           "startedAt",
@@ -2404,6 +2403,10 @@
           },
           "id": {
             "type": "string"
+          },
+          "isInBusiness": {
+            "type": "boolean",
+            "description": "Whether the agent works in that business. One of a shared team does not."
           },
           "proof": {
             "type": "array",
@@ -2672,6 +2675,7 @@
           "undo-over",
           "cannot-be-taken-back",
           "task-changed",
+          "memory-changed",
           "paused-again"
         ]
       },
@@ -2992,6 +2996,18 @@
           },
           "stopped": {
             "type": "boolean"
+          }
+        }
+      },
+      "TheOther": {
+        "type": "object",
+        "description": "The other one of the two that the owner looked at.",
+        "required": [
+          "other"
+        ],
+        "properties": {
+          "other": {
+            "type": "string"
           }
         }
       },

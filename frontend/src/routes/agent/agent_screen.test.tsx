@@ -132,6 +132,16 @@ test('without a lesson nothing is said about learning', async () => {
   expect(screen.queryByRole('heading', { name: 'What Clara learned' })).toBeNull();
 });
 
+test('whoever does not pause goes on at the menu', async () => {
+  await open(agents.working);
+  press('More for Clara');
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Pause Clara' }));
+  await pass(600);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Keep/ }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More for Clara' }));
+});
+
 test('an agent with nothing to do says so', async () => {
   await open({ ...agents.working, state: 'idle', task: null, tasks: [], checker: null });
   part('Now').getByText('Nothing to do right now');

@@ -550,13 +550,20 @@ test.each([
 });
 
 test('a task for no business offers no business', async () => {
-  await open({ ...tasks.done, about: null });
+  await open({ ...tasks.done, about: null, isInBusiness: false });
   const asks = await askForLesson();
   expect(asks.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual([
     'Erik',
     'Every developer, in every business',
   ]);
   expect(asks.getByRole<HTMLInputElement>('radio', { name: 'Erik' }).checked).toBe(true);
+});
+
+test('for an agent of a shared team it is for the agent, unless the owner says otherwise', async () => {
+  await open({ ...tasks.done, isInBusiness: false });
+  const asks = await askForLesson();
+  expect(asks.getByRole<HTMLInputElement>('radio', { name: 'Erik' }).checked).toBe(true);
+  asks.getByRole('radio', { name: 'Everyone in Invoice check' });
 });
 
 test('a lesson without words, and one that did not arrive', async () => {

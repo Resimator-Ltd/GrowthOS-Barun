@@ -16,6 +16,7 @@ const known = {
   'undo-over': true,
   'cannot-be-taken-back': true,
   'task-changed': true,
+  'memory-changed': true,
   'paused-again': true,
   'not-an-email-address': true,
   'not-found': true,
@@ -58,6 +59,7 @@ const refusals: Failure[] = [
   'undo-over',
   'cannot-be-taken-back',
   'task-changed',
+  'memory-changed',
   'paused-again',
 ];
 

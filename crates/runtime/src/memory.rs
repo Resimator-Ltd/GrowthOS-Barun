@@ -450,32 +450,37 @@ pub async fn conflicts(work: &mut Work) -> Result<Vec<(Memory, Memory)>, Error> 
         .collect())
 }
 
-/// The owner says that this one is right. Those that disagree with it are deleted, and can come back for
-/// seven days. Then they disagree again. Says whether it is there.
+/// Whether the two disagree and are both there.
+async fn is_open(work: &mut Work, one: MemoryId, other: MemoryId) -> Result<bool, Error> {
+    Ok(sqlx::query_scalar(AssertSqlSafe(format!(
+        "{APART} select exists (select from apart
+                                 where (one = $1 and other = $2) or (one = $2 and other = $1))"
+    )))
+    .bind(Uuid::from(one))
+    .bind(Uuid::from(other))
+    .fetch_one(work.connection())
+    .await?)
+}
+
+/// The owner says that this one of two that disagree is right. The other one is deleted, and can come back
+/// for seven days. Then they disagree again. Says no when they do not disagree any more, or one is gone.
+/// Then nothing is changed, because the owner looked at something else.
 ///
 /// # Errors
 ///
 /// Returns an error if the database cannot answer.
-pub async fn is_right(work: &mut Work, id: MemoryId, now: OffsetDateTime) -> Result<bool, Error> {
+pub async fn is_right(
+    work: &mut Work,
+    id: MemoryId,
+    other: MemoryId,
+    now: OffsetDateTime,
+) -> Result<bool, Error> {
     settle(work).await?;
-    if hold(work, id).await?.is_none() {
-        return Ok(false);
-    }
-    let wrong: Vec<Uuid> = sqlx::query_scalar(
-        "select o.id from app.memory m
-           join app.memory o on o.id = any (m.disagrees_with) or m.id = any (o.disagrees_with)
-          where m.id = $1 and o.deleted_at is null",
-    )
-    .bind(Uuid::from(id))
-    .fetch_all(work.connection())
-    .await?;
-    for other in wrong {
-        delete(work, other.into(), now).await?;
-    }
-    Ok(true)
+    Ok(is_open(work, id, other).await? && delete(work, other, now).await?)
 }
 
-/// The owner says that both are right, for example after correcting them. Says whether they disagreed.
+/// The owner says that both are right, for example after correcting them. Says no when they do not disagree
+/// any more, or one is gone. Then nothing is changed.
 ///
 /// # Errors
 ///
@@ -486,13 +491,16 @@ pub async fn both_are_right(
     other: MemoryId,
 ) -> Result<bool, Error> {
     settle(work).await?;
-    let done = sqlx::query(
+    if !is_open(work, one, other).await? {
+        return Ok(false);
+    }
+    sqlx::query(
         "update app.memory set disagrees_with = array_remove(array_remove(disagrees_with, $1), $2)
-          where (id = $1 and $2 = any (disagrees_with)) or (id = $2 and $1 = any (disagrees_with))",
+          where id in ($1, $2)",
     )
     .bind(Uuid::from(one))
     .bind(Uuid::from(other))
     .execute(work.connection())
     .await?;
-    Ok(done.rows_affected() > 0)
+    Ok(true)
 }

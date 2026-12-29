@@ -6,6 +6,7 @@ import type { OneTask } from '../../api/tasks';
 import { en } from '../../messages/en';
 import { useCarefulClose } from '../../shell/page-parts';
 import { Button, Dialog, Field, RadioGroup } from '../../ui';
+import { LONGEST } from './SendBack';
 
 /** Asks what to do differently next time, and who should follow it (R2-Task-Lesson). */
 export function Lesson(props: {
@@ -16,7 +17,8 @@ export function Lesson(props: {
   const { task, onSaved, onClose } = props;
   const { agent, about } = task;
   const [text, setText] = useState('');
-  const [who, setWho] = useState<Follower>(about === null ? 'agent' : 'business');
+  // Everyone in the business is not the agent of a shared team, who did the work.
+  const [who, setWho] = useState<Follower>(task.isInBusiness ? 'business' : 'agent');
   const [wrong, setWrong] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const close = useCarefulClose(busy, onClose);
@@ -29,6 +31,10 @@ export function Lesson(props: {
   async function save() {
     if (text.trim() === '') {
       setWrong(en.task.sayLesson);
+      return;
+    }
+    if (text.length > LONGEST) {
+      setWrong(en.task.tooLong);
       return;
     }
     setBusy(true);

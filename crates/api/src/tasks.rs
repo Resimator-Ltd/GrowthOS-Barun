@@ -32,6 +32,8 @@ pub(crate) struct OneTask {
     /// The business, when it is for one.
     #[schema(required)]
     about: Option<String>,
+    /// Whether the agent works in that business. One of a shared team does not.
+    is_in_business: bool,
     agent: Worker,
     /// Who looks at the work before it is done.
     checker: Worker,
@@ -249,6 +251,9 @@ async fn save(
 }
 
 async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTask, Problem> {
+    let of_agent = records::agent(work, task.agent).await?;
+    let is_in_business =
+        task.business.is_some() && of_agent.and_then(|agent| agent.business) == task.business;
     let agent = worker(work, task.agent).await?;
     let checker = worker(work, task.checker).await?;
     let about = match task.business {
@@ -287,6 +292,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         question: question.map(Uuid::from),
         round: task.round,
         about: about.map(|business| business.name),
+        is_in_business,
         agent,
         checker,
         started_at: task.started_at,

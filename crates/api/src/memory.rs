@@ -105,9 +105,9 @@ pub(crate) struct Correction {
     text: String,
 }
 
-/// The other one of two that disagree.
+/// The other one of the two that the owner looked at.
 #[derive(Deserialize, ToSchema)]
-pub(crate) struct BothRight {
+pub(crate) struct TheOther {
     #[schema(value_type = String)]
     other: Uuid,
 }
@@ -192,32 +192,44 @@ pub(crate) async fn restore(
     save(work, done, now).await
 }
 
-/// This one is right. Those that disagree with it are deleted, and can come back for seven days.
-#[utoipa::path(post, path = "/memory/{id}/right", params(("id" = String, Path)), responses((status = 200, body = MemoryPage)))]
+/// This one of two that disagree is right. The other one is deleted, and can come back for seven days.
+#[utoipa::path(post, path = "/memory/{id}/right", params(("id" = String, Path)), request_body = TheOther, responses((status = 200, body = MemoryPage)))]
 pub(crate) async fn right(
     Extension(shared): Extension<Shared>,
     Id(id): Id,
+    Body(TheOther { other }): Body<TheOther>,
 ) -> Result<Json<MemoryPage>, Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    let done = memory::is_right(&mut work, id.into(), now).await?;
-    save(work, done, now).await
+    let (one, other) = (id.into(), other.into());
+    let done = memory::is_right(&mut work, one, other, now).await?;
+    settled(work, (one, other), done, now).await
 }
 
-/// Both are right, so agents use both.
-#[utoipa::path(post, path = "/memory/{id}/both-right", params(("id" = String, Path)), request_body = BothRight, responses((status = 200, body = MemoryPage)))]
+/// Both of two that disagree are right, so agents use both.
+#[utoipa::path(post, path = "/memory/{id}/both-right", params(("id" = String, Path)), request_body = TheOther, responses((status = 200, body = MemoryPage)))]
 pub(crate) async fn both_right(
     Extension(shared): Extension<Shared>,
     Id(id): Id,
-    Body(BothRight { other }): Body<BothRight>,
+    Body(TheOther { other }): Body<TheOther>,
 ) -> Result<Json<MemoryPage>, Problem> {
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    let (one, other) = (MemoryId::from(id), MemoryId::from(other));
-    let settled = memory::both_are_right(&mut work, one, other).await?;
-    // It was so already, when both are there.
-    let done = settled
-        || memory::exists(&mut work, one).await? && memory::exists(&mut work, other).await?;
+    let (one, other) = (id.into(), other.into());
+    let done = memory::both_are_right(&mut work, one, other).await?;
+    settled(work, (one, other), done, now).await
+}
+
+/// Another window can have settled it in another way, and then nothing is done.
+async fn settled(
+    mut work: Work,
+    (one, other): (MemoryId, MemoryId),
+    done: bool,
+    now: OffsetDateTime,
+) -> Result<Json<MemoryPage>, Problem> {
+    if !done && memory::exists(&mut work, one).await? && memory::exists(&mut work, other).await? {
+        return Err(Problem::memory_changed());
+    }
     save(work, done, now).await
 }
 

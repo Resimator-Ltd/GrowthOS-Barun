@@ -75,7 +75,7 @@ stop".
 | `GET /memory` | What the company knows, the newest first, with its source and who uses it, the pairs that disagree, and what was deleted and can still come back. |
 | `PATCH /memory/:id` | `{ text }`. Other words; the old ones are kept. Like every change here it answers with the whole page. |
 | `DELETE /memory/:id`, `POST /memory/:id/restore` | Deletes it for the agents at once, and brings it back for seven days (R-08). After that `undo-over`. |
-| `POST /memory/:id/right`, `POST /memory/:id/both-right` | Settles two that disagree. The first deletes the others, the second takes `{ other }`. |
+| `POST /memory/:id/right`, `POST /memory/:id/both-right` | `{ other }`. Settles two that disagree: the first deletes the other one, the second keeps both. `memory-changed` when they do not disagree any more or one is gone. |
 | `POST /tasks/:id/lesson` | `{ text, who }`, where `who` is `agent`, `business` or `role`. Answers with who follows it. |
 | `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are not stopped or paused; one that finishes a step still works, as in `/stop-all`. A business has a `health` or a `line` of null until something measured or somebody wrote it. |
 | `GET /agents/chart` | Who reports to whom: headquarters, auditors, shared teams and businesses, each agent once. A unit's `reportsTo` is null when that is the owner, and `mixed` is true when they report to different people. |

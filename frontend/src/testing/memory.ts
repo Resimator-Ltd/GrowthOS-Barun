@@ -101,6 +101,13 @@ export function remembering({ server, state }: ReturnType<typeof fakeServer>) {
     };
   };
   const taken = new Map<string, OneMemory>();
+  const isOpen = (one: string, other: string) =>
+    state.memory.conflicts.some((pair) => pair.includes(one) && pair.includes(other));
+  const changed = () =>
+    problem(409, 'memory-changed', [
+      'This has changed meanwhile',
+      'Look at it again, then decide.',
+    ]);
   server.use(
     http.patch<{ id: string }, { text: string }>(
       '*/api/v1/memory/:id',
@@ -121,11 +128,12 @@ export function remembering({ server, state }: ReturnType<typeof fakeServer>) {
     http.post<{ id: string }>('*/api/v1/memory/:id/restore', ({ params: { id } }) => {
       say(`restore ${id}`);
       const back = taken.get(id);
-      if (!back)
+      if (!back) {
         return problem(409, 'undo-over', [
           'This can no longer be undone',
           'A memory can come back for 7 days.',
         ]);
+      }
       state.memory = {
         ...state.memory,
         all: [back, ...state.memory.all],
@@ -133,18 +141,22 @@ export function remembering({ server, state }: ReturnType<typeof fakeServer>) {
       };
       return page();
     }),
-    http.post<{ id: string }>('*/api/v1/memory/:id/right', ({ params: { id } }) => {
-      say(`right ${id}`);
-      for (const pair of state.memory.conflicts.filter((one) => one.includes(id))) {
-        for (const other of pair) if (other !== id) remove(other);
-      }
-      return page();
-    }),
+    http.post<{ id: string }, { other: string }>(
+      '*/api/v1/memory/:id/right',
+      async ({ params: { id }, request }) => {
+        const { other } = await request.json();
+        say(`right ${id}`, other);
+        if (!isOpen(id, other)) return changed();
+        remove(other);
+        return page();
+      },
+    ),
     http.post<{ id: string }, { other: string }>(
       '*/api/v1/memory/:id/both-right',
       async ({ params: { id }, request }) => {
         const { other } = await request.json();
         say(`both ${id}`, other);
+        if (!isOpen(id, other)) return changed();
         const conflicts = state.memory.conflicts.filter(
           (pair) => !(pair.includes(id) && pair.includes(other)),
         );

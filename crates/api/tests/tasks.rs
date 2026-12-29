@@ -255,6 +255,7 @@ mod task_screen {
                 "question": null,
                 "round": 1,
                 "about": "Invoice check",
+                "isInBusiness": true,
                 "agent": {
                     "id": Uuid::from(desk.erik), "name": "Erik", "role": "Developer", "face": null,
                 },
@@ -273,6 +274,23 @@ mod task_screen {
                 // Nobody was at it yet.
                 "cost": { "ai": { "cents": 0, "currency": "EUR" }, "minutes": 0 },
             })
+        );
+    }
+
+    #[tokio::test]
+    async fn an_agent_of_a_shared_team_is_not_in_the_business() {
+        let desk = Desk::new().await;
+        assert_eq!(desk.read().await["isInBusiness"], true);
+        let mut work = desk.begin().await;
+        sqlx::query("update app.teams set business_id = null")
+            .execute(work.connection())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["about"], &task["isInBusiness"]),
+            (&json!("Invoice check"), &json!(false))
         );
     }
 

@@ -34,9 +34,9 @@ export async function restore(id: string): Promise<MemoryPage> {
   return use(await ask(api.POST('/api/v1/memory/{id}/restore', at(id))));
 }
 
-/** The others that disagree with it are deleted. */
-export async function isRight(id: string): Promise<MemoryPage> {
-  return use(await ask(api.POST('/api/v1/memory/{id}/right', at(id))));
+/** The other one of the two is deleted. */
+export async function isRight(id: string, other: string): Promise<MemoryPage> {
+  return use(await ask(api.POST('/api/v1/memory/{id}/right', { ...at(id), body: { other } })));
 }
 
 export async function bothAreRight(id: string, other: string): Promise<MemoryPage> {

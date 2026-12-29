@@ -3,6 +3,7 @@ import { type ChangeEvent, useState } from 'react';
 import { en } from '../../messages/en';
 import { useCarefulClose } from '../../shell/page-parts';
 import { Button, Dialog, Field } from '../../ui';
+import { LONGEST } from '../task/SendBack';
 
 /** Gives a memory other words (R7-Memory-Correct). `onSave` gives what is wrong, when it was not saved. */
 export function Correct(props: {
@@ -17,7 +18,9 @@ export function Correct(props: {
   const close = useCarefulClose(busy, onClose);
 
   async function save() {
-    setWrong(text.trim() === '' ? en.memory.sayWhat : await onSave(text));
+    if (text.trim() === '') setWrong(en.memory.sayWhat);
+    else if (text.length > LONGEST) setWrong(en.task.tooLong);
+    else setWrong(await onSave(text));
   }
 
   return (

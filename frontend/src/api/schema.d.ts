@@ -210,7 +210,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Both are right, so agents use both. */
+        /** Both of two that disagree are right, so agents use both. */
         post: operations["both_right"];
         delete?: never;
         options?: never;
@@ -244,7 +244,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** This one is right. Those that disagree with it are deleted, and can come back for seven days. */
+        /** This one of two that disagree is right. The other one is deleted, and can come back for seven days. */
         post: operations["right"];
         delete?: never;
         options?: never;
@@ -544,10 +544,6 @@ export interface components {
         };
         /** @enum {string} */
         AudienceKind: "agent" | "business" | "role" | "all";
-        /** @description The other one of two that disagree. */
-        BothRight: {
-            other: string;
-        };
         /** @enum {string} */
         BriefState: "running" | "done" | "failed" | "sentBack";
         BriefTask: {
@@ -840,6 +836,8 @@ export interface components {
              */
             finishedAt: string | null;
             id: string;
+            /** @description Whether the agent works in that business. One of a shared team does not. */
+            isInBusiness: boolean;
             /** @description Of this try. A task is never done without (R-15). */
             proof: components["schemas"]["TaskProof"][];
             /** @description The question that waits for the owner, when the task does. */
@@ -932,7 +930,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "paused-again";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "paused-again";
         ProofLink: {
             label: string;
             /** Format: date-time */
@@ -1037,6 +1035,10 @@ export interface components {
             id: string;
             name: string;
             stopped: boolean;
+        };
+        /** @description The other one of the two that the owner looked at. */
+        TheOther: {
+            other: string;
         };
         /** @description Which pause is to end. */
         ThisPause: {
@@ -1540,7 +1542,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BothRight"];
+                "application/json": components["schemas"]["TheOther"];
             };
         };
         responses: {
@@ -1602,7 +1604,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TheOther"];
+            };
+        };
         responses: {
             200: {
                 headers: {

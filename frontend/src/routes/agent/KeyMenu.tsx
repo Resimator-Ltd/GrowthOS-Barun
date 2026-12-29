@@ -22,7 +22,17 @@ export function KeyMenu(props: ComponentProps<typeof Menu>) {
   }, []);
   return (
     <div ref={place}>
-      <Menu {...props} />
+      <Menu
+        {...props}
+        items={props.items.map((item) => ({
+          ...item,
+          onClick: () => {
+            // The item goes. What it opens gives the keyboard back to where that was, so to the menu.
+            place.current?.querySelector('button')?.focus();
+            item.onClick?.();
+          },
+        }))}
+      />
     </div>
   );
 }
