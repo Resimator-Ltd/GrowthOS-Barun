@@ -78,6 +78,12 @@ const unseen = new Set([
   '/agent/$agentId',
   '/business/$businessId',
   '/industry/$industryId',
+  // The names of keys.
+  'ArrowDown',
+  'ArrowUp',
+  'Escape',
+  'Enter',
+  'Tab',
   'https:',
   'sentBack',
   'https://',

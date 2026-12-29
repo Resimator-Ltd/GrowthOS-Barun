@@ -60,3 +60,7 @@
   height: auto;
   min-height: 44px;
 }
+/* R8-Settings: the line under the button. */
+.settings-command {
+  margin-top: 10px;
+}

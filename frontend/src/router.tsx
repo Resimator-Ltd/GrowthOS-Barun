@@ -229,7 +229,9 @@ const industry = createRoute({
   getParentRoute: () => owner,
   path: '/industry/$industryId',
   component: function IndustryPage() {
-    return <NotBuiltPlace kind="industry" id={industry.useParams().industryId} />;
+    const { industryId } = industry.useParams();
+    // Another one is another page, so that the keyboard begins there.
+    return <NotBuiltPlace key={industryId} kind="industry" id={industryId} />;
   },
 });
 
@@ -237,7 +239,9 @@ const business = createRoute({
   getParentRoute: () => owner,
   path: '/business/$businessId',
   component: function BusinessPage() {
-    return <NotBuiltPlace kind="business" id={business.useParams().businessId} />;
+    const { businessId } = business.useParams();
+    // Another one is another page, so that the keyboard begins there.
+    return <NotBuiltPlace key={businessId} kind="business" id={businessId} />;
   },
 });
 

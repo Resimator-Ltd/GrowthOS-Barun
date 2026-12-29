@@ -18,6 +18,15 @@ const items = [
 ] as const;
 
 async function expectNoAccessibilityProblem(page: Page) {
+  // What still moves or fades has other colours.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
   // The EmptyState of the design system has a third-level heading, straight under the title of the
   // page. See the known leftovers in design/README.md. Every other rule holds.
   const checker = new AxeBuilder({ page }).disableRules('heading-order');
@@ -53,6 +62,17 @@ test('the shell by keyboard, by day and by night, with and without the server', 
     expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
   await expectNoAccessibilityProblem(page);
+
+  // Any page by its name, with Ctrl K. Then back to the switch.
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('company');
+  await expect(page.getByRole('option')).toHaveText([/Company chart/]);
+  await expectNoAccessibilityProblem(page);
+  await page.keyboard.press('Enter');
+  await expect(heading).toHaveText('Company chart');
+  await page.goBack();
+  await expect(heading).toHaveText('World map');
+  await menu.getByRole('button', { name: 'World map' }).focus();
 
   // Night, from the switch under the menu. It lasts after a reload.
   await page.keyboard.press('Tab');

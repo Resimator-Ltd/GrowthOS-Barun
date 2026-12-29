@@ -636,7 +636,7 @@ picture is [step-1.9-settings.jpg](evidence/step-1.9-settings.jpg): each frame, 
 and by night.
 
 - **Left out until it works:** the alerts, the morning call and live trading (F16), the line about
-  Ctrl K (F21), the counts in the notes of "The company", and the version in "Signed in as". The words
+  Ctrl K (F21, there since step 2.20), the counts in the notes of "The company", and the version in "Signed in as". The words
   under the title leave out the alerts and the call time. The list of languages has only English
   (Q15). The five pages of "The company" say "Not built yet".
 - **"Follow the sun"** is worked out for Helsinki, as the words under it say. Before, it followed the
@@ -814,12 +814,30 @@ F27, F28 and F30 as recommended.
 6. **A business stands in Production until it launches**, and then in its industry. One without an industry
    stands under "Without an industry".
 7. **"Happening now" says who is at a task at this moment**, and since when.
-8. **After a stop or a pause nothing is called running** (R-09): "Stopped or paused in 1 team", or "2 agents, 1
-   stopped or paused". Whoever finishes a step still works, as in Settings. The frame shows a day
+8. **After a stop, or while its agents are paused, nothing is called running** (R-09): "Stopped or paused in
+   1 team", or "2 agents, 1 stopped or paused". Whoever finishes a step still works, as in Settings. A
+   business that is paused as a whole comes with step 2.15. The frame shows a day
    on which everybody works.
 9. **Every industry has the same icon.** The frame gives each its own, which no data says.
 10. **New words:** those of point 8, "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
    "Businesses are validated, designed and built here.", "Decisions for you", "Nobody is at a task right
    now.", "No business or place matches", "Check the spelling, or look for another word." and "in 1 team".
+
+**Answer: used**, by F37.
+
+**F56. Where does the command menu differ from its frame?** Built in step 2.20, filled in by F37 and with F30
+as recommended.
+
+1. **Calling someone and asking are left out** (phase 8 and step 2.10). So the field says "Go to a page, a
+   business or an agent", and when nothing fits "Nothing is called that.", without "Press Enter to ask the
+   Chief instead."
+2. **Before anybody types** the inbox, the stop and the look come first, then every page, business, industry
+   and agent. The frame shows six of them and no rule.
+3. **What begins with the letters comes first**, then a word inside the name, then the rest.
+4. **"Stop all agents" always asks the same question as Settings** (R-09), also when an older answer says that
+   every agent stands still. While a stop is on its way, Settings opens and says how far it is. The line "Also reachable with Ctrl K, then "stop"." is back in Settings (F21).
+5. **It does not open over another question** that waits for an answer.
+6. **New words:** "Page", "Industry", "Loading businesses and agents" and "Not all businesses and agents are
+   here. Check your connection."
 
 **Answer: used**, by F37.

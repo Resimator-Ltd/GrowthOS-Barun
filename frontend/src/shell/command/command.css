@@ -1,0 +1,35 @@
+/* R8-Command. The rows are those of the command menu of the design system, as options instead of buttons. */
+.shell .command-scrim {
+  align-items: flex-start;
+  padding-top: 120px;
+}
+.command-scrim .go-cmd ul {
+  max-height: min(424px, 50vh);
+  overflow-y: auto;
+}
+.command-scrim [role='option'] {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 12px;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+.command-scrim [role='option'] > .go-icon {
+  margin: 0 5px;
+}
+.command-scrim [role='option'] > span:nth-child(2) {
+  flex: 1;
+}
+.command-scrim [role='option'] em {
+  font-style: normal;
+}
+.shell .command-scrim .command-said {
+  padding: 14px 20px;
+  color: var(--ink-soft);
+}
+.shell .command-scrim .command-said:empty,
+.shell .command-scrim ul:empty {
+  display: none;
+}

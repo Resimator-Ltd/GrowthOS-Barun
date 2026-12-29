@@ -7,6 +7,7 @@ import { isSignedOut, settingsQuery } from '../api/settings';
 import { en } from '../messages/en';
 import { PageHeader, Sidebar, Skeleton } from '../ui';
 import { ASK_EVERY, type Connection, ConnectionContext } from './connection';
+import { Commands } from './command/Commands';
 import { useLiveEvents } from './live';
 import { LookContext, useLook } from './look';
 import { menu, pageAt, pages, settings } from './menu';
@@ -81,6 +82,7 @@ export function Shell() {
         <LookContext.Provider value={choice}>
           <StopProvider>
             <Outlet />
+            {data !== undefined && <Commands waiting={waiting} night={night} onLook={change} />}
           </StopProvider>
         </LookContext.Provider>
       </ConnectionContext.Provider>

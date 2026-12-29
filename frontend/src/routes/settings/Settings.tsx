@@ -103,6 +103,7 @@ export function Settings() {
             >
               {allHeld && !sending && !stopping ? en.stop.allStopped : en.stop.button}
             </Button>
+            <p className="ty-small inbox-soft settings-command">{en.stop.command}</p>
           </div>
         </div>
       </div>

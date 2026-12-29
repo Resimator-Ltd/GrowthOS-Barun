@@ -274,6 +274,8 @@ They need the owner's yes (F31), and each passes the intake checklist in
   - The team, their tasks and an open question come from real data and change without a reload.
   - A new focus changes the plan and can be undone for 10 minutes.
   - Pausing a business stops its agents on the server and starts nothing when it ends early.
+  - What is paused is not called running: a paused business reads so on the map too. `GET /map` counts
+    paused agents and teams that stand still, and nothing sets `businesses.paused_at` yet.
 - Verification command: `just test-one business_now`
 - Files likely touched: `crates/api/src/businesses/*`, `frontend/src/routes/business/*`.
 - Test seams: HTTP, the rendered route.
@@ -403,11 +405,11 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.11 Ask back | Not started | | |
 | 2.12 Memory | Not started | | |
 | 2.13 Memory screen | Not started | | |
-| 2.14 Map and industry | The map as a list is in review. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
+| 2.14 Map and industry | The map as a list is merged. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
 | 2.15 Business, Now | Not started | | |
 | 2.16 Plan and results | Not started | | |
 | 2.17 Company chart | Merged. Hiring is left out, as F25 recommends. Costs come with 2.3 | [41](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/41) | `just test-one chart` exits 0: 9 tests over HTTP with a real Postgres, and 12 of the page, each frame among them. Thirteen faults put in one at a time, each caught |
 | 2.18 Models | Not started | | |
 | 2.19 Overview | Not started | | |
-| 2.20 Command menu | Not started | | |
+| 2.20 Command menu | In review. Calling waits for phase 8, and asking for 2.10 | [43](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/43) | `just test-one command_menu` exits 0: 24 tests of the shell. Twenty faults put in one at a time, each caught |
 | 2.21 Journey | Not started | | |
