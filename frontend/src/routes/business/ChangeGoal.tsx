@@ -9,11 +9,19 @@ import { LONGEST } from '../task/SendBack';
 /** The server takes no larger one. */
 const LARGEST = 1_000_000_000;
 
-/** Reads a whole number above 0, also with spaces or commas between its thousands. */
+/** Reads a whole number above 0. Spaces and commas are taken only between thousands, because anywhere else a
+ * comma can be the one of a fraction. */
 function numberOf(written: string): number | null {
-  const digits = written.replace(/[\s,]/g, '');
-  const number = /^\d+$/.test(digits) ? Number(digits) : 0;
+  const digits = written.trim();
+  const isWhole = /^(\d+|\d{1,3}(,\d{3})+|\d{1,3}(\s\d{3})+)$/.test(digits);
+  const number = isWhole ? Number(digits.replace(/[\s,]/g, '')) : 0;
   return number > 0 ? number : null;
+}
+
+/** What is wrong with the words or with the target. */
+export interface Wrong {
+  text?: string;
+  target?: string;
 }
 
 /** Asks for another goal (R2-Biz-Goal), or for the first one. */
@@ -21,15 +29,15 @@ export function ChangeGoal(props: {
   goal: PlanGoal | null;
   busy: boolean;
   /** Gives what is wrong, or null when it is saved. */
-  onSave: (text: string, target: number) => Promise<string | null>;
+  onSave: (text: string, target: number) => Promise<Wrong | null>;
   onClose: () => void;
 }) {
-  const { busy, onSave, onClose } = props;
-  // What was there when it was opened. A change that comes meanwhile does not change the question.
-  const [goal] = useState(props.goal);
+  const { goal: is, busy, onSave, onClose } = props;
+  // The one that the owner has seen. Another window or an agent can set another one meanwhile.
+  const [goal, setGoal] = useState(is);
   const [text, setText] = useState(goal?.text ?? '');
   const [target, setTarget] = useState(goal ? String(goal.target) : '');
-  const [wrong, setWrong] = useState<{ text?: string; target?: string }>({});
+  const [wrong, setWrong] = useState<Wrong>({});
   const close = useCarefulClose(busy, onClose);
 
   async function save() {
@@ -38,10 +46,10 @@ export function ChangeGoal(props: {
     else if (text.length > LONGEST) setWrong({ text: en.task.tooLong });
     else if (number === null) setWrong({ target: en.business.wholeNumber });
     else if (number > LARGEST) setWrong({ target: en.business.tooLarge });
-    else {
-      const why = await onSave(text.trim(), number);
-      setWrong(why === null ? {} : { target: why });
-    }
+    else if (is && (is.text !== goal?.text || is.target !== goal.target)) {
+      setGoal(is);
+      setWrong({ target: en.business.meanwhile(is.text, is.target) });
+    } else setWrong((await onSave(text.trim(), number)) ?? {});
   }
 
   return (
@@ -78,7 +86,7 @@ export function ChangeGoal(props: {
           label={en.business.target}
           inputMode="numeric"
           value={target}
-          {...(goal?.reached && { hint: en.business.nowAt(goal.reached.amount) })}
+          {...(is?.reached && { hint: en.business.nowAt(is.reached.amount) })}
           {...(wrong.target !== undefined && { error: wrong.target })}
           onChange={(event: ChangeEvent<HTMLInputElement>) => {
             setTarget(event.target.value);

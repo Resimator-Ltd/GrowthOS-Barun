@@ -10,6 +10,7 @@ import {
   setGoal,
   type TeamPlan,
 } from '../../api/business';
+import { type CityMap, mapQuery } from '../../api/map';
 import { useTell } from '../../api/tell';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
@@ -32,7 +33,7 @@ import {
 } from '../../ui';
 import '../inbox/inbox.css';
 import './business.css';
-import { ChangeGoal } from './ChangeGoal';
+import { ChangeGoal, type Wrong } from './ChangeGoal';
 import { type Tab, tabs } from './tabs';
 
 /** In the order in which a business goes through them. */
@@ -44,6 +45,7 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
   const { data, errorUpdateCount, refetch } = known;
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = data === undefined && errorUpdateCount > 0;
+  const onMap = headOf(useQuery({ ...mapQuery, enabled: false }).data, id);
   const navigate = useNavigate();
   const back = {
     label: en.menu.map,
@@ -55,60 +57,96 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
 
   // An old link leads where every address without a page leads (F21).
   if (data === null) return <Navigate to="/overview" replace />;
-  if (!data) {
-    return (
-      <Page title={en.map.kind.business} back={back} busy={!failed} ownProblem>
-        {!failed && <TabsBar id={id} tab={tab} />}
-        <Section>
-          {failed ? (
-            <Banner
-              title={en.errors.connectionLost}
-              tone="offline"
-              action={en.errors.tryAgain}
-              onAction={() => {
-                void refetch();
-              }}
-            />
-          ) : (
-            <Skeleton rows={6} />
-          )}
-        </Section>
-      </Page>
-    );
-  }
+  const head = data ?? onMap;
   return (
-    <Page title={data.name} note={aboutOf(data)} back={back} old={oldNews(known)}>
-      <TabsBar id={id} tab={tab}>
-        <div className="business-stage">
-          {data.health && (
-            <Health state={data.health}>{en.business.health(en.map.stage[data.stage])}</Health>
+    <Page
+      title={head?.name ?? en.map.kind.business}
+      {...(head && { note: aboutOf(head) })}
+      back={back}
+      busy={!data && !failed}
+      {...(data ? { old: oldNews(known) } : { ownProblem: true })}
+    >
+      {!failed && (
+        <TabsBar id={id} tab={tab}>
+          {head && (
+            <div className="business-stage">
+              {head.health && (
+                <Health state={head.health}>{en.business.health(en.map.stage[head.stage])}</Health>
+              )}
+              <StageBar stage={stageOf(head)} />
+            </div>
           )}
-          <StageBar stage={stageOf(data)} />
-        </div>
-      </TabsBar>
-      {tab === 'plan' ? (
-        <PlanAndResults plan={data} />
-      ) : (
+        </TabsBar>
+      )}
+      {failed && (
+        <Section>
+          <Banner
+            title={en.errors.connectionLost}
+            tone="offline"
+            action={en.errors.tryAgain}
+            onAction={() => {
+              void refetch();
+            }}
+          />
+        </Section>
+      )}
+      {!failed && tab !== 'plan' && (
         <Section>
           <EmptyState title={en.pages.notBuiltTitle} icon="city">
             {en.pages.notBuiltText}
           </EmptyState>
         </Section>
       )}
+      {tab === 'plan' && data && <PlanAndResults plan={data} />}
+      {!failed &&
+        !data &&
+        tab === 'plan' &&
+        en.business.loading.map((part) => (
+          <section key={part} className="go-section" aria-label={part}>
+            <h2 className="business-title">{part}</h2>
+            <Skeleton rows={2} />
+          </section>
+        ))}
     </Page>
   );
 }
 
-function stageOf({ stage }: BusinessPlan) {
+/** What stands above the tabs. */
+type Head = Pick<
+  BusinessPlan,
+  'name' | 'industry' | 'launched' | 'health' | 'stage' | 'running' | 'agents' | 'working'
+>;
+
+/** What the map already knows about a business, for as long as its own page is on the way. */
+function headOf(map: CityMap | undefined, id: string): Head | null {
+  if (!map) return null;
+  const places = [
+    { industry: null, launched: false, businesses: map.production },
+    { industry: null, launched: true, businesses: map.others },
+    ...map.industries.map(({ name, businesses }) => ({
+      industry: name,
+      launched: true,
+      businesses,
+    })),
+  ];
+  for (const { industry, launched, businesses } of places) {
+    const found = businesses.find((one) => one.id === id);
+    if (found) return { ...found, industry, launched };
+  }
+  return null;
+}
+
+function stageOf({ stage }: Head) {
   return (stages.indexOf(stage) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
 }
 
 /** Where it stands and how much of it runs. What stands still is not called running (R-09). */
-function aboutOf({ industry, launched, stage, running, agents, working }: BusinessPlan): string {
-  const allStill = agents > 0 && working === 0;
-  const does = running === 'none' ? en.map.stage[stage] : en.map.running[running];
+function aboutOf({ industry, launched, stage, running, agents, working }: Head): string {
+  const still = agents - working;
   const place = launched ? industry : en.business.inProduction;
-  return en.business.about(place, allStill ? en.map.allStill : does);
+  if (agents > 0 && working === 0) return en.business.about(place, en.map.allStill, 0);
+  const does = running === 'none' ? en.map.stage[stage] : en.map.running[running];
+  return en.business.about(place, does, still);
 }
 
 /** The tabs keep their place on every tab. */
@@ -146,13 +184,17 @@ function PlanAndResults({ plan }: { plan: BusinessPlan }) {
   );
 
   /** Gives what is wrong, while what was written stays in the dialog. */
-  async function onSave(text: string, target: number): Promise<string | null> {
+  async function onSave(text: string, target: number): Promise<Wrong | null> {
     setSaved(null);
     const why = await tell(
       setGoal(id, text, target),
       ({ goal }) => goal?.text === text && goal.target === target,
     );
-    if (why) return why.certain ? en.business.notSaved(why.text) : en.business.maybeNot(why.text);
+    if (why?.failure === 'unreadable-request') return { text: en.business.sayGoal };
+    if (why) {
+      const { certain, text: what } = why;
+      return { target: certain ? en.business.notSaved(what) : en.business.maybeNot(what) };
+    }
     setAsking(false);
     setSaved(true);
     return null;
@@ -172,7 +214,7 @@ function PlanAndResults({ plan }: { plan: BusinessPlan }) {
             teams.map((team) => <Team key={team.id} team={team} />)
           )}
         </div>
-        <div>
+        <div className="business-side">
           <section className="go-section" aria-label={en.business.teamGoal}>
             <h2 className="business-title">{en.business.teamGoal}</h2>
             {goal ? (
@@ -282,7 +324,7 @@ function Team({ team: { name, goal, plan, wins, misses } }: { team: TeamPlan }) 
           ) : (
             <ul>
               {wins.map(({ text, task }) => (
-                <li key={task + text}>
+                <li key={task + text} className="business-win">
                   <Link className="business-link" to="/task/$taskId" params={{ taskId: task }}>
                     {text}
                   </Link>
@@ -312,7 +354,7 @@ function Team({ team: { name, goal, plan, wins, misses } }: { team: TeamPlan }) 
 /** The list of the design system knows three states and leads nowhere, so this has its classes. */
 function Work({ task: { id, text, who, state } }: { task: PlannedTask }) {
   return (
-    <li>
+    <li className="business-work">
       <span className={`go-pmark go-${state}`} aria-hidden="true">
         {state === 'done' && <Icon name="check" size={16} />}
       </span>

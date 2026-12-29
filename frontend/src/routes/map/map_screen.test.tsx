@@ -182,7 +182,7 @@ test.each([
   fireEvent.click(card);
   await screen.findByRole('heading', { level: 1, name: title });
   expect(location()).toBe(path);
-  screen.getByText('No plan for today yet');
+  await screen.findByText('No plan for today yet');
 });
 
 test('Headquarters opens the company chart', async () => {

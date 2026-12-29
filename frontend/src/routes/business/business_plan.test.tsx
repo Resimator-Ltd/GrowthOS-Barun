@@ -91,6 +91,14 @@ test('R-15: what went well leads to the work that proves it', async () => {
   expect(location()).toBe('/task/faster');
 });
 
+test('R-17: a figure of another day names the day', async () => {
+  const { goal } = invoiceCheck;
+  if (!goal?.reached) throw new Error('nothing measured');
+  const reached = { ...goal.reached, updatedAt: '2026-12-22T09:50:00+02:00' };
+  await open({ ...invoiceCheck, goal: { ...goal, reached } });
+  team('Team goal').getByText('From Stripe, 22 December at 09:50.');
+});
+
 test('R-17: a goal that nothing measured shows no figure', async () => {
   await open();
   const sales = team('Outreach and sales');
@@ -116,6 +124,11 @@ test('R-09: a business in which everybody stands still is not called running', a
   expect(screen.queryByText(/fully running/)).toBeNull();
 });
 
+test('R-09: when some stand still the page says how many', async () => {
+  await open({ ...invoiceCheck, working: 1 });
+  screen.getByText('Finance tech, fully running, 8 agents stopped or paused');
+});
+
 test('R2-Biz-NoPlan: it says so, and a goal can be set all the same', async () => {
   await open(routeDay);
   screen.getByText('In production, validating');
@@ -137,8 +150,28 @@ test('R2-Biz-Plan-Loading: the tabs and the rows are on their way', async () => 
   server.use(http.get('*/api/v1/businesses/:id/plan', () => delay('infinite')));
   renderAt('/business/invoice-check');
   await pass(600);
-  expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
+  const page = screen.getByRole('main');
+  expect(page.getAttribute('aria-busy')).toBe('true');
   screen.getByRole('button', { name: 'Plan and results' });
+  for (const name of ['Team goals', 'Today', 'Results']) {
+    const part = screen.getByRole('region', { name });
+    expect(part.querySelector('.go-skel, [class*="skel"]')).not.toBeNull();
+  }
+});
+
+test('R2-Biz-Plan-Loading: whoever comes from the map reads the name and the state at once', async () => {
+  server.use(http.get('*/api/v1/businesses/:id/plan', () => delay('infinite')));
+  renderAt('/map');
+  await screen.findByRole('searchbox');
+  const card = screen
+    .getAllByRole('button')
+    .find(({ textContent }) => textContent.startsWith('Invoice check'));
+  if (!card) throw new Error('no card');
+  fireEvent.click(card);
+  await screen.findByRole('heading', { level: 1, name: 'Invoice check' });
+  expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
+  screen.getByText('Finance tech, fully running');
+  screen.getByRole('region', { name: 'Team goals' });
 });
 
 test.each(['Now', 'Product', 'Growth', 'Operations', 'Finance'])(
@@ -205,6 +238,11 @@ test.each([
   ['Customers', '-3', 'Write a whole number above 0.'],
   ['Customers', '2.5', 'Write a whole number above 0.'],
   ['Customers', '1e3', 'Write a whole number above 0.'],
+  // A comma can be meant as the one of a fraction.
+  ['Customers', '2,5', 'Write a whole number above 0.'],
+  ['Customers', '10,00', 'Write a whole number above 0.'],
+  ['Customers', '1 2', 'Write a whole number above 0.'],
+  ['a'.repeat(2001), '20', 'Use at most 2,000 letters.'],
   ['Customers', '1000000001', 'Use at most 1,000,000,000.'],
 ])('the goal "%s" with the target "%s" is not sent', async (text, target, wrong) => {
   await open();
@@ -224,6 +262,60 @@ test('spaces and separators in a target are read as a person means them', async 
   await screen.findByText('The goal is saved.');
   expect(state.asked[0]?.body).toMatchObject({ target: 12_500 });
   team('Team goal').getByText('14 of 12,500');
+});
+
+test('1 000 000 is read too', async () => {
+  await open();
+  await askForGoal();
+  fill('Target', '1 000 000');
+  press('Save the goal');
+  await screen.findByText('The goal is saved.');
+  expect(state.asked[0]?.body).toMatchObject({ target: 1_000_000 });
+});
+
+test('words that the server does not take are named at the words', async () => {
+  await open();
+  await askForGoal();
+  fill('Goal', '...');
+  server.use(http.put('*/api/v1/businesses/:id/goal', () => problem(400, 'unreadable-request')));
+  press('Save the goal');
+  await screen.findByText('Say what the team should reach.');
+  expect(screen.getByRole('textbox', { name: 'Goal' }).getAttribute('aria-invalid')).toBe('true');
+});
+
+test('when the answer is lost and the goal is there, it is saved', async () => {
+  const { has } = await open();
+  await askForGoal();
+  fill('Target', '25');
+  server.use(
+    http.put('*/api/v1/businesses/:id/goal', () => {
+      has.plan = {
+        ...has.plan,
+        goal: { text: 'Paying customers by 31 January', target: 25, reached: null },
+      };
+      return HttpResponse.error();
+    }),
+  );
+  press('Save the goal');
+  await screen.findByText('The goal is saved.');
+});
+
+test('a goal that changed meanwhile is not replaced without a word', async () => {
+  const { has } = await open();
+  await askForGoal();
+  has.plan = { ...has.plan, goal: { text: 'Talks with buyers', target: 8, reached: null } };
+  await pass(31_000);
+  // The figure was about the old one.
+  expect(dialog('Change the team goal').queryByText(/^Now/)).toBeNull();
+  fill('Target', '25');
+  press('Save the goal');
+  await screen.findByText(
+    'Meanwhile the goal is "Talks with buyers" with the target 8. Save again to replace it.',
+  );
+  expect(state.asked).toEqual([]);
+  press('Save the goal');
+  await screen.findByText('The goal is saved.');
+  expect(state.asked).toHaveLength(1);
 });
 
 test('what was written stays when it did not arrive, and nobody says that it is saved', async () => {
@@ -284,6 +376,23 @@ test('an old link leads where every address without a page leads (F21)', async (
   const { location } = renderAt('/business/gone');
   await screen.findByRole('heading', { level: 1, name: 'Overview' });
   expect(location()).toBe('/overview');
+});
+
+test('from one business to the next nothing is left of the first', async () => {
+  // Both are known already, so nothing has to load in between.
+  const { follow } = await open(routeDay);
+  running(fake, invoiceCheck);
+  act(() => {
+    follow('/business/invoice-check');
+  });
+  await screen.findByRole('region', { name: 'Development' });
+  await askForGoal();
+  screen.getByRole('dialog');
+  act(() => {
+    follow('/business/route-day');
+  });
+  await screen.findByRole('heading', { level: 1, name: 'Route day' });
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 test('"Map" leads back', async () => {

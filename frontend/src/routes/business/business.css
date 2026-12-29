@@ -1,4 +1,12 @@
 /* What R2-Biz-Plan sets beside the design system. */
+/* A goal can be one long word, such as an address. */
+.business-side {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.business-side .go-goal .go-two > span:last-child {
+  flex: none;
+}
 .business-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -39,9 +47,24 @@
 .business-target {
   margin-top: 14px;
 }
+/* R-39: the whole line opens the task. */
+.business-work,
+.business-win {
+  position: relative;
+  min-height: 44px;
+}
+.business-win {
+  display: flex;
+  align-items: center;
+}
 .business-link {
   color: inherit;
   text-decoration: none;
+}
+.business-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
 .business-link:hover {
   text-decoration: underline;

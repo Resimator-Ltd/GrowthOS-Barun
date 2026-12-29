@@ -1047,7 +1047,13 @@ as recommended.
 8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
 9. **"Back" leads to the map**, until the page of an industry is there (F27). A task still goes back to its agent.
 10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
-11. **New words:** those above, "No goal yet.", "Set a goal", "Set the team goal", "Keep the goal" and "Not now" in place of
+11. **While it loads**, the page has the name and the state that the map already knew. Opened by a link it says "Business"
+   until the answer is there. "Good, selling" is made of the health and the step, so the reason in "Act, too few talks" and
+   "day 20 of 28" are left out: nothing records them yet.
+12. **A target is a whole number.** "2,5" is refused, "12,500" and "12 500" are read as thousands.
+13. **When the goal was changed meanwhile**, by another window or later by an agent, the page says "Meanwhile the goal is
+   ... with the target ... Save again to replace it." and saves only then.
+14. **New words:** those above, "Parts of this business", "8 agents stopped or paused", "No goal yet.", "Set a goal", "Set the team goal", "Keep the goal" and "Not now" in place of
    "Cancel" (R-38), "Say what the team should reach.", "Write a whole number above 0.", "Use at most 1,000,000,000.", "The
    goal is saved.", "The goal was not saved.", "The goal may not be saved." and "No work today."
 

@@ -325,8 +325,11 @@ export const en = {
       finance: 'Finance',
     },
     inProduction: 'In production',
-    about: (place: string | null, does: string) =>
-      place === null ? does : `${place}, ${inSentence(does)}`,
+    about: (place: string | null, does: string, still: number) =>
+      `${place === null ? does : `${place}, ${inSentence(does)}`}${
+        still === 0 ? '' : `, ${agentCount(still)} stopped or paused`
+      }`,
+    loading: ['Team goals', 'Today', 'Results'],
     // The mark says how it goes, with a comma after it.
     health: (stage: string) => inSentence(stage),
     noPlan: 'No plan for today yet',
@@ -370,6 +373,8 @@ export const en = {
     sayGoal: 'Say what the team should reach.',
     wholeNumber: 'Write a whole number above 0.',
     tooLarge: 'Use at most 1,000,000,000.',
+    meanwhile: (goal: string, target: number) =>
+      `Meanwhile the goal is "${goal}" with the target ${target.toLocaleString('en-GB')}. Save again to replace it.`,
     saved: 'The goal is saved.',
     notSaved: (what: string) => `The goal was not saved. ${what}`,
     maybeNot: (what: string) => `The goal may not be saved. ${what}`,
