@@ -40,6 +40,7 @@ import {
 import './agent.css';
 import { KeyMenu } from './KeyMenu';
 import { MayDo } from './MayDo';
+import { ModelsOf } from './ModelsOf';
 import { PauseDialog } from './PauseDialog';
 
 export function OneAgent({ id }: { id: string }) {
@@ -309,6 +310,7 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
               </Button>
             </div>
           </Section>
+          <ModelsOf id={id} name={name} />
           {agent.learned.length > 0 && (
             <Section title={en.agent.learned(name)}>
               {agent.learned.map(({ id, text, source }) => (

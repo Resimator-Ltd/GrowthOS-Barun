@@ -17,6 +17,8 @@ const known = {
   'cannot-be-taken-back': true,
   'task-changed': true,
   'memory-changed': true,
+  'models-changed': true,
+  'model-refused': true,
   'paused-again': true,
   'not-an-email-address': true,
   'not-found': true,
@@ -60,6 +62,8 @@ const refusals: Failure[] = [
   'cannot-be-taken-back',
   'task-changed',
   'memory-changed',
+  'models-changed',
+  'model-refused',
   'paused-again',
 ];
 

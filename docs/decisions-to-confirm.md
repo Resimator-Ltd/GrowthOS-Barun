@@ -938,8 +938,8 @@ and with F30 as recommended.
    Every open task of an agent at its limit says that it waits for the owner and leads to the question, also one
    that was sent back.
 9. **What agents remember goes to their model.** Only the kind of work says whether it holds personal data. So a memory
-   with personal data can reach a model outside the EU when the work itself is marked as free of it. Until step
-   2.18 the owner chooses no models, and with one provider in the EU (F24) it cannot happen. Before a provider
+   with personal data can reach a model outside the EU when the work itself is marked as free of it. The
+   owner chooses the models (F66), and with one provider in the EU (F24) it cannot happen. Before a provider
    outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
    then only given to models that may see it. A task that began with personal data keeps
    that, also when its kind of work is marked otherwise later (step 2.4).
@@ -1057,5 +1057,37 @@ as recommended.
 14. **New words:** those above, "Parts of this business", "8 agents stopped or paused", "No goal yet.", "Set a goal", "Set the team goal", "Keep the goal" and "Not now" in place of
    "Cancel" (R-38), "Say what the team should reach.", "Write a whole number above 0.", "Use at most 1,000,000,000.", "The
    goal is saved.", "The goal was not saved.", "The goal may not be saved." and "No work today."
+
+**Answer: used**, by F37.
+
+**F66. Where do the models differ from their frames?** Built in step 2.18, filled in by F37 and with F30 as recommended.
+
+1. **Left out until they work (F30):** trying a model on past work, the suggested changes, decision models with their
+   table, "Try before a switch", who picks the model of a new agent, and "Add a provider". A decision model that a
+   provider offers is listed, and nobody can choose it.
+2. **Another model counts from the next task.** A task goes on with the model that it began with. Another try of a task
+   takes what is chosen by then, so a new model helps when the old one did not answer.
+3. **The old model becomes the backup**, as in the frame. You can take another backup, and never none.
+4. **"Undo" brings back both** for as long as its message is shown. The server allows it for ten minutes, like an answer
+   (R-08). It is in the log who changed what.
+5. **Whether work holds personal data is not asked here.** It comes with the agent (step 2.9). Models that may not see it
+   stand apart under "May not do this work", with the reason, and the server refuses them (R-20).
+6. **"About €7 for the work of this month."** is what the words of this month would have cost with that model. The frame
+   says "About €7 a month", which nobody knows before the month is over. Without work there is no figure.
+7. **What the models cost adds up to the stored calls.** A call that is still going on is left out. Less than one euro is
+   "Under €1". Amounts in two currencies stand side by side.
+8. **A provider "has not answered since 09:50"** when its last call had no answer. It says how many agents work with their
+   backups. "Costs and access" and what the backups cost more are left out.
+9. **The monthly limit of a provider** is left out, because the limits are those of the agents (R-26).
+10. **"Rules" are two sentences and no switches:** personal data stays in the EU, and there is always a backup.
+11. **Kinds of work have their short name**, such as "Ad copy", because that is what is stored. The frame has "Write ad copy".
+12. **New words:** those above, "Models hosted outside the EU never see personal data.", "Does not answer", "Nothing yet",
+   "Only as a backup", "and as a backup", "No single business", "No agent has a model yet.", "Agents need a model to do any
+   work. Connecting one here comes in a later phase.", "No AI model is set for Clara yet, so no work can start.", "This work
+   holds personal data, so only models in the EU that are allowed to see it may do it.", "It runs outside the EU.", "It is
+   not allowed to see personal data.", "It is paid in another currency than the limit of Clara.", "No other model may do
+   this work, so there is no backup. Nothing can be changed.", "Keep it as it is", "Clara uses ... for ad copy from the next
+   task.", "Nothing was changed.", "It may not be changed.", "The model was not changed back", "The model may not be changed
+   back", "This model may not do this work. Choose another one." and "Choose the model again."
 
 **Answer: used**, by F37.
