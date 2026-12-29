@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
-import { allStand, stopQuery } from '../../api/stop';
+import { stopQuery } from '../../api/stop';
 import { StopDialog } from '../../routes/settings/StopDialog';
 import { useStop } from '../stop';
 import { CommandMenu } from './CommandMenu';
@@ -76,9 +76,6 @@ export function Commands(props: { waiting: number; night: boolean; onLook: () =>
   if (open === 'stop') {
     return (
       <StopQuestion
-        onHeld={() => {
-          goTo('/settings');
-        }}
         onStop={() => {
           setOpen(null);
           press();
@@ -92,16 +89,9 @@ export function Commands(props: { waiting: number; night: boolean; onLook: () =>
   return null;
 }
 
-/** The question of Settings. Only this asks for the state of the stop, so that no other page keeps an old
- * one (R-09). */
-function StopQuestion(props: { onHeld: () => void; onStop: () => void; onKeep: () => void }) {
-  const { onHeld, onStop, onKeep } = props;
-  const { data, error } = useQuery(stopQuery);
-  // When every agent stands still already, Settings says so.
-  const isHeld = data !== undefined && error === null && allStand(data);
-  const leave = useRef(onHeld);
-  useEffect(() => {
-    if (isHeld) leave.current();
-  }, [isHeld]);
-  return <StopDialog agents={data?.of ?? 0} onStop={onStop} onKeep={onKeep} />;
+/** The question of Settings, which always comes: an older answer never says that it is not needed (R-09).
+ * Only this asks for the state of the stop, so that no other page keeps an old one. */
+function StopQuestion(props: { onStop: () => void; onKeep: () => void }) {
+  const { data } = useQuery(stopQuery);
+  return <StopDialog agents={data?.of ?? 0} {...props} />;
 }

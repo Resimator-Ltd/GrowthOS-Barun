@@ -53,6 +53,7 @@ export function commandsOf(
     },
     ...menu.filter(({ id }) => id !== 'inbox').map(page),
     page(settings),
+    page({ path: '/production', label: en.map.production, icon: 'production' }),
     // The private settings have the name of the private side.
     ...beyondSettings
       .filter(({ id }) => id === 'settings')

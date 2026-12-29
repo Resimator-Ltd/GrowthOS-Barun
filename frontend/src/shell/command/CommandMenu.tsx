@@ -3,8 +3,10 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { chartQuery } from '../../api/agents';
 import { mapQuery } from '../../api/map';
+import { isSignedOut } from '../../api/settings';
 import { en } from '../../messages/en';
 import { Face, Icon, Kbd } from '../../ui';
+import { useConnection } from '../connection';
 import './command.css';
 import { type Command, commandsOf, find } from './commands';
 
@@ -47,6 +49,13 @@ export function CommandMenu(props: {
     else if (event.key !== 'Tab' && event.key !== 'Enter') return;
     event.preventDefault();
   }
+
+  // Whoever is not signed in any more is led to sign in by the shell, as soon as it asks.
+  const { tryAgain } = useConnection();
+  const signedOut = isSignedOut(map.error) || isSignedOut(chart.error);
+  useEffect(() => {
+    if (signedOut) tryAgain();
+  }, [signedOut, tryAgain]);
 
   const missing = [map, chart].some(({ data, isError }) => data === undefined && isError);
   const loading = [map, chart].some(({ data }) => data === undefined);

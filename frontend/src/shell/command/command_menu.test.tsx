@@ -4,9 +4,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { agents } from '../../testing/agents';
 import { chart } from '../../testing/chart';
-import { city } from '../../testing/map';
+import { FakeEvents } from '../../testing/events';
+import { city, emptyCity } from '../../testing/map';
 import { renderAt } from '../../testing/render';
-import { fakeServer } from '../../testing/server';
+import { fakeServer, problem } from '../../testing/server';
 
 const { server, state } = fakeServer();
 const seen = vi.fn();
@@ -86,6 +87,8 @@ test('it finds pages, businesses, industries and agents, each with what it is', 
   expect(options()).toEqual(['IIrisGuard, Auditors']);
   type('finance tech');
   expect(options()[0]).toBe('Finance techIndustry');
+  type('production');
+  expect(options()[0]).toBe('ProductionPage');
   type('company');
   expect(options()).toEqual(['Company chartPage']);
   type('route');
@@ -151,6 +154,62 @@ test('a business and an industry open their pages, by mouse too', async () => {
   press('Enter');
   await screen.findByRole('heading', { level: 1, name: 'Finance tech' });
   expect(location()).toBe('/industry/finance');
+});
+
+test('from one business to the next the keyboard goes on in the page', async () => {
+  await open('/business/route-day');
+  type('expense');
+  press('Enter');
+  await screen.findByRole('heading', { level: 1, name: 'Expense notes' });
+  expect(document.activeElement).toBe(screen.getByRole('main'));
+  keys();
+  type('finance tech');
+  press('Enter');
+  await screen.findByRole('heading', { level: 1, name: 'Finance tech' });
+  keys();
+  type('restaurant');
+  press('Enter');
+  await screen.findByRole('heading', { level: 1, name: /^Restaurant/ });
+  expect(document.activeElement).toBe(screen.getByRole('main'));
+});
+
+test('the page that is open already stays, with the keyboard where it was', async () => {
+  renderAt('/calendar');
+  const item = await screen.findByRole('button', { name: 'Memory' });
+  item.focus();
+  keys();
+  type('calendar');
+  press('Enter');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(item);
+});
+
+test('keys that belong to something else pick nothing', async () => {
+  const { location } = await open();
+  type('map');
+  // The end of a letter that is put together, and a key that is still held from before.
+  press('Enter', { isComposing: true });
+  press('Enter', { repeat: true });
+  field();
+  expect(location()).toBe('/calendar');
+});
+
+test('the mouse chooses when it moves, and a list that gets shorter keeps one chosen', async () => {
+  await open();
+  const all = options();
+  const third = screen.getAllByRole('option')[2];
+  if (!third) throw new Error('no third');
+  fireEvent.mouseMove(third);
+  expect(chosen()).toBe(all[2]);
+  // Many times down, to the last agent. Then the businesses above it go.
+  all.forEach(() => press('ArrowDown'));
+  expect(chosen()).toBe(all.at(-1));
+  state.map = emptyCity;
+  FakeEvents.live[0]?.says('question.created');
+  await waitFor(() => {
+    expect(options()).not.toContain('Finance techIndustry');
+  });
+  expect(chosen()).toBe(all.at(-1));
 });
 
 test('two agents with one name are two', async () => {
@@ -220,15 +279,43 @@ test('"stop" asks as Settings does, and only the yes stops anything (R-09)', asy
   expect(location()).toBe('/settings');
 });
 
-test('when every agent is stopped already, Settings says so', async () => {
+test('it always asks, whatever an older answer said (R-09)', async () => {
   const team = { id: 'invoices', name: 'Invoice check', agents: 5, stopped: true };
   const at = '2026-12-25T10:15:00+02:00';
   state.stop = { stopped: 5, of: 5, stoppedAt: at, teams: [team] };
-  const { location } = await open();
+  // The team is being started again, and nobody has answered that yet.
+  server.use(http.post('*/api/v1/teams/:id/start', () => delay('infinite')));
+  const { location } = renderAt('/settings');
+  fireEvent.click(await screen.findByRole('button', { name: 'Start again: Invoice check' }));
+  await pass(600);
+  keys();
   type('stop');
   press('Enter');
-  await screen.findByText('All 5 agents are stopped');
+  const asks = within(await screen.findByRole('dialog', { name: 'Stop all 5 agents?' }));
+  await pass(1000);
+  asks.getByRole('button', { name: 'Stop all agents' });
   expect(location()).toBe('/settings');
+});
+
+test('while a stop is on its way it shows how far it is, and does not ask again', async () => {
+  server.use(http.post('*/api/v1/stop-all', () => delay('infinite')));
+  const { location, follow } = await open();
+  type('stop');
+  press('Enter');
+  const asks = within(await screen.findByRole('dialog', { name: /^Stop all/ }));
+  await pass(600);
+  fireEvent.click(asks.getByRole('button', { name: 'Stop all agents' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/settings');
+  });
+  act(() => {
+    follow('/calendar');
+  });
+  await screen.findByRole('heading', { level: 1, name: 'Calendar' });
+  keys();
+  type('stop');
+  press('Enter');
+  await screen.findByRole('heading', { level: 1, name: 'Settings' });
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
@@ -283,6 +370,16 @@ test('when they did not come it says that they are missing', async () => {
   await screen.findByText('Not all businesses and agents are here. Check your connection.');
   type('clara');
   expect(screen.queryByText('Nothing is called that.')).toBeNull();
+});
+
+test('when the owner is not signed in any more, it leads to sign in', async () => {
+  const { location } = renderAt('/calendar');
+  await screen.findByRole('navigation', { name: 'Main' });
+  state.signedIn = false;
+  server.use(http.get('*/api/v1/map', () => problem(401, 'not-signed-in')));
+  keys();
+  await screen.findByLabelText('Email');
+  expect(location()).toBe('/sign-in');
 });
 
 test('nobody who is not signed in can open it', async () => {

@@ -411,5 +411,5 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.17 Company chart | Merged. Hiring is left out, as F25 recommends. Costs come with 2.3 | [41](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/41) | `just test-one chart` exits 0: 9 tests over HTTP with a real Postgres, and 12 of the page, each frame among them. Thirteen faults put in one at a time, each caught |
 | 2.18 Models | Not started | | |
 | 2.19 Overview | Not started | | |
-| 2.20 Command menu | In review. Calling waits for phase 8, and asking for 2.10 | [43](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/43) | `just test-one command_menu` exits 0: 18 tests of the shell. Twelve faults put in one at a time, each caught |
+| 2.20 Command menu | In review. Calling waits for phase 8, and asking for 2.10 | [43](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/43) | `just test-one command_menu` exits 0: 24 tests of the shell. Twenty faults put in one at a time, each caught |
 | 2.21 Journey | Not started | | |
