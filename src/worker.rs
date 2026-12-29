@@ -486,8 +486,9 @@ mod tests {
         // Her model answers questions too.
         sqlx::query(
             "insert into app.agent_models
-               (id, agent_id, task_kind, model_id, backup_model_id, personal_data)
-             select $1, agent_id, $2, model_id, backup_model_id, personal_data from app.agent_models",
+               (id, agent_id, task_kind, model_id, backup_model_id, personal_data, chosen_at)
+             select $1, agent_id, $2, model_id, backup_model_id, personal_data, chosen_at
+               from app.agent_models",
         )
         .bind(Uuid::now_v7())
         .bind(ASKING)
