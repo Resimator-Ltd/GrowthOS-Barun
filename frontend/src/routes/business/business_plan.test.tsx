@@ -124,6 +124,20 @@ test('R-09: a business in which everybody stands still is not called running', a
   expect(screen.queryByText(/fully running/)).toBeNull();
 });
 
+test('R-17: when it did not load, nothing old is said about it', async () => {
+  server.use(http.get('*/api/v1/businesses/:id/plan', () => HttpResponse.error()));
+  renderAt('/map');
+  await screen.findByRole('searchbox');
+  const card = screen
+    .getAllByRole('button')
+    .find(({ textContent }) => textContent.startsWith('Invoice check'));
+  if (!card) throw new Error('no card');
+  fireEvent.click(card);
+  await screen.findByText('Connection lost');
+  screen.getByRole('heading', { level: 1, name: 'Invoice check' });
+  expect(screen.queryByText(/fully running/)).toBeNull();
+});
+
 test('R-09: when some stand still the page says how many', async () => {
   await open({ ...invoiceCheck, working: 1 });
   screen.getByText('Finance tech, fully running, 8 agents stopped or paused');

@@ -61,8 +61,8 @@ create table app.results (
 create index on app.results (workspace_id, business_id, at);
 create index on app.results (workspace_id, team_id);
 create index on app.results (workspace_id, task_id);
--- What is said twice, because the first answer was lost, stands there once.
-create unique index a_win_stands_there_once on app.results (workspace_id, task_id, round, text)
+-- What is said twice, because the first answer was lost, stands there once. An index takes no long text.
+create unique index a_win_stands_there_once on app.results (workspace_id, task_id, round, md5(text))
   where went_well;
 
 -- A check cannot look at another table, so this is a trigger. A shared team works for every business.

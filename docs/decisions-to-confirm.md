@@ -1053,6 +1053,7 @@ as recommended.
 12. **A target is a whole number.** "2,5" is refused, "12,500" and "12 500" are read as thousands.
 13. **When the goal was changed meanwhile**, by another window or later by an agent, the page says "Meanwhile the goal is
    ... with the target ... Save again to replace it." and saves only then.
+   It knows of a change after half a minute at most. Until then the last one who saves wins, and the old goal is kept.
 14. **New words:** those above, "Parts of this business", "8 agents stopped or paused", "No goal yet.", "Set a goal", "Set the team goal", "Keep the goal" and "Not now" in place of
    "Cancel" (R-38), "Say what the team should reach.", "Write a whole number above 0.", "Use at most 1,000,000,000.", "The
    goal is saved.", "The goal was not saved.", "The goal may not be saved." and "No work today."

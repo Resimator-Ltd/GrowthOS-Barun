@@ -101,6 +101,10 @@ test.each([
   ['R1-Question-Kept', 'Keep €450', 'no', 'You said no', 'Ad budget stays at €450.'],
 ] as const)('%s', async (_, button, choice, title, toast) => {
   const { location } = await open();
+  const next = whole.price;
+  if (!next) throw new Error('no question');
+  const question = 'Sign in to the price data again?';
+  state.whole['price-data'] = { ...next, id: 'price-data', question };
   screen.getByRole('button', { name: button }).focus();
   press(button);
   await screen.findByRole('heading', { name: title });
@@ -114,8 +118,8 @@ test.each([
   expect(document.querySelector('.go-btn-turn')).toBeNull();
   expect(document.querySelectorAll('.go-btn-brand')).toHaveLength(1);
   press('Next question');
-  await pass(200);
   // The first of those that still wait.
+  await screen.findByRole('heading', { level: 1, name: question });
   expect(location()).toBe('/inbox/price-data');
 });
 

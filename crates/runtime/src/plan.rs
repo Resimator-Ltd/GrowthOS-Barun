@@ -195,7 +195,7 @@ fn reached(row: &PgRow, amount: i32) -> Result<Reached, Error> {
 }
 
 /// Keeps what went well with this try of a task, once. Says no when the task is not done, because then
-/// nothing proves it, or when it is for no business.
+/// nothing proves it, when it is for no business, or when its agent works for another one since.
 ///
 /// # Errors
 ///
@@ -210,11 +210,13 @@ pub async fn went_well(
         "with done as (
            select t.id, t.round, t.business_id, a.team_id
              from app.tasks t join app.agents a on a.id = t.agent_id
-            where t.id = $2 and t.state = 'done' and t.business_id is not null
+                             join app.teams m on m.id = a.team_id
+            where t.id = $2 and t.state = 'done'
+              and t.business_id = coalesce(m.business_id, t.business_id)
          ), kept as (
            insert into app.results (id, business_id, team_id, went_well, text, task_id, round, at)
            select $1, business_id, team_id, true, $3, id, round, $4 from done
-           on conflict (workspace_id, task_id, round, text) where went_well do nothing
+           on conflict (workspace_id, task_id, round, md5(text)) where went_well do nothing
          )
          select true from done",
     )

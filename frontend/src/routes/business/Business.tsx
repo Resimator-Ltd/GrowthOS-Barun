@@ -61,7 +61,7 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
   return (
     <Page
       title={head?.name ?? en.map.kind.business}
-      {...(head && { note: aboutOf(head) })}
+      {...(head && !failed && { note: aboutOf(head) })}
       back={back}
       busy={!data && !failed}
       {...(data ? { old: oldNews(known) } : { ownProblem: true })}

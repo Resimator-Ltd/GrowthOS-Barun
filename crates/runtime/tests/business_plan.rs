@@ -343,6 +343,29 @@ mod business_plan {
     }
 
     #[tokio::test]
+    async fn a_long_win_is_kept_and_one_of_an_agent_that_moved_away_is_not() {
+        let mut office = office().await;
+        let task = office.done("Pause two ads", NOW).await;
+        // Words that do not get shorter when the database packs them.
+        let long: Vec<_> = (0..600).map(|_| Uuid::now_v7().to_string()).collect();
+        let long = format!("Ads {}", long.join(" "));
+        for _ in 0..2 {
+            let kept = plan::went_well(&mut office.work, task, &long, NOW).await;
+            assert!(kept.unwrap());
+        }
+        assert_eq!(office.outcomes().await.len(), 1);
+        let (_, theirs) = add_business(&mut office.work, "Late payments").await;
+        sqlx::query("update app.agents set team_id = $1 where id = $2")
+            .bind(Uuid::from(theirs))
+            .bind(Uuid::from(office.clara))
+            .execute(office.work.connection())
+            .await
+            .unwrap();
+        let kept = plan::went_well(&mut office.work, task, "It worked.", NOW).await;
+        assert!(!kept.unwrap());
+    }
+
+    #[tokio::test]
     async fn a_team_of_another_business_has_no_goal_and_no_result_here() {
         let mut goals = office().await;
         let (_, theirs) = add_business(&mut goals.work, "Late payments").await;
