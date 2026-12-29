@@ -166,6 +166,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything that is remembered. */
+        get: operations["memory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a memory. No agent uses it from now on, and it can come back for seven days. */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        /** Gives a memory other words. The old ones are kept. */
+        patch: operations["correct"];
+        trace?: never;
+    };
+    "/api/v1/memory/{id}/both-right": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Both are right, so agents use both. */
+        post: operations["both_right"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Brings a deleted memory back. */
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{id}/right": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** This one is right. Those that disagree with it are deleted, and can come back for seven days. */
+        post: operations["right"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/overview": {
         parameters: {
             query?: never;
@@ -307,6 +393,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{id}/lesson": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saves what the owner wants to be done differently after a task. */
+        post: operations["lesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{id}/send-back": {
         parameters: {
             query?: never;
@@ -433,6 +536,18 @@ export interface components {
             since: string;
             title: string;
         };
+        /** @description Who uses it. */
+        Audience: {
+            kind: components["schemas"]["AudienceKind"];
+            /** @description The agent, the business or the role. Null when everyone uses it. */
+            name: string | null;
+        };
+        /** @enum {string} */
+        AudienceKind: "agent" | "business" | "role" | "all";
+        /** @description The other one of two that disagree. */
+        BothRight: {
+            other: string;
+        };
         /** @enum {string} */
         BriefState: "running" | "done" | "failed" | "sentBack";
         BriefTask: {
@@ -500,6 +615,10 @@ export interface components {
             name: string;
             role: string;
         };
+        /** @description What is true. */
+        Correction: {
+            text: string;
+        };
         /** @description Counted by Growth OS, never told by an agent. */
         Cost: {
             ai: components["schemas"]["Amount"];
@@ -521,6 +640,12 @@ export interface components {
             id: string;
             question: string;
         };
+        DeletedMemory: {
+            id: string;
+            text: string;
+            /** Format: date-time */
+            undoUntil: string;
+        };
         ExpiredQuestion: {
             about: components["schemas"]["About"];
             /** @description As for an open question. */
@@ -540,6 +665,8 @@ export interface components {
             at: string;
             text: string;
         };
+        /** @enum {string} */
+        Follower: "agent" | "business" | "role";
         /** @description The team of the Chief, with the auditors. */
         Headquarters: {
             agents: number;
@@ -575,6 +702,22 @@ export interface components {
         Lead: {
             name: string;
             role: string;
+        };
+        /** @description A lesson, which stands on the Memory page too. */
+        Learned: {
+            id: string;
+            /** @description Where it comes from, without a full stop. */
+            source: string;
+            text: string;
+        };
+        /** @description What to do differently next time, and who should follow it. */
+        Lesson: {
+            text: string;
+            who: components["schemas"]["Follower"];
+        };
+        /** @description Who follows a lesson that was saved. */
+        LessonSaved: {
+            usedBy: components["schemas"]["Audience"];
         };
         LinkRequest: {
             email: string;
@@ -623,6 +766,25 @@ export interface components {
             /** @description How many of them are not stopped or paused. */
             working: number;
         };
+        /** @enum {string} */
+        MemoryKind: "you" | "fact" | "event" | "method" | "lesson";
+        /** @description Everything on the page. */
+        MemoryPage: {
+            /** @description The newest first. */
+            all: components["schemas"]["OneMemory"][];
+            /** @description Two facts that disagree, by their ids, the older one first. No agent uses either. */
+            conflicts: string[][];
+            /** @description What can still come back (R-08). What was deleted last comes first. */
+            deleted: components["schemas"]["DeletedMemory"][];
+        };
+        MemorySource: {
+            by: components["schemas"]["Writer"] | null;
+            /** Format: date-time */
+            date: string;
+            /** @description In words, without a full stop. */
+            label: string;
+            url: string | null;
+        };
         /** @description An agent as its page shows it. */
         OneAgent: {
             /** @description The business of its team, when it has one. */
@@ -630,6 +792,8 @@ export interface components {
             checker: components["schemas"]["Colleague"] | null;
             face: string | null;
             id: string;
+            /** @description The latest lessons that are for this agent. */
+            learned: components["schemas"]["Learned"][];
             name: string;
             /** Format: date-time */
             pausedAt: string | null;
@@ -652,6 +816,13 @@ export interface components {
              */
             tasksWithProof: number;
             team: string;
+        };
+        OneMemory: {
+            id: string;
+            kind: components["schemas"]["MemoryKind"];
+            source: components["schemas"]["MemorySource"];
+            text: string;
+            usedBy: components["schemas"]["Audience"];
         };
         /** @description A task as its page shows it. */
         OneTask: {
@@ -924,6 +1095,10 @@ export interface components {
         Worker: {
             face: string | null;
             id: string;
+            name: string;
+            role: string;
+        };
+        Writer: {
             name: string;
             role: string;
         };
@@ -1262,6 +1437,192 @@ export interface operations {
             };
         };
     };
+    memory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    both_right: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BothRight"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    right: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     overview: {
         parameters: {
             query?: never;
@@ -1549,6 +1910,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OneTask"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    lesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lesson"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonSaved"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

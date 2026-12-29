@@ -354,6 +354,236 @@
         }
       }
     },
+    "/api/v1/memory": {
+      "get": {
+        "summary": "Everything that is remembered.",
+        "operationId": "memory",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/{id}": {
+      "delete": {
+        "summary": "Deletes a memory. No agent uses it from now on, and it can come back for seven days.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Gives a memory other words. The old ones are kept.",
+        "operationId": "correct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Correction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/{id}/both-right": {
+      "post": {
+        "summary": "Both are right, so agents use both.",
+        "operationId": "both_right",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BothRight"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/{id}/restore": {
+      "post": {
+        "summary": "Brings a deleted memory back.",
+        "operationId": "restore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/{id}/right": {
+      "post": {
+        "summary": "This one is right. Those that disagree with it are deleted, and can come back for seven days.",
+        "operationId": "right",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/overview": {
       "get": {
         "summary": "How much there is.",
@@ -673,6 +903,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OneTask"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{id}/lesson": {
+      "post": {
+        "summary": "Saves what the owner wants to be done differently after a task.",
+        "operationId": "lesson",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Lesson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonSaved"
                 }
               }
             }
@@ -1055,6 +1332,47 @@
           }
         }
       },
+      "Audience": {
+        "type": "object",
+        "description": "Who uses it.",
+        "required": [
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AudienceKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent, the business or the role. Null when everyone uses it."
+          }
+        }
+      },
+      "AudienceKind": {
+        "type": "string",
+        "enum": [
+          "agent",
+          "business",
+          "role",
+          "all"
+        ]
+      },
+      "BothRight": {
+        "type": "object",
+        "description": "The other one of two that disagree.",
+        "required": [
+          "other"
+        ],
+        "properties": {
+          "other": {
+            "type": "string"
+          }
+        }
+      },
       "BriefState": {
         "type": "string",
         "enum": [
@@ -1312,6 +1630,18 @@
           }
         }
       },
+      "Correction": {
+        "type": "object",
+        "description": "What is true.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "Cost": {
         "type": "object",
         "description": "Counted by Growth OS, never told by an agent.",
@@ -1370,6 +1700,26 @@
           }
         }
       },
+      "DeletedMemory": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "undoUntil"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "undoUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ExpiredQuestion": {
         "type": "object",
         "required": [
@@ -1418,6 +1768,14 @@
             "type": "string"
           }
         }
+      },
+      "Follower": {
+        "type": "string",
+        "enum": [
+          "agent",
+          "business",
+          "role"
+        ]
       },
       "Headquarters": {
         "type": "object",
@@ -1543,6 +1901,55 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "Learned": {
+        "type": "object",
+        "description": "A lesson, which stands on the Memory page too.",
+        "required": [
+          "id",
+          "text",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where it comes from, without a full stop."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "Lesson": {
+        "type": "object",
+        "description": "What to do differently next time, and who should follow it.",
+        "required": [
+          "text",
+          "who"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "who": {
+            "$ref": "#/components/schemas/Follower"
+          }
+        }
+      },
+      "LessonSaved": {
+        "type": "object",
+        "description": "Who follows a lesson that was saved.",
+        "required": [
+          "usedBy"
+        ],
+        "properties": {
+          "usedBy": {
+            "$ref": "#/components/schemas/Audience"
           }
         }
       },
@@ -1702,6 +2109,87 @@
           }
         }
       },
+      "MemoryKind": {
+        "type": "string",
+        "enum": [
+          "you",
+          "fact",
+          "event",
+          "method",
+          "lesson"
+        ]
+      },
+      "MemoryPage": {
+        "type": "object",
+        "description": "Everything on the page.",
+        "required": [
+          "all",
+          "conflicts",
+          "deleted"
+        ],
+        "properties": {
+          "all": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OneMemory"
+            },
+            "description": "The newest first."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Two facts that disagree, by their ids, the older one first. No agent uses either."
+          },
+          "deleted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeletedMemory"
+            },
+            "description": "What can still come back (R-08). What was deleted last comes first."
+          }
+        }
+      },
+      "MemorySource": {
+        "type": "object",
+        "required": [
+          "label",
+          "url",
+          "date",
+          "by"
+        ],
+        "properties": {
+          "by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Writer",
+                "description": "The agent that wrote it. Null when it was the owner."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "label": {
+            "type": "string",
+            "description": "In words, without a full stop."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "OneAgent": {
         "type": "object",
         "description": "An agent as its page shows it.",
@@ -1721,6 +2209,7 @@
           "permission",
           "tasksWithProof",
           "tasks",
+          "learned",
           "checker"
         ],
         "properties": {
@@ -1750,6 +2239,13 @@
           },
           "id": {
             "type": "string"
+          },
+          "learned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Learned"
+            },
+            "description": "The latest lessons that are for this agent."
           },
           "name": {
             "type": "string"
@@ -1822,6 +2318,33 @@
           },
           "team": {
             "type": "string"
+          }
+        }
+      },
+      "OneMemory": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "source",
+          "usedBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MemoryKind"
+          },
+          "source": {
+            "$ref": "#/components/schemas/MemorySource"
+          },
+          "text": {
+            "type": "string"
+          },
+          "usedBy": {
+            "$ref": "#/components/schemas/Audience"
           }
         }
       },
@@ -2668,6 +3191,21 @@
           "id": {
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "Writer": {
+        "type": "object",
+        "required": [
+          "name",
+          "role"
+        ],
+        "properties": {
           "name": {
             "type": "string"
           },

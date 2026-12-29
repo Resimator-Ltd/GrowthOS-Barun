@@ -8,6 +8,7 @@ mod connection;
 mod events;
 mod health;
 mod map;
+mod memory;
 mod overview;
 pub mod problem;
 mod questions;
@@ -64,6 +65,12 @@ fn app() -> App {
         .route(Guarded::owner(routes!(questions::undo)))
         .route(Guarded::owner(routes!(chart::chart)))
         .route(Guarded::owner(routes!(map::map)))
+        .route(Guarded::owner(routes!(memory::memory)))
+        .route(Guarded::owner(routes!(memory::correct, memory::delete)))
+        .route(Guarded::owner(routes!(memory::restore)))
+        .route(Guarded::owner(routes!(memory::right)))
+        .route(Guarded::owner(routes!(memory::both_right)))
+        .route(Guarded::owner(routes!(memory::lesson)))
         .route(Guarded::owner(routes!(agents::agent, agents::change_agent)))
         .route(Guarded::owner(routes!(agents::pause)))
         .route(Guarded::owner(routes!(agents::resume)))

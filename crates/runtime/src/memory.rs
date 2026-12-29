@@ -124,6 +124,15 @@ pub enum Restored {
 const COLUMNS: &str = "m.id, m.kind, m.text, m.source_label, m.source_url, m.source_date,
         m.by_agent_id, m.scope, m.agent_id, m.business_id, m.role";
 
+/// The pairs that disagree, as `apart`. The few that name another one come first: the database does not know
+/// how few, and would compare every memory with every other.
+const APART: &str = "with names as materialized (
+           select id as one, unnest(disagrees_with) as other from app.memory
+            where deleted_at is null and disagrees_with <> '{}'),
+         apart as materialized (
+           select n.one, n.other from names n join app.memory o on o.id = n.other
+            where o.deleted_at is null)";
+
 fn read_memory(row: &PgRow) -> Result<Memory, Error> {
     let scope = match row.try_get("scope")? {
         "agent" => Scope::Agent(row.try_get::<Uuid, _>("agent_id")?.into()),
@@ -203,6 +212,41 @@ pub async fn all(work: &mut Work) -> Result<Vec<Memory>, Error> {
     rows.iter().map(read_memory).collect()
 }
 
+/// What was deleted and can still come back at `now`, with until when. What was deleted last comes first.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn deleted(
+    work: &mut Work,
+    now: OffsetDateTime,
+) -> Result<Vec<(Memory, OffsetDateTime)>, Error> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
+        "select {COLUMNS}, m.undo_until from app.memory m where m.undo_until > $1
+          order by m.deleted_at desc, m.id desc"
+    )))
+    .bind(now)
+    .fetch_all(work.connection())
+    .await?;
+    rows.iter()
+        .map(|row| Ok((read_memory(row)?, row.try_get("undo_until")?)))
+        .collect()
+}
+
+/// Whether there is or was such a memory.
+///
+/// # Errors
+///
+/// Returns an error if the database cannot answer.
+pub async fn exists(work: &mut Work, id: MemoryId) -> Result<bool, Error> {
+    Ok(
+        sqlx::query_scalar("select exists (select from app.memory where id = $1)")
+            .bind(Uuid::from(id))
+            .fetch_one(work.connection())
+            .await?,
+    )
+}
+
 /// What an agent may use: what is for it, for its business, for its role or for all. Neither side of two
 /// facts that disagree is among it. The newest comes first.
 ///
@@ -211,15 +255,14 @@ pub async fn all(work: &mut Work) -> Result<Vec<Memory>, Error> {
 /// Returns an error if the database cannot answer.
 pub async fn for_agent(work: &mut Work, agent: AgentId) -> Result<Vec<Memory>, Error> {
     let rows = sqlx::query(AssertSqlSafe(format!(
-        "select {COLUMNS}
+        "{APART}
+         select {COLUMNS}
            from app.agents a
            join app.teams t on t.id = a.team_id
            join app.memory m on m.scope = 'all' or m.agent_id = a.id
                 or m.business_id = t.business_id or lower(m.role) = lower(btrim(regexp_replace(a.role, '\\s+', ' ', 'g')))
           where a.id = $1 and m.deleted_at is null
-            and not exists (
-              select from app.memory o
-               where o.deleted_at is null and (o.id = any (m.disagrees_with) or m.id = any (o.disagrees_with)))
+            and m.id not in (select unnest(array[p.one, p.other]) from apart p)
           order by m.source_date desc, m.id desc"
     )))
     .bind(Uuid::from(agent))
@@ -275,6 +318,7 @@ pub async fn correct(
     by: Option<AgentId>,
     now: OffsetDateTime,
 ) -> Result<bool, Error> {
+    settle(work).await?;
     let Some(before) = hold(work, id).await? else {
         return Ok(false);
     };
@@ -309,6 +353,7 @@ pub async fn correct(
 ///
 /// Returns an error if the database cannot answer.
 pub async fn delete(work: &mut Work, id: MemoryId, now: OffsetDateTime) -> Result<bool, Error> {
+    settle(work).await?;
     let done = sqlx::query(
         "update app.memory set deleted_at = $2, undo_until = $3
           where id = $1 and deleted_at is null",
@@ -331,6 +376,7 @@ pub async fn restore(
     id: MemoryId,
     now: OffsetDateTime,
 ) -> Result<Restored, Error> {
+    settle(work).await?;
     let until: Option<OffsetDateTime> = sqlx::query_scalar(
         "select undo_until from app.memory where id = $1 and deleted_at is not null for update",
     )
@@ -349,8 +395,8 @@ pub async fn restore(
     Ok(Restored::Back)
 }
 
-/// Lets one at a time say what disagrees and settle it, until `work` ends. The owner can have two windows
-/// open, and what one of them settles touches more than one memory.
+/// Lets one at a time change what is remembered, until `work` ends. The owner can have two windows open, and
+/// what one of them settles touches more than one memory. So whoever changes one takes this first.
 async fn settle(work: &mut Work) -> Result<(), Error> {
     sqlx::query(
         "select pg_advisory_xact_lock(hashtextextended('memory ' || app.current_workspace(), 0))",
@@ -391,11 +437,9 @@ pub async fn disagree(work: &mut Work, one: MemoryId, other: MemoryId) -> Result
 ///
 /// Returns an error if the database cannot answer.
 pub async fn conflicts(work: &mut Work) -> Result<Vec<(Memory, Memory)>, Error> {
-    let pairs: Vec<(Uuid, Uuid)> = sqlx::query_as(
-        "select least(m.id, o.id), greatest(m.id, o.id)
-           from app.memory m join app.memory o on o.id = any (m.disagrees_with)
-          where m.deleted_at is null and o.deleted_at is null order by 1, 2",
-    )
+    let pairs: Vec<(Uuid, Uuid)> = sqlx::query_as(AssertSqlSafe(format!(
+        "{APART} select least(one, other), greatest(one, other) from apart order by 1, 2"
+    )))
     .fetch_all(work.connection())
     .await?;
     let all = all(work).await?;

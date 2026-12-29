@@ -199,6 +199,17 @@ impl Problem {
         }
     }
 
+    /// The seven days of a deleted memory are over.
+    #[must_use]
+    pub fn memory_gone() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::UndoOver,
+            title: "This can no longer be undone",
+            action: "A memory can come back for 7 days.",
+        }
+    }
+
     /// A start for an earlier pause ends no later one.
     #[must_use]
     pub fn paused_again() -> Self {

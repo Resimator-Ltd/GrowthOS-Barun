@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use growthos_domain::gate::{Act, MoneyAct, Permission};
-use growthos_domain::{AgentId, BudgetId, Currency, Money};
+use growthos_domain::{AgentId, BudgetId, Currency, MemoryId, Money};
 use growthos_gate::{
     Action, Always, AlwaysFor, Deadline, Decided, Filter, NewQuestion, NoAnswer, Proof, Proposer,
     Step, propose,
@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
+use crate::memory::{self, Kind, NewMemory, Scope, Side, Source};
 use crate::records::{self, Health, NewAgent, NewBusiness, NewTeam, Running, Stage};
 
 /// Why no example data was added.
@@ -37,6 +38,8 @@ struct Example {
     businesses: Vec<ExampleBusiness>,
     teams: Vec<ExampleTeam>,
     questions: Vec<ExampleQuestion>,
+    #[serde(default)]
+    memory: Vec<ExampleMemory>,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +134,31 @@ struct ExampleQuestion {
     proof: Vec<ExampleProof>,
     last_time: Option<String>,
     always: Option<ExampleAlways>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExampleMemory {
+    kind: ExampleKind,
+    text: String,
+    source: String,
+    #[serde(with = "time::serde::rfc3339")]
+    date: OffsetDateTime,
+    /// Nothing when the owner said it.
+    by: Option<String>,
+    /// Without a business and a role it is for everyone.
+    business: Option<String>,
+    role: Option<String>,
+    disagrees_with: Option<String>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum ExampleKind {
+    You,
+    Fact,
+    Event,
+    Method,
+    Lesson,
 }
 
 #[derive(Deserialize)]
@@ -304,6 +332,39 @@ pub async fn add(work: &mut Work, file: &str, now: OffsetDateTime) -> Result<boo
             .get(question.agent.as_str())
             .ok_or_else(|| Error::Unknown(question.agent.clone()))?;
         ask(work, question, asker, now - example.day).await?;
+    }
+    let mut kept: HashMap<&str, MemoryId> = HashMap::new();
+    for one in &example.memory {
+        let scope = match (find(&businesses, one.business.as_ref())?, &one.role) {
+            (Some(business), _) => Scope::Business(business),
+            (None, Some(role)) => Scope::Role(role.clone()),
+            (None, None) => Scope::All,
+        };
+        let new = NewMemory {
+            kind: match one.kind {
+                ExampleKind::You => Kind::You,
+                ExampleKind::Fact => Kind::Fact,
+                ExampleKind::Event => Kind::Event,
+                ExampleKind::Method => Kind::Method,
+                ExampleKind::Lesson => Kind::Lesson,
+            },
+            text: &one.text,
+            source: Source {
+                label: &one.source,
+                url: None,
+                date: one.date + (now - example.day),
+            },
+            by: find(&agents, one.by.as_ref())?,
+            scope: &scope,
+            side: Side::Work,
+        };
+        let Some(id) = memory::remember(work, new).await? else {
+            continue;
+        };
+        if let Some(other) = find(&kept, one.disagrees_with.as_ref())? {
+            memory::disagree(work, id, other).await?;
+        }
+        kept.insert(&one.text, id);
     }
     Ok(true)
 }

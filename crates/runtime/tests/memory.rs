@@ -418,6 +418,71 @@ mod memory {
         }
     }
 
+    /// Correcting and then saying that both are right is one press, and another window settles it meanwhile.
+    #[tokio::test]
+    async fn correcting_and_settling_at_once_do_not_block_each_other() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.unwrap();
+        for _ in 0..15 {
+            let mut work = store.begin(workspace).await.unwrap();
+            let mut ids = Vec::new();
+            for text in ["A", "B"] {
+                let id = memory::remember(&mut work, fact(text, &Scope::All)).await;
+                ids.push(id.unwrap().unwrap());
+            }
+            memory::disagree(&mut work, ids[0], ids[1]).await.unwrap();
+            work.commit().await.unwrap();
+            let both = async {
+                let mut work = store.begin(workspace).await.unwrap();
+                memory::correct(&mut work, ids[0], "A, at Apple", None, NOW)
+                    .await
+                    .unwrap();
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                memory::both_are_right(&mut work, ids[0], ids[1])
+                    .await
+                    .unwrap();
+                work.commit().await.unwrap();
+            };
+            let right = async {
+                let mut work = store.begin(workspace).await.unwrap();
+                memory::is_right(&mut work, ids[0], NOW).await.unwrap();
+                work.commit().await.unwrap();
+            };
+            let gone = async {
+                let mut work = store.begin(workspace).await.unwrap();
+                memory::delete(&mut work, ids[1], NOW).await.unwrap();
+                memory::restore(&mut work, ids[1], NOW).await.unwrap();
+                memory::is_right(&mut work, ids[1], NOW).await.unwrap();
+                work.commit().await.unwrap();
+            };
+            tokio::join!(both, right, gone);
+        }
+    }
+
+    /// Slow would be seconds. This is far from both, whatever the machine does meanwhile.
+    #[tokio::test]
+    async fn an_agent_gets_its_memory_soon_when_there_is_a_lot() {
+        let mut office = office().await;
+        sqlx::query(
+            "insert into app.memory (id, kind, text, source_label, source_date, scope)
+             select gen_random_uuid(), 'fact', 'Fact ' || n, 'A list', now(), 'all'
+               from generate_series(1, 5000) n",
+        )
+        .execute(office.work.connection())
+        .await
+        .unwrap();
+        let start = std::time::Instant::now();
+        assert_eq!(office.given(office.clara).await.len(), 5000);
+        assert!(
+            memory::conflicts(&mut office.work)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+    }
+
     #[tokio::test]
     async fn two_corrections_at_once_keep_both_wordings() {
         let database = TestDatabase::new().await;
