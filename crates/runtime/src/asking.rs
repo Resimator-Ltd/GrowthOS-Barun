@@ -1,6 +1,6 @@
 //! What the owner asked an agent, what it did to find out, and what came of it.
 
-use growthos_domain::{AgentId, AnswerId, QuestionId};
+use growthos_domain::{ActionId, AgentId, AnswerId, QuestionId};
 use growthos_store::events::{self, Event};
 use growthos_store::{Error, Work, jobs};
 use serde::{Deserialize, Serialize};
@@ -9,6 +9,8 @@ use sqlx::postgres::PgRow;
 use sqlx::types::Json;
 use time::OffsetDateTime;
 use uuid::Uuid;
+
+use crate::written::Need;
 
 /// The kind of the job that looks for an answer. Its subject is the answer.
 pub const ANSWER: &str = "answer.look";
@@ -79,14 +81,34 @@ pub struct Answer {
     pub way: Option<String>,
     pub sources: Vec<Source>,
     pub over_at: Option<OffsetDateTime>,
+    /// The owner wants a task made of the one before it. Then `text` is the title of the task.
+    pub makes_task: bool,
+    /// What that task does that needs the owner's yes.
+    pub needs: Vec<Need>,
+    /// What the owner was asked to approve for it.
+    pub action: Option<ActionId>,
 }
 
 /// How it ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum End {
-    Answered { text: String, sources: Vec<Source> },
-    Unknown { text: String, way: String },
-    Failed { why: String },
+    Answered {
+        text: String,
+        sources: Vec<Source>,
+    },
+    Unknown {
+        text: String,
+        way: String,
+    },
+    Failed {
+        why: String,
+    },
+    /// A task was written. It started, or it waits for the owner.
+    Task {
+        title: String,
+        needs: Vec<Need>,
+        action: Option<ActionId>,
+    },
 }
 
 /// What the owner asks, and whom.
@@ -123,9 +145,84 @@ pub async fn ask(work: &mut Work, new: New<'_>, now: OffsetDateTime) -> Result<A
     Ok(id.into())
 }
 
+/// The words that stand for the question when the owner wants a task.
+const MAKE_A_TASK: &str = "Turn this into a task";
+
+/// Asks for a task made of `from`, which was answered. Whoever answered writes it. Pressed again, it is the same
+/// one, unless nothing came of it.
+///
+/// # Errors
+///
+/// The database refuses, for example because nobody answered.
+pub async fn make_task(
+    work: &mut Work,
+    from: &Answer,
+    now: OffsetDateTime,
+) -> Result<AnswerId, Error> {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "insert into app.answers (id, question, asked_agent_id, after_id, asked_at, makes_task)
+         values ($1, $2, $3, $4, $5, true)",
+    )
+    .bind(id)
+    .bind(MAKE_A_TASK)
+    .bind(from.agent.map(Uuid::from))
+    .bind(Uuid::from(from.id))
+    .bind(now)
+    .execute(work.connection())
+    .await?;
+    jobs::add(work, ANSWER, &format!("{ANSWER}:{id}"), id, now).await?;
+    Ok(id.into())
+}
+
+/// Holds an answer until `work` ends, so that no task is made of it meanwhile.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn hold(work: &mut Work, id: AnswerId) -> Result<(), Error> {
+    sqlx::query("select from app.answers where id = $1 for update")
+        .bind(Uuid::from(id))
+        .fetch_optional(work.connection())
+        .await?;
+    Ok(())
+}
+
+/// Holds the answer that a written task is made of, and says which one that is.
+pub(crate) async fn hold_what_it_is_made_of(
+    work: &mut Work,
+    written: AnswerId,
+) -> Result<Option<AnswerId>, Error> {
+    let from: Option<Uuid> =
+        sqlx::query_scalar("select after_id from app.answers where id = $1 and makes_task")
+            .bind(Uuid::from(written))
+            .fetch_optional(work.connection())
+            .await?;
+    let from = from.map(AnswerId::from);
+    if let Some(from) = from {
+        hold(work, from).await?;
+    }
+    Ok(from)
+}
+
+/// The tasks that were made of an answer or are being made, the last one first.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn tasks_of(work: &mut Work, id: AnswerId) -> Result<Vec<Answer>, Error> {
+    let found = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "{COLUMNS} where after_id = $1 and makes_task order by id desc"
+    )))
+    .bind(Uuid::from(id))
+    .fetch_all(work.connection())
+    .await?;
+    found.iter().map(read).collect()
+}
+
 const COLUMNS: &str =
     "select id, question, asked_agent_id, after_id, asked_at, agent_id, state, steps, text,
-        way, sources, over_at, question_id from app.answers";
+        way, sources, over_at, question_id, makes_task, needs, action_id from app.answers";
 
 /// Finds one. Nothing if there is none with this id in this workspace.
 ///
@@ -195,14 +292,14 @@ pub async fn last_about(work: &mut Work, question: QuestionId) -> Result<Option<
     found.as_ref().map(read).transpose()
 }
 
-/// The last ones that the owner asked, the newest first, without those about a question of an agent.
+/// The last ones that the owner asked, the newest first, without those about a question of an agent, and without the tasks.
 ///
 /// # Errors
 ///
 /// The database cannot answer.
 pub async fn lately(work: &mut Work, count: i64) -> Result<Vec<Answer>, Error> {
     let found = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "{COLUMNS} where question_id is null order by asked_at desc, id desc limit $1"
+        "{COLUMNS} where question_id is null and not makes_task order by asked_at desc, id desc limit $1"
     )))
     .bind(count)
     .fetch_all(work.connection())
@@ -216,6 +313,8 @@ fn read(row: &PgRow) -> Result<Answer, Error> {
     let state = State::ALL.into_iter().find(|one| one.stored() == state);
     let Json(steps) = row.try_get("steps")?;
     let Json(sources) = row.try_get("sources")?;
+    let needs: Vec<String> = row.try_get("needs")?;
+    let needs: Option<Vec<_>> = needs.iter().map(|need| Need::read(need)).collect();
     Ok(Answer {
         id: row.try_get::<Uuid, _>("id")?.into(),
         question: row.try_get("question")?,
@@ -232,6 +331,9 @@ fn read(row: &PgRow) -> Result<Answer, Error> {
         way: row.try_get("way")?,
         sources,
         over_at: row.try_get("over_at")?,
+        makes_task: row.try_get("makes_task")?,
+        needs: needs.ok_or_else(|| sqlx::Error::Decode("this is nothing a task does".into()))?,
+        action: row.try_get::<Option<Uuid>, _>("action_id")?.map(Into::into),
     })
 }
 
@@ -262,10 +364,18 @@ pub(crate) async fn begin(work: &mut Work, id: AnswerId) -> Result<Option<Answer
     Ok(answer.filter(|answer| answer.state == State::Looking))
 }
 
-/// What was said last before this one in the talk. Where there was no answer, it is the one before that.
-/// If one of them saw personal data, this one has seen it too.
-pub(crate) async fn before(work: &mut Work, of: &Answer) -> Result<Option<Answer>, Error> {
+/// What was said before in a talk.
+pub(crate) struct Before {
+    pub answer: Answer,
+    /// The title of the task that was made of it last.
+    pub task: Option<String>,
+}
+
+/// What was said last before this one in the talk. Where there was no answer, or the answer became a task, it
+/// is the one before that. If one of them saw personal data, this one has seen it too.
+pub(crate) async fn before(work: &mut Work, of: &Answer) -> Result<Option<Before>, Error> {
     let mut at = of.after;
+    let mut task = None;
     while let Some(id) = at {
         let one = answer(work, id).await?;
         if seen_personal_data(work, id).await? {
@@ -273,7 +383,11 @@ pub(crate) async fn before(work: &mut Work, of: &Answer) -> Result<Option<Answer
         }
         match one {
             Some(one) if one.state == State::Failed => at = one.after,
-            found => return Ok(found),
+            Some(one) if one.makes_task => {
+                at = one.after;
+                task = task.or(one.text);
+            }
+            found => return Ok(found.map(|answer| Before { answer, task })),
         }
     }
     Ok(None)
@@ -304,10 +418,17 @@ pub(crate) async fn end(
         End::Answered { text, sources } => (State::Answered, text, None, sources.as_slice()),
         End::Unknown { text, way } => (State::Unknown, text, Some(way), &[][..]),
         End::Failed { why } => (State::Failed, why, None, &[][..]),
+        End::Task { title, .. } => (State::Answered, title, None, &[][..]),
     };
+    let (needs, action) = match end {
+        End::Task { needs, action, .. } => (needs.as_slice(), *action),
+        _ => (&[][..], None),
+    };
+    let needs: Vec<_> = needs.iter().map(|need| need.stored()).collect();
     sqlx::query(
         "update app.answers
-            set state = $2, text = $3, way = $4, sources = $5, agent_id = coalesce($6, agent_id), over_at = $7
+            set state = $2, text = $3, way = $4, sources = $5, agent_id = coalesce($6, agent_id), over_at = $7,
+                needs = $8, action_id = $9
           where id = $1 and state = 'looking'",
     )
     .bind(Uuid::from(id))
@@ -317,6 +438,8 @@ pub(crate) async fn end(
     .bind(Json(sources))
     .bind(agent.map(Uuid::from))
     .bind(now)
+    .bind(needs)
+    .bind(action.map(Uuid::from))
     .execute(work.connection())
     .await?;
     events::tell(work, Event::TalkLine(id)).await

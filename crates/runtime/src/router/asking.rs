@@ -15,7 +15,7 @@ use time::{Duration, OffsetDateTime};
 
 use super::mind::{self, MOST_READS, READING};
 use super::{Of, Router};
-use crate::asking::{self, Answer, End, Line, Source};
+use crate::asking::{self, Answer, Before, End, Line, Source};
 use crate::limit::{self, Standing};
 use crate::memory;
 use crate::records::{self, Agent};
@@ -36,7 +36,7 @@ const AFTER_THAT: Duration = Duration::seconds(1);
 const LONGEST_TEXT: usize = 4_000;
 
 const ANSWER: &str = "The owner asks you something: \"question\". \"before\" is what was said just before it, if \
-anything was. It has no answer when that is not for you.
+anything was. It has no answer when that is not for you. \"task_written\" is the title of a task that was written of it. You are not told whether it started, so do not say so.
 
 If you know the answer, give it in a few plain sentences: {\"answer\": \"...\", \"sources\": [1, 2]}. \"sources\" \
 are the numbers of the rows in \"memory\" and of the proofs in \"read\" that say so. An answer with any number \
@@ -104,7 +104,7 @@ fn why(no: NoAnswer, who: &Agent) -> Result<String, NoAnswer> {
         NoAnswer::Unusable => UNUSABLE,
         NoAnswer::Gate(gate::Error::Stopped) => {
             return Ok(format!(
-                "The team of {} is stopped, so nobody looks this up.",
+                "The team of {} is stopped, so nobody works on this.",
                 who.name
             ));
         }
@@ -115,8 +115,8 @@ fn why(no: NoAnswer, who: &Agent) -> Result<String, NoAnswer> {
 
 /// A question that is looked at now.
 #[derive(Clone, Copy)]
-struct Looking<'a> {
-    answer: &'a Answer,
+pub(super) struct Looking<'a> {
+    pub(super) answer: &'a Answer,
     /// Everybody who looks for this answer shares the time from here on, so that all of it ends well
     /// before the worker loses the job.
     began: OffsetDateTime,
@@ -154,9 +154,13 @@ impl Router {
             answer: &answer,
             began: now,
         };
-        let done = match self.look(looking).await {
-            Ok((agent, end)) => self.save(job, id, agent, &end).await,
-            Err(error) => Err(error.into()),
+        let done = if answer.makes_task {
+            self.write(job, looking).await
+        } else {
+            match self.look(looking).await {
+                Ok((agent, end)) => self.save(job, id, agent, &end).await,
+                Err(error) => Err(error.into()),
+            }
         };
         let Err(error) = done else { return Ok(()) };
         if job.attempts >= TRIES {
@@ -173,7 +177,7 @@ impl Router {
     }
 
     /// Saves what came of it, unless another worker has the question by now.
-    async fn save(
+    pub(super) async fn save(
         &self,
         job: &Job,
         id: AnswerId,
@@ -234,35 +238,54 @@ impl Router {
         who: &Agent,
         others: &[Agent],
     ) -> Result<Came, NoAnswer> {
-        let no = match self.try_one(looking, who, others).await {
-            Ok(came) => return Ok(came),
-            Err(no) => no,
-        };
+        match self.try_one(looking, who, others).await {
+            Ok(came) => Ok(came),
+            Err(no) => self.no_answer(who, no).await.map(Came::End),
+        }
+    }
+
+    /// How it ends when an agent gave no answer.
+    pub(super) async fn no_answer(&self, who: &Agent, no: NoAnswer) -> Result<End, NoAnswer> {
         if matches!(no, NoAnswer::AtLimit) {
             let mut work = self.store.begin(self.workspace).await?;
             let standing = limit::standing(&mut work, who.id, self.clock.now()).await?;
             if standing == Standing::Kept {
-                return Ok(Came::End(failed(LIMIT_KEPT)));
+                return Ok(failed(LIMIT_KEPT));
             }
         }
-        why(no, who).map(|why| Came::End(End::Failed { why }))
+        why(no, who).map(|why| End::Failed { why })
     }
 
     /// Why nobody looks any further, if that is so. The owner can pause at any time. A stop needs no look here,
     /// because the gate refuses every call and every read after it.
-    async fn halted(&self, looking: Looking<'_>, who: &Agent) -> Result<Option<String>, NoAnswer> {
+    pub(super) async fn halted(
+        &self,
+        looking: Looking<'_>,
+        who: &Agent,
+    ) -> Result<Option<String>, NoAnswer> {
+        if let Some(why) = self.paused(who).await? {
+            return Ok(Some(why));
+        }
+        let is_late = self.clock.now() - looking.began >= READING;
+        Ok(is_late.then(|| NO_ANSWER.to_owned()))
+    }
+
+    /// Says so when the owner has paused this agent or its business.
+    pub(super) async fn paused(
+        &self,
+        who: &Agent,
+    ) -> Result<Option<String>, growthos_store::Error> {
         let mut work = self.store.begin(self.workspace).await?;
         if records::is_paused(&mut work, who.id, None).await? {
             let agent = records::agent(&mut work, who.id).await?;
             let itself = agent.is_none_or(|agent| agent.paused_at.is_some());
             let what = if itself { "" } else { "The business of " };
             return Ok(Some(format!(
-                "{what}{} is paused, so nobody looks this up.",
+                "{what}{} is paused, so nobody works on this.",
                 who.name
             )));
         }
-        let is_late = self.clock.now() - looking.began >= READING;
-        Ok(is_late.then(|| NO_ANSWER.to_owned()))
+        Ok(None)
     }
 
     async fn try_one(
@@ -276,7 +299,7 @@ impl Router {
         let memories = memory::for_agent(&mut work, who.id).await?;
         let before = match asking::before(&mut work, answer).await? {
             Some(before) => {
-                let by = match before.agent {
+                let by = match before.answer.agent {
                     Some(by) => records::agent(&mut work, by).await?,
                     None => None,
                 };
@@ -532,7 +555,7 @@ impl Router {
     }
 }
 
-fn failed(why: &str) -> End {
+pub(super) fn failed(why: &str) -> End {
     End::Failed {
         why: why.to_owned(),
     }
@@ -581,14 +604,20 @@ fn from(proof: Proof, now: time::OffsetDateTime) -> Source {
 
 /// What was said before, as far as `who` may know it. What an auditor found is for the owner alone (R-10),
 /// and nobody reads about another business. Whoever can pass the question on hears who answered.
-fn as_told(before: &Answer, by: Option<&Agent>, who: &Agent, can_pass: bool) -> Value {
+fn as_told(
+    Before { answer, task }: &Before,
+    by: Option<&Agent>,
+    who: &Agent,
+    can_pass: bool,
+) -> Value {
     let may_read = by.is_some_and(|by| {
         by.id == who.id || (by.business == who.business && (who.is_auditor() || !by.is_auditor()))
     });
-    let mut told = json!({ "question": before.question });
+    let mut told = json!({ "question": answer.question });
     if may_read {
-        told["answer"] = before.text.clone().into();
-        told["how_to_find_out"] = before.way.clone().into();
+        told["answer"] = answer.text.clone().into();
+        told["how_to_find_out"] = answer.way.clone().into();
+        told["task_written"] = task.clone().into();
     }
     if may_read || can_pass {
         told["answered_by"] = by.map(|by| by.name.clone()).into();
@@ -602,7 +631,7 @@ fn thrown_away(text: &str, why: &str) -> Value {
 }
 
 /// Every text in a value, each on a line of its own.
-fn words_in(value: &Value) -> String {
+pub(super) fn words_in(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Array(all) => all.iter().map(words_in).collect::<Vec<_>>().join("\n"),
@@ -634,7 +663,7 @@ fn joined(text: &str) -> String {
 }
 
 /// Whether a text has a number in it that `known` does not have.
-fn has_other_numbers(text: &str, known: &str) -> bool {
+pub(super) fn has_other_numbers(text: &str, known: &str) -> bool {
     let known: HashSet<_> = numbers(known).collect();
     numbers(text).any(|one| !known.contains(&one))
 }

@@ -8,7 +8,7 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
-use growthos_domain::{AgentId, Clock, TaskId, WorkspaceId};
+use growthos_domain::{AgentId, AnswerId, Clock, TaskId, WorkspaceId};
 use growthos_gate::{self as gate, End, Outcome, Proposer};
 use growthos_store::jobs::{self, Job};
 use growthos_store::{Store, Work};
@@ -178,6 +178,18 @@ pub async fn start(
     now: OffsetDateTime,
 ) -> Result<TaskId, growthos_store::Error> {
     let id = tasks::start(work, new, now).await?;
+    wake(work, id, now).await?;
+    Ok(id)
+}
+
+/// Starts the task that an answer was turned into.
+pub(crate) async fn start_from(
+    work: &mut Work,
+    new: NewTask<'_>,
+    answer: AnswerId,
+    now: OffsetDateTime,
+) -> Result<TaskId, growthos_store::Error> {
+    let id = tasks::start_from(work, new, Some(answer), now).await?;
     wake(work, id, now).await?;
     Ok(id)
 }

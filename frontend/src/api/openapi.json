@@ -426,6 +426,43 @@
         }
       }
     },
+    "/api/v1/ask/{id}/task": {
+      "post": {
+        "summary": "Turns an answer into a task for whoever gave it. The agent writes it, and `talk.line` tells when that is over.\nA task that moves money, publishes, writes to a real person or trades becomes a question first (R-01).\nPressed twice, it is one task.",
+        "operationId": "make_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/link": {
       "post": {
         "summary": "Sends a sign-in link, if the address may sign in. The answer is the same for every address and\ntakes the same time, so it tells nobody which one is right (Q10).",
@@ -2816,7 +2853,8 @@
           "question",
           "step",
           "answer",
-          "failure"
+          "failure",
+          "task"
         ]
       },
       "LinkRequest": {
@@ -3128,6 +3166,16 @@
             ]
           }
         }
+      },
+      "NeedsYes": {
+        "type": "string",
+        "description": "Something in a task that always waits for the owner (R-01).",
+        "enum": [
+          "money",
+          "liveTrade",
+          "message",
+          "publish"
+        ]
       },
       "NewQuestion": {
         "type": "object",
@@ -4069,6 +4117,7 @@
           "state",
           "to",
           "lines",
+          "task",
           "sources"
         ],
         "properties": {
@@ -4092,6 +4141,17 @@
           "state": {
             "$ref": "#/components/schemas/AnswerState",
             "description": "Where the last question stands."
+          },
+          "task": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WrittenTask",
+                "description": "The task that the owner wants made of the answer before it. Null when the last thing was a question."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "to": {
             "type": [
@@ -4629,6 +4689,79 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "WrittenState": {
+        "type": "string",
+        "enum": [
+          "writing",
+          "failed",
+          "asked",
+          "agreed",
+          "stopped",
+          "started",
+          "over"
+        ]
+      },
+      "WrittenTask": {
+        "type": "object",
+        "description": "A task that an agent makes of an answer.",
+        "required": [
+          "from",
+          "who",
+          "state",
+          "title",
+          "needs",
+          "question",
+          "task"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The answer that it comes from."
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYes"
+            },
+            "description": "Why it needs the owner's yes. Empty when it does not."
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The question that waits for the owner."
+          },
+          "state": {
+            "$ref": "#/components/schemas/WrittenState"
+          },
+          "task": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The task, when it started."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without a full stop. Null while it is written, and when nothing came of it."
+          },
+          "who": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Speaker",
+                "description": "The agent that writes it and does it. Null when that one is gone."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

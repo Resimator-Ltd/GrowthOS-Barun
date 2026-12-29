@@ -143,6 +143,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ask/{id}/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turns an answer into a task for whoever gave it. The agent writes it, and `talk.line` tells when that is over.
+         *     A task that moves money, publishes, writes to a real person or trades becomes a question first (R-01).
+         *     Pressed twice, it is one task.
+         */
+        post: operations["make_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/link": {
         parameters: {
             query?: never;
@@ -973,7 +994,7 @@ export interface components {
             usedBy: components["schemas"]["Audience"];
         };
         /** @enum {string} */
-        LineKind: "question" | "step" | "answer" | "failure";
+        LineKind: "question" | "step" | "answer" | "failure" | "task";
         LinkRequest: {
             email: string;
         };
@@ -1054,6 +1075,11 @@ export interface components {
             refused: components["schemas"]["WhyNot"] | null;
             wouldCost: components["schemas"]["Spent"] | null;
         };
+        /**
+         * @description Something in a task that always waits for the owner (R-01).
+         * @enum {string}
+         */
+        NeedsYes: "money" | "liveTrade" | "message" | "publish";
         /** @description A question, and whoever is to answer it. */
         NewQuestion: {
             /** @description The answer that the owner asks more about. Null at the beginning of a talk. */
@@ -1353,6 +1379,7 @@ export interface components {
             sources: components["schemas"]["AnswerSource"][];
             /** @description Where the last question stands. */
             state: components["schemas"]["AnswerState"];
+            task: components["schemas"]["WrittenTask"] | null;
             /** @description Who was asked last. Null for whoever knows best. */
             to: string | null;
         };
@@ -1510,6 +1537,23 @@ export interface components {
         Writer: {
             name: string;
             role: string;
+        };
+        /** @enum {string} */
+        WrittenState: "writing" | "failed" | "asked" | "agreed" | "stopped" | "started" | "over";
+        /** @description A task that an agent makes of an answer. */
+        WrittenTask: {
+            /** @description The answer that it comes from. */
+            from: string;
+            /** @description Why it needs the owner's yes. Empty when it does not. */
+            needs: components["schemas"]["NeedsYes"][];
+            /** @description The question that waits for the owner. */
+            question: string | null;
+            state: components["schemas"]["WrittenState"];
+            /** @description The task, when it started. */
+            task: string | null;
+            /** @description Without a full stop. Null while it is written, and when nothing came of it. */
+            title: string | null;
+            who: components["schemas"]["Speaker"] | null;
         };
     };
     responses: never;
@@ -1835,6 +1879,36 @@ export interface operations {
         };
     };
     talk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Talk"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    make_task: {
         parameters: {
             query?: never;
             header?: never;

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 
-import type { AskPage, NewQuestion, Talk, TalkLine } from '../api/asking';
+import type { AskPage, NewQuestion, Talk, TalkLine, WrittenTask } from '../api/asking';
 import { type fakeServer, problem } from './server';
 
 const victoria = { name: 'Victoria', role: 'Chief', face: null };
@@ -34,7 +34,14 @@ const steps = [
 
 /** The frames of R3-Ask. The last question has the id "ads". */
 export const talks = {
-  looking: { id: 'ads', state: 'looking', to: null, lines: [ads, ...steps], sources: [] },
+  looking: {
+    id: 'ads',
+    state: 'looking',
+    to: null,
+    lines: [ads, ...steps],
+    sources: [],
+    task: null,
+  },
   answered: {
     id: 'ads',
     state: 'answered',
@@ -61,6 +68,7 @@ export const talks = {
         updatedAt: '2026-12-24T10:02:00+02:00',
       },
     ],
+    task: null,
   },
   unknown: {
     id: 'ads',
@@ -82,6 +90,7 @@ export const talks = {
       ),
     ],
     sources: [],
+    task: null,
   },
   failed: {
     id: 'ads',
@@ -89,8 +98,36 @@ export const talks = {
     to: 'maya',
     lines: [ads, line(null, 'failure', 'No AI model is set for this work.', '10:17')],
     sources: [],
+    task: null,
   },
 } satisfies Record<string, Talk>;
+
+/** R3-Ask-Task: the answer of the talk "ads", turned into a task. Its talk has the id "task". */
+export function turned(task: Partial<WrittenTask> & Pick<WrittenTask, 'state'>): Talk {
+  const title = 'Stop the social ads and move €190 to search ads';
+  const isWritten = task.state !== 'writing' && task.state !== 'failed';
+  const state = isWritten ? 'answered' : task.state === 'failed' ? 'failed' : 'looking';
+  const why = 'No AI model is set for this work.';
+  return {
+    ...talks.answered,
+    id: 'task',
+    state,
+    lines: [
+      ...talks.answered.lines,
+      ...(isWritten ? [line(clara, 'task', title, '10:18')] : []),
+      ...(task.state === 'failed' ? [line(null, 'failure', why, '10:18')] : []),
+    ],
+    task: {
+      from: 'ads',
+      who: clara,
+      title: isWritten ? title : null,
+      needs: isWritten ? ['money'] : [],
+      question: task.state === 'asked' || task.state === 'agreed' ? 'social-ads' : null,
+      task: task.state === 'started' ? 'pdf-import' : null,
+      ...task,
+    },
+  };
+}
 
 /** The server has these agents and this talk, and takes questions. */
 export function answering(fake: ReturnType<typeof fakeServer>, known: AskPage, talk?: Talk) {
@@ -100,6 +137,11 @@ export function answering(fake: ReturnType<typeof fakeServer>, known: AskPage, t
     http.get<{ id: string }>('*/api/v1/ask/:id', ({ params: { id } }) =>
       now.talk?.id === id ? HttpResponse.json(now.talk) : problem(404, 'not-found'),
     ),
+    http.post<{ id: string }>('*/api/v1/ask/:id/task', ({ params: { id } }) => {
+      fake.state.asked.push({ path: `task ${id}`, body: null });
+      now.talk = turned({ state: 'writing' });
+      return HttpResponse.json(now.talk);
+    }),
     http.post('*/api/v1/ask', async ({ request }) => {
       const body = (await request.json()) as NewQuestion;
       fake.state.asked.push({ path: 'ask', body });
@@ -110,6 +152,7 @@ export function answering(fake: ReturnType<typeof fakeServer>, known: AskPage, t
         to: body.to,
         lines: [...before, line(null, 'question', body.text)],
         sources: [],
+        task: null,
       };
       return HttpResponse.json(now.talk);
     }),
@@ -140,6 +183,7 @@ export const askedBack = {
       updatedAt: '2026-12-25T09:40:00+02:00',
     },
   ],
+  task: null,
 } satisfies Talk;
 
 /** The server takes what the owner asks about a question, and has this talk about it. */
@@ -156,6 +200,7 @@ export function answeringBack(fake: ReturnType<typeof fakeServer>, talk?: Talk) 
         to: 'clara',
         lines: [...(now.talk?.lines ?? []), line(null, 'question', text)],
         sources: [],
+        task: null,
       };
       return HttpResponse.json(now.talk);
     }),
