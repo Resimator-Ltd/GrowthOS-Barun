@@ -141,7 +141,20 @@ None of this says anything about the work (`gave_up`), so the next try keeps wha
 only checks it when all steps were done.
 
 What a model is told is in `router/mind.rs`. What others wrote is given as data beside our own words, never
-among them. A model has no tools before step 2.4, so it cannot prove anything, and no work can end as done.
+among them.
+
+What an agent may read is in `crates/runtime/src/tools/`. Each agent has a short list in `agent_tools`. A model
+is told only about the tools on it, and answers that it wants to use one. The router looks at the list again,
+reads the arguments into a strict type whose schema the model was given, reads, and asks the model once more with
+what came of it, at most eight times in one step. A model that was silent is not asked again in that step. A step
+that takes too long, meets the monthly limit or waits for another call begins again later, and what it read is read
+and paid for again. A tool that is not on the list, or arguments that do not fit,
+fail the work. A tool only reads: there is none that acts, and what an agent wants to do goes to the gate. A model
+proves nothing by what it writes. It names a number that a tool counted in this step, and the proof is made from
+what the tool said, with its source and time (R-15 to R-17). Whoever checks sees the same proof.
+
+Once a task has seen personal data (`has_personal_data`), only models that may see such data go on with it, also
+when the kind of work is marked otherwise later. What Growth OS's own records say counts as personal.
 
 `src/worker.rs` is the one place that hands out jobs. Tasks run beside the actions of the gate, so that a
 model that thinks for minutes does not hold up what the owner approved.

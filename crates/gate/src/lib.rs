@@ -22,7 +22,7 @@ pub use after::{End, end_of, is_refused, may_begin, open_question};
 pub use approved::Approved;
 pub use inbox::{
     Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox,
-    oldest_question, question,
+    of_business, oldest_question, question,
 };
 pub use later::{ask_again, asked_by, expire};
 pub use log::{Noted, note};
