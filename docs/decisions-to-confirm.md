@@ -1212,3 +1212,53 @@ The frames are `R3-Ask-Answer`, `R3-Ask-Unknown` and `R3-Ask-Task`, and the pict
    The other reasons are those of F65.
 
 **Answer: used as recommended, not confirmed by the owner.**
+
+Found on 29 December 2026, when the phase 3 plan was drafted (`plans/pending/phase-3-access.md`). All eight wait for the
+owner. Step 3.1 needs none of them.
+
+**F69. May the vault use `ring` and `zeroize`?** Needed before step 3.3.
+`ring` encrypts the secrets. `zeroize` wipes a key from memory after use. Both are in Growth OS already, because the
+encrypted connections to mail and the database use them. They would now also be named by us, so nothing new comes in.
+Recommendation: yes, with the intake checklist in `docs/quality/security.md`. No encryption is written by us.
+**Answer: open.**
+
+**F70. Where does the master key live?** Needed before step 3.3. It opens every other key.
+Recommendation: in a file outside the database that only the program may read, named by a server setting. It is made once by a
+command on the server, never shown, and never sent in a message. The owner keeps a copy apart from the copies of the database.
+Without it every connection has to be made again, but nothing else is lost.
+**Answer: open.**
+
+**F71. May part A add its table?** Needed before steps 3.2 and 3.3.
+The data model has `secrets`, and more columns on `providers`: its secret, its limit and whether it is connected.
+Recommendation: yes, both belong to `connect`. What a provider cost is counted from the calls and not stored, unlike in the data model.
+The tables for services are asked about with part B.
+**Answer: open.**
+
+**F72. Which model providers can be connected, and who says where they run?** Needed before step 3.4.
+The frame lists five, lets the owner choose "In the EU" or "Outside the EU", and has "Another provider, by its address". A wrong choice
+would let personal data out of the EU (R-20), and a wrong address would give a key away. It is also open what happens to
+memories with personal data before a provider outside the EU works here (F60, point 9).
+Recommendation: only the provider of F24, and only in the EU. The place and the address are fixed in the program and shown. Every other provider is a
+small step of its own when the owner wants it, and one outside the EU first needs the answer to F60. No provider by its address.
+**Answer: open.**
+
+**F73. Do we ask OpenAI to let Growth OS use a ChatGPT plan?** Needed before those frames are built.
+Recommendation: not now. Only the owner can ask OpenAI, and a key does the same.
+**Answer: open.**
+
+**F74. Is what the owner changes in "Costs and access" the yes itself?** Needed before step 3.2.
+The gate asks about every change of a key or a limit that an agent wants. The frames let the owner set a limit and add, replace and
+remove a key in a dialog, without a question in the inbox.
+Recommendation: as in the frames. The log keeps who changed what and when, and never the key. An agent has no way to it.
+**Answer: open.**
+
+**F75. How does Growth OS warn before the limit of a provider?** Needed before step 3.2.
+R-26 warns at 80% and stops at 100%. The frames of a provider show only 100%, where "agents move to their backups and you are asked".
+Recommendation: from 80% on a message stands on "Costs and access" that says how much is left. At 100% the agent whose step
+did not fit asks to raise the limit, once a month for a provider, like for its own limit. Without another provider the work waits.
+**Answer: open.**
+
+**F76. Is there one limit for the AI of the whole company before Budgets?** The frames show "€2,310 of €3,000" for all agents. Budgets come in
+phase 6.
+Recommendation: no. Until then each agent has its limit, each provider gets one, and the page shows the sum of the agents' limits.
+**Answer: open.**
