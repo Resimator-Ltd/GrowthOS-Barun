@@ -405,7 +405,7 @@ They need the owner's yes (F31), and each passes the intake checklist in
 | 2.10 Ask | Not started | | |
 | 2.11 Ask back | Not started | | |
 | 2.12 Memory | Merged. Agents are handed what applies to them with the first model (2.3) | [45](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/45) | `just test-one memory` and `just test-one r14` exit 0: 15 tests with a real Postgres. Thirty-four faults put in one at a time and caught. One of them, a history that can be changed, needs both of its locks taken away. A review found that a contradiction among three facts could be lost, and that two windows could block each other. Both are fixed |
-| 2.13 Memory screen | Taken by the session that built the screens, 29 December: the page, correcting, deleting, two facts that disagree, and lessons. The rules of "Always do this" wait for F33 | branch `step/2.13-memory-screen` | |
+| 2.13 Memory screen | In review: the page, correcting, deleting, two facts that disagree, and lessons. The rules of "Always do this" wait for F33 | [46](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/46) | `just test-one memory_screen` exits 0: 8 tests over HTTP with a real Postgres, and 18 of the page. Seven more of lessons on a task and on an agent. Twenty-six faults put in one at a time, each caught |
 | 2.14 Map and industry | The map as a list is merged. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
 | 2.15 Business, Now | Not started | | |
 | 2.16 Plan and results | Not started | | |

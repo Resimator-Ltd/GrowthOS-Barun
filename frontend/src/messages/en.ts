@@ -1,5 +1,8 @@
 const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
 const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
+/** A role inside a sentence. One that begins with letters such as R&D or AI stays as it is. */
+const inSentence = (role: string) =>
+  /^\p{Lu}(\p{Ll}|$)/u.test(role) ? role.charAt(0).toLowerCase() + role.slice(1) : role;
 /** Goes on after a number of agents. */
 const someStill = (agents: number, still: number) => {
   if (still === 0) return '';
@@ -204,6 +207,76 @@ export const en = {
     // R1-Question-Undone, without what the question was about.
     undone: 'Undone. The question is open again.',
   },
+  // R7-Memory and the frames after it, without adding a note
+  memory: {
+    note: 'What the company knows, and where each thing came from.',
+    search: 'Search memory',
+    kind: 'Kind',
+    kinds: {
+      all: (count: number) => `All ${String(count)}`,
+      you: (count: number) => `About you ${String(count)}`,
+      fact: (count: number) => `Facts ${String(count)}`,
+      event: (count: number) => `Events ${String(count)}`,
+      method: (count: number) => `Methods ${String(count)}`,
+      lesson: (count: number) => `Lessons ${String(count)}`,
+    },
+    one: { you: 'About you', fact: 'Fact', event: 'Event', method: 'Method', lesson: 'Lesson' },
+    latest: 'Latest',
+    latestText: 'Newest first. Every line names its source.',
+    results: 'Search results',
+    found: (count: number, letters: string) =>
+      `${count === 1 ? '1 result' : `${String(count)} results`} for "${letters}".`,
+    nothingFound: (letters: string) => `Nothing in memory matches "${letters}"`,
+    noneOfKind: 'Nothing of this kind yet.',
+    empty: 'Nothing remembered yet',
+    emptyText: 'Memory fills as you answer questions, make decisions and correct agents.',
+    writtenBy: (label: string, name: string, role: string, day: string) =>
+      `${label}. Written by ${name} (${role}), ${day}.`,
+    yours: (label: string, day: string) => `${label}, ${day}.`,
+    only: (name: string) => `Only ${name}`,
+    everyoneIn: (business: string) => `Everyone in ${business}`,
+    every: (role: string) => `Every ${inSentence(role)}`,
+    everyone: 'Everyone',
+    more: (text: string) => `More for: ${text}`,
+    correct: 'Correct',
+    correctThis: 'Correct this',
+    whatIsTrue: 'What is true',
+    sayWhat: 'Say what is true.',
+    oldWording: 'The old wording is kept in the history, with the date you changed it.',
+    saveCorrection: 'Save the correction',
+    keepOld: 'Keep the old words',
+    saved: 'Saved. Agents use the new words.',
+    notSaved: (what: string) => `It was not saved. ${what}`,
+    maybeNotSaved: (what: string) => `It may not be saved. ${what}`,
+    deleteIt: 'Delete',
+    deleteAsk: 'Delete this memory?',
+    quoted: (text: string) => `"${text.replace(/[.\s]+$/, '')}."`,
+    deleteText: 'Agents stop using it at once. This cannot be undone after 7 days.',
+    delete: 'Delete the memory',
+    keep: 'Keep it',
+    deleted: 'Deleted. Agents no longer use it.',
+    notDeleted: 'It was not deleted',
+    maybeNotDeleted: 'It may not be deleted',
+    gone: 'This memory was deleted meanwhile',
+    deletedTitle: 'Deleted',
+    deletedText: 'Each of them can come back for 7 days.',
+    until: (day: string, time: string) => `Until ${day}, ${time}`,
+    bringBack: 'Bring it back',
+    bringBackThis: (text: string) => `Bring it back: ${text}`,
+    notBack: 'It did not come back',
+    maybeNotBack: 'It may not be back',
+    disagree: 'Two facts disagree',
+    disagreeText: 'Agents will not use either until you say which is right.',
+    right: 'This one is right',
+    rightIs: (text: string) => `This one is right: ${text}`,
+    both: 'Both are right',
+    oneIsRight: 'Settled. The other one is deleted.',
+    bothRight: 'Settled. Agents use both.',
+    notSettled: 'It was not settled',
+    maybeNotSettled: 'It may not be settled',
+    private: 'Private stays private',
+    privateText: 'Nothing from the private side is kept here.',
+  },
   // R8-Command, without calling and asking
   command: {
     title: 'Go to',
@@ -314,6 +387,8 @@ export const en = {
   agent: {
     /** While the server has not said which one it is. */
     title: 'Agent',
+    learned: (name: string) => `What ${name} learned`,
+    learnedFrom: (source: string) => `${source}.`,
     name: (name: string, role: string) => `${name} (${role})`,
     note: (about: string | null, team: string, since: string) =>
       `${about === null || about === team ? '' : `${about}, `}${team}. Works since ${since}.`,
@@ -384,6 +459,18 @@ export const en = {
   task: {
     /** While the server has not said which one it is. */
     title: 'Task',
+    differently: 'Do this differently next time',
+    lessonWords: 'The lesson, in your words',
+    whoFollows: 'Who should follow it?',
+    everyRole: (role: string) => `Every ${inSentence(role)}, in every business`,
+    saveLesson: 'Save the lesson',
+    noLesson: 'Close without saving',
+    sayLesson: 'Say what to do differently.',
+    lessonUnsure: 'It may not be saved. Look in Memory before you save it again.',
+    lessonFor: (name: string) => `Lesson saved for ${name}.`,
+    lessonForAllIn: (business: string) => `Lesson saved for everyone in ${business}.`,
+    lessonForRole: (role: string) => `Lesson saved for every ${inSentence(role)}.`,
+    openMemory: 'Open Memory',
     note: (name: string, role: string, about: string | null, where: string) =>
       `${name} (${role})${about === null ? '' : `, ${about}`}. ${where}`,
     moment: (day: string | null, time: string) => (day === null ? time : `${day}, ${time}`),

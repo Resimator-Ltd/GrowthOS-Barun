@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useRef, useState } from 'react';
 
+import type { Audience } from '../../api/memory';
 import {
   type OneTask as Task,
   sendBack,
@@ -33,6 +34,7 @@ import {
   Skeleton,
   Toast,
 } from '../../ui';
+import { Lesson } from './Lesson';
 import { SendBack } from './SendBack';
 import './task.css';
 
@@ -103,6 +105,8 @@ function Loaded({ task, old }: { task: Task; old: OldNews }) {
   const now = useNow();
   const top = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
+  const [learning, setLearning] = useState(false);
+  const [lesson, setLesson] = useToast<Audience>();
   const { busy, tell } = useTell<Task>(taskQuery(task.id).queryKey);
   const [notDone, setNotDone] = useState<Refusal | null>(null);
   const [toast, setToast] = useToast<'sent' | 'undone'>();
@@ -178,6 +182,14 @@ function Loaded({ task, old }: { task: Task; old: OldNews }) {
           }}
         >
           {en.task.sendBack}
+        </Button>
+        <Button
+          onClick={() => {
+            setLesson(null);
+            setLearning(true);
+          }}
+        >
+          {en.task.differently}
         </Button>
       </>
     );
@@ -319,6 +331,31 @@ function Loaded({ task, old }: { task: Task; old: OldNews }) {
           }}
         />
       )}
+      {learning && (
+        <Lesson
+          task={task}
+          onSaved={(who) => {
+            setLearning(false);
+            setToast(null);
+            setLesson(who);
+          }}
+          onClose={() => {
+            setLearning(false);
+          }}
+        />
+      )}
+      {lesson && !toast && (
+        <div className="inbox-toast">
+          <Toast
+            action={en.task.openMemory}
+            onAction={() => {
+              void navigate({ to: '/memory' });
+            }}
+          >
+            {savedFor(lesson)}
+          </Toast>
+        </div>
+      )}
       {/* Taken back on another page, it is no longer sent back. */}
       {toast && !(toast === 'sent' && state === 'done') && (
         <div className="inbox-toast">
@@ -337,6 +374,11 @@ function Loaded({ task, old }: { task: Task; old: OldNews }) {
       )}
     </Page>
   );
+}
+
+function savedFor({ kind, name }: Audience): string {
+  if (kind === 'business') return en.task.lessonForAllIn(name ?? '');
+  return kind === 'role' ? en.task.lessonForRole(name ?? '') : en.task.lessonFor(name ?? '');
 }
 
 const named = ({ name, role, face }: Task['agent']) => ({ name, role, ...(face && { face }) });

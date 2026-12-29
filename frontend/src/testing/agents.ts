@@ -51,6 +51,13 @@ const working: OneAgent = {
       proof: '4 customers, €447 spent',
     },
   ],
+  learned: [
+    {
+      id: 'search',
+      text: 'Bookkeepers search, they do not scroll',
+      source: 'From 30 days of social ads with no customers',
+    },
+  ],
   checker: { id: 'maya', name: 'Maya', role: 'Manager', face: null },
 };
 

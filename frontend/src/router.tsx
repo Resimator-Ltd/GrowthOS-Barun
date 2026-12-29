@@ -21,6 +21,7 @@ import { Overview } from './routes/overview/Overview';
 import { OneQuestion } from './routes/question/OneQuestion';
 import { CompanyChart } from './routes/agents/CompanyChart';
 import { CityMap } from './routes/map/CityMap';
+import { Memory } from './routes/memory/Memory';
 import { NotBuiltPlace } from './routes/map/NotBuiltPlace';
 import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
@@ -245,7 +246,13 @@ const business = createRoute({
   },
 });
 
-const built: string[] = ['/overview', '/map', '/inbox', '/settings', '/agents'];
+const memory = createRoute({
+  getParentRoute: () => owner,
+  path: '/memory',
+  component: Memory,
+});
+
+const built: string[] = ['/overview', '/map', '/memory', '/inbox', '/settings', '/agents'];
 const ownerPages = [...pages, ...beyondSettings]
   .filter(({ path }) => !built.includes(path))
   .map(({ path, title, icon }) =>
@@ -271,6 +278,7 @@ export function makeRouter(history?: RouterHistory) {
           agent,
           chart,
           map,
+          memory,
           production,
           industry,
           business,
