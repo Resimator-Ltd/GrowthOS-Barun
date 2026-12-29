@@ -292,7 +292,15 @@ mod models_screen {
             (&away["quietSince"], &away["onBackup"]),
             (&json!(when), &json!(1))
         );
-        // Another model does the work now, so nobody works with a backup, and nobody needs that provider.
+        // Another model does the work now, and the silent one is only its backup.
+        assert_eq!(desk.change(desk.large, desk.flash).await.status, 200);
+        let page = desk.all().await;
+        let away = named(&page, "providers", "DeepSeek");
+        assert_eq!(
+            (&away["quietSince"], &away["onBackup"]),
+            (&json!(when), &json!(0))
+        );
+        // Now nobody needs that provider.
         assert_eq!(desk.change(desk.large, desk.small).await.status, 200);
         let page = desk.all().await;
         let away = named(&page, "providers", "DeepSeek");
