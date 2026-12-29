@@ -313,6 +313,99 @@ export const en = {
     loading: 'Loading businesses and agents',
     missing: 'Not all businesses and agents are here. Check your connection.',
   },
+  // R7-Models, R2-Agent-Model and R2-Agent-Model-Switched
+  models: {
+    note: 'Which model does which work, and what it costs.',
+    counts: (writing: number, deciding: number, providers: number) =>
+      [
+        writing === 1 ? '1 language model' : `${String(writing)} language models`,
+        ...(deciding === 0
+          ? []
+          : [deciding === 1 ? '1 decision model' : `${String(deciding)} decision models`]),
+      ].join(' and ') +
+      ` from ${providers === 1 ? '1 provider' : `${String(providers)} providers`}`,
+    total: (counts: string, cost: string) => `${counts}, ${cost} this month.`,
+    under: (one: string) => `Under ${one}`,
+    and: (...amounts: string[]) => (amounts.length === 0 ? '€0' : amounts.join(' and ')),
+    quiet: (provider: string, since: string) => `${provider} has not answered since ${since}`,
+    dayAt: (day: string, time: string) => `${day}, ${time}`,
+    onBackup: (count: number) => {
+      if (count === 0) return 'No agent works with its backup.';
+      return count === 1
+        ? '1 agent works with its backup.'
+        : `${agentCount(count)} work with their backups.`;
+    },
+    byModel: 'By model',
+    byModelText: 'Models hosted outside the EU never see personal data.',
+    modelColumns: ['Model', 'Provider and place', 'Used for', 'Agents', 'This month'],
+    place: (provider: string, inEu: boolean) =>
+      `${provider}, ${inEu ? 'in the EU' : 'outside the EU'}`,
+    doesNotAnswer: 'Does not answer',
+    unused: 'Nothing yet',
+    onlyBackup: 'Only as a backup',
+    andBackup: (work: string) => `${work}, and as a backup`,
+    decides: (does: string) => `${does}. A decision model, not a language model`,
+    /** The table can be wider than its place. */
+    scrolls: (table: string) => `${table}, table`,
+    byAgent: 'By agent',
+    byAgentText: (business: string, count: number) =>
+      `${business}. ${count === 1 ? '1 kind' : `${String(count)} kinds`} of work. Open an agent to change a model.`,
+    agentColumns: ['Agent', 'Work', 'Model', 'Backup', 'This month'],
+    business: 'Business',
+    noBusiness: 'No single business',
+    noWork: 'No agent has a model yet.',
+    rules: 'Rules',
+    ruleTexts: [
+      {
+        title: 'Personal data stays in the EU',
+        text: 'A model that is hosted elsewhere is refused for work with personal data.',
+      },
+      {
+        title: 'Always keep a backup',
+        text: 'If a model does not answer, the backup takes over.',
+      },
+    ],
+    providers: 'Providers',
+    provider: (inUse: number, cost: string) =>
+      `${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use. ${cost} this month.`,
+    empty: 'No model provider is connected',
+    emptyText: 'Agents need a model to do any work. Connecting one here comes in a later phase.',
+    notLoaded: 'The models could not be loaded',
+    notLoadedText: 'The agents keep working with the models they have. Only this page is missing.',
+    oneForEach: 'One for each kind of work.',
+    pair: (model: string, backup: string) => `${model}. Backup: ${backup}.`,
+    gone: 'A model that is gone',
+    thisMonth: (cost: string) => `${cost} this month.`,
+    forEvery: 'Models for every agent',
+    noneSet: (name: string) => `No AI model is set for ${name} yet, so no work can start.`,
+    askFor: (kind: string) => `A model for ${kind}`,
+    personal:
+      'This work holds personal data, so only models in the EU that are allowed to see it may do it.',
+    notPersonal: 'This work holds no personal data, so every connected model may do it.',
+    notPersonalNotAll: 'This work holds no personal data, so models outside the EU may do it too.',
+    model: 'Model',
+    inUse: (cost: string) => `In use now. ${cost} this month.`,
+    wouldCost: (cost: string) =>
+      `${cost.startsWith('Under') ? cost : `About ${cost}`} for the work of this month.`,
+    mayNot: 'May not do this work',
+    outside: 'It runs outside the EU.',
+    notAllowed: 'It is not allowed to see personal data.',
+    otherCurrency: (name: string) => `It is paid in another currency than the limit of ${name}.`,
+    backup: 'Backup',
+    backupText: 'Takes over if the first model does not answer.',
+    noBackup: 'No other model may do this work, so there is no backup. Nothing can be changed.',
+    use: 'Use this model',
+    keep: 'Keep it as it is',
+    uses: (name: string, model: string, kind: string) =>
+      `${name} uses ${model} for ${kind} from the next task.`,
+    hasBackup: (name: string, model: string, kind: string) =>
+      `${name} has ${model} as the backup for ${kind} from the next task.`,
+    meanwhile: 'Another model was chosen meanwhile',
+    notChanged: (what: string) => `Nothing was changed. ${what}`,
+    maybeNot: (what: string) => `It may not be changed. ${what}`,
+    notUndone: 'The model was not changed back',
+    maybeNotUndone: 'The model may not be changed back',
+  },
   // R2-Biz-Plan, R2-Biz-Goal and R2-Biz-NoPlan
   business: {
     parts: 'Parts of this business',

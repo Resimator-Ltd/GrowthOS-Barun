@@ -169,6 +169,7 @@ async fn server() -> Result<Prepared, Box<dyn Error>> {
     let store = Store::connect(&database_url).await?;
     store.migrate().await?;
     Ok(Server {
+        models: Arc::new(worker::models(store.clone())),
         store,
         clock: Arc::new(SystemClock),
         mailer: Arc::new(mailer),

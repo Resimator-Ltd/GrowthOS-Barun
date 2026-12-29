@@ -12,6 +12,7 @@ import { chart } from './chart';
 import type { MemoryPage } from '../api/memory';
 import { FakeEvents } from './events';
 import { city } from './map';
+import { allModels, modelsOfClara } from './models';
 
 type Problem = components['schemas']['Problem'];
 type OwnerSettings = components['schemas']['OwnerSettings'];
@@ -56,6 +57,7 @@ export function fakeServer() {
     chart: chart,
     map: city,
     memory: { all: [], conflicts: [], deleted: [] } as MemoryPage,
+    models: allModels,
     /** How long an answer to a question takes. */
     slow: 0,
     /** What the server was asked, in order, apart from the settings. */
@@ -81,6 +83,8 @@ export function fakeServer() {
       return state.task?.id === id ? HttpResponse.json(state.task) : problem(404, 'not-found');
     }),
     http.get('*/api/v1/memory', () => HttpResponse.json(state.memory)),
+    http.get('*/api/v1/models', () => HttpResponse.json(state.models)),
+    http.get('*/api/v1/agents/:id/models', () => HttpResponse.json(modelsOfClara)),
     http.get('*/api/v1/map', () => HttpResponse.json(state.map)),
     // A business that is on the map and has no plan yet.
     http.get<{ id: string }>('*/api/v1/businesses/:id/plan', ({ params: { id } }) => {
@@ -142,6 +146,7 @@ export function fakeServer() {
     state.facts = firstDay();
     state.whole = {};
     state.task = null;
+    state.models = allModels;
     state.agent = null;
     state.slow = 0;
     state.asked = [];

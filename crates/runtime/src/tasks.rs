@@ -194,6 +194,8 @@ pub struct Task {
     /// Which try this is, counted from 1.
     pub round: i32,
     pub started_at: OffsetDateTime,
+    /// When this try began.
+    pub tried_at: OffsetDateTime,
     pub finished_at: Option<OffsetDateTime>,
     /// Known until it is done or failed, so also while the work goes on.
     pub sent_back_at: Option<OffsetDateTime>,
@@ -590,6 +592,8 @@ pub async fn change(
                 owner_said = case when $2 = 'done' then null
                                   when $2 = 'sent_back' and state = 'done' then $3
                                   else owner_said end,
+                tried_at = case when $2 = 'running' and state in ('failed', 'sent_back') then $4
+                                else tried_at end,
                 owner_sent_back = case
                   when $2 = 'sent_back' and state = 'done' then array_append(owner_sent_back, $4)
                   when $2 = 'done' and state = 'sent_back' and sent_back_by is null
@@ -785,7 +789,7 @@ pub async fn says_something(work: &mut Work, text: &str) -> Result<bool, Error> 
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
         "select agent_id, business_id, checker_id, kind, title, why, state, round, remark, gave_up, started_at,
-                finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
+                coalesce(tried_at, started_at) as tried_at, finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
                 at_work_since
            from app.tasks where id = $1",
     )
@@ -828,6 +832,7 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
         at_work: optional_id(&row, "at_work")?,
         round,
         started_at: row.try_get("started_at")?,
+        tried_at: row.try_get("tried_at")?,
         finished_at: row.try_get("finished_at")?,
         sent_back_at: row.try_get("sent_back_at")?,
         ai_cost: Money {

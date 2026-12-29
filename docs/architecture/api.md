@@ -86,6 +86,9 @@ stop".
 | `PUT /businesses/:id/goal` | `{ text, target }`. The goal of the whole business. The old one is kept. Answers with the whole page. |
 | `GET /agents/chart` | Who reports to whom: headquarters, auditors, shared teams and businesses, each agent once. A unit's `reportsTo` is null when that is the owner, and `mixed` is true when they report to different people. |
 | `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
+| `GET /models` | Every model with who runs it, what it does and costs this month, the providers, and which model does which work. Costs are lists of `{ millionths, currency }`, in millionths of a cent. `quietSince` is null when the last call was answered. |
+| `GET /agents/:id/models` | The models of one agent by the kind of work, and all that it could have, each with `refused` when it may not do this work. `choice` names what is shown. |
+| `PUT /agents/:id/models`, `POST /agents/:id/models/undo` | `{ choice, model, backup }` takes other models from the next task on, and `{ choice }` takes that back for ten minutes (`undo-over`). `models-changed` when another choice counts since, `model-refused` for R-20. |
 | `PATCH /agents/:id` | `{ permission }`: suggest, ask, report or act. It counts from the next step, and is in the log. |
 | `POST /agents/:id/pause` | No new step begins. A second time changes nothing. |
 | `POST /agents/:id/resume` | `{ pausedAt }`: the agent goes on. It ends only that pause, so a start that comes late ends no newer one. |

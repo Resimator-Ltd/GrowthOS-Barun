@@ -39,6 +39,41 @@ export interface paths {
         patch: operations["change_agent"];
         trace?: never;
     };
+    "/api/v1/agents/{id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The models of one agent, and the ones that it could have. */
+        get: operations["agent_models"];
+        /** Takes other models for one kind of work, from the agent's next task on. It can be undone for ten minutes. */
+        put: operations["change_models"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{id}/models/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Brings back the models before this choice, within ten minutes. */
+        post: operations["undo_models"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{id}/pause": {
         parameters: {
             query?: never;
@@ -324,6 +359,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every model with what it does and costs. */
+        get: operations["models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/overview": {
         parameters: {
             query?: never;
@@ -567,6 +619,12 @@ export interface components {
         AgentChange: {
             permission: components["schemas"]["PermissionLevel"];
         };
+        /** @description The models of one agent. */
+        AgentModels: {
+            /** @description Of this month. */
+            cost: components["schemas"]["Spent"][];
+            work: components["schemas"]["KindOfWork"][];
+        };
         AgentQuestion: {
             id: string;
             question: string;
@@ -577,6 +635,27 @@ export interface components {
          * @enum {string}
          */
         AgentStands: "paused" | "stopped" | "waiting" | "stuck" | "working" | "idle";
+        AgentWork: {
+            agent: string;
+            backup: string;
+            business: components["schemas"]["WorkPlace"] | null;
+            /** @description Of this kind of work, with whatever model. */
+            cost: components["schemas"]["Spent"][];
+            kind: string;
+            model: string;
+            name: string;
+            role: string;
+        };
+        /** @description Everything on the page of all models. What they cost is of this month. */
+        AllModels: {
+            /** @description Nothing yet is an empty list. Each currency stands by itself, because nobody can add them. */
+            cost: components["schemas"]["Spent"][];
+            /** @description By provider and name. */
+            models: components["schemas"]["OneModel"][];
+            providers: components["schemas"]["OneProvider"][];
+            /** @description Which model does which work, by agent and kind. */
+            work: components["schemas"]["AgentWork"][];
+        };
         /** @description In whole cents (R-25). */
         Amount: {
             /** Format: int64 */
@@ -828,6 +907,23 @@ export interface components {
             id: string;
             name: string;
         };
+        KindOfWork: {
+            backup: string;
+            /** @description Names what the owner looks at, so that nothing newer is changed. */
+            choice: string;
+            /** @description Of this month. */
+            cost: components["schemas"]["Spent"][];
+            kind: string;
+            model: string;
+            /** @description Every model that writes, also the ones that may not do this work. */
+            options: components["schemas"]["ModelOption"][];
+            personalData: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the owner can take this choice back. Null when it cannot be.
+             */
+            undoUntil: string | null;
+        };
         /** @enum {string} */
         Language: "en";
         Lead: {
@@ -922,6 +1018,16 @@ export interface components {
             learned: string | null;
             text: string;
         };
+        ModelOption: {
+            /** @description What it cost for this kind of work this month. */
+            cost: components["schemas"]["Spent"][];
+            hostedInEu: boolean;
+            id: string;
+            name: string;
+            provider: string;
+            refused: components["schemas"]["WhyNot"] | null;
+            wouldCost: components["schemas"]["Spent"] | null;
+        };
         /** @description A question, and whoever is to answer it. */
         NewQuestion: {
             /** @description The answer that the owner asks more about. Null at the beginning of a talk. */
@@ -973,6 +1079,38 @@ export interface components {
             source: components["schemas"]["MemorySource"];
             text: string;
             usedBy: components["schemas"]["Audience"];
+        };
+        OneModel: {
+            /** @description How many agents work with it. */
+            agents: number;
+            cost: components["schemas"]["Spent"][];
+            hostedInEu: boolean;
+            id: string;
+            isBackup: boolean;
+            name: string;
+            provider: string;
+            /**
+             * Format: date-time
+             * @description Since when it does not answer. Null when it answered the last time.
+             */
+            quietSince: string | null;
+            /** @description The kinds of work that it does, without those for which it is the backup. */
+            usedFor: string[];
+            /** @description False for a decision model, which only picks (R-21). */
+            writes: boolean;
+        };
+        OneProvider: {
+            cost: components["schemas"]["Spent"][];
+            /** @description How many of its models do work or are a backup. */
+            inUse: number;
+            name: string;
+            /** @description How many agents work with their backups because of that. */
+            onBackup: number;
+            /**
+             * Format: date-time
+             * @description Since when none of those that were asked answers. Null when one answered the last time.
+             */
+            quietSince: string | null;
         };
         /** @description A task as its page shows it. */
         OneTask: {
@@ -1032,6 +1170,13 @@ export interface components {
             question: string;
             why: string;
             yes: string;
+        };
+        /** @description The models that the owner takes for one kind of work. */
+        OtherModels: {
+            backup: string;
+            /** @description The choice that the owner looked at. */
+            choice: string;
+            model: string;
         };
         Overview: {
             /**
@@ -1099,7 +1244,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "paused-again";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "model-refused" | "paused-again";
         ProofLink: {
             label: string;
             /** Format: date-time */
@@ -1134,6 +1279,15 @@ export interface components {
             face: string | null;
             name: string;
             role: string;
+        };
+        /** @description An exact amount. */
+        Spent: {
+            currency: string;
+            /**
+             * Format: int64
+             * @description In millionths of a cent, because most calls cost less than one.
+             */
+            millionths: number;
         };
         StartTeam: {
             /**
@@ -1243,6 +1397,10 @@ export interface components {
         TheOther: {
             other: string;
         };
+        /** @description The choice that the owner takes back. */
+        ThisChoice: {
+            choice: string;
+        };
         /** @description Which pause is to end. */
         ThisPause: {
             /**
@@ -1307,10 +1465,16 @@ export interface components {
             why: string;
             yes: string;
         };
+        /** @enum {string} */
+        WhyNot: "personal-data" | "currency";
         /** @description What went well. Its task is done, with proof (R-15). */
         Win: {
             task: string;
             text: string;
+        };
+        WorkPlace: {
+            id: string;
+            name: string;
         };
         Worker: {
             face: string | null;
@@ -1410,6 +1574,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OneAgent"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    agent_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentModels"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtherModels"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentModels"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisChoice"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentModels"];
                 };
             };
             /** @description What went wrong, and what to do about it. */
@@ -1988,6 +2250,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryPage"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AllModels"];
                 };
             };
             /** @description What went wrong, and what to do about it. */

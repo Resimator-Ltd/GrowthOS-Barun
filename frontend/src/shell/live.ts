@@ -16,7 +16,7 @@ const PAUSE = 250;
 
 /** Every single task, the agents that work on them, the plan of a business, and the map, which says who is at what. They change
  * with every step, so nothing else is asked for then. */
-const stepKeys = [['task'], ['agent'], ['plan'], mapQuery.queryKey];
+const stepKeys = [['task'], ['agent'], ['plan'], ['models'], ['agent-models'], mapQuery.queryKey];
 
 /** What an agent said to the owner, or does to find out. */
 const talkKeys = [['talk'], askQuery.queryKey];

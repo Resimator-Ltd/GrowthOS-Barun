@@ -136,7 +136,6 @@ test('the look changes at once and is kept', async () => {
 
 test.each([
   ['Performance', '/agents/performance', 'Agent performance', 'Settings'],
-  ['Models', '/agents/models', 'Models', 'Settings'],
   ['Costs and access', '/access', 'Costs and access', 'Settings'],
   ['Private settings', '/private/settings', 'Private', 'Private'],
 ])('%s opens %s, which says that it is not built yet', async (label, path, title, item) => {

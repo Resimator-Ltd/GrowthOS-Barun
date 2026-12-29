@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use growthos_domain::models::{Away, Model, Models, Price, Prompt, Reply, Silence};
+use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
 use growthos_domain::{Currency, ModelId, ProviderId, WorkspaceId};
 use growthos_store::{Error, Store, Work};
-use sqlx::Row;
+use sqlx::postgres::PgRow;
+use sqlx::{AssertSqlSafe, Row};
 use uuid::Uuid;
 
 type Later<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -104,23 +105,17 @@ pub struct Connected {
     pub providers: HashMap<String, Arc<dyn Provider>>,
 }
 
-impl Connected {
-    async fn read(&self, id: ModelId) -> Result<Option<Model>, Error> {
-        let mut work = self.store.begin(self.workspace).await?;
-        let row = sqlx::query(
-            // A model is in the EU only when its provider is too.
-            "select m.hosted_in_eu and p.hosted_in_eu as hosted_in_eu, m.allowed_for_personal_data,
-                    m.input_cents, m.output_cents, m.currency
-               from app.models m join app.providers p on p.id = m.provider_id
-              where m.id = $1 and m.kind = 'language'",
-        )
-        .bind(Uuid::from(id))
-        .fetch_optional(work.connection())
-        .await?;
-        let Some(row) = row else { return Ok(None) };
-        let unknown = || sqlx::Error::Decode("currency holds an unknown word".into());
-        Ok(Some(Model {
-            id,
+// A model is in the EU only when its provider is too.
+const OFFERS: &str = "select m.id, m.name, m.kind = 'language' as writes, p.name as provider,
+        m.hosted_in_eu and p.hosted_in_eu as hosted_in_eu, m.allowed_for_personal_data,
+        m.input_cents, m.output_cents, m.currency::text as currency
+   from app.models m join app.providers p on p.id = m.provider_id";
+
+fn read_offer(row: &PgRow) -> Result<Offer, Error> {
+    let unknown = || sqlx::Error::Decode("currency holds an unknown word".into());
+    Ok(Offer {
+        model: Model {
+            id: row.try_get::<Uuid, _>("id")?.into(),
             hosted_in_eu: row.try_get("hosted_in_eu")?,
             allowed_for_personal_data: row.try_get("allowed_for_personal_data")?,
             price: Price {
@@ -128,7 +123,31 @@ impl Connected {
                 output_cents: row.try_get("output_cents")?,
                 currency: Currency::parse(row.try_get("currency")?).ok_or_else(unknown)?,
             },
-        }))
+        },
+        name: row.try_get("name")?,
+        provider: row.try_get("provider")?,
+        writes: row.try_get("writes")?,
+    })
+}
+
+impl Connected {
+    async fn read(&self, id: ModelId) -> Result<Option<Model>, Error> {
+        let mut work = self.store.begin(self.workspace).await?;
+        let row = sqlx::query(AssertSqlSafe(format!(
+            "{OFFERS} where m.id = $1 and m.kind = 'language'"
+        )))
+        .bind(Uuid::from(id))
+        .fetch_optional(work.connection())
+        .await?;
+        row.map(|row| Ok(read_offer(&row)?.model)).transpose()
+    }
+
+    async fn read_all(&self) -> Result<Vec<Offer>, Error> {
+        let mut work = self.store.begin(self.workspace).await?;
+        let rows = sqlx::query(AssertSqlSafe(format!("{OFFERS} order by p.name, m.name")))
+            .fetch_all(work.connection())
+            .await?;
+        rows.iter().map(read_offer).collect()
     }
 
     /// The names of the provider and of the model.
@@ -145,6 +164,10 @@ impl Connected {
 }
 
 impl Models for Connected {
+    fn all(&self) -> Later<'_, Result<Vec<Offer>, Away>> {
+        Box::pin(async move { self.read_all().await.map_err(|_| Away) })
+    }
+
     fn about(&self, model: ModelId) -> Later<'_, Result<Option<Model>, Away>> {
         Box::pin(async move { self.read(model).await.map_err(|_| Away) })
     }

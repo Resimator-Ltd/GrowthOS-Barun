@@ -25,6 +25,7 @@ import { Business } from './routes/business/Business';
 import { type Tab, tabOf } from './routes/business/tabs';
 import { CityMap } from './routes/map/CityMap';
 import { Memory } from './routes/memory/Memory';
+import { Models } from './routes/models/Models';
 import { NotBuiltIndustry } from './routes/map/NotBuiltIndustry';
 import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
@@ -274,7 +275,26 @@ const memory = createRoute({
   component: Memory,
 });
 
-const built: string[] = ['/overview', '/map', '/memory', '/inbox', '/settings', '/agents'];
+const models = createRoute({
+  getParentRoute: () => owner,
+  path: '/agents/models',
+  validateSearch: (search: Record<string, unknown>): { business?: string } =>
+    typeof search.business === 'string' ? { business: search.business } : {},
+  component: function ModelsPage() {
+    const search: { business?: string } = models.useSearch();
+    return <Models business={search.business} />;
+  },
+});
+
+const built: string[] = [
+  '/agents/models',
+  '/overview',
+  '/map',
+  '/memory',
+  '/inbox',
+  '/settings',
+  '/agents',
+];
 const ownerPages = [...pages, ...beyondSettings]
   .filter(({ path }) => !built.includes(path))
   .map(({ path, title, icon }) =>
@@ -305,6 +325,7 @@ export function makeRouter(history?: RouterHistory) {
           production,
           industry,
           business,
+          models,
           settings,
           ...ownerPages,
         ]),

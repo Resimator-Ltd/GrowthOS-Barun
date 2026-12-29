@@ -53,6 +53,7 @@ test('R2-Agent: what she does, what she did and what she may do', async () => {
     'Results this month',
     'Latest tasks',
     'What Clara may do',
+    'Models',
     'What Clara learned',
     'Works with',
   ]);
@@ -78,7 +79,7 @@ test('R2-Agent: what she does, what she did and what she may do', async () => {
   );
   part('Works with').getByText('Checks the work');
   // What needs a model, a call or another phase is not there.
-  for (const name of ['Ask Clara', 'Call', 'Models', 'What she learned', 'Performance']) {
+  for (const name of ['Ask Clara', 'Call', 'What she learned', 'Performance']) {
     expect(screen.queryByText(name)).toBeNull();
   }
   fake.state.task = { ...tasks.running, id: 'headline' };

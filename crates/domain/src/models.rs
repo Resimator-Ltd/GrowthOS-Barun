@@ -39,6 +39,16 @@ impl Model {
     }
 }
 
+/// A model as a provider offers it, with what the owner reads about it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    pub model: Model,
+    pub name: String,
+    pub provider: String,
+    /// A language model writes. A decision model only picks (R-21).
+    pub writes: bool,
+}
+
 /// What a model is given.
 ///
 /// It has no `Debug`, so that personal data does not get into a log.
@@ -80,6 +90,9 @@ type Later<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The models of one workspace.
 pub trait Models: Send + Sync {
+    /// Every model of every provider that is connected.
+    fn all(&self) -> Later<'_, Result<Vec<Offer>, Away>>;
+
     /// Nothing when there is no such model, or when it does not write.
     fn about(&self, model: ModelId) -> Later<'_, Result<Option<Model>, Away>>;
 

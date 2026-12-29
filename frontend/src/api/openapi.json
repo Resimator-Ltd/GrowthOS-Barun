@@ -114,6 +114,135 @@
         }
       }
     },
+    "/api/v1/agents/{id}/models": {
+      "get": {
+        "summary": "The models of one agent, and the ones that it could have.",
+        "operationId": "agent_models",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Takes other models for one kind of work, from the agent's next task on. It can be undone for ten minutes.",
+        "operationId": "change_models",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtherModels"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agents/{id}/models/undo": {
+      "post": {
+        "summary": "Brings back the models before this choice, within ten minutes.",
+        "operationId": "undo_models",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents/{id}/pause": {
       "post": {
         "summary": "Pauses an agent. It finishes the step that it is at, and begins no other.",
@@ -777,6 +906,33 @@
         }
       }
     },
+    "/api/v1/models": {
+      "get": {
+        "summary": "Every model with what it does and costs.",
+        "operationId": "models",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/overview": {
       "get": {
         "summary": "How much there is.",
@@ -1390,6 +1546,29 @@
           }
         }
       },
+      "AgentModels": {
+        "type": "object",
+        "description": "The models of one agent.",
+        "required": [
+          "cost",
+          "work"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this month."
+          },
+          "work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KindOfWork"
+            }
+          }
+        }
+      },
       "AgentQuestion": {
         "type": "object",
         "required": [
@@ -1420,6 +1599,96 @@
           "working",
           "idle"
         ]
+      },
+      "AgentWork": {
+        "type": "object",
+        "required": [
+          "agent",
+          "name",
+          "role",
+          "business",
+          "kind",
+          "model",
+          "backup",
+          "cost"
+        ],
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "backup": {
+            "type": "string"
+          },
+          "business": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace",
+                "description": "Null for an agent of no single business."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this kind of work, with whatever model."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "AllModels": {
+        "type": "object",
+        "description": "Everything on the page of all models. What they cost is of this month.",
+        "required": [
+          "cost",
+          "models",
+          "providers",
+          "work"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Nothing yet is an empty list. Each currency stands by itself, because nobody can add them."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OneModel"
+            },
+            "description": "By provider and name."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OneProvider"
+            }
+          },
+          "work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentWork"
+            },
+            "description": "Which model does which work, by agent and kind."
+          }
+        }
       },
       "Amount": {
         "type": "object",
@@ -2303,6 +2572,59 @@
           }
         }
       },
+      "KindOfWork": {
+        "type": "object",
+        "required": [
+          "choice",
+          "kind",
+          "personalData",
+          "model",
+          "backup",
+          "cost",
+          "options",
+          "undoUntil"
+        ],
+        "properties": {
+          "backup": {
+            "type": "string"
+          },
+          "choice": {
+            "type": "string",
+            "description": "Names what the owner looks at, so that nothing newer is changed."
+          },
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this month."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelOption"
+            },
+            "description": "Every model that writes, also the ones that may not do this work."
+          },
+          "personalData": {
+            "type": "boolean"
+          },
+          "undoUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Until when the owner can take this choice back. Null when it cannot be."
+          }
+        }
+      },
       "Language": {
         "type": "string",
         "enum": [
@@ -2637,6 +2959,61 @@
           }
         }
       },
+      "ModelOption": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "hostedInEu",
+          "refused",
+          "cost",
+          "wouldCost"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "What it cost for this kind of work this month."
+          },
+          "hostedInEu": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "refused": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WhyNot",
+                "description": "Why it may not do this work. Null when it may."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wouldCost": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Spent",
+                "description": "What this month's work of this kind would have cost with it. Null when there was none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "NewQuestion": {
         "type": "object",
         "description": "A question, and whoever is to answer it.",
@@ -2828,6 +3205,107 @@
           }
         }
       },
+      "OneModel": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "hostedInEu",
+          "writes",
+          "usedFor",
+          "isBackup",
+          "agents",
+          "cost",
+          "quietSince"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents work with it.",
+            "minimum": 0
+          },
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            }
+          },
+          "hostedInEu": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isBackup": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "quietSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when it does not answer. Null when it answered the last time."
+          },
+          "usedFor": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The kinds of work that it does, without those for which it is the backup."
+          },
+          "writes": {
+            "type": "boolean",
+            "description": "False for a decision model, which only picks (R-21)."
+          }
+        }
+      },
+      "OneProvider": {
+        "type": "object",
+        "required": [
+          "name",
+          "inUse",
+          "cost",
+          "quietSince",
+          "onBackup"
+        ],
+        "properties": {
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            }
+          },
+          "inUse": {
+            "type": "integer",
+            "description": "How many of its models do work or are a backup.",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "onBackup": {
+            "type": "integer",
+            "description": "How many agents work with their backups because of that.",
+            "minimum": 0
+          },
+          "quietSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when none of those that were asked answers. Null when one answered the last time."
+          }
+        }
+      },
       "OneTask": {
         "type": "object",
         "description": "A task as its page shows it.",
@@ -3007,6 +3485,27 @@
             "type": "string"
           },
           "yes": {
+            "type": "string"
+          }
+        }
+      },
+      "OtherModels": {
+        "type": "object",
+        "description": "The models that the owner takes for one kind of work.",
+        "required": [
+          "choice",
+          "model",
+          "backup"
+        ],
+        "properties": {
+          "backup": {
+            "type": "string"
+          },
+          "choice": {
+            "type": "string",
+            "description": "The choice that the owner looked at."
+          },
+          "model": {
             "type": "string"
           }
         }
@@ -3222,6 +3721,8 @@
           "cannot-be-taken-back",
           "task-changed",
           "memory-changed",
+          "models-changed",
+          "model-refused",
           "paused-again"
         ]
       },
@@ -3338,6 +3839,24 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "Spent": {
+        "type": "object",
+        "description": "An exact amount.",
+        "required": [
+          "millionths",
+          "currency"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In millionths of a cent, because most calls cost less than one."
           }
         }
       },
@@ -3701,6 +4220,18 @@
           }
         }
       },
+      "ThisChoice": {
+        "type": "object",
+        "description": "The choice that the owner takes back.",
+        "required": [
+          "choice"
+        ],
+        "properties": {
+          "choice": {
+            "type": "string"
+          }
+        }
+      },
       "ThisPause": {
         "type": "object",
         "description": "Which pause is to end.",
@@ -3898,6 +4429,13 @@
           }
         }
       },
+      "WhyNot": {
+        "type": "string",
+        "enum": [
+          "personal-data",
+          "currency"
+        ]
+      },
       "Win": {
         "type": "object",
         "description": "What went well. Its task is done, with proof (R-15).",
@@ -3910,6 +4448,21 @@
             "type": "string"
           },
           "text": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkPlace": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         }
