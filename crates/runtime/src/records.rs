@@ -530,17 +530,22 @@ pub async fn pause(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<
     told(work, id, paused.rows_affected()).await
 }
 
-/// Lets a paused agent go on. Says whether that is new.
+/// Ends the pause that began at `paused_at`, and no later one. Says whether that is new.
 ///
 /// # Errors
 ///
 /// Returns an error if the database refuses or cannot be reached.
-pub async fn resume(work: &mut Work, id: AgentId) -> Result<bool, Error> {
+pub async fn resume(
+    work: &mut Work,
+    id: AgentId,
+    paused_at: OffsetDateTime,
+) -> Result<bool, Error> {
     let resumed = sqlx::query(
         "update app.agents set state = 'waiting', paused_at = null
-          where id = $1 and state = 'paused'",
+          where id = $1 and paused_at = $2",
     )
     .bind(Uuid::from(id))
+    .bind(paused_at)
     .execute(work.connection())
     .await?;
     told(work, id, resumed.rows_affected()).await

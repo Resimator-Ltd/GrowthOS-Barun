@@ -397,6 +397,23 @@ mod agent_screen {
         );
     }
 
+    /// Two pages at once. Each entry of the log begins where the one before it ended.
+    #[tokio::test]
+    async fn r02_two_changes_at_once_are_logged_as_they_came() {
+        let desk = Desk::new().await;
+        let mut first = desk.begin().await;
+        let from = records::set_permission(&mut first, desk.clara, Permission::Act).await;
+        assert_eq!(from.unwrap(), Some(Permission::Ask));
+        let second = desk.ask("PATCH", "", r#"{"permission":"suggest"}"#);
+        let save_first = async {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            first.commit().await.unwrap();
+        };
+        let (second, ()) = tokio::join!(second, save_first);
+        assert_eq!(second.body["permission"], "suggest");
+        assert_eq!(desk.log().await[0].1["from"], "act");
+    }
+
     #[tokio::test]
     async fn the_owner_pauses_an_agent_and_starts_it_again() {
         let desk = Desk::new().await;
@@ -424,13 +441,28 @@ mod agent_screen {
         let twice = desk.ask("POST", "/pause", "").await;
         assert_eq!(twice.body["pausedAt"], "2026-12-25T10:15:00Z");
 
-        let again = desk.ask("POST", "/resume", "").await;
+        // A start for another pause than this one is refused, and she stands still.
+        let other = r#"{"pausedAt":"2026-12-25T10:14:00Z"}"#;
+        let late = desk.ask("POST", "/resume", other).await;
+        assert_eq!(late.status, 409);
+        assert_eq!(
+            late.body,
+            json!({
+                "type": "paused-again",
+                "title": "There is a newer pause",
+                "action": "Look at it again, then decide.",
+            })
+        );
+        assert_eq!(desk.read().await["state"], "paused");
+
+        let this = r#"{"pausedAt":"2026-12-25T10:15:00Z"}"#;
+        let again = desk.ask("POST", "/resume", this).await;
         assert_eq!(again.status, 200, "{}", again.body);
         assert_eq!(
             (&again.body["state"], &again.body["pausedAt"]),
             (&json!("working"), &Value::Null)
         );
-        assert_eq!(desk.ask("POST", "/resume", "").await.status, 200);
+        assert_eq!(desk.ask("POST", "/resume", this).await.status, 200);
         let mut work = desk.begin().await;
         assert!(
             !records::is_paused(&mut work, desk.clara, None)
@@ -471,7 +503,7 @@ mod agent_screen {
             ("POST", "/resume"),
         ] {
             let path = format!("/api/v1/agents/{}{path}", Uuid::nil());
-            let body = r#"{"permission":"ask"}"#;
+            let body = r#"{"permission":"ask","pausedAt":"2026-12-25T10:15:00Z"}"#;
             let answer = desk.app.ask(method, &path, &desk.cookie, body).await;
             assert_eq!(answer.status, 404, "{method} {path}");
             let stranger = desk.app.ask(method, &path, "", body).await;
@@ -495,7 +527,7 @@ mod agent_screen {
         .await;
         let stranger = agent(&mut work, desk.team, "Rosa", "Manager", None, None).await;
         let mut auditors = Vec::new();
-        for role in ["Guard", "Checker", "Security reviewer"] {
+        for role in ["Guard", "Checker", "Security reviewer", " guard "] {
             auditors.push(agent(&mut work, desk.team, "Iris", role, None, None).await);
         }
         work.commit().await.unwrap();

@@ -179,6 +179,16 @@ pub(crate) struct AgentChange {
     permission: PermissionLevel,
 }
 
+/// Which pause is to end.
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ThisPause {
+    /// The one of the agent that the owner looked at. So a start that comes late ends no newer pause.
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    paused_at: OffsetDateTime,
+}
+
 /// One agent.
 #[utoipa::path(get, path = "/agents/{id}", params(("id" = String, Path)), responses((status = 200, body = OneAgent)))]
 pub(crate) async fn agent(
@@ -227,16 +237,22 @@ pub(crate) async fn pause(
 }
 
 /// Lets a paused agent go on where it was.
-#[utoipa::path(post, path = "/agents/{id}/resume", params(("id" = String, Path)), responses((status = 200, body = OneAgent)))]
+#[utoipa::path(post, path = "/agents/{id}/resume", params(("id" = String, Path)), request_body = ThisPause, responses((status = 200, body = OneAgent)))]
 pub(crate) async fn resume(
     Extension(shared): Extension<Shared>,
     Extension(owner): Extension<Owner>,
     Id(id): Id,
+    Body(ThisPause { paused_at }): Body<ThisPause>,
 ) -> Result<Json<OneAgent>, Problem> {
     let (id, now) = (AgentId::from(id), shared.clock.now());
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
-    if records::resume(&mut work, id).await? {
+    if records::resume(&mut work, id, paused_at).await? {
         gate::note(&mut work, owner.member.into(), id, Noted::Resumed, now).await?;
+    } else if records::agent(&mut work, id)
+        .await?
+        .is_some_and(|agent| agent.paused_at.is_some())
+    {
+        return Err(Problem::paused_again());
     }
     save(work, id, now).await
 }

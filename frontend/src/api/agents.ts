@@ -36,6 +36,11 @@ export async function pauseAgent(id: string): Promise<OneAgent> {
   return use(await ask(api.POST('/api/v1/agents/{id}/pause', { params: { path: { id } } })));
 }
 
-export async function resumeAgent(id: string): Promise<OneAgent> {
-  return use(await ask(api.POST('/api/v1/agents/{id}/resume', { params: { path: { id } } })));
+/** Ends the pause that the owner looked at, and no later one. */
+export async function resumeAgent(id: string, pausedAt: string): Promise<OneAgent> {
+  const request = api.POST('/api/v1/agents/{id}/resume', {
+    params: { path: { id } },
+    body: { pausedAt },
+  });
+  return use(await ask(request));
 }

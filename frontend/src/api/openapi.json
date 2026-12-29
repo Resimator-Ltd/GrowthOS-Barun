@@ -138,6 +138,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisPause"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -1696,7 +1706,8 @@
           "not-answered",
           "undo-over",
           "cannot-be-taken-back",
-          "task-changed"
+          "task-changed",
+          "paused-again"
         ]
       },
       "ProofLink": {
@@ -2016,6 +2027,20 @@
           },
           "stopped": {
             "type": "boolean"
+          }
+        }
+      },
+      "ThisPause": {
+        "type": "object",
+        "description": "Which pause is to end.",
+        "required": [
+          "pausedAt"
+        ],
+        "properties": {
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The one of the agent that the owner looked at. So a start that comes late ends no newer pause."
           }
         }
       },

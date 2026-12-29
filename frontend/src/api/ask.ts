@@ -16,6 +16,7 @@ const known = {
   'undo-over': true,
   'cannot-be-taken-back': true,
   'task-changed': true,
+  'paused-again': true,
   'not-an-email-address': true,
   'not-found': true,
   'not-signed-in': true,
@@ -47,7 +48,7 @@ function nameOf(error: unknown): Failure {
     : 'no-answer';
 }
 
-/** Refusals of what the owner said. The server knows best why, and its words are listed in F44 and F51. */
+/** Refusals of what the owner said. The server knows best why, and its words are listed in F44, F51 and F52. */
 const refusals: Failure[] = [
   'already-answered',
   'question-expired',
@@ -57,6 +58,7 @@ const refusals: Failure[] = [
   'undo-over',
   'cannot-be-taken-back',
   'task-changed',
+  'paused-again',
 ];
 
 function reasonOf(failure: Failure, error: unknown): string | null {

@@ -257,6 +257,7 @@ export const en = {
     startAgain: 'Start again',
     mayStillWork: (name: string) => `${name} may still be working`,
     notStarted: (name: string) => `${name} did not start again`,
+    mayWorkAgain: (name: string) => `${name} may be working again`,
     worksWith: 'Works with',
   },
   // R2-Task and the frames after it

@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 
 import type { OneAgent, PermissionLevel } from '../api/agents';
-import type { fakeServer } from './server';
+import { type fakeServer, problem } from './server';
 
 /** Friday 25 December at 10:15, as in the frames. */
 export const at1015 = new Date('2026-12-25T10:15:00+02:00');
@@ -102,9 +102,18 @@ export function employing(fake: ReturnType<typeof fakeServer>, first: OneAgent) 
         pausedAt: new Date().toISOString(),
       })),
     ),
-    http.post(
+    http.post<{ id: string }, { pausedAt: string }>(
       '*/api/v1/agents/:id/resume',
-      answer('resume', (agent) => ({ ...agent, state: 'working', pausedAt: null })),
+      async ({ request }) => {
+        const body = await request.json();
+        state.asked.push({ path: 'resume', body });
+        if (!state.agent) return problem(404, 'not-found');
+        if (state.agent.pausedAt !== null && state.agent.pausedAt !== body.pausedAt) {
+          return problem(409, 'paused-again', ['There is a newer pause', 'Look at it again.']);
+        }
+        state.agent = { ...state.agent, state: 'working', pausedAt: null };
+        return HttpResponse.json(state.agent);
+      },
     ),
   );
 }

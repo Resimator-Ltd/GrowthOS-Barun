@@ -74,7 +74,8 @@ stop".
 | `POST /questions/:id/ask` | The owner asks back. The reply streams as `talk.line` events. |
 | `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
 | `PATCH /agents/:id` | `{ permission }`: suggest, ask, report or act. It counts from the next step, and is in the log. |
-| `POST /agents/:id/pause`, `POST /agents/:id/resume` | No new step begins, or the agent goes on. A second time changes nothing. |
+| `POST /agents/:id/pause` | No new step begins. A second time changes nothing. |
+| `POST /agents/:id/resume` | `{ pausedAt }`: the agent goes on. It ends only that pause, so a start that comes late ends no newer one. |
 | `GET /tasks/:id` | One task: why, its steps, its proof, who works on it and who checks, what it cost, see below. |
 | `POST /tasks/:id/send-back` | `{ text, round }`: finished work goes back, with what should change. The agent begins again when the Undo is over. |
 | `POST /tasks/:id/undo-send-back` | `{ round }`: takes that back, until the agent begins. |

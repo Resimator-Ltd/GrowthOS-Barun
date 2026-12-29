@@ -32,13 +32,13 @@ import {
   Face,
   FigureStrip,
   ListRow,
-  Menu,
   Section,
   Skeleton,
   Tag,
   Toast,
 } from '../../ui';
 import './agent.css';
+import { KeyMenu } from './KeyMenu';
 import { MayDo } from './MayDo';
 import { PauseDialog } from './PauseDialog';
 
@@ -89,6 +89,12 @@ interface Failed extends NotDone {
   what: 'pause' | 'resume';
 }
 
+/** Without a word from the server nobody knows whether the agent works, and the page says so. */
+function titleOf({ what, refused }: Failed, name: string): string {
+  if (what === 'pause') return en.agent.mayStillWork(name);
+  return refused ? en.agent.notStarted(name) : en.agent.mayWorkAgain(name);
+}
+
 function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
   const { id, name, role, state, pausedAt, question, stuck, task } = agent;
   const navigate = useNavigate();
@@ -108,9 +114,9 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
     if (why) setFailed({ ...why, what: 'pause' });
   }
 
-  async function resume() {
+  async function resume(from: string) {
     setFailed(null);
-    const why = await tell(resumeAgent(id), (after) => after.pausedAt === null);
+    const why = await tell(resumeAgent(id, from), (after) => after.pausedAt === null);
     goOnAt(top.current);
     if (why) setFailed({ ...why, what: 'resume' });
   }
@@ -118,17 +124,19 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
   /** Gives why it was not saved, which the dialog says. */
   async function save(permission: PermissionLevel): Promise<NotDone | null> {
     setSaved(null);
-    if (permission !== agent.permission) {
-      const why = await tell(setPermission(id, permission), (after) => {
-        return after.permission === permission;
-      });
-      if (why) return why;
-      setSaved(true);
-    }
+    // Also when it is the level that the page shows: the page can be old, and the owner wants this one.
+    const why = await tell(setPermission(id, permission), (after) => {
+      return after.permission === permission;
+    });
+    if (why) return why;
+    setSaved(true);
     setAsking(null);
     goOnAt(top.current);
     return null;
   }
+
+  // An agent that is stuck stands at the task that failed.
+  const at = task ?? agent.tasks.find((one) => one.id === stuck?.task) ?? null;
 
   const openTask = (taskId: string) => {
     void navigate({ to: '/task/$taskId', params: { taskId } });
@@ -149,7 +157,7 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
         tone="watch"
         action={en.agent.startAgain}
         onAction={() => {
-          void resume();
+          void resume(pausedAt);
         }}
       >
         {en.agent.startsNothing(name)}
@@ -190,7 +198,7 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
       note={en.agent.note(agent.about, agent.team, sinceDay(agent.since, now))}
       back={back}
       actions={
-        <Menu
+        <KeyMenu
           label={en.agent.more(name)}
           items={[
             { label: en.agent.changePermission, icon: 'lock', onClick: askPermission },
@@ -214,11 +222,7 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
           {stillFailed && (
             <Section>
               <Banner
-                title={
-                  stillFailed.what === 'pause'
-                    ? en.agent.mayStillWork(name)
-                    : en.agent.notStarted(name)
-                }
+                title={titleOf(stillFailed, name)}
                 tone="act"
                 {...(stillFailed.what === 'pause' && {
                   action: en.errors.tryAgain,
@@ -253,14 +257,14 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews | null }) {
               <Face name={name} size="lg" {...(agent.face && { src: agent.face })} />
               <div>
                 <Stands state={state} />
-                <p className="ty-title-sm agent-does">{task?.title ?? en.agent.nothing}</p>
-                {task && (
+                <p className="ty-title-sm agent-does">{at?.title ?? en.agent.nothing}</p>
+                {at && (
                   <>
                     <p className="ty-small inbox-soft">
-                      {en.agent.started(moment(task.startedAt, now))}
+                      {en.agent.started(moment(at.startedAt, now))}
                     </p>
                     <p className="agent-link">
-                      <Link className="go-link" to="/task/$taskId" params={{ taskId: task.id }}>
+                      <Link className="go-link" to="/task/$taskId" params={{ taskId: at.id }}>
                         {en.agent.openTask}
                       </Link>
                     </p>

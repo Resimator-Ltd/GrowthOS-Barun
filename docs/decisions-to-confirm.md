@@ -754,14 +754,14 @@ with F30 as recommended.
    approved still happens." (F50) The frame says that the ads keep running, and that Maya is told, which
    nothing does yet.
 5. **A pause without an answer** says "Clara may still be working", with "Try again". It never looks like a
-   pause that holds.
+   pause that holds. A start without an answer says "Clara may be working again".
 6. **"Paused", "Stopped", "Stuck" and "Free"** stand beside the dot. The frame of a paused agent still says
    "Working".
 7. **After an emergency stop**, in no frame: "You stopped all agents", "Clara goes on when you start the
    team again." and "Open Settings".
 8. **"Keep it as it is" and "Keep Clara working"** in the dialogs (R-38). No text says "she" or "he".
 9. **Other new words:** "Nothing to do right now", "No tasks yet.", "It was not saved", "Clara did not start
-   again", "Saved. It counts from Clara's next step.", and the levels in a few words: "Can only propose.",
+   again", "There is a newer pause. Look at it again, then decide.", "Saved. It counts from Clara's next step.", and the levels in a few words: "Can only propose.",
    "Does the work and tells you.", "Does the work and logs it."
 10. **Every change is in the log:** a new permission, a pause and a start again, with who did it.
 

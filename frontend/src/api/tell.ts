@@ -36,8 +36,10 @@ export function useTell<Shown>(queryKey: QueryKey) {
     setBusy(true);
     try {
       const changed = await asked;
-      await queries.cancelQueries({ queryKey });
-      queries.setQueryData(queryKey, changed);
+      // An answer can come late, after something else has changed it again. So the page asks how things are
+      // now, and only shows this one when nobody answers that.
+      await queries.refetchQueries({ queryKey });
+      if (queries.getQueryState(queryKey)?.error) queries.setQueryData(queryKey, changed);
       return null;
     } catch (error) {
       const why = reasonOf(error);

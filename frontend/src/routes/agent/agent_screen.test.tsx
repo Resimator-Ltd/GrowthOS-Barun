@@ -103,6 +103,7 @@ test('R2-Agent-Stuck: why, and the one thing to do', async () => {
   banner.getByText('Google Ads asks for a new sign-in.');
   banner.getByRole('button', { name: 'Open the task' });
   part('Now').getByText('Stuck');
+  part('Now').getByText('Test a new headline on search ads');
 });
 
 test('an agent with nothing to do says so', async () => {
@@ -183,6 +184,7 @@ test('R2-Agent-PauseConfirm and R2-Agent-Paused: she is paused, and starts again
   await pass(600);
   fireEvent.click(asks.getByRole('button', { name: 'Pause Clara' }));
   await screen.findByText('Paused by you at 10:15');
+  const pausedSince = state.agent?.pausedAt;
   expect(told()).toEqual(['pause']);
   part('Now').getByText('Paused');
   // What cannot be done twice is not offered twice.
@@ -190,7 +192,7 @@ test('R2-Agent-PauseConfirm and R2-Agent-Paused: she is paused, and starts again
   expect(screen.queryByRole('menuitem', { name: 'Pause Clara' })).toBeNull();
   press('Start again');
   await part('Now').findByText('Working');
-  expect(told()).toEqual(['pause', 'resume']);
+  expect(told()).toEqual(['pause', { pausedAt: pausedSince }]);
   expect(screen.queryByText('Paused by you at 10:15')).toBeNull();
 });
 
@@ -248,12 +250,71 @@ test('a pause that did arrive is not called lost', async () => {
   expect(screen.queryByText('Clara may still be working')).toBeNull();
 });
 
-test('a start that was lost says that she still stands', async () => {
+test('a start that was lost says that nobody knows', async () => {
   await open(agents.paused);
-  server.use(http.post('*/api/v1/agents/:id/resume', () => HttpResponse.error()));
+  // It arrived, and nothing came back since.
+  server.use(
+    http.post('*/api/v1/agents/:id/resume', () => HttpResponse.error()),
+    http.get('*/api/v1/agents/:id', () => HttpResponse.error()),
+  );
+  press('Start again');
+  await screen.findByText('Clara may be working again');
+  expect(screen.queryByText('Clara did not start again')).toBeNull();
+});
+
+test('a start ends only the pause that the page showed', async () => {
+  await open(agents.paused);
+  state.agent = { ...agents.paused, pausedAt: '2026-12-25T10:30:00+02:00' };
   press('Start again');
   await screen.findByText('Clara did not start again');
-  screen.getByText('Paused by you at 10:20');
+  screen.getByText('There is a newer pause. Look at it again.');
+  screen.getByText('Paused by you at 10:30');
+});
+
+test('an answer that comes late does not hide what happened since', async () => {
+  await open(agents.working);
+  let answer: () => void = () => undefined;
+  server.use(
+    http.post('*/api/v1/agents/:id/pause', async () => {
+      await new Promise<void>((done) => (answer = done));
+      return HttpResponse.json(agents.paused);
+    }),
+  );
+  pick('Pause Clara');
+  await pass(600);
+  fireEvent.click(dialog('Pause Clara?').getByRole('button', { name: 'Pause Clara' }));
+  await pass(300);
+  // She was paused, and started again on another page. The first answer comes after that.
+  answer();
+  await pass(300);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  part('Now').getByText('Working');
+  expect(screen.queryByText(/^Paused by you/)).toBeNull();
+});
+
+test('a level is saved also when the page shows it already, because the page can be old', async () => {
+  await open(agents.working);
+  state.agent = { ...agents.working, permission: 'act' };
+  press('Change permission');
+  await pass(600);
+  fireEvent.click(
+    dialog('What may Clara do alone?').getByRole('button', { name: 'Save the limits' }),
+  );
+  await screen.findByText("Saved. It counts from Clara's next step.");
+  expect(told()).toEqual([{ permission: 'ask' }]);
+  expect(state.agent.permission).toBe('ask');
+});
+
+test('whoever opens the menu by keyboard stands on its first item', async () => {
+  await open(agents.working);
+  const more = screen.getByRole('button', { name: 'More for Clara' });
+  more.focus();
+  fireEvent.click(more);
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitem', { name: 'Change permission' }),
+    );
+  });
 });
 
 test('the page hears that she was paused somewhere else', async () => {

@@ -1042,8 +1042,8 @@ mod run_loop {
             Uuid::from(world.maya),
             Uuid::from(world.business),
         );
-        let pause = "update app.agents set state = 'paused' where id = $1";
-        let on = "update app.agents set state = 'waiting' where id = $1";
+        let pause = "update app.agents set state = 'paused', paused_at = now() where id = $1";
+        let on = "update app.agents set state = 'waiting', paused_at = null where id = $1";
         world.write(pause, erik).await;
         world.after(Duration::hours(1)).await;
         assert_eq!(world.asked(), Vec::<String>::new());
@@ -1644,7 +1644,7 @@ mod run_loop {
         let world = World::new([]).await;
         for (pause, id) in [
             (
-                "update app.agents set state = 'paused' where id = $1",
+                "update app.agents set state = 'paused', paused_at = now() where id = $1",
                 Uuid::from(world.erik),
             ),
             (
@@ -1667,7 +1667,7 @@ mod run_loop {
             drop(late);
             world
                 .write(
-                    "update app.agents set state = 'waiting' where id = $1",
+                    "update app.agents set state = 'waiting', paused_at = null where id = $1",
                     world.erik.into(),
                 )
                 .await;

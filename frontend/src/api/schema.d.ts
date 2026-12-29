@@ -625,7 +625,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "paused-again";
         ProofLink: {
             label: string;
             /** Format: date-time */
@@ -730,6 +730,14 @@ export interface components {
             id: string;
             name: string;
             stopped: boolean;
+        };
+        /** @description Which pause is to end. */
+        ThisPause: {
+            /**
+             * Format: date-time
+             * @description The one of the agent that the owner looked at. So a start that comes late ends no newer pause.
+             */
+            pausedAt: string;
         };
         /** @description Which try the owner looked at. */
         ThisTry: {
@@ -895,7 +903,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisPause"];
+            };
+        };
         responses: {
             200: {
                 headers: {
