@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { OneAgent } from '../../api/agents';
@@ -110,14 +110,6 @@ test('R2-Agent-Stuck: why, and the one thing to do', async () => {
   banner.getByRole('button', { name: 'Open the task' });
   part('Now').getByText('Stuck');
   part('Now').getByText('Test a new headline on search ads');
-});
-
-test('it goes back to the company chart', async () => {
-  const { location } = await open(agents.working);
-  press('Company chart');
-  await vi.waitFor(() => {
-    expect(location()).toBe('/agents');
-  });
 });
 
 test('what the agent learned stands there, and leads to Memory', async () => {
@@ -403,9 +395,38 @@ test('a team with the name of its business is named once', async () => {
 
 test('since another year, and paused on another day', async () => {
   const pausedAt = '2026-12-24T10:20:00+02:00';
-  await open({ ...agents.paused, since: '2025-10-02T09:00:00+03:00', about: null, pausedAt });
+  await open({ ...agents.paused, since: '2025-10-02T09:00:00+03:00', business: null, pausedAt });
   screen.getByText('Marketing. Works since 2 October 2025.');
   screen.getByText('Paused by you yesterday at 10:20');
+});
+
+test.each([
+  ['loads', () => delay('infinite')],
+  ['did not load', () => HttpResponse.error()],
+])('there is a way back while the page %s', async (_, answer) => {
+  server.use(http.get('*/api/v1/agents/:id', answer));
+  const { location } = renderAt('/agent/clara');
+  await pass(4_000);
+  fireEvent.click(await screen.findByRole('button', { name: 'Company chart' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/agents');
+  });
+});
+
+test('Back leads to the business', async () => {
+  const { location } = await open(agents.working);
+  fireEvent.click(screen.getByRole('button', { name: 'Invoice check' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/business/invoice-check');
+  });
+});
+
+test('Back from an agent of no single business leads to the chart', async () => {
+  const { location } = await open({ ...agents.working, business: null });
+  fireEvent.click(screen.getByRole('button', { name: 'Company chart' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/agents');
+  });
 });
 
 test('an agent that is not there opens Overview (F21)', async () => {

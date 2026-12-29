@@ -69,15 +69,16 @@ export function OneTask({ id }: { id: string }) {
   );
 }
 
-/** The frame goes back to the business, whose page comes with step 2.15. Until then the page of the agent
- * leads here. */
-function useBack(agent?: Task['agent']) {
+/** To the business, as in the frame, and from work for no single one to whoever did it. */
+function useBack(task?: Pick<Task, 'agent' | 'business'>) {
   const navigate = useNavigate();
   return {
-    label: agent?.name ?? en.menu.overview,
+    label: (task?.business ?? task?.agent)?.name ?? en.menu.overview,
     onBack: () => {
-      if (agent) void navigate({ to: '/agent/$agentId', params: { agentId: agent.id } });
-      else void navigate({ to: '/overview' });
+      if (!task) void navigate({ to: '/overview' });
+      else if (task.business)
+        void navigate({ to: '/business/$businessId', params: { businessId: task.business.id } });
+      else void navigate({ to: '/agent/$agentId', params: { agentId: task.agent.id } });
     },
   };
 }
@@ -99,9 +100,9 @@ const isUndone = ({ state, round }: Task, undoOf: number) => state === 'done' &&
 const placeOf = ({ state, round }: Task) => `${state} ${String(round)}`;
 
 function Loaded({ task, old }: { task: Task; old: OldNews }) {
-  const { agent, checker, about, state } = task;
+  const { agent, checker, business, state } = task;
   const navigate = useNavigate();
-  const back = useBack(agent);
+  const back = useBack(task);
   const now = useNow();
   const top = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
@@ -211,7 +212,12 @@ function Loaded({ task, old }: { task: Task; old: OldNews }) {
     <Page
       old={old}
       title={task.title}
-      note={en.task.note(agent.name, agent.role, about, where(task, returned, by, now))}
+      note={en.task.note(
+        agent.name,
+        agent.role,
+        business?.name ?? null,
+        where(task, returned, by, now),
+      )}
       back={back}
       actions={
         <>

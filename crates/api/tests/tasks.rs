@@ -6,7 +6,7 @@ mod common;
 /// In a module, so that `just test-one task_screen` finds them.
 mod task_screen {
     use growthos_domain::gate::{Act, Permission};
-    use growthos_domain::{AgentId, Currency, Money, TaskId, WorkspaceId};
+    use growthos_domain::{AgentId, BusinessId, Currency, Money, TaskId, WorkspaceId};
     use growthos_gate::{
         self as gate, Action, Deadline, Decided, NewQuestion, NoAnswer, Outcome, Proposer,
     };
@@ -92,6 +92,7 @@ mod task_screen {
     struct Desk {
         app: Running,
         cookie: String,
+        business: BusinessId,
         maya: AgentId,
         erik: AgentId,
         task: TaskId,
@@ -161,6 +162,7 @@ mod task_screen {
             Self {
                 app,
                 cookie,
+                business,
                 maya,
                 erik,
                 task,
@@ -255,7 +257,7 @@ mod task_screen {
                 "state": "running",
                 "question": null,
                 "round": 1,
-                "about": "Invoice check",
+                "business": { "id": Uuid::from(desk.business), "name": "Invoice check" },
                 "isInBusiness": true,
                 "agent": {
                     "id": Uuid::from(desk.erik), "name": "Erik", "role": "Developer", "face": null,
@@ -290,8 +292,25 @@ mod task_screen {
         work.commit().await.unwrap();
         let task = desk.read().await;
         assert_eq!(
-            (&task["about"], &task["isInBusiness"]),
+            (&task["business"]["name"], &task["isInBusiness"]),
             (&json!("Invoice check"), &json!(false))
+        );
+    }
+
+    /// A dropped business has no page to go back to.
+    #[tokio::test]
+    async fn a_dropped_business_is_not_named() {
+        let desk = Desk::new().await;
+        let mut work = desk.begin().await;
+        sqlx::query("update app.businesses set dropped_at = now()")
+            .execute(work.connection())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["business"], &task["isInBusiness"]),
+            (&Value::Null, &json!(false))
         );
     }
 

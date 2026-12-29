@@ -414,6 +414,48 @@ test('R-17: old models of an agent say how old they are', async () => {
   row(/^Ad copy/);
 });
 
+test('what agents do for you and for each other says so', async () => {
+  const [ads] = modelsOfClara.work;
+  if (!ads) throw new Error('no work');
+  const named = (kind: string) => ({ ...ads, choice: kind, kind });
+  await openClara({ ...modelsOfClara, work: [named('answers'), named('checking')] });
+  row(/^Checking the work of others/);
+  await askFor(/^Answers to your questions/);
+  dialog('A model for answers to your questions');
+});
+
+test('after a change the message names the work in the same words', async () => {
+  const [ads] = modelsOfClara.work;
+  if (!ads) throw new Error('no work');
+  await openClara({ ...modelsOfClara, work: [{ ...ads, kind: 'answers' }] });
+  await askFor(/^Answers to your questions/);
+  fireEvent.click(radio(/^DeepSeek/));
+  press('Use this model');
+  await screen.findByText(
+    'Clara uses DeepSeek V4.1 Flash for answers to your questions from the next task.',
+  );
+});
+
+test('the page of all models names that work in the same words', async () => {
+  const [first, ...others] = allModels.models;
+  if (!first) throw new Error('no model');
+  const models = [{ ...first, usedFor: ['answers', 'checking'] }, ...others];
+  await open({ ...allModels, models }, '?business=none');
+  expect(table('By agent')[1]?.[1]).toBe('Checking the work of others');
+  expect(table('By model')[1]).toContain('Answers to your questions, checking the work of others');
+});
+
+test('models outside the EU are offered only when one of them may do it', async () => {
+  const [ads, ...others] = modelsOfClara.work;
+  if (!ads) throw new Error('no work');
+  const options = ads.options.map((one) =>
+    one.hostedInEu ? one : { ...one, refused: 'currency' as const },
+  );
+  await openClara({ ...modelsOfClara, work: [{ ...ads, options }, ...others] });
+  await askFor(/^Ad copy/);
+  screen.getByText('This work holds no personal data.');
+});
+
 test('an undo that came too late says so', async () => {
   await openClara();
   await askFor(/^Ad copy/);

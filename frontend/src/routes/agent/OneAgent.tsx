@@ -77,13 +77,15 @@ export function OneAgent({ id }: { id: string }) {
   );
 }
 
-/** The frame goes back to the business, whose page comes with step 2.15. Until then the chart leads here. */
-function useBack() {
+/** To the business, as in the frame, and from an agent of no single one to the chart. */
+function useBack(business: Agent['business'] = null) {
   const navigate = useNavigate();
   return {
-    label: en.pages.chart,
+    label: business?.name ?? en.pages.chart,
     onBack: () => {
-      void navigate({ to: '/agents' });
+      if (business)
+        void navigate({ to: '/business/$businessId', params: { businessId: business.id } });
+      else void navigate({ to: '/agents' });
     },
   };
 }
@@ -102,7 +104,7 @@ function titleOf({ what, certain }: Failed, name: string): string {
 function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
   const { id, name, role, state, pausedAt, question, stuck, task } = agent;
   const navigate = useNavigate();
-  const back = useBack();
+  const back = useBack(agent.business);
   const now = useNow();
   const top = useRef<HTMLDivElement>(null);
   const { busy, tell } = useTell<Agent>(agentQuery(id).queryKey);
@@ -199,7 +201,7 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
     <Page
       old={old}
       title={en.agent.name(name, role)}
-      note={en.agent.note(agent.about, agent.team, sinceDay(agent.since, now))}
+      note={en.agent.note(agent.business?.name ?? null, agent.team, sinceDay(agent.since, now))}
       back={back}
       actions={
         <>

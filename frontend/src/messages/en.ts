@@ -380,9 +380,12 @@ export const en = {
     forEvery: 'Models for every agent',
     noneSet: (name: string) => `No AI model is set for ${name} yet, so no work can start.`,
     askFor: (kind: string) => `A model for ${kind}`,
+    answers: 'answers to your questions',
+    checking: 'checking the work of others',
     personal:
       'This work holds personal data, so only models in the EU that are allowed to see it may do it.',
     notPersonal: 'This work holds no personal data, so every connected model may do it.',
+    notPersonalAtAll: 'This work holds no personal data.',
     notPersonalNotAll: 'This work holds no personal data, so models outside the EU may do it too.',
     model: 'Model',
     inUse: (cost: string) => `In use now. ${cost} this month.`,
