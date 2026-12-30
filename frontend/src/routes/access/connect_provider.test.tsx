@@ -228,7 +228,7 @@ test('what is missing is said before anybody is asked', async () => {
 test('a key never goes to another provider than the one it was pasted for', async () => {
   const two = [
     ...nothingYet.canConnect,
-    { name: 'OpenAI', hosted: 'outside-eu' as const, currency: 'USD' },
+    { name: 'OpenAI', hosted: 'outside-eu' as const, currency: 'EUR' },
   ];
   const { dialog } = await openDialog({ ...nothingYet, canConnect: two });
   fireEvent.change(keyField(), { target: { value: KEY } });
@@ -236,6 +236,9 @@ test('a key never goes to another provider than the one it was pasted for', asyn
   fireEvent.click(await screen.findByRole('option', { name: 'OpenAI' }));
   expect(keyField().value).toBe('');
   dialog.getByText('Outside the EU. Its models never see personal data.');
+  // What the owner should know before the key goes in, and what is only true of Mistral is gone.
+  dialog.getByText(/^OpenAI bills in dollars\. Growth OS counts a dollar as €0\.95/);
+  expect(dialog.queryByText(/^First turn off training/)).toBeNull();
 });
 
 test('closed and opened again, the dialog has forgotten the key', async () => {

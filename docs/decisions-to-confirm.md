@@ -1534,7 +1534,27 @@ The picture is `docs/evidence/step-3.5-key.jpg`.
 **Answer: used**, by F37.
 
 **F85. What does the owner see when the program cannot start in a browser?** Found on 30 December, when the page stayed empty on the owner's Mac.
+That page most likely stayed empty for another reason: the cookies of other projects (pull request 73).
 No frame shows it. After 8 seconds without anything on the page it says "Growth OS did not start" and "Load the page again. If it stays like this,
 update your browser, or open the page in another one."
 
 **Answer: used**, by F37.
+
+**F86. How does OpenAI come in, and what does it cost in euros?** Built in step 3.4b from `R7-Access-Provider-OpenAI-Key` and
+`R7-Access-Provider-OpenAI-Key-Added`, after F60, F72 and F73.
+
+1. **It is connected like Mistral,** by key (F83). "With my ChatGPT plan" is left out (F73), so the choice between the two is left out as well.
+2. **Its models see no personal data and no memories,** because its usual address promises no place (R-20). OpenAI also has an address for the EU. Using that one needs a
+   step of its own, when the owner wants it.
+3. **A dollar counts as €0.95.** OpenAI bills in dollars, and the limits of the agents are in euros, as in the frame. The rate of 30 December 2026 was €0.9437, rounded up. The dialog
+   says it. A rate that is looked up every day would need another service.
+4. **Two models:** GPT-6.2 Sol for everyday work and GPT-6 Luna for simple, frequent work. The largest one costs four times as much as Sol and is left out until the owner wants it.
+5. **When a provider is connected, work that waited for its limit goes on,** as it does after a new limit.
+6. **When a model does not want to do something, the backup is asked,** whichever provider it is from, and does the rest of this try. The one that refused is not asked again in it, because
+   that would cost the same again. When the backup is silent or at a limit, the work waits for it as always. When it refuses too, the task ends with "The agent gave an answer that
+   cannot be used."
+7. **New words:** "OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days."
+
+The picture is `docs/evidence/step-3.4b-openai.jpg`.
+
+**Answer: used**, by F37. The owner was told points 2 to 4 on 30 December 2026.

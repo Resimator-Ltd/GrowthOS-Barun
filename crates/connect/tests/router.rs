@@ -793,6 +793,128 @@ mod router {
         }
     }
 
+    /// The backup may be willing. What a refusal cost counts.
+    #[tokio::test]
+    async fn the_backup_answers_when_the_model_does_not_want_to() {
+        for (say, state) in [
+            (Say::Text(" \n"), "answered"),
+            (Say::Nothing(Silence::Refused), "unsure"),
+        ] {
+            let world = World::new(false, PLENTY).await;
+            world.say("large", [say]);
+            world.say("small", [Say::Text(FOUND)]);
+            world.turn().await.unwrap().unwrap();
+            let task = world.task().await;
+            assert_eq!(task.steps[0].found.as_deref(), Some("The short one wins."));
+            let calls = world.calls().await;
+            assert_eq!((calls.len(), &*calls[0].state), (2, state));
+            assert!(calls[0].cost > 0, "{calls:?}");
+        }
+    }
+
+    /// R-26: asked again it would say the same, and cost the same again.
+    #[tokio::test]
+    async fn r26_nobody_asks_again_when_a_model_does_not_want_to() {
+        let refused = || Say::Nothing(Silence::Refused);
+        let empty = || Say::Text("");
+        let pairs: [[&dyn Fn() -> Say; 2]; 2] = [[&refused, &refused], [&empty, &empty]];
+        for [large, small] in pairs {
+            let world = World::new(false, PLENTY).await;
+            world.say("large", (0..20).map(|_| large()));
+            world.say("small", (0..20).map(|_| small()));
+            world.turns().await;
+            assert_eq!(world.asked_models(), ["large", "small"]);
+            let task = world.task().await;
+            assert_eq!(task.state, State::Failed);
+            let said = "The agent gave an answer that cannot be used.";
+            assert_eq!(task.remark.as_deref(), Some(said));
+        }
+    }
+
+    /// R-26: the work waits for the other model, and nobody pays for the refusal a second time.
+    #[tokio::test]
+    async fn r26_a_model_that_does_not_want_to_is_not_asked_while_the_work_waits() {
+        let refused = || (0..5).map(|_| Say::Nothing(Silence::Refused));
+        // For the owner, who can raise the limit of the other provider.
+        let world = World::new(false, PLENTY).await;
+        world.has_other_backup().await;
+        world.let_cost("Abroad", eur(0)).await;
+        world.say("large", refused());
+        for _ in 0..3 {
+            let step = world.step().await;
+            assert!(matches!(step, Err(NoAnswer::AtProviderLimit(_))));
+            world.pass(Duration::minutes(10));
+        }
+        assert_eq!(world.asked_models(), ["large"]);
+
+        // For another call that may still take the last of that limit.
+        let world = World::new(false, PLENTY).await;
+        let pair = [world.known.half, world.known.large];
+        world.choose(world.clara, KIND, pair, false).await.unwrap();
+        world.let_cost("Script", eur(10)).await;
+        let now = world.clock.now();
+        world
+            .called(world.maya, world.task, "asked", 9_999_999, now)
+            .await;
+        world.say("half", refused());
+        for _ in 0..3 {
+            assert!(matches!(world.step().await, Err(NoAnswer::Busy)));
+        }
+        assert_eq!(world.asked_models(), ["half"]);
+
+        // For a backup that read something and then fell silent.
+        let world = World::new(false, PLENTY).await;
+        world.allow(world.clara).await;
+        world.say("large", refused());
+        world.say(
+            "small",
+            [
+                Say::Text(READS_TASKS),
+                Say::Nothing(Silence::Free),
+                Say::Text(FOUND),
+            ],
+        );
+        assert!(matches!(world.step().await, Err(NoAnswer::Silent)));
+        world.step().await.unwrap();
+        assert_eq!(world.asked_models(), ["large", "small", "small", "small"]);
+    }
+
+    /// The one that is silent may come back, whatever the other one says.
+    #[tokio::test]
+    async fn a_silent_model_is_asked_again_when_its_backup_does_not_want_to() {
+        let world = World::new(false, PLENTY).await;
+        world.say("large", [Say::Nothing(Silence::Free), Say::Text(FOUND)]);
+        world.say("small", [Say::Nothing(Silence::Refused)]);
+        assert!(matches!(world.step().await, Err(NoAnswer::Silent)));
+        world.step().await.unwrap();
+        assert_eq!(world.asked_models(), ["large", "small", "large"]);
+    }
+
+    /// Something new was said, so it may want to now. Its refusal was an answer, and no silence of its provider.
+    #[tokio::test]
+    async fn a_model_that_did_not_want_to_is_asked_in_the_next_try() {
+        let world = World::new(false, PLENTY).await;
+        world.say("large", [Say::Nothing(Silence::Refused)]);
+        world.say("small", [Say::Text(FOUND)]);
+        world.turn().await.unwrap().unwrap();
+        world.prove().await;
+        let mut work = world.work().await;
+        let quiet = choices::quiet(&mut work, &[vec![world.known.large]]).await;
+        assert!(quiet.unwrap()[0].is_none());
+        world.pass(Duration::minutes(1));
+        let by = world.maya;
+        let back = Change::Return { by, text: "Again." };
+        tasks::change(&mut work, world.task, 1, back, world.clock.now())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        world.asked();
+        world.say("large", [Say::Text(r#"{"from": 1}"#)]);
+        let task = world.task().await;
+        assert_eq!(world.router().again(&task).await.unwrap(), 1);
+        assert_eq!(world.asked_models(), ["large"]);
+    }
+
     #[tokio::test]
     async fn an_agent_gets_the_memories_that_apply_to_it_with_their_sources() {
         let world = World::new(false, PLENTY).await;
@@ -1491,7 +1613,6 @@ mod router {
     async fn an_answer_in_another_shape_is_not_guessed_at() {
         for text in [
             "I did it.",
-            "",
             "[]",
             r#"{"done": true}"#,
             r#"{"found": 5}"#,

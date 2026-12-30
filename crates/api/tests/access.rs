@@ -289,7 +289,7 @@ mod access_costs {
         assert_eq!(
             provider(&page, "Mistral"),
             json!({
-                "id": ids[0], "name": "Mistral", "connected": false, "keySavedAt": null, "hosted": "in-eu", "inUse": 2, "cost": eur(123), "lastUsedAt": when,
+                "id": ids[0], "name": "Mistral", "connected": false, "keySavedAt": null, "hosted": "eu-and-efta", "inUse": 2, "cost": eur(123), "lastUsedAt": when,
                 "agents": 1, "currency": "EUR", "limit": null,
             })
         );
@@ -648,6 +648,35 @@ mod access_costs {
         ))
         .await;
         desk.limited("Mistral", 2000).await;
+        let mut work = desk.begin().await;
+        let waits: bool =
+            sqlx::query_scalar("select limit_action_id is not null from app.tasks where id = $1")
+                .bind(task)
+                .fetch_one(work.connection())
+                .await
+                .unwrap();
+        assert!(!waits);
+    }
+
+    /// It was known without a key, and it gets a new limit with one.
+    #[tokio::test]
+    async fn r26_provider_limit_of_one_that_is_connected_lets_waiting_work_go_on() {
+        let desk = Desk::new().await;
+        desk.limited("Mistral", 1000).await;
+        let question = desk.asks_for_more(1000).await;
+        let task = desk.task("Clara").await;
+        desk.run(&format!(
+            "update app.tasks set state = 'waiting', limit_waits_until = '2027-01-01Z', limit_action_id =
+                    (select action_id from app.questions where id = '{question}') where id = '{task}'"
+        ))
+        .await;
+        let new = json!({ "name": "Mistral", "key": "an invented key", "limitCents": 200_000 });
+        let path = "/api/v1/access/providers";
+        let answer = desk
+            .app
+            .ask("POST", path, &desk.cookie, &new.to_string())
+            .await;
+        assert_eq!(answer.status, 200, "{}", answer.body);
         let mut work = desk.begin().await;
         let waits: bool =
             sqlx::query_scalar("select limit_action_id is not null from app.tasks where id = $1")

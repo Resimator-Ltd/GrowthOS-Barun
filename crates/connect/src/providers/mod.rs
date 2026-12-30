@@ -1,6 +1,8 @@
 //! One adapter for each provider of models that Growth OS can connect to, and how the owner connects one.
 
+mod chat;
 pub mod mistral;
+pub mod openai;
 
 use std::pin::Pin;
 use std::sync::Arc;
@@ -16,6 +18,7 @@ use crate::fetch::NoAuthorities;
 use crate::models::{Kind, NewModel, Provider, add_model, add_provider, give_key, set_limit};
 use crate::vault::{self, Secret, Vault};
 use mistral::Mistral;
+use openai::OpenAi;
 
 /// What Growth OS knows of a provider. None of it is typed in: a wrong place would let personal data out of the EU,
 /// and a wrong address would give a key away (R-20, F72).
@@ -60,7 +63,7 @@ pub trait Connects: Provider {
 ///
 /// This machine has no list of trusted authorities.
 pub fn all() -> Result<Vec<Arc<dyn Connects>>, NoAuthorities> {
-    Ok(vec![Arc::new(Mistral::new()?)])
+    Ok(vec![Arc::new(Mistral::new()?), Arc::new(OpenAi::new()?)])
 }
 
 /// Connects a provider whose key was tried: the key goes into the vault, its models can be chosen, and the log says
