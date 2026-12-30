@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/providers/{id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tries another key at its provider, and puts it in the place of the old one when it is right. The old one is deleted.
+         *     One that was not taken leaves the old one as it is. This is the yes itself (F74).
+         */
+        put: operations["replace_key"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/providers/{id}/limit": {
         parameters: {
             query?: never;
@@ -1297,6 +1317,11 @@ export interface components {
             inUse: number;
             /**
              * Format: date-time
+             * @description When its key was saved. Null without one.
+             */
+            keySavedAt: string | null;
+            /**
+             * Format: date-time
              * @description When one of its models last answered. Null when none ever did.
              */
             lastUsedAt: string | null;
@@ -1308,6 +1333,14 @@ export interface components {
          * @enum {string}
          */
         NeedsYes: "money" | "liveTrade" | "message" | "publish";
+        /** @description Another key for a provider that is connected. */
+        NewKey: {
+            /**
+             * Format: password
+             * @description It goes in once and is in no answer.
+             */
+            key: string;
+        };
         /** @description What the owner lets a provider cost in a month. */
         NewLimit: {
             /**
@@ -1901,6 +1934,40 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NewProvider"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewKey"];
             };
         };
         responses: {
