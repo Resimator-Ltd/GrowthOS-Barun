@@ -1,8 +1,11 @@
 //! The program from the outside: its arguments, its exit codes, and how it starts and stops.
 #![allow(clippy::expect_used, clippy::panic)]
 
+use std::fs::{self, Permissions};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -30,6 +33,8 @@ fn growthos() -> Command {
 
 /// The program with everything the api needs, and a database of its own.
 struct Ready {
+    /// Holds the master key.
+    folder: PathBuf,
     database: TestDatabase,
     // The database works with this until the end of the test.
     runtime: Runtime,
@@ -38,16 +43,34 @@ struct Ready {
 impl Ready {
     fn new() -> Self {
         let runtime = Runtime::new().expect("a runtime");
+        let folder = std::env::temp_dir().join(format!("growthos-cli-{}", Uuid::now_v7()));
+        fs::create_dir(&folder).expect("a folder");
+        assert!(new_master_key(&folder.join("master-key")).status.success());
         Self {
+            folder,
             database: runtime.block_on(TestDatabase::new()),
             runtime,
         }
+    }
+
+    fn master_key(&self) -> PathBuf {
+        self.folder.join("master-key")
+    }
+
+    fn change_master_key(&self) -> Output {
+        let mut command = growthos();
+        command
+            .arg("change-master-key")
+            .env("GROWTHOS_DATABASE_URL", self.database.url())
+            .env("GROWTHOS_MASTER_KEY_FILE", self.master_key());
+        command.output().expect("the program runs")
     }
 
     fn worker(&self) -> Command {
         let mut command = growthos();
         command
             .arg("worker")
+            .env("GROWTHOS_MASTER_KEY_FILE", self.master_key())
             .env("GROWTHOS_DATABASE_URL", self.database.url());
         command
     }
@@ -82,6 +105,7 @@ impl Ready {
         let mut command = growthos();
         command
             .arg("api")
+            .env("GROWTHOS_MASTER_KEY_FILE", self.master_key())
             .env("GROWTHOS_DATABASE_URL", self.database.url())
             .env("GROWTHOS_PUBLIC_URL", "https://growthos.example")
             .env("GROWTHOS_OWNER_EMAIL", "owner@example.com")
@@ -90,6 +114,18 @@ impl Ready {
             .env("GROWTHOS_MAIL_FROM", "Growth OS <growthos@example.com>");
         command
     }
+}
+
+impl Drop for Ready {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn new_master_key(file: &Path) -> Output {
+    let mut command = growthos();
+    command.arg("new-master-key").arg(file);
+    command.output().expect("the program runs")
 }
 
 /// Waits until the program connects.
@@ -261,7 +297,8 @@ fn a_request_that_never_ends_does_not_keep_the_api_running() {
 fn api_stops_while_it_waits_for_the_database() {
     let silent = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let address = silent.local_addr().expect("its address");
-    let mut command = Ready::new().api();
+    let ready = Ready::new();
+    let mut command = ready.api();
     command.env("GROWTHOS_DATABASE_URL", format!("postgres://x@{address}/x"));
     let mut api = Running::start(command);
     let _connection = asked(&silent);
@@ -281,6 +318,7 @@ fn a_missing_setting_is_named() {
         "GROWTHOS_TRUSTED_PROXIES",
         "GROWTHOS_SMTP_URL",
         "GROWTHOS_MAIL_FROM",
+        "GROWTHOS_MASTER_KEY_FILE",
     ] {
         for value in [None, Some("")] {
             let mut command = ready.api();
@@ -316,6 +354,8 @@ fn r19_a_setting_that_makes_no_sense_is_not_repeated() {
         ),
         ("GROWTHOS_OWNER_EMAIL", "canary-4711"),
         ("GROWTHOS_TRUSTED_PROXIES", "canary-4711"),
+        // The key itself in place of the name of its file.
+        ("GROWTHOS_MASTER_KEY_FILE", "canary-4711"),
     ] {
         let output = ready
             .api()
@@ -329,6 +369,91 @@ fn r19_a_setting_that_makes_no_sense_is_not_repeated() {
             assert!(!text.contains("canary-4711"), "{text}");
         }
     }
+}
+
+/// Starts the api and the worker, which both have to stop, and gives what they say.
+fn refused(ready: &Ready, file: &Path) -> String {
+    let mut said = String::new();
+    for mut command in [ready.api(), ready.worker()] {
+        command.env("GROWTHOS_MASTER_KEY_FILE", file);
+        // One that starts all the same would run for ever.
+        let mut program = Running::start(command);
+        assert_eq!(program.wait().code(), Some(1));
+        let mut errors = String::new();
+        let stderr = program.child.stderr.as_mut().expect("it is captured");
+        stderr.read_to_string(&mut errors).expect("it is text");
+        assert!(errors.contains("GROWTHOS_MASTER_KEY_FILE"), "{errors}");
+        said += &errors;
+        said.extend(program.lines.iter());
+    }
+    said
+}
+
+/// What was written after the mark, in parts of eight, so that a part of a key is found as well.
+fn no_part_of(file: &Path, said: &str) {
+    let written = fs::read_to_string(file).expect("the key");
+    let key = written.trim_end().rsplit(':').next().expect("a key");
+    assert_eq!(key.len(), 64);
+    for part in key.as_bytes().windows(8) {
+        let part = std::str::from_utf8(part).expect("digits");
+        assert!(!said.contains(part));
+    }
+}
+
+#[test]
+fn r19_a_wrong_master_key_stops_the_start_and_is_not_shown() {
+    let ready = Ready::new();
+    let mut api = Running::start(ready.api());
+    api.wait_for("api listening on");
+    api.signal("TERM");
+    assert_eq!(api.wait().code(), Some(0));
+
+    let wrong = ready.folder.join("wrong");
+    assert!(new_master_key(&wrong).status.success());
+    let said = refused(&ready, &wrong);
+    assert!(said.contains("this is not the master key of this database"));
+    no_part_of(&wrong, &said);
+
+    fs::set_permissions(&wrong, Permissions::from_mode(0o644)).expect("it is mine");
+    let said = refused(&ready, &wrong);
+    assert!(said.contains("others than its owner"), "{said}");
+    no_part_of(&wrong, &said);
+
+    let broken = ready.folder.join("broken");
+    fs::write(&broken, "canary-4711").expect("a file");
+    fs::set_permissions(&broken, Permissions::from_mode(0o600)).expect("it is mine");
+    let said = refused(&ready, &broken);
+    assert!(said.contains("holds no master key"), "{said}");
+    assert!(!said.contains("canary-4711"), "{said}");
+    refused(&ready, &ready.folder.join("nothing"));
+}
+
+#[test]
+fn r19_a_master_key_is_made_once_and_changed_with_a_command() {
+    let ready = Ready::new();
+    let file = ready.master_key();
+    let first = fs::read(&file).expect("the key");
+    // It never replaces one.
+    assert_eq!(new_master_key(&file).status.code(), Some(1));
+    assert_eq!(fs::read(&file).expect("the key"), first);
+    assert_eq!(run(&["new-master-key"]).status.code(), Some(2));
+
+    let mut api = Running::start(ready.api());
+    api.wait_for("api listening on");
+    let old = ready.folder.join("old");
+    fs::copy(&file, &old).expect("a copy");
+    let output = ready.change_master_key();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let said = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(
+        said.contains("Start the api and the worker again"),
+        "{said}"
+    );
+    no_part_of(&old, &said);
+    no_part_of(&file, &said);
+    refused(&ready, &old);
+    let mut worker = Running::start(ready.worker());
+    worker.wait_for("worker started");
 }
 
 /// Only where it is allowed, and only once.
@@ -576,7 +701,8 @@ fn the_worker_goes_on_after_the_database_was_away() {
 fn worker_stops_while_it_waits_for_the_database() {
     let silent = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let address = silent.local_addr().expect("its address");
-    let mut command = Ready::new().worker();
+    let ready = Ready::new();
+    let mut command = ready.worker();
     command.env("GROWTHOS_DATABASE_URL", format!("postgres://x@{address}/x"));
     let mut worker = Running::start(command);
     let _connection = asked(&silent);

@@ -1340,3 +1340,20 @@ The picture is `docs/evidence/step-3.1-access.jpg`.
 The picture is `docs/evidence/step-3.2-provider-limit.jpg`.
 
 **Answer: used**, by F37.
+
+**F79. How is the master key kept, and what do you do with it?** Built in step 3.3, after F70. Nothing is needed from you before there is a
+host.
+
+1. **It is made once on the server** with `growthos new-master-key FILE`. The command never shows it and never replaces a file. The program does
+   not make one by itself, because a new key beside old secrets would look like a loss.
+2. **You keep a copy** of that file, apart from the database and its backups. Whoever has both can read every key.
+3. **The program does not start** without the file, with another key, or when others on the server may read the file. It names the setting
+   `GROWTHOS_MASTER_KEY_FILE` and never what is in the file.
+4. **Changing it** is a command as well, `growthos change-master-key`. Nothing that is connected has to be connected
+   again, and when it is interrupted, the same command finishes it. The api and the worker are started again after it.
+   Keep the copy of the old key as long as you keep backups of the database from before.
+5. **On a machine for development** `just dev` makes one in the home folder, for the database of that machine.
+
+No screen shows any of this, and no word on a page is new.
+
+**Answer: used**, because it follows F70.

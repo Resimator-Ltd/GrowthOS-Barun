@@ -116,6 +116,10 @@ id!(
     ProviderId
 );
 id!(
+    /// A key or a token in the vault.
+    SecretId
+);
+id!(
     /// Which model does one kind of work of an agent, as somebody chose it once.
     ChoiceId
 );
