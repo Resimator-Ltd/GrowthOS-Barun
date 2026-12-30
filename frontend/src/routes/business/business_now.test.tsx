@@ -278,6 +278,62 @@ test.each([
   await screen.findByText(title);
 });
 
+test.each([
+  ['pause', invoiceCheck, paused, /^Paused by you/],
+  ['resume', paused, invoiceCheck, 'Finance tech, fully running'],
+] as const)(
+  'a %s that arrived although its word was lost is shown as done',
+  async (what, plan, after, says) => {
+    const { has } = await open(plan);
+    server.use(
+      http.post(`*/api/v1/businesses/:id/${what}`, () => {
+        has.plan = after;
+        return HttpResponse.error();
+      }),
+    );
+    if (what === 'pause') {
+      press('Pause this business');
+      await pass(600);
+      fireEvent.click(screen.getByRole('button', { name: 'Pause it' }));
+    } else press('Start again');
+    await screen.findByText(says);
+    await pass(600);
+    expect(screen.queryByText(/may (still be working|be working again)$/)).toBeNull();
+  },
+);
+
+test('a failure is no longer said once another window did it', async () => {
+  const { has } = await open();
+  server.use(http.post('*/api/v1/businesses/:id/pause', () => problem(500, 'server-error')));
+  press('Pause this business');
+  await pass(600);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause it' }));
+  await screen.findByText('Invoice check may still be working');
+  has.plan = paused;
+  act(() => {
+    FakeEvents.live[0]?.says('agent.state');
+  });
+  await screen.findByText(/^Paused by you/);
+  expect(screen.queryByText('Invoice check may still be working')).toBeNull();
+});
+
+test('an Undo of another business that failed is not said here', async () => {
+  const other = answers['price yes'] ?? inbox.answeredToday[0];
+  if (!other) throw new Error('no answer');
+  server.use(http.post('*/api/v1/questions/:id/undo', () => HttpResponse.error()));
+  state.inbox = { ...inbox, answeredToday: [other] };
+  const { follow } = await open();
+  follow('/inbox');
+  const [undo] = await screen.findAllByRole('button', { name: /^Undo/ });
+  if (!undo) throw new Error('no undo');
+  fireEvent.click(undo);
+  await screen.findByText('Your answer was not taken back');
+  follow('/business/invoice-check');
+  await screen.findByRole('region', { name: 'Team' });
+  await pass(600);
+  expect(screen.queryByText('Your answer was not taken back')).toBeNull();
+});
+
 test('a newer pause of another window is not ended', async () => {
   await open(paused);
   server.use(
@@ -347,6 +403,27 @@ test('questions that were not sent stay, also after a look at another tab', asyn
   await vi.waitFor(() => {
     expect(screen.getAllByText('Your question may not be sent')).toHaveLength(2);
   });
+});
+
+test('an answer that comes while another tab is open leaves the owner there', async () => {
+  const gate = new EventTarget();
+  const slow = new Promise((done) => {
+    gate.addEventListener('open', done);
+  });
+  server.use(
+    http.post('*/api/v1/ask', async () => {
+      await slow;
+      const talk = { id: 'talk', to: 'maya', state: 'looking', lines: [], sources: [], task: null };
+      return HttpResponse.json(talk);
+    }),
+  );
+  const { location } = await open();
+  askLead('Is the fix ready?');
+  press('Plan and results');
+  await screen.findByRole('region', { name: 'Development' });
+  gate.dispatchEvent(new Event('open'));
+  await pass(600);
+  expect(location()).toBe('/business/invoice-check');
 });
 
 test('a question that fails while another tab is open is not lost', async () => {
