@@ -8,7 +8,7 @@ import { en } from '../../messages/en';
 import { Face, Icon, Kbd } from '../../ui';
 import { useConnection } from '../connection';
 import './command.css';
-import { type Command, commandsOf, find } from './commands';
+import { type Command, commandsOf, find } from './entries';
 
 /** The command menu (R8-Command), with the look of the design system. That one offers to call and to ask,
  * which come later, and takes two agents with one name for the same. */
