@@ -12,16 +12,6 @@ import './question.css';
 type Changes = ReturnType<typeof useChanges>;
 type Changed = NonNullable<ReturnType<Changes['of']>>;
 
-/** The question that is asked here. One whose answer is under way or did not arrive comes first, or a newer
- * question would hide that. */
-function nextOf(inbox: Inbox, changes: Changes): OpenQuestion | undefined {
-  const unfinished = inbox.open.find(({ id }) => {
-    const change = changes.of(id);
-    return change?.kind === 'answer' && (change.under || change.failed);
-  });
-  return unfinished ?? inbox.open[0];
-}
-
 /** Answering questions on another page than the inbox. `inbox` holds those that are asked there, and `top` is
  * the part in which they stand. */
 export function useAnswering(inbox: Inbox, top: RefObject<HTMLElement | null>) {
@@ -53,6 +43,11 @@ export function useAnswering(inbox: Inbox, top: RefObject<HTMLElement | null>) {
     (lastChange.failed.reason !== null || !inbox.answeredToday.some(({ id }) => id === last))
       ? lastChange
       : null;
+  // One whose answer is under way or did not arrive comes first, or a newer question would hide that.
+  const unfinished = inbox.open.find(({ id }) => {
+    const change = changes.of(id);
+    return change?.kind === 'answer' && (change.under || change.failed);
+  });
   return {
     answer: (id: string, choice: Choice) => {
       void answer(id, choice);
@@ -62,7 +57,8 @@ export function useAnswering(inbox: Inbox, top: RefObject<HTMLElement | null>) {
     },
     refused,
     done: inbox.answeredToday.find(({ id }) => id === answered),
-    next: nextOf(inbox, changes),
+    unfinished: unfinished !== undefined,
+    next: unfinished ?? inbox.open[0],
   };
 }
 

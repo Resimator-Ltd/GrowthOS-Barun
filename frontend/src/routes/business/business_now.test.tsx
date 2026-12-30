@@ -126,6 +126,81 @@ test('the question is answered here, and can be undone', async () => {
   expect(state.asked.map(({ path }) => path)).toEqual(['answer ad-budget', 'undo ad-budget']);
 });
 
+/** The answer arrives, and every Undo fails. */
+const answering = (undo: () => Response) => {
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', ({ params: { id } }) => {
+      const answered = answers['ad-budget yes'];
+      if (!answered) throw new Error('no answer');
+      const open = inbox.open.filter((one) => one.id !== id);
+      state.inbox = { ...inbox, open, answeredToday: [answered, ...inbox.answeredToday] };
+      return HttpResponse.json(answered);
+    }),
+    http.post('*/api/v1/questions/:id/undo', undo),
+  );
+};
+const pauseIt = async () => {
+  press('Pause this business');
+  await pass(600);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause it' }));
+  await screen.findByText(/^Paused by you/);
+};
+
+test('an Undo that failed is said, also after the business was paused', async () => {
+  answering(() => HttpResponse.error());
+  await open();
+  press('Raise to €600');
+  await screen.findByText('Ad budget raised to €600.');
+  press('Undo');
+  await screen.findByText('Your answer was not taken back');
+  await pauseIt();
+  screen.getByText('Your answer was not taken back');
+});
+
+test('after a pause an answer can still be undone', async () => {
+  answering(() => new HttpResponse(null, { status: 204 }));
+  await open();
+  press('Raise to €600');
+  await screen.findByText('Ad budget raised to €600.');
+  await pauseIt();
+  screen.getByText('Ad budget raised to €600.');
+  button('Undo');
+});
+
+test('an answer that was not saved is said, also after the business was paused', async () => {
+  server.use(http.post('*/api/v1/questions/:id/answer', () => HttpResponse.error()));
+  await open();
+  press('Raise to €600');
+  await screen.findByRole('button', { name: 'Send again' });
+  await pauseIt();
+  button('Send again');
+});
+
+test('an answer that was refused is said, although its question is gone', async () => {
+  server.use(
+    http.post('*/api/v1/questions/:id/answer', ({ params: { id } }) => {
+      state.inbox = { ...inbox, open: inbox.open.filter((one) => one.id !== id) };
+      return problem(409, 'question-expired', ['The time is over', 'Nothing was decided.']);
+    }),
+  );
+  await open();
+  press('Raise to €600');
+  await screen.findByText(/The time is over/);
+});
+
+test('a pause that the server refused is not shown as one, and can be tried again', async () => {
+  await open();
+  server.use(http.post('*/api/v1/businesses/:id/pause', () => problem(500, 'server-error')));
+  press('Pause this business');
+  await pass(600);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause it' }));
+  await screen.findByText('Invoice check may still be working');
+  expect(screen.queryByText(/^Paused by you/)).toBeNull();
+  // The keyboard goes on where it is said.
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'What needs you' }));
+  button('Try again');
+});
+
 test('R2-Biz-PauseConfirm: it says what stops and what does not, and nothing happens before the yes', async () => {
   await open();
   press('Pause this business');
@@ -149,6 +224,7 @@ test('R2-Biz-Paused: nobody is called working, and it can start again (R-09)', a
   await pass(600);
   fireEvent.click(screen.getByRole('button', { name: 'Pause it' }));
   await screen.findByText('Paused by you at 10:15');
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'What needs you' }));
   screen.getByText('Agents start nothing new. What you already approved still happens.');
   screen.getByText('Finance tech, paused');
   part('Team').getByText('Paused. Nobody starts anything new.');
@@ -161,6 +237,7 @@ test('R2-Biz-Paused: nobody is called working, and it can start again (R-09)', a
   await screen.findByText('Finance tech, fully running');
   expect(screen.queryByText(/^Paused by you/)).toBeNull();
   button('Raise to €600');
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'What needs you' }));
   // The pause that the page showed, and no other.
   const began: unknown = expect.stringMatching(/^2026-12-25T08:15:/);
   expect(state.asked).toEqual([
@@ -234,17 +311,56 @@ test('asking goes to whoever leads the business', async () => {
   ]);
 });
 
-test('a question that was not sent stays, and can be sent again', async () => {
-  server.use(http.post('*/api/v1/ask', () => HttpResponse.error()));
-  const { location } = await open();
+const askLead = (text: string) => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), {
-    target: { value: 'Is the fix ready?' },
+    target: { value: text },
   });
   press('Ask');
+};
+
+test('questions that were not sent stay, also after a look at another tab', async () => {
+  server.use(http.post('*/api/v1/ask', () => HttpResponse.error()));
+  const { location } = await open();
+  askLead('Is the fix ready?');
   await screen.findByText('Your question may not be sent');
-  screen.getByText('Is the fix ready?');
-  button('Try again');
+  askLead('Which ads work best?');
+  await screen.findByText('Which ads work best?');
+  press('Plan and results');
+  await screen.findByRole('region', { name: 'Development' });
+  press('Now');
+  await screen.findByText('Is the fix ready?');
+  screen.getByText('Which ads work best?');
   expect(location()).toBe('/business/invoice-check');
+  const [again] = screen.getAllByRole('button', { name: 'Try again' });
+  if (!again) throw new Error('no button');
+  again.focus();
+  fireEvent.click(again);
+  // The button is gone, and the keyboard is at the field.
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Your question' }));
+  await vi.waitFor(() => {
+    expect(screen.getAllByText('Your question may not be sent')).toHaveLength(2);
+  });
+});
+
+test('a question that fails while another tab is open is not lost', async () => {
+  const gate = new EventTarget();
+  const failing = new Promise((done) => {
+    gate.addEventListener('open', done);
+  });
+  server.use(
+    http.post('*/api/v1/ask', async () => {
+      await failing;
+      return HttpResponse.error();
+    }),
+  );
+  await open();
+  askLead('Is the fix ready?');
+  press('Plan and results');
+  await screen.findByRole('region', { name: 'Development' });
+  gate.dispatchEvent(new Event('open'));
+  await pass(600);
+  press('Now');
+  await screen.findByText('Is the fix ready?');
 });
 
 test('it changes without a reload', async () => {
