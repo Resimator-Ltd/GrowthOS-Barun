@@ -520,7 +520,7 @@ export const en = {
       finance: 'Finance',
     },
     inProduction: 'In production',
-    // R2-Biz-Now-Plain and the frames after it, without what waits for later steps (F80)
+    // R2-Biz-Now-Plain and the frames after it, without what waits for later steps (F81)
     lastDecision: 'Last decision',
     team: 'Team',
     needsYou: 'What needs you',

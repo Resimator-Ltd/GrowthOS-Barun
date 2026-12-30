@@ -30,7 +30,7 @@ Name these for every change. A change that crosses one is on a trigger path.
 | No side effect without an approval | The type system, then the audit log | R-04 |
 | Money, publishing, messages and trades always wait, except a move of money covered by R-05 | The gate policy, a pure function with table tests | R-01, R-05 |
 | Stop everything | A server-side refusal checked on every action | R-09 |
-| Secrets are write-only | A type that cannot be printed, envelope encryption, a canary test | R-19 |
+| Secrets are write-only | A type that cannot be printed (`crates/connect/src/vault.rs`), envelope encryption, a canary test (`crates/api/tests/vault.rs`) | R-19 |
 | Private side is apart | A separate schema and database role | R-12 |
 | Personal data stays in the EU | The model router refuses | R-20 |
 | An agent reaches only its services | A check at the connector border | R-22 |

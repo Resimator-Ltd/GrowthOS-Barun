@@ -350,6 +350,26 @@ the step. The owner makes the account, sets a monthly limit there, and puts the 
 server's settings. The key moves to the vault in phase 3 and is never sent in a message. If the
 spike (step 2.0) runs before there is a server, the owner puts a separate key with a small limit
 in the secret settings of the machine that runs it, and deletes that key afterwards.
+
+Read on 30 December 2026 in Mistral's documentation
+([places](https://docs.mistral.ai/inference/regional-inference),
+[limits](https://docs.mistral.ai/admin/billing-usage/limits),
+[prices](https://docs.mistral.ai/inference/pricing)), and not tried yet:
+
+- The address `https://api.eu.mistral.ai` works in data centers of the EU **and of EFTA**, which is
+  Switzerland, Norway, Iceland and Liechtenstein, and costs 10% more. The account, its keys, the
+  bills and the usage numbers may be kept elsewhere. The usual address promises no place at all, so
+  Growth OS uses only this one. R-20 speaks of the EU, so the yes to this provider has to include
+  EFTA.
+- This address serves only the models that run there. The only kind of tool is an agent's own ones,
+  which is all that step 2.4 needs.
+- A limit can be set for one key. When it is reached, the provider refuses every further call.
+  Whoever sets the limit chooses who gets an email at 90% and at 100%.
+- A million tokens in and out cost 0.15 and 0.60 dollars with Mistral Small 4, and 0.70 and 2.10
+  dollars with Mistral Large 4, before the 10%.
+- Whether Mistral trains on what is sent through a paid key is not on these pages. It is checked
+  before an agent may send personal data there (R-20).
+
 **Answer: open.**
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
@@ -811,7 +831,7 @@ F27, F28 and F30 as recommended.
    (F28), the steps of the idea factory (phase 4), the next call (phase 8), and what a business does until
    somebody wrote it.
 2. **The page has its name at the top**, as every other page. The frame begins with the search.
-3. **Production opens "Not built yet"** (F5), with the way back. A business (F64) and an industry (F79) have their pages.
+3. **Production opens "Not built yet"** (F5), with the way back. A business (F64) and an industry (F80) have their pages.
 4. **What needs you most comes first** in each place: Act, then Watch, then by name. The frame has no rule.
 5. **A business that nobody measured has no health mark.** The card of the design system would call it good.
 6. **A business stands in Production until it launches**, and then in its industry. One without an industry
@@ -1045,7 +1065,7 @@ a rule.
 as recommended.
 
 1. **"Product", "Growth", "Operations" and "Finance" keep their place** and say "Not built yet" (F5). A business opens on
-   "Now" (F80).
+   "Now" (F81).
 2. **The page shows the teams that a business has.** The frame has four, the example data one for each business. A shared
    team stands there too while it works for the business.
 3. **The plan of a team is its work:** what is not over, and what ended today. The frame knows "doing now", "next" and
@@ -1059,7 +1079,7 @@ as recommended.
 7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a
    plan now". The page without a plan says "The work of an agent stands here as soon as it has a task."
 8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
-9. **"Back" leads to the industry** (F79), and to the map before a launch or without an industry. An agent and a task go back to
+9. **"Back" leads to the industry** (F80), and to the map before a launch or without an industry. An agent and a task go back to
    their business (F54).
 10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
 11. **While it loads**, the page has the name and the state that the map already knew. Opened by a link it says "Business"
@@ -1341,7 +1361,24 @@ The picture is `docs/evidence/step-3.2-provider-limit.jpg`.
 
 **Answer: used**, by F37.
 
-**F79. Where does the page of an industry differ from its frames?** Built in step 2.14 from `R2-Industry-Plain` and
+**F79. How is the master key kept, and what do you do with it?** Built in step 3.3, after F70. Nothing is needed from you before there is a
+host.
+
+1. **It is made once on the server** with `growthos new-master-key FILE`. The command never shows it and never replaces a file. The program does
+   not make one by itself, because a new key beside old secrets would look like a loss.
+2. **You keep a copy** of that file, apart from the database and its backups. Whoever has both can read every key.
+3. **The program does not start** without the file, with another key, or when others on the server may read the file. It names the setting
+   `GROWTHOS_MASTER_KEY_FILE` and never what is in the file.
+4. **Changing it** is a command as well, `growthos change-master-key`. Nothing that is connected has to be connected
+   again, and when it is interrupted, the same command finishes it. The api and the worker are started again after it.
+   Keep the copy of the old key as long as you keep backups of the database from before.
+5. **On a machine for development** `just dev` makes one in the home folder, for the database of that machine.
+
+No screen shows any of this, and no word on a page is new.
+
+**Answer: used**, because it follows F70.
+
+**F80. Where does the page of an industry differ from its frames?** Built in step 2.14 from `R2-Industry-Plain` and
 `R2-Industry-One-Plain`, filled in by F37 and with F28 as recommended.
 
 1. **Left out until they work:** money, customers and "Together" (F28), as the notes of the frames say, and "One business so
@@ -1358,7 +1395,7 @@ The picture is `docs/evidence/step-2.14-industry.jpg`.
 
 **Answer: used**, by F37.
 
-**F80. Where does a business, "Now", differ from its frames?** Built in the first part of step 2.15 from `R2-Biz-Now-Plain`,
+**F81. Where does a business, "Now", differ from its frames?** Built in the first part of step 2.15 from `R2-Biz-Now-Plain`,
 `R2-Biz-PauseConfirm-Plain` and `R2-Biz-Paused-Plain`, filled in by F37 and with F28, F30 and F50.
 
 1. **A business opens on "Now"**, as the design says. Until this step it opened on "Plan and results" (F27, F64).

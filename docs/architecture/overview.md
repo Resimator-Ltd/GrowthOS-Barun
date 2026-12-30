@@ -72,6 +72,32 @@ Start with six crates. Split a module out when it earns it, not before.
 | `connect` | The secret vault, connections, one adapter per third-party service, webhooks. Side effects need an approval from `gate`. | `domain`, `store`, `gate` |
 | `api` | HTTP routes, sign-in, sessions, server-sent events, the OpenAPI document. | all of the above |
 
+The vault is `crates/connect/src/vault.rs` (D4, R-19). Each value is encrypted with a key of its own, and that one
+with the master key. A `Secret` and the keys are wiped from memory when they are dropped. What `ring` works out from a
+key while it encrypts, and the memory of the server that received the request, are not. Both seals name the workspace,
+the row and the kind, and the inner one also the provider, so what is copied to another place does not open there.
+`api` makes a `Secret` from what the owner typed, and only `connect` can read one.
+The program never makes a master key by itself:
+
+- `growthos new-master-key FILE` writes one into a new file and replaces none. The file belongs to the user of the program and
+  nobody else may read it, or the program does not start.
+- At the first start one row of `secrets` is encrypted with it that holds nothing secret. Every later start of the api and of the worker opens
+  that row first. With another key they stop and name the setting.
+- `growthos change-master-key` puts a new one in place of the old one. The values stay as they are, and only their own
+  keys are wrapped again, all in one step. Meanwhile the new key stands beside the old one, in a file that ends in
+  `.new`. When it is interrupted, the same command finishes it. It is run as the user of the program. It replaces the
+  file, so the folder outlives a restart, the program can write to it, and in a container the folder is mounted, not
+  the file. Before anything changes the command tries whether the file can be replaced. Then the api and the worker
+  have to be started again. A backup of the database from before opens only with the old key, so its copy is kept as
+  long as that backup.
+- Each database has a file of its own. A new key that an interrupted change left behind, and that this database does
+  not need, is put aside in a file with `.unused-` in its name, because another database may need it. It can be
+  deleted when every database starts.
+- A copy of the file is kept apart from the database and its backups. Without it every connection has to be made again.
+- Whoever can write to the database reads no key, but can put back one that was deleted, from a backup, until the
+  master key is changed. Deleting a secret does not reach the backups either. A key that must not work any more is
+  ended at the service.
+
 Business areas (businesses and stages, growth, money, ideas, the private side) begin as
 modules inside `runtime` and `api` and become their own crates in the phase that builds them.
 The private side becomes its own crate and its own database schema from its first table

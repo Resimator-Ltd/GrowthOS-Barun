@@ -164,6 +164,16 @@ mod questions_api {
             id
         }
 
+        /// What the page finds a business by.
+        async fn id_of(&self, business: &str) -> Uuid {
+            let mut work = self.begin().await;
+            sqlx::query_scalar("select id from app.businesses where name = $1")
+                .bind(business)
+                .fetch_one(work.connection())
+                .await
+                .unwrap()
+        }
+
         async fn clara(&self) -> Proposer {
             let invoices = self.business("Invoice check", Some("Finance tech")).await;
             self.agent("Clara", Some(invoices), "Marketing").await
@@ -295,7 +305,10 @@ mod questions_api {
         let mut asks = question();
         asks.deadline = Deadline::At(NOW + Duration::hours(2));
         let id = desk.asked(&clara, NOW, &asks).await;
-        let about = json!({ "name": "Invoice check", "note": "Finance tech", "health": "Good" });
+        let about = json!({
+            "business": desk.id_of("Invoice check").await, "name": "Invoice check",
+            "note": "Finance tech", "health": "Good",
+        });
         let agent = json!({ "name": "Clara", "role": "Ads manager", "face": null });
         assert_eq!(
             desk.inbox().await["open"],
@@ -391,11 +404,17 @@ mod questions_api {
         );
         assert_eq!(
             open[1]["about"],
-            json!({ "name": "Shift swap", "note": "Selling", "health": "Good" })
+            json!({
+                "business": desk.id_of("Shift swap").await, "name": "Shift swap",
+                "note": "Selling", "health": "Good",
+            })
         );
         assert_eq!(
             open[4]["about"],
-            json!({ "name": "Idea factory", "note": "Pains and ideas", "health": null })
+            json!({
+                "business": null, "name": "Idea factory", "note": "Pains and ideas",
+                "health": null,
+            })
         );
     }
 
@@ -410,7 +429,10 @@ mod questions_api {
         assert_eq!(said.status, 200, "{}", said.body);
         let told = json!({
             "id": id,
-            "about": { "name": "Invoice check", "note": "Finance tech", "health": "Good" },
+            "about": {
+                "business": desk.id_of("Invoice check").await, "name": "Invoice check", "note": "Finance tech",
+                "health": "Good",
+            },
             "short": "Ad budget raised to €600",
             "text": "Ad budget raised to €600. Clara starts at 13:00.",
             "answeredAt": "2026-12-25T10:15:00Z",
@@ -516,7 +538,10 @@ mod questions_api {
                     With no answer, Clara keeps €450 and asks again on Monday.";
         let expired = json!([{
             "id": id,
-            "about": { "name": "Invoice check", "note": "Finance tech", "health": "Good" },
+            "about": {
+                "business": desk.id_of("Invoice check").await, "name": "Invoice check", "note": "Finance tech",
+                "health": "Good",
+            },
             "expiredAt": "2026-12-25T12:15:00Z",
             "text": text,
             "earlier": null,

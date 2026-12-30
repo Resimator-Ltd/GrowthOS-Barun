@@ -70,7 +70,7 @@ Part A is planned step by step. Part B is an outline with its open questions, an
     of the old one.
   - The value lives in a type that cannot be printed, logged or serialised, which a compile-fail test proves. `api` can make one from
     what the owner typed and hand it on, and only `connect` can read it. It is wiped from memory wherever we hold it. The memory of the
-    server that receives a request cannot be promised.
+    server that receives a request cannot be promised, nor what `ring` works out from a key while it encrypts.
   - The canary: an invented key is stored, every endpoint is called, every error of the vault is provoked, and the key is in
     no response and no log line, whole or in part (R-19). It runs again in 3.4 and 3.5.
 - Verification command: `just test-one r19`
@@ -189,8 +189,8 @@ What has to be answered first:
 | Step | Status | Pull request | Verified by |
 | --- | --- | --- | --- |
 | 3.1 What the AI costs | Merged | [#58](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/58) | `just check`, `just e2e`, `cargo test -p growthos-api --test access` |
-| 3.2 A limit for a provider | In review | [#60](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/60) | `just check`, `just e2e`, `just test-one provider_limit` |
-| 3.3 The vault | Not started | | |
+| 3.2 A limit for a provider | Merged | [#60](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/60) | `just check`, `just e2e`, `just test-one provider_limit` |
+| 3.3 The vault | Merged | [#62](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/62) | `just check`, `just e2e`, `just types`, `just test-one r19` |
 | 3.4 Add a provider | Not started. Waits for F24 | | |
 | 3.5 Replace and remove | Not started | | |
 | 3.6 The journey of a key | Not started | | |
