@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use growthos_connect::models::{
     Asks, Connected, Kind, NewModel, Provider, add_model, add_provider, give_key,
 };
+use growthos_connect::providers::anthropic::Anthropic;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::vault::{Secret, Vault};
@@ -30,6 +31,7 @@ const PROMPT: Prompt<'static> = Prompt {
     max_output: 900,
 };
 const IN_JSON: &str = include_str!("documented/mistral-json.json");
+const FROM_CLAUDE: &str = include_str!("documented/claude-message.json");
 const FROM_OPENAI: &str = include_str!("documented/openai-chat.json");
 const THINKING: &str = include_str!("documented/mistral-thinking.json");
 
@@ -98,6 +100,12 @@ impl Server {
     async fn ask_openai(&self, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
         let openai = OpenAi::for_test(self.address.clone()).unwrap();
         openai.ask(&Secret::new(KEY.to_owned()), name, prompt).await
+    }
+
+    async fn ask_claude(&self, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
+        let anthropic = Anthropic::for_test(self.address.clone()).unwrap();
+        let key = Secret::new(KEY.to_owned());
+        anthropic.ask(&key, name, prompt).await
     }
 
     fn asked(&self) -> Vec<String> {
@@ -373,6 +381,135 @@ async fn provider_openai_is_not_asked_what_costs_double() {
         let answer = server.ask_openai("gpt-6.2-sol", prompt).await;
         assert_eq!(answer.is_ok(), is_asked);
         assert_eq!(server.asked().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn provider_claude_is_asked_as_its_documentation_says() {
+    let server = Server::with("200 OK", FROM_CLAUDE).await;
+    for name in ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"] {
+        let reply = server.ask_claude(name, PROMPT).await.ok().unwrap();
+        assert_eq!(reply.text, "Hi! My name is Claude.");
+        // With what it read from its cache and wrote into it.
+        assert_eq!((reply.input_tokens, reply.output_tokens), (6_197, 503));
+        let asked = server.asked();
+        let (head, body) = asked.last().unwrap().split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("POST /v1/messages HTTP/1.1\r\n"));
+        assert!(head.contains(&format!("x-api-key: {KEY}\r\n")));
+        assert!(head.contains("anthropic-version: 2026-10-21\r\n"));
+        assert!(!head.contains("authorization"));
+        let mut says = json!({
+            "model": name,
+            "system": "Answer in JSON.",
+            "messages": [{ "role": "user", "content": "What do we cook?" }],
+            "max_tokens": 900,
+            "output_config": { "effort": "low" },
+            // Neither the faster service nor one place, which both cost more.
+            "service_tier": "standard_only",
+            "inference_geo": "global",
+        });
+        if name == "claude-haiku-5-5" {
+            says["thinking"] = json!({ "type": "disabled" });
+        }
+        assert_eq!(serde_json::from_str::<Value>(body).unwrap(), says);
+    }
+}
+
+/// What it thought is no answer, a beginning before a refusal is none either, and both are paid for.
+#[tokio::test]
+async fn provider_claude_gives_only_an_answer_and_counts_everything() {
+    let mut answer: Value = serde_json::from_str(FROM_CLAUDE).unwrap();
+    answer["content"] = json!([
+        { "type": "thinking", "thinking": "Let me see.", "signature": "x" },
+        { "type": "text", "text": "```json\n{\"found\":" },
+        { "type": "text", "text": " \"a\"}\n```" },
+    ]);
+    for (stop, text) in [("end_turn", "{\"found\": \"a\"}"), ("refusal", "")] {
+        answer["stop_reason"] = stop.into();
+        let server = Server::with("200 OK", &answer.to_string()).await;
+        let reply = server.ask_claude("claude-haiku-5-5", PROMPT).await;
+        let reply = reply.ok().unwrap();
+        assert_eq!(reply.text, text);
+        assert_eq!((reply.input_tokens, reply.output_tokens), (6_197, 503));
+    }
+}
+
+/// R-26: only what is refused before a model begins counts as nothing.
+#[tokio::test]
+async fn provider_claude_that_gives_no_answer_costs_nothing_only_when_that_is_certain() {
+    let error = |kind: &str| {
+        json!({ "type": "error", "error": { "type": kind, "message": "No." }, "request_id": "x" })
+            .to_string()
+    };
+    let uncounted = FROM_CLAUDE.replace("\"output_tokens\"", "\"tokens\"");
+    assert!(uncounted != FROM_CLAUDE);
+    for (status, body, silence) in [
+        (
+            "400 Bad Request",
+            error("invalid_request_error"),
+            Silence::Free,
+        ),
+        (
+            "401 Unauthorized",
+            error("authentication_error"),
+            Silence::Free,
+        ),
+        (
+            "402 Payment Required",
+            error("billing_error"),
+            Silence::Free,
+        ),
+        ("403 Forbidden", error("permission_error"), Silence::Free),
+        ("404 Not Found", error("not_found_error"), Silence::Free),
+        (
+            "413 Payload Too Large",
+            error("request_too_large"),
+            Silence::Free,
+        ),
+        (
+            "429 Too Many Requests",
+            error("rate_limit_error"),
+            Silence::Free,
+        ),
+        (
+            "500 Internal Server Error",
+            error("api_error"),
+            Silence::Unsure,
+        ),
+        (
+            "504 Gateway Timeout",
+            error("timeout_error"),
+            Silence::Unsure,
+        ),
+        ("529 Overloaded", error("overloaded_error"), Silence::Unsure),
+        ("200 OK", uncounted, Silence::Unsure),
+        ("200 OK", "{}".to_owned(), Silence::Unsure),
+    ] {
+        let server = Server::with(status, &body).await;
+        let silent = server.ask_claude("claude-sonnet-5-6", PROMPT).await.err();
+        assert_eq!(silent, Some(silence), "{status}");
+        assert_eq!(server.asked().len(), 1, "it asks once");
+    }
+}
+
+/// R-26: a long question costs five times as much with the small model, which no price here says.
+#[tokio::test]
+async fn provider_claude_is_not_asked_what_costs_five_times_as_much() {
+    let server = Server::with("200 OK", FROM_CLAUDE).await;
+    let content = "x".repeat(95_000);
+    for (name, instructions, is_asked) in [
+        ("claude-haiku-5-5", "", true),
+        ("claude-haiku-5-5", "x", false),
+        ("claude-sonnet-5-6", "x", true),
+    ] {
+        let prompt = Prompt {
+            instructions,
+            content: &content,
+            max_output: 900,
+        };
+        let before = server.asked().len();
+        assert_eq!(server.ask_claude(name, prompt).await.is_ok(), is_asked);
+        assert_eq!(server.asked().len() > before, is_asked);
     }
 }
 

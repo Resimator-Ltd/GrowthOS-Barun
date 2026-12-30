@@ -83,7 +83,10 @@ export function ConnectDialog(props: {
       <div className="access-fields">
         <Select
           label={en.access.which}
-          options={all.map((known) => ({ value: known.name, label: known.name }))}
+          options={all.map((known) => ({
+            value: known.name,
+            label: en.access.listed(known.name),
+          }))}
           value={one.name}
           onChange={(value: string) => {
             setName(value);

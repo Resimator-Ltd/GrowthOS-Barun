@@ -305,7 +305,7 @@ function Unconnected({ one, onConnect }: { one: CanConnect; onConnect: () => voi
   return (
     <div className="go-conn">
       <div>
-        <b>{one.name}</b>
+        <b>{en.access.listed(one.name)}</b>
         <span>{en.access.byKey}</span>
       </div>
       <State connected={false} />
@@ -326,7 +326,7 @@ function Provider(props: { one: ModelProvider; onManage: () => void; onConnect?:
   return (
     <div className="go-conn">
       <div>
-        <b>{name}</b>
+        <b>{en.access.listed(name)}</b>
         <span>
           {en.access.provider(inUse, ...where, costThisMonth(one), ...rest)}
           {!connected && ` ${en.access.noKey}`}

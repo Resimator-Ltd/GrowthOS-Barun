@@ -1555,3 +1555,15 @@ update your browser, or open the page in another one."
 The picture is `docs/evidence/step-3.4b-openai.jpg`.
 
 **Answer: used**, by F37. The owner was told points 2 to 4 on 30 December 2026.
+
+**F87. How do Claude models come in?** Built in step 3.4b from `R7-Access-Provider-Claude` and `R7-Access-Provider-Claude-Added`, like OpenAI (F86).
+
+1. **Lists say "Anthropic, Claude models",** and sentences say "Anthropic", as in the frames.
+2. **Its models see no personal data and no memories,** because Anthropic offers no place in the EU (R-20).
+3. **Three models:** Claude Opus 5.6 for the hardest work, Claude Sonnet 5.6 for everyday work and Claude Haiku 5.5 for simple, frequent work. The owner chooses in Models.
+4. **The sentence under the key** in the frame says that a Claude plan cannot be used, so a key is the only way. The dialog has no choice between the two, so it says only where the key is from.
+5. **New words:** "The key is from the Claude Console. Anthropic bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. Anthropic keeps what agents send for up to 30 days."
+
+The picture is `docs/evidence/step-3.4b-claude.jpg`.
+
+**Answer: used**, by F37.
