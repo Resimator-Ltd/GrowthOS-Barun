@@ -1402,7 +1402,7 @@ The picture is `docs/evidence/step-2.14-industry.jpg`.
 2. **Left out until they work**, as the notes of the frames say: money and customers (F28), the team index with "Performance"
    (phase 3) and calling the team (phase 8). Also "Talking about", because agents do not talk to each other yet, "For you
    to do" with the launch checks (phase 4), and the suggestions beside the field, because nobody could answer them yet (F65).
-   **"Set the focus" comes with the next part of this step.**
+   "Set the focus" is in F82.
 3. **The line on top says what the business does**, when somebody wrote it. The frame has a report of the week, which no agent
    writes yet.
 4. **"Last decision" is your last answer about this business that still holds.** A yes that was not done, or that you took
@@ -1425,3 +1425,23 @@ The picture is `docs/evidence/step-2.15-now.jpg`.
 
 **Answer: used**, by F37. **Open: should support go on while a business is paused?** The frame wants that. Recommendation: yes, once
 an agent answers customers (phase 5), as a choice in the dialog.
+
+**F82. What does "Set the focus" do?** Built in the second part of step 2.15 from `R2-Biz-Focus-Plain` and `R2-Biz-FocusSet-Plain`,
+filled in by F37 and with F32.
+
+1. **Each agent reads the focus with its next step** for the business, also whoever checks work, answers you or writes a task,
+   and a shared team while it works for this business. It says what comes first. It allows nothing: what needs your yes still needs it.
+2. **The page does not say "Maya changed today's plan"**, because no agent writes plans yet. It says "Each agent reads it with its
+   next step." Once a manager writes the plan, that agent reads the focus too, and the sentence of the frame can come back.
+3. **"Undo" works for ten minutes**, like an answer (R-08), and brings the focus before it back. After that you set another one.
+4. **The focus that counts stands beside the last decision**, under "Focus". The frame shows it only right after it was set.
+5. **What waits for you still stands there** after a focus was set. The frame has the focus in its place.
+6. **At most 500 letters**, because it goes with every step of every agent of the business and costs money each time.
+7. Both are in the log. The words stay as you wrote them.
+8. **New words:** "New focus: ... Each agent reads it with its next step.", "The focus was not set", "The focus may not be set", "The
+   focus still counts", "The focus may still count", "Another focus counts now. Look at it again, then decide." and "This can no longer be
+   undone. Set another focus instead."
+
+The picture is `docs/evidence/step-2.15-focus.jpg`.
+
+**Answer: used**, by F37.

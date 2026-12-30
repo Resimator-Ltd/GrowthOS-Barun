@@ -612,6 +612,100 @@
         }
       }
     },
+    "/api/v1/businesses/{id}/focus": {
+      "put": {
+        "summary": "Sets what a business puts first. Each of its agents reads it with the next step. The one before is kept.",
+        "operationId": "set_focus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusToSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{id}/focus/undo": {
+      "post": {
+        "summary": "Takes a focus back within 10 minutes. The one before counts again.",
+        "operationId": "undo_focus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisFocus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/businesses/{id}/goal": {
       "put": {
         "summary": "Sets the goal of the whole business. The one before is kept.",
@@ -2378,6 +2472,7 @@
           "line",
           "pausedAt",
           "decision",
+          "focus",
           "team"
         ],
         "properties": {
@@ -2386,6 +2481,17 @@
               {
                 "$ref": "#/components/schemas/LastDecision",
                 "description": "What the owner decided last, of what still holds."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "focus": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FocusNow",
+                "description": "What the owner wants it to put first. Null until the owner set one."
               },
               {
                 "type": "null"
@@ -2880,6 +2986,38 @@
             "type": "string",
             "format": "date-time"
           },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "FocusNow": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "undoUntil"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "undoUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FocusToSet": {
+        "type": "object",
+        "description": "What the owner wants a business to put first.",
+        "required": [
+          "text"
+        ],
+        "properties": {
           "text": {
             "type": "string"
           }
@@ -4345,6 +4483,7 @@
           "task-changed",
           "memory-changed",
           "models-changed",
+          "focus-changed",
           "model-refused",
           "paused-again"
         ]
@@ -4975,6 +5114,19 @@
         "properties": {
           "choice": {
             "type": "string"
+          }
+        }
+      },
+      "ThisFocus": {
+        "type": "object",
+        "description": "Which focus is to be taken back.",
+        "required": [
+          "focus"
+        ],
+        "properties": {
+          "focus": {
+            "type": "string",
+            "description": "The one that the owner looked at. So an undo that comes late takes back no newer one."
           }
         }
       },

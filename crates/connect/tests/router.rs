@@ -21,6 +21,7 @@ mod router {
     use growthos_gate::{self as gate, Answer, Approved, End, Ended, RaiseProviderLimit, Reversal};
     use growthos_runtime::asking;
     use growthos_runtime::choices::{self, Choice, Chosen, Quiet, Refused, Used, choose};
+    use growthos_runtime::focus;
     use growthos_runtime::limit::{self, RaiseLimit};
     use growthos_runtime::memory::{self, NewMemory, Scope, Side, Source};
     use growthos_runtime::records::{self, NewAgent, NewBusiness, NewTeam, Running, Stage};
@@ -3042,6 +3043,38 @@ mod router {
             self.looked(Some(self.clara), Some(answer.id)).await;
             self.contents().remove(0)
         }
+    }
+
+    /// Whoever works for a business, checks its work or answers about it reads what the owner puts first.
+    #[tokio::test]
+    async fn the_focus_of_a_business_goes_with_every_step_until_it_is_taken_back() {
+        let world = World::new(false, PLENTY).await;
+        let business = world.business;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        let focus = focus::set(&mut work, business, "Win the café chain.", now).await;
+        let focus = focus.unwrap().unwrap();
+        work.commit().await.unwrap();
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        world.may_answer(world.clara, false).await;
+        world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        world.looked(Some(world.clara), None).await;
+        let [step, answer] = &world.asked()[..] else {
+            panic!("two calls")
+        };
+        for asked in [step, answer] {
+            let content: serde_json::Value = serde_json::from_str(&asked.content).unwrap();
+            assert_eq!(content["focus"], "Win the café chain.");
+            // Its words are never among our own.
+            assert!(!asked.instructions.contains("café"));
+        }
+        let mut work = world.work().await;
+        focus::undo(&mut work, business, focus, now).await.unwrap();
+        work.commit().await.unwrap();
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert_eq!(world.contents().last().unwrap().get("focus"), None);
     }
 
     /// R-26: what an answer costs is in the month of the agent, as work of its own kind, and the next question

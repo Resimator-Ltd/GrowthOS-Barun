@@ -3,19 +3,29 @@ import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 
 import { askAgent, askQuery, talkQuery } from '../../api/asking';
-import { type BusinessPlan, pauseBusiness, planQuery, resumeBusiness } from '../../api/business';
+import {
+  type BusinessPlan,
+  pauseBusiness,
+  planQuery,
+  resumeBusiness,
+  setFocus,
+  undoFocus,
+} from '../../api/business';
 import { inboxQuery } from '../../api/inbox';
 import type { Inbox } from '../../api/questions';
 import { NoAnswer } from '../../api/settings';
 import { type NotDone, useTell } from '../../api/tell';
 import { en } from '../../messages/en';
-import { goOnAt, useNow } from '../../shell/page-parts';
+import { goOnAt, useNow, useToast } from '../../shell/page-parts';
 import { dayName, timeOf } from '../../shell/when';
-import { AgentRow, AskBar, Banner, Button, Section, Skeleton } from '../../ui';
+import { AgentRow, AskBar, Banner, Button, Question, Section, Skeleton, Toast } from '../../ui';
 import { Lost, type NotSent, useField } from '../ask/talk';
 import { NotUndone } from '../inbox/NotUndone';
 import { AnswerHere, Done, Refused, useAnswering } from '../question/AnswerHere';
 import { PauseBusiness } from './PauseBusiness';
+
+/** It goes with every step of every agent of the business. The server refuses what is longer. */
+const LONGEST_FOCUS = 500;
 
 type Member = BusinessPlan['now']['team'][number];
 
@@ -33,11 +43,15 @@ function titleOf({ what, certain }: Failed, name: string): string {
 /** The tab "Now" of a business (R2-Biz-Now-Plain). */
 export function Now({ plan }: { plan: BusinessPlan }) {
   const { id, name, agents, now } = plan;
-  const { line, decision, team, pausedAt } = now;
+  const { line, decision, focus, team, pausedAt } = now;
   const { busy, tell } = useTell<BusinessPlan>(planQuery(id).queryKey);
   const side = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState<Failed | null>(null);
+  const [notSet, setNotSet] = useState<NotSent | null>(null);
+  const [notUndone, setNotUndone] = useState<(NotDone & { focus: string }) | null>(null);
+  const [focusSaid, setFocusSaid] = useToast<string>();
+  const time = useNow();
   const [lead] = team;
 
   async function pause() {
@@ -54,15 +68,40 @@ export function Now({ plan }: { plan: BusinessPlan }) {
     if (why) setFailed({ ...why, what: 'resume' });
   }
 
+  /** The words of a focus that was not set stay, so that they can be sent again. */
+  async function putFirst(text: string) {
+    if (busy) return;
+    setNotSet(null);
+    setNotUndone(null);
+    setFocusSaid(null);
+    const why = await tell(setFocus(id, text), (after) => after.now.focus?.text === text);
+    if (why) setNotSet({ text, certain: why.certain });
+    else setFocusSaid(text);
+  }
+  async function takeBack(from: string) {
+    goOnAt(side.current);
+    setFocusSaid(null);
+    setNotUndone(null);
+    const why = await tell(undoFocus(id, from), (after) => after.now.focus?.id !== from);
+    if (why) setNotUndone({ ...why, focus: from });
+  }
+
+  const canUndo = focus !== null && new Date(focus.undoUntil) > time;
   // Only while it is still true: it may have been paused or started somewhere else meanwhile.
   const stillFailed = failed !== null && plan.paused === (failed.what === 'resume') ? failed : null;
   return (
     <div className="go-withside business-now">
       <div>
-        {(line !== null || decision) && (
+        {[line, decision, focus].some((one) => one !== null) && (
           <Section>
             <div className="business-says">
               {line !== null && <p className="ty-ui">{line}</p>}
+              {focus && (
+                <div>
+                  <p className="ty-small inbox-soft">{en.business.focus}</p>
+                  <p className="ty-ui">{focus.text}</p>
+                </div>
+              )}
               {decision && (
                 <div>
                   <p className="ty-small inbox-soft">{en.business.lastDecision}</p>
@@ -73,7 +112,24 @@ export function Now({ plan }: { plan: BusinessPlan }) {
           </Section>
         )}
         <Team plan={plan} />
-        {lead && <Ask to={lead.id} />}
+        {notSet && (
+          <Lost
+            notSent={notSet}
+            titles={[en.business.focusNotSet, en.business.focusMaybeNotSet]}
+            onAgain={() => {
+              void putFirst(notSet.text);
+            }}
+          />
+        )}
+        {lead && (
+          <Ask
+            to={lead.id}
+            settingFocus={busy}
+            onFocus={(text) => {
+              void putFirst(text);
+            }}
+          />
+        )}
         {!plan.paused && (
           <Section>
             <Button
@@ -103,6 +159,34 @@ export function Now({ plan }: { plan: BusinessPlan }) {
             </Banner>
           </Section>
         )}
+        {notUndone && focus?.id === notUndone.focus && (
+          <Section>
+            <Banner
+              title={
+                notUndone.certain ? en.business.focusNotUndone : en.business.focusMaybeNotUndone
+              }
+              tone="act"
+              {...(canUndo && {
+                action: en.errors.tryAgain,
+                onAction: () => {
+                  void takeBack(focus.id);
+                },
+              })}
+            >
+              {notUndone.text}
+            </Banner>
+          </Section>
+        )}
+        {canUndo && (
+          <Section>
+            <Question
+              answered={en.business.newFocus(focus.text)}
+              onUndo={() => {
+                void takeBack(focus.id);
+              }}
+            />
+          </Section>
+        )}
         {pausedAt === null ? (
           <Questions business={id} side={side} />
         ) : (
@@ -114,6 +198,18 @@ export function Now({ plan }: { plan: BusinessPlan }) {
           />
         )}
       </div>
+      {canUndo && focusSaid === focus.text && (
+        <div className="inbox-toast">
+          <Toast
+            action={en.inbox.undo}
+            onAction={() => {
+              void takeBack(focus.id);
+            }}
+          >
+            {en.business.focusSet(name)}
+          </Toast>
+        </div>
+      )}
       {asking && (
         <PauseBusiness
           name={name}
@@ -192,17 +288,20 @@ function doing(state: Member['state'], task: string | null): string {
   return en.business.stands(en.agent.stands[state], task);
 }
 
-/** A question to whoever leads the business. The focus comes next. */
-function Ask({ to }: { to: string }) {
+/** A question to whoever leads the business, or what all of it puts first. */
+function Ask(props: { to: string; settingFocus: boolean; onFocus: (text: string) => void }) {
+  const { to, settingFocus, onFocus } = props;
   const queries = useQueryClient();
   const navigate = useNavigate();
   const bar = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState('ask');
   const [notSent, setNotSent] = useState<NotSent | null>(null);
-  useField(bar, busy);
+  const isBusy = busy || settingFocus;
+  useField(bar, isBusy, mode === 'focus' ? LONGEST_FOCUS : undefined);
 
   async function send(text: string) {
-    if (busy) return;
+    if (isBusy) return;
     setBusy(true);
     setNotSent(null);
     try {
@@ -232,8 +331,10 @@ function Ask({ to }: { to: string }) {
       <Section>
         <div ref={bar} className="business-ask">
           <AskBar
-            onSend={(_, text) => {
-              void send(text);
+            onMode={setMode}
+            onSend={(what, text) => {
+              if (what === 'focus') onFocus(text);
+              else void send(text);
             }}
           />
         </div>

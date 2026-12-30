@@ -35,6 +35,13 @@ const team = () =>
     .map((one) => one.textContent);
 const paused = pausedAt(invoiceCheck, '2026-12-25T10:20:00+02:00');
 
+/** The tab and the button have one name. */
+const send = () => {
+  const form = screen.getByRole('textbox').closest('form');
+  if (!form) throw new Error('no form');
+  fireEvent.submit(form);
+};
+
 async function open(plan: BusinessPlan = invoiceCheck, more = '') {
   const has = running(fake, plan);
   const page = renderAt(`/business/${plan.id}${more}`);
@@ -225,7 +232,7 @@ test('asking goes to whoever leads the business', async () => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), {
     target: { value: 'Is the fix ready?' },
   });
-  press('Ask');
+  send();
   await vi.waitFor(() => {
     expect(location()).toBe('/ask');
   });
@@ -240,11 +247,88 @@ test('a question that was not sent stays, and can be sent again', async () => {
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), {
     target: { value: 'Is the fix ready?' },
   });
-  press('Ask');
+  send();
   await screen.findByText('Your question may not be sent');
   screen.getByText('Is the fix ready?');
   button('Try again');
   expect(location()).toBe('/business/invoice-check');
+});
+
+const CAFES = 'Win the café chain before Monday';
+const write = async (text: string) => {
+  press('Set the focus');
+  const field = await screen.findByRole('textbox', { name: 'The focus' });
+  fireEvent.change(field, { target: { value: text } });
+  press('Set');
+};
+
+test('R2-Biz-Focus and R2-Biz-FocusSet: a focus is set, stands there, and can be taken back', async () => {
+  await open();
+  await write(CAFES);
+  await screen.findByText('Focus set for Invoice check.');
+  screen.getByText(`New focus: ${CAFES}. Each agent reads it with its next step.`);
+  expect(screen.getByText('Focus').nextSibling?.textContent).toBe(CAFES);
+  // What waits for the owner still waits.
+  button('Raise to €600');
+  // No agent writes plans yet, so nobody says that the plan changed.
+  expect(main()).not.toMatch(/changed today/);
+  const [undo] = screen.getAllByRole('button', { name: 'Undo' });
+  if (!undo) throw new Error('no undo');
+  fireEvent.click(undo);
+  await vi.waitFor(() => {
+    expect(screen.queryByText(/^New focus/)).toBeNull();
+  });
+  expect(screen.queryByText('Focus set for Invoice check.')).toBeNull();
+  expect(screen.queryByText('Focus')).toBeNull();
+  expect(state.asked).toEqual([
+    { path: 'focus invoice-check', body: { text: CAFES } },
+    { path: 'undo focus invoice-check', body: { focus: CAFES } },
+  ]);
+});
+
+test('R-08: after ten minutes the focus stays, without Undo', async () => {
+  await open();
+  await write(CAFES);
+  await screen.findByText(/^New focus/);
+  await pass(11 * 60_000);
+  expect(screen.queryByText(/^New focus/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  expect(screen.getByText('Focus').nextSibling?.textContent).toBe(CAFES);
+});
+
+test.each([
+  ['The focus was not set', () => problem(400, 'unreadable-request'), false],
+  ['The focus may not be set', () => HttpResponse.error(), true],
+])('"%s", and the words are not lost', async (title, answer, isAway) => {
+  await open();
+  server.use(http.put('*/api/v1/businesses/:id/focus', answer));
+  if (isAway) server.use(http.get('*/api/v1/businesses/:id/plan', answer));
+  await write(CAFES);
+  const notice = (await screen.findByText(title)).closest('.go-banner');
+  if (!(notice instanceof HTMLElement)) throw new Error('no notice');
+  within(notice).getByText(CAFES);
+  expect(screen.queryByText(/^New focus/)).toBeNull();
+  server.resetHandlers();
+  running(fake, invoiceCheck);
+  fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+  await screen.findByText(/^New focus/);
+  expect(screen.queryByText(title)).toBeNull();
+});
+
+test('an undo that came too late says that the focus still counts', async () => {
+  await open();
+  await write(CAFES);
+  await screen.findByText(/^New focus/);
+  server.use(
+    http.post('*/api/v1/businesses/:id/focus/undo', () =>
+      problem(409, 'undo-over', ['This can no longer be undone', 'Set another focus instead.']),
+    ),
+  );
+  const [undo] = screen.getAllByRole('button', { name: 'Undo' });
+  if (!undo) throw new Error('no undo');
+  fireEvent.click(undo);
+  await screen.findByText('The focus still counts');
+  screen.getByText(/Set another focus instead\./);
 });
 
 test('it changes without a reload', async () => {
