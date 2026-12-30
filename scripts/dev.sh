@@ -51,7 +51,9 @@ target/debug/growthos api &
 pids+=($!)
 target/debug/growthos worker &
 pids+=($!)
-(cd frontend && exec node_modules/.bin/vite) &
+# All programs on localhost share their cookies, whatever the port. With several projects on one machine they get longer
+# than Node takes by itself, and then it answers with an empty page.
+(cd frontend && NODE_OPTIONS="${NODE_OPTIONS:-} --max-http-header-size=262144" exec node_modules/.bin/vite) &
 pids+=($!)
 
 while true; do
