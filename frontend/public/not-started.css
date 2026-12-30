@@ -1,0 +1,19 @@
+/* What index.html says when the program does not start. The program takes its place as soon as it shows something. It
+   needs no script, because a browser can block all of them, and an empty page would say nothing. */
+.not-started {
+  max-width: 34rem;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+  visibility: hidden;
+  /* Long enough for a slow start. */
+  animation: not-started 0s 8s forwards;
+}
+
+@keyframes not-started {
+  to {
+    visibility: visible;
+  }
+}

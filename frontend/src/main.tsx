@@ -8,8 +8,7 @@ import { makeRouter } from './router';
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no element with the id "root"');
 
-// public/not-started.js looks for this. At first the program shows nothing, so an empty page is no sign.
-root.dataset.started = 'yes';
+// What stands there until now is for a program that does not start (index.html).
 createRoot(root).render(
   <StrictMode>
     <RouterProvider router={makeRouter()} />
