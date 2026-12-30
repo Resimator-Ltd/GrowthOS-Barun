@@ -2,7 +2,7 @@ const questions = (count: number) => (count === 1 ? '1 question' : `${String(cou
 const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
 /** "An" stands before an amount in euros that is read out as eight, eleven or eighteen and so on. */
 const article = (amount: string) => {
-  const [first = ''] = /(?<=^\D)\d+/.exec(amount) ?? [];
+  const first = /^\D(\d+)/.exec(amount)?.[1] ?? '';
   return first.startsWith('8') || first === '11' || first === '18' ? 'an' : 'a';
 };
 /** A role inside a sentence. One that begins with letters such as R&D or AI stays as it is. */
