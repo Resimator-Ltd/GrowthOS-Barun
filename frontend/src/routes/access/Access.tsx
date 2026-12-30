@@ -38,6 +38,7 @@ import { amountOf, amountsOf, CENT, limitOf, WHOLE } from '../models/words';
 import './access.css';
 import { AtLimit } from './AtLimit';
 import { ConnectDialog } from './ConnectDialog';
+import { KeyDialog } from './KeyDialog';
 import { ProviderDialog } from './ProviderDialog';
 import { useLimit } from './limit';
 
@@ -104,7 +105,7 @@ function useBack() {
 function Loaded({ all, old }: { all: All; old: OldNews }) {
   const { providers, canConnect, spent, perTask, perTaskBefore } = all;
   const navigate = useNavigate();
-  const { busy, saved, save } = useLimit();
+  const { busy, saved, save, say } = useLimit();
   const [managed, setManaged] = useState<string | null>(null);
   const list = useRef<HTMLElement>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -114,6 +115,7 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
     // The dialog gives the focus back to the button that opened it, and that one is gone.
     if (connected !== null) goOnAt(list.current);
   }, [connected]);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const openModels = () => {
     void navigate({ to: '/agents/models' });
   };
@@ -125,6 +127,14 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
     setManaged(null);
   };
   const one = providers.find(({ id }) => id === managed);
+  const other = providers.find(({ id }) => id === replacing);
+  const endReplacing = () => {
+    setReplacing(null);
+    // The button that led here is gone with its dialog.
+    setTimeout(() => {
+      goOnAt(list.current);
+    });
+  };
   return (
     <Page title={en.pages.access} note={en.access.note} back={useBack()} old={old}>
       <div className="go-withside">
@@ -229,7 +239,22 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
             if (wrong === null) close();
             return wrong;
           }}
+          onReplaceKey={() => {
+            close();
+            setReplacing(one.id);
+          }}
           onClose={close}
+        />
+      )}
+      {other && (
+        <KeyDialog
+          key={other.id}
+          provider={other}
+          onReplaced={() => {
+            endReplacing();
+            say(en.access.keyReplaced(other.name));
+          }}
+          onClose={endReplacing}
         />
       )}
       {connecting !== null && (

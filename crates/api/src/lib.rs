@@ -82,6 +82,7 @@ fn app() -> App {
         .route(Guarded::owner(routes!(access::access)))
         .route(Guarded::owner(routes!(access::set_limit)))
         .route(Guarded::owner(routes!(access::connect)))
+        .route(Guarded::owner(routes!(access::replace_key)))
         .route(Guarded::owner(routes!(models::models)))
         .route(Guarded::owner(routes!(
             models::agent_models,

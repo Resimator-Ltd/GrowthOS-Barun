@@ -289,14 +289,14 @@ mod access_costs {
         assert_eq!(
             provider(&page, "Mistral"),
             json!({
-                "id": ids[0], "name": "Mistral", "connected": false, "hosted": "in-eu", "inUse": 2, "cost": eur(123), "lastUsedAt": when,
+                "id": ids[0], "name": "Mistral", "connected": false, "keySavedAt": null, "hosted": "in-eu", "inUse": 2, "cost": eur(123), "lastUsedAt": when,
                 "agents": 1, "currency": "EUR", "limit": null,
             })
         );
         assert_eq!(
             provider(&page, "DeepSeek"),
             json!({
-                "id": ids[1], "name": "DeepSeek", "connected": false, "hosted": "outside-eu", "inUse": 0, "cost": [], "lastUsedAt": null,
+                "id": ids[1], "name": "DeepSeek", "connected": false, "keySavedAt": null, "hosted": "outside-eu", "inUse": 0, "cost": [], "lastUsedAt": null,
                 "agents": 0, "currency": "EUR", "limit": null,
             })
         );

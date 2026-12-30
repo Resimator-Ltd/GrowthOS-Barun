@@ -30,6 +30,15 @@ export async function connectProvider(
   return use(await ask(api.POST('/api/v1/access/providers', { body: { name, key, limitCents } })));
 }
 
+/** Tries another key, and puts it in the place of the old one when it is right. */
+export async function replaceKey(id: string, key: string): Promise<Access> {
+  const request = api.PUT('/api/v1/access/providers/{id}/key', {
+    params: { path: { id } },
+    body: { key },
+  });
+  return use(await ask(request));
+}
+
 /** What a provider may cost in a month from now on. */
 export async function setLimit(id: string, limitCents: number): Promise<Access> {
   const request = api.PUT('/api/v1/access/providers/{id}/limit', {

@@ -69,6 +69,53 @@
         }
       }
     },
+    "/api/v1/access/providers/{id}/key": {
+      "put": {
+        "summary": "Tries another key at its provider, and puts it in the place of the old one when it is right. The old one is deleted.\nOne that was not taken leaves the old one as it is. This is the yes itself (F74).",
+        "operationId": "replace_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/access/providers/{id}/limit": {
       "put": {
         "summary": "Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74).",
@@ -3747,6 +3794,7 @@
           "id",
           "name",
           "connected",
+          "keySavedAt",
           "hosted",
           "inUse",
           "cost",
@@ -3787,6 +3835,14 @@
             "description": "How many of its models do work or are a backup.",
             "minimum": 0
           },
+          "keySavedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When its key was saved. Null without one."
+          },
           "lastUsedAt": {
             "type": [
               "string",
@@ -3820,6 +3876,21 @@
           "message",
           "publish"
         ]
+      },
+      "NewKey": {
+        "type": "object",
+        "description": "Another key for a provider that is connected.",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "format": "password",
+            "description": "It goes in once and is in no answer.",
+            "writeOnly": true
+          }
+        }
       },
       "NewLimit": {
         "type": "object",

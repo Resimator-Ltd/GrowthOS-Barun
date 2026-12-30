@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use axum::{Extension, Json};
 use growthos_connect::models as providers;
-use growthos_connect::providers::{Known, connect as connect_with};
+use growthos_connect::providers::{
+    Error as NotStored, Known, connect as connect_with, replace_key as replace_with,
+};
 use growthos_connect::vault::Secret;
 use growthos_domain::models::{Offer, Provider};
 use growthos_domain::{AgentId, Currency, ModelId, Money, ProviderId, WorkspaceId};
@@ -71,6 +73,15 @@ pub(crate) struct NewProvider {
     limit_cents: i64,
 }
 
+/// Another key for a provider that is connected.
+#[derive(Deserialize, ToSchema)]
+pub(crate) struct NewKey {
+    /// It goes in once and is in no answer.
+    #[serde(deserialize_with = "pasted")]
+    #[schema(value_type = String, format = Password, write_only)]
+    key: Secret,
+}
+
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ModelProvider {
@@ -79,6 +90,10 @@ pub(crate) struct ModelProvider {
     name: String,
     /// Whether it has a key. Without one it is never asked.
     connected: bool,
+    /// When its key was saved. Null without one.
+    #[serde(with = "time::serde::rfc3339::option")]
+    #[schema(value_type = Option<String>, format = DateTime, required)]
+    key_saved_at: Option<OffsetDateTime>,
     hosted: Hosted,
     /// How many of its models do work or are a backup.
     in_use: usize,
@@ -211,13 +226,47 @@ pub(crate) async fn connect(
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let who = (owner.member.into(), shared.clock.now());
     let made = connect_with(&mut work, &shared.vault, known, (&key, limit), who).await;
-    made.map_err(|error| {
-        tracing::error!(%error, "a provider was not connected");
-        Problem::server_error()
-    })?
-    .ok_or_else(Problem::provider_connected)?;
+    made.map_err(not_stored)?
+        .ok_or_else(Problem::provider_connected)?;
     work.commit().await?;
     page(&shared).await.map(Json)
+}
+
+/// Tries another key at its provider, and puts it in the place of the old one when it is right. The old one is deleted.
+/// One that was not taken leaves the old one as it is. This is the yes itself (F74).
+#[utoipa::path(put, path = "/access/providers/{id}/key", params(("id" = String, Path)), request_body = NewKey, responses((status = 200, body = Access)))]
+pub(crate) async fn replace_key(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Id(id): Id,
+    Body(NewKey { key }): Body<NewKey>,
+) -> Result<Json<Access>, Problem> {
+    let id = ProviderId::from(id);
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let name = providers::connected_name(&mut work, id).await?;
+    // Nothing of the database is held while the key is tried.
+    drop(work);
+    let mut all = shared.connects.iter();
+    let adapter = all.find(|one| name.as_deref() == Some(one.known().name));
+    let adapter = adapter.ok_or_else(Problem::not_found)?;
+    adapter
+        .try_key(&key)
+        .await
+        .map_err(Problem::key_not_taken)?;
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let who = (owner.member.into(), shared.clock.now());
+    let replaced = replace_with(&mut work, &shared.vault, id, &key, who).await;
+    if !replaced.map_err(not_stored)? {
+        return Err(Problem::not_found());
+    }
+    work.commit().await?;
+    page(&shared).await.map(Json)
+}
+
+/// The cause is in the log. It says nothing about a key.
+fn not_stored(error: NotStored) -> Problem {
+    tracing::error!(%error, "a key was not stored");
+    Problem::server_error()
 }
 
 /// What is wrong with it is never said in detail, because that could repeat it.
@@ -307,7 +356,7 @@ async fn page(shared: &Shared) -> Result<Access, Problem> {
         .collect();
     let here = |agent: &Agent| agent.business.is_none_or(|id| !dropped.contains(&id));
     let [this_month, last_month] = costs::finished_tasks(&mut work, now).await?;
-    let with_key: HashSet<_> = providers::with_a_key(&mut work)
+    let with_key: HashMap<_, _> = providers::with_a_key(&mut work)
         .await?
         .into_iter()
         .collect();
@@ -416,7 +465,7 @@ fn provider(
     ),
     (stand, with_key): (
         &HashMap<ProviderId, Option<ProviderLimit>>,
-        &HashSet<ProviderId>,
+        &HashMap<ProviderId, OffsetDateTime>,
     ),
 ) -> ModelProvider {
     let own = || {
@@ -435,7 +484,8 @@ fn provider(
     ModelProvider {
         id: id.map_or(Uuid::nil(), Uuid::from),
         name: name.to_owned(),
-        connected: id.is_some_and(|id| with_key.contains(&id)),
+        connected: id.is_some_and(|id| with_key.contains_key(&id)),
+        key_saved_at: id.and_then(|id| with_key.get(&id).copied()),
         hosted: match (
             own().any(|one| one.hosted_in_eu),
             own().all(|one| one.hosted_in_eu),

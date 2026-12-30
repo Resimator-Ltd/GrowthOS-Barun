@@ -5,6 +5,7 @@ import { useTell } from '../../api/tell';
 import { en } from '../../messages/en';
 import { useCarefulClose } from '../../shell/page-parts';
 import { Button, Dialog, Field, Select } from '../../ui';
+import { KeyField } from './KeyField';
 import { readLimit, signOf } from './limit';
 
 /** The owner pastes a key, and the provider is asked whether it is right before anything is kept
@@ -91,21 +92,15 @@ export function ConnectDialog(props: {
             setWrong({});
           }}
         />
-        <div ref={keyField}>
-          <Field
-            label={en.access.key}
-            type="password"
-            autoComplete="off"
-            placeholder={en.access.pasteKey}
-            hint={en.access.keyHint}
-            value={key}
-            {...(wrong.key !== undefined && { error: wrong.key })}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setKey(event.target.value);
-              setWrong({});
-            }}
-          />
-        </div>
+        <KeyField
+          place={keyField}
+          value={key}
+          wrong={wrong.key}
+          onChange={(typed) => {
+            setKey(typed);
+            setWrong({});
+          }}
+        />
         <dl className="ty-ui access-facts">
           <dt>{en.access.where}</dt>
           <dd>{en.access.runs[hosted]}</dd>

@@ -147,9 +147,33 @@ pub async fn note_provider_connected(
     provider: ProviderId,
     now: OffsetDateTime,
 ) -> Result<(), Error> {
+    of_provider(work, "provider_connected", member, provider, now).await
+}
+
+/// Writes into the log that the owner put another key in the place of the one that a provider had, which is the yes
+/// itself (F74). Neither key is in it, nor anything about them. Saved together with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn note_provider_key_replaced(
+    work: &mut Work,
+    member: MemberId,
+    provider: ProviderId,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    of_provider(work, "provider_key_replaced", member, provider, now).await
+}
+
+async fn of_provider(
+    work: &mut Work,
+    event: &str,
+    member: MemberId,
+    provider: ProviderId,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
     let detail = json!({ "provider": Uuid::from(provider) });
-    let owner = Actor::Owner(member.into());
-    write(work, now, owner, "provider_connected", None, &detail).await
+    write(work, now, Actor::Owner(member.into()), event, None, &detail).await
 }
 
 /// Writes into the log that the owner set the monthly limit of a provider, which is the yes itself (F74).

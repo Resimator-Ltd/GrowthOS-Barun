@@ -30,7 +30,8 @@ pub use inbox::{
 };
 pub use later::{ask_again, asked_by, expire};
 pub use log::{
-    Noted, NotedBusiness, note, note_business, note_provider_connected, note_provider_limit,
+    Noted, NotedBusiness, note, note_business, note_provider_connected, note_provider_key_replaced,
+    note_provider_limit,
 };
 pub use propose::{Outcome, Proposer, propose};
 pub use provider_limit::RaiseProviderLimit;

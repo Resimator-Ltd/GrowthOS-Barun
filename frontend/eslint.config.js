@@ -8,5 +8,15 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
+    rules: {
+      // One of them anywhere, and Safari before 16.4 starts nothing of the program.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Literal[regex.pattern=/\\(\\?<[=!]/]',
+          message: 'Older browsers cannot read a pattern that looks behind.',
+        },
+      ],
+    },
   },
 );
