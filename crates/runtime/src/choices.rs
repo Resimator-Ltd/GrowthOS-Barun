@@ -397,7 +397,7 @@ pub async fn quiet(work: &mut Work, groups: &[Vec<ModelId>]) -> Result<Vec<Optio
               silent as (
                 select m.place, min(c.at) as since
                   from member m
-                  join app.model_calls c on c.model_id = m.model_id and c.state in ('silent', 'unsure') and not c.refused
+                  join app.model_calls c on c.model_id = m.model_id and c.state in ('silent', 'unsure')
                   left join answered a on a.place = m.place
                  where a.at is null or c.at > a.at
                  group by m.place)
