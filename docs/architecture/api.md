@@ -84,7 +84,8 @@ stop".
 | `POST /memory/:id/right`, `POST /memory/:id/both-right` | `{ other }`. Settles two that disagree: the first deletes the other one, the second keeps both. `memory-changed` when they do not disagree any more or one is gone. |
 | `POST /tasks/:id/lesson` | `{ text, who }`, where `who` is `agent`, `business` or `role`. Answers with who follows it. |
 | `GET /map` | The city as a list: production, industries, businesses without one and headquarters, with what waits for the owner and who is at a task now. `working` counts the agents that are not stopped or paused; one that finishes a step still works, as in `/stop-all`. A business has a `health` or a `line` of null until something measured or somebody wrote it. The page of an industry is made of it too |
-| `GET /businesses/:id/plan` | One business: how it goes, its goal, and for each team its goal, its work of today, and the last three things that went well and wrong. `reached` is null until something measured the goal. A win names its task. |
+| `GET /businesses/:id/plan` | One business: how it goes, its goal, and for each team its goal, its work of today, and the last three things that went well and wrong. `reached` is null until something measured the goal. A win names its task. `now` says who does what, what the owner decided last and since when it is paused. |
+| `POST /businesses/:id/pause`, `/resume` | Its agents finish the step that they are at and begin no other, and no shared team begins anything for it. What was approved still happens. `resume` names the pause that the owner saw (`pausedAt`), so it ends no newer one: `paused-again`. Both answer with the whole page. |
 | `PUT /businesses/:id/goal` | `{ text, target }`. The goal of the whole business. The old one is kept. Answers with the whole page. |
 | `GET /agents/chart` | Who reports to whom: headquarters, auditors, shared teams and businesses, each agent once. A unit's `reportsTo` is null when that is the owner, and `mixed` is true when they report to different people. |
 | `GET /agents/:id` | One agent: what it does now, its latest tasks, what it may do alone, who checks its work, see below. |
@@ -110,11 +111,13 @@ stop".
 
 Built in step 2.7, from the notes of `R2-Agent`. Models, lessons and costs come with their steps.
 
-- `state` is the first of these that is true: `paused` (by the owner, this agent), `stopped` (by the emergency
+- `state` is the first of these that is true: `paused` (by the owner, this agent or its whole business), `stopped` (by the emergency
   stop), `waiting` (there is a `question` that the owner can answer now), `stuck` (its last task failed and
   nothing came after it), `working`, `idle`.
 - `task` is what it does or checks at this moment, or else the last one that it has not finished. It is there
-  also while the agent is paused or waits.
+  also while the agent is paused or waits. What a shared team began for a business that is paused now is not that task.
+- One of the latest `tasks` is `still` when nobody goes on with it, because its agent or its business is stopped or paused.
+- `pausedAt` is there when this agent was paused alone, and `businessPaused` is true when its business is paused.
 - `tasksWithProof` counts the tasks done since the month began in Helsinki.
 
 ### What one task needs
@@ -147,7 +150,7 @@ GET /questions → {
   answeredToday: [{ id, about, short, text, answeredAt, undoUntil }],
   rules:         how many answers are kept as rules
 }
-about = { name, note, health: Good | Watch | Act }
+about = { business: id | null, name, note, health: Good | Watch | Act | null }
 ```
 
 - `open` comes in the order of the page: "No deadline" first, then by `expiresAt`, then by `askedAt`.
@@ -182,7 +185,7 @@ rest of `GET /overview` comes with the phases that have the data.
 GET /overview → { businesses: how many, agentsWorking: how many, chief: { name, role, face | null } | null }
 ```
 
-- `businesses` leaves out the dropped ones. `agentsWorking` leaves out paused agents, those of a
+- `businesses` leaves out the dropped ones. `agentsWorking` leaves out paused agents, those of a paused or
   dropped business, and after an emergency stop those of every team that was not started again. One that waits for its next task counts.
 - The parts of a first day show only while `businesses` is 0.
 - `chief` is the agent with the role Chief at headquarters, and null until there is one that is not

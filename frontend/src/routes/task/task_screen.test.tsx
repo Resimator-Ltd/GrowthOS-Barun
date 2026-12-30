@@ -479,6 +479,24 @@ test.each([
   });
 });
 
+test('R-09: a task that stands still is not called running', async () => {
+  await open({ ...tasks.running, standsStill: true });
+  screen.getByText(/Stopped or paused\. Started 09:20\.$/);
+  expect(screen.queryByText(/Running since/)).toBeNull();
+});
+
+test('R-09: nobody is said to be at it again while it stands still', async () => {
+  const back = { ...tasks.sentBack, standsStill: true };
+  await open(back);
+  expect(sentBackSays()).toBe('"Test with Swedish invoices too."');
+  act(() => {
+    fake.state.task = { ...back, state: 'running', round: 2 };
+    FakeEvents.live[0]?.says('task.step');
+  });
+  await pass(600);
+  expect(sentBackSays()).toBe('"Test with Swedish invoices too."');
+});
+
 test('Back leads to the business', async () => {
   const { location } = await open(tasks.running);
   fireEvent.click(screen.getByRole('button', { name: 'Invoice check' }));

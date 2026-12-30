@@ -138,6 +138,8 @@ mod business_plan {
         let id = desk.business("Route day").await;
         let mut plan = desk.plan(id).await;
         let teams = plan["teams"].take();
+        // Who does what now has its own tests.
+        assert!(plan["now"].take().is_object());
         assert_eq!(
             plan,
             json!({
@@ -148,6 +150,8 @@ mod business_plan {
                 "health": "Act",
                 "stage": "Validating",
                 "running": "none",
+                "paused": false,
+                "now": null,
                 "agents": 2,
                 "working": 2,
                 "goal": null,

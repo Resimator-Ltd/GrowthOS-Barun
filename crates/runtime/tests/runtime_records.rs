@@ -200,6 +200,7 @@ mod runtime_records {
                 running: Running::Fully,
                 health: Some(Health::Good),
                 summary: None,
+                paused_at: None,
                 dropped: false,
             }]
         );
@@ -511,8 +512,9 @@ mod runtime_records {
             set(&mut work, change).await;
         }
         let facts = records::facts(&mut work, Working::Every).await.unwrap();
-        // A paused business is still one. The agents of the dropped one do nothing for it any more.
-        assert_eq!((facts.businesses, facts.agents_working), (2, 2));
+        // A paused business is still one, and its agents stand still (R-09). Those of the dropped one do
+        // nothing for it any more.
+        assert_eq!((facts.businesses, facts.agents_working), (2, 1));
     }
 
     #[tokio::test]

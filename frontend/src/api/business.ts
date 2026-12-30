@@ -27,6 +27,21 @@ export const planQuery = (id: string) =>
     networkMode: 'always',
   });
 
+/** Its agents begin nothing new. */
+export async function pauseBusiness(id: string): Promise<BusinessPlan> {
+  const request = api.POST('/api/v1/businesses/{id}/pause', { params: { path: { id } } });
+  return use(await ask(request));
+}
+
+/** Ends the pause that began then, and no newer one. */
+export async function resumeBusiness(id: string, pausedAt: string): Promise<BusinessPlan> {
+  const request = api.POST('/api/v1/businesses/{id}/resume', {
+    params: { path: { id } },
+    body: { pausedAt },
+  });
+  return use(await ask(request));
+}
+
 export async function setGoal(id: string, text: string, target: number): Promise<BusinessPlan> {
   const request = api.PUT('/api/v1/businesses/{id}/goal', {
     params: { path: { id } },

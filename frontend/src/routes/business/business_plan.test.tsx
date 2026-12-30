@@ -37,7 +37,7 @@ const askForGoal = async (name = 'Change the goal') => {
   await pass(600);
 };
 
-async function open(plan: BusinessPlan = invoiceCheck, more = '') {
+async function open(plan: BusinessPlan = invoiceCheck, more = '?tab=plan') {
   const has = running(fake, plan);
   const page = renderAt(`/business/${plan.id}${more}`);
   await screen.findByRole('heading', { level: 1, name: plan.name });
@@ -140,7 +140,7 @@ test('R-17: when it did not load, nothing old is said about it', async () => {
 
 test('R-09: when some stand still the page says how many', async () => {
   await open({ ...invoiceCheck, working: 1 });
-  screen.getByText('Finance tech, fully running, 8 agents stopped or paused');
+  screen.getByText('Finance tech, fully running, 4 agents stopped or paused');
 });
 
 test('R2-Biz-NoPlan: it says so, and a goal can be set all the same', async () => {
@@ -162,7 +162,7 @@ test('a business that nobody measured has no health, and one without an industry
 
 test('R2-Biz-Plan-Loading: the tabs and the rows are on their way', async () => {
   server.use(http.get('*/api/v1/businesses/:id/plan', () => delay('infinite')));
-  renderAt('/business/invoice-check');
+  renderAt('/business/invoice-check?tab=plan');
   await pass(600);
   const page = screen.getByRole('main');
   expect(page.getAttribute('aria-busy')).toBe('true');
@@ -185,13 +185,14 @@ test('R2-Biz-Plan-Loading: whoever comes from the map reads the name and the sta
   await screen.findByRole('heading', { level: 1, name: 'Invoice check' });
   expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
   screen.getByText('Finance tech, fully running');
-  screen.getByRole('region', { name: 'Team goals' });
+  press('Plan and results');
+  await screen.findByRole('region', { name: 'Team goals' });
   fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Finance tech' }));
   await screen.findByRole('heading', { level: 1, name: 'Finance tech' });
   expect(location()).toBe('/industry/finance');
 });
 
-test.each(['Now', 'Product', 'Growth', 'Operations', 'Finance'])(
+test.each(['Product', 'Growth', 'Operations', 'Finance'])(
   'F5: "%s" is not built yet, and the tabs keep their place',
   async (tab) => {
     const { steps } = await open();
@@ -202,18 +203,13 @@ test.each(['Now', 'Product', 'Growth', 'Operations', 'Finance'])(
     expect(steps().address).toContain('?tab=');
     press('Plan and results');
     await screen.findByRole('region', { name: 'Development' });
-    expect(steps().address).toBe('/business/invoice-check');
+    expect(steps().address).toBe('/business/invoice-check?tab=plan');
   },
 );
 
 test('a link opens the tab that it names', async () => {
   await open(invoiceCheck, '?tab=finance');
   screen.getByText('Not built yet');
-});
-
-test('a link to an unknown tab opens the plan', async () => {
-  await open(invoiceCheck, '?tab=weather');
-  screen.getByRole('region', { name: 'Development' });
 });
 
 test('R2-Biz-Goal: the goal is changed, and the figure stays while the same is counted', async () => {
@@ -380,7 +376,7 @@ test('R-17: without the server the page says how old it is', async () => {
 
 test('when it did not load it can be tried again', async () => {
   server.use(http.get('*/api/v1/businesses/:id/plan', () => HttpResponse.error()));
-  renderAt('/business/invoice-check');
+  renderAt('/business/invoice-check?tab=plan');
   await screen.findByText('Connection lost');
   server.resetHandlers();
   running(fake, invoiceCheck);
@@ -390,7 +386,7 @@ test('when it did not load it can be tried again', async () => {
 
 test('an old link leads where every address without a page leads (F21)', async () => {
   running(fake, invoiceCheck);
-  const { location } = renderAt('/business/gone');
+  const { location } = renderAt('/business/gone?tab=plan');
   await screen.findByRole('heading', { level: 1, name: 'Overview' });
   expect(location()).toBe('/overview');
 });
@@ -400,13 +396,13 @@ test('from one business to the next nothing is left of the first', async () => {
   const { follow } = await open(routeDay);
   running(fake, invoiceCheck);
   act(() => {
-    follow('/business/invoice-check');
+    follow('/business/invoice-check?tab=plan');
   });
   await screen.findByRole('region', { name: 'Development' });
   await askForGoal();
   screen.getByRole('dialog');
   act(() => {
-    follow('/business/route-day');
+    follow('/business/route-day?tab=plan');
   });
   await screen.findByRole('heading', { level: 1, name: 'Route day' });
   expect(screen.queryByRole('dialog')).toBeNull();

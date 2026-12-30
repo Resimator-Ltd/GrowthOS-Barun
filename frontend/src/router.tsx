@@ -260,7 +260,7 @@ const business = createRoute({
   path: '/business/$businessId',
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const tab = tabOf(search.tab);
-    return tab === 'plan' ? {} : { tab };
+    return tab === 'now' ? {} : { tab };
   },
   component: function BusinessPage() {
     const { businessId } = business.useParams();

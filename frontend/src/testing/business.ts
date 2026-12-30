@@ -4,7 +4,15 @@ import type { BusinessPlan } from '../api/business';
 import type { fakeServer } from './server';
 import { problem } from './server';
 
-/** R2-Biz-Plan. */
+type Member = BusinessPlan['now']['team'][number];
+const member = (
+  name: string,
+  role: string,
+  state: Member['state'],
+  task: string | null,
+): Member => ({ id: name.toLowerCase(), name, role, face: null, state, task });
+
+/** R2-Biz-Now-Plain and R2-Biz-Plan. */
 export const invoiceCheck: BusinessPlan = {
   id: 'invoice-check',
   name: 'Invoice check',
@@ -13,8 +21,24 @@ export const invoiceCheck: BusinessPlan = {
   health: 'Good',
   stage: 'Selling',
   running: 'fully',
-  agents: 9,
-  working: 9,
+  paused: false,
+  agents: 5,
+  working: 5,
+  now: {
+    line: 'Finds mistakes in supplier invoices.',
+    pausedAt: null,
+    decision: {
+      text: 'A shared login by Friday',
+      decidedAt: '2026-12-24T16:00:00+02:00',
+    },
+    team: [
+      member('Maya', 'Manager', 'working', 'Plan next week'),
+      member('Erik', 'Developer', 'working', 'Fix the PDF import'),
+      member('Clara', 'Ads manager', 'waiting', 'Test a new headline'),
+      member('Martin', 'Outreach', 'working', 'Write to 12 bookkeepers'),
+      member('Sofia', 'Support', 'idle', null),
+    ],
+  },
   goal: {
     text: 'Paying customers by 31 January',
     target: 20,
@@ -70,10 +94,23 @@ export const routeDay: BusinessPlan = {
   running: 'none',
   agents: 2,
   working: 2,
+  now: { line: null, pausedAt: null, decision: null, team: [] },
   goal: null,
   teams: [{ id: 'team', name: 'Route day', goal: null, plan: [], wins: [], misses: [] }],
   week: { doneWithProof: 0, sentBack: 0 },
 };
+
+/** R2-Biz-Paused-Plain. */
+export const pausedAt = (plan: BusinessPlan, time: string): BusinessPlan => ({
+  ...plan,
+  paused: true,
+  working: 0,
+  now: {
+    ...plan.now,
+    pausedAt: time,
+    team: plan.now.team.map((one) => ({ ...one, state: 'paused' })),
+  },
+});
 
 /** Has one business, and takes a new goal as the server does. */
 export function running({ server, state }: ReturnType<typeof fakeServer>, plan: BusinessPlan) {
@@ -81,6 +118,26 @@ export function running({ server, state }: ReturnType<typeof fakeServer>, plan: 
   server.use(
     http.get<{ id: string }>('*/api/v1/businesses/:id/plan', ({ params: { id } }) =>
       id === has.plan.id ? HttpResponse.json(has.plan) : problem(404, 'not-found'),
+    ),
+    http.post<{ id: string }>('*/api/v1/businesses/:id/pause', ({ params: { id } }) => {
+      state.asked.push({ path: `pause ${id}`, body: null });
+      has.plan = pausedAt(has.plan, new Date().toISOString());
+      return HttpResponse.json(has.plan);
+    }),
+    http.post<{ id: string }>(
+      '*/api/v1/businesses/:id/resume',
+      async ({ params: { id }, request }) => {
+        state.asked.push({ path: `resume ${id}`, body: await request.json() });
+        const { team } = invoiceCheck.now;
+        const { agents: working } = has.plan;
+        has.plan = {
+          ...has.plan,
+          paused: false,
+          working,
+          now: { ...has.plan.now, pausedAt: null, team },
+        };
+        return HttpResponse.json(has.plan);
+      },
     ),
     http.put<{ id: string }, { text: string; target: number }>(
       '*/api/v1/businesses/:id/goal',

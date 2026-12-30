@@ -3,10 +3,25 @@ import type { AnsweredQuestion, Inbox, OpenQuestion, WholeQuestion } from '../ap
 /** Friday 25 December, 10:15 in Helsinki: the moment of the frames. */
 export const now = new Date('2026-12-25T10:15:00+02:00');
 
-const trading = { name: 'Trading', note: 'Paper money', health: 'Act' } as const;
-const shiftSwap = { name: 'Shift swap', note: 'In production', health: 'Good' } as const;
-const invoiceCheck = { name: 'Invoice check', note: 'Finance tech', health: 'Good' } as const;
-const ideaFactory = { name: 'Idea factory', note: 'Pains and ideas', health: 'Good' } as const;
+const trading = { business: null, name: 'Trading', note: 'Paper money', health: 'Act' } as const;
+const shiftSwap = {
+  business: 'shift-swap',
+  name: 'Shift swap',
+  note: 'In production',
+  health: 'Good',
+} as const;
+const invoiceCheck = {
+  business: 'invoice-check',
+  name: 'Invoice check',
+  note: 'Finance tech',
+  health: 'Good',
+} as const;
+const ideaFactory = {
+  business: null,
+  name: 'Idea factory',
+  note: 'Pains and ideas',
+  health: 'Good',
+} as const;
 
 const open: OpenQuestion[] = [
   {
@@ -70,7 +85,7 @@ export const inbox: Inbox = {
   answeredToday: [
     {
       id: 'store-text',
-      about: { name: 'Table notes', note: 'Growing', health: 'Good' },
+      about: { business: 'table-notes', name: 'Table notes', note: 'Growing', health: 'Good' },
       short: 'Approved the store text',
       text: 'The store text is approved.',
       answeredAt: '2026-12-25T10:12:00+02:00',
@@ -78,7 +93,7 @@ export const inbox: Inbox = {
     },
     {
       id: 'ad-account',
-      about: { name: 'Quote maker', note: 'Growing', health: 'Good' },
+      about: { business: 'quote-maker', name: 'Quote maker', note: 'Growing', health: 'Good' },
       short: 'Said no to a second ad account',
       text: 'There is no second ad account.',
       answeredAt: '2026-12-25T09:10:00+02:00',

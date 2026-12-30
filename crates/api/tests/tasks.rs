@@ -222,6 +222,16 @@ mod task_screen {
             answer.body
         }
 
+        /// The checker sends back what is not done yet.
+        async fn send_back_open(&self, text: &str) -> Value {
+            let back = Change::Return {
+                by: self.maya,
+                text,
+            };
+            self.change(FIRST, back, STARTED).await;
+            self.read().await
+        }
+
         async fn send_back(&self, text: &str) -> Answer {
             let body = json!({ "text": text, "round": 1 }).to_string();
             self.ask("POST", "/send-back", &body).await
@@ -259,6 +269,7 @@ mod task_screen {
                 "round": 1,
                 "business": { "id": Uuid::from(desk.business), "name": "Invoice check" },
                 "isInBusiness": true,
+                "standsStill": false,
                 "agent": {
                     "id": Uuid::from(desk.erik), "name": "Erik", "role": "Developer", "face": null,
                 },
@@ -295,6 +306,92 @@ mod task_screen {
             (&task["business"]["name"], &task["isInBusiness"]),
             (&json!("Invoice check"), &json!(false))
         );
+    }
+
+    /// R-09: whoever is next at it stands still, so it does too. Whoever is at a step finishes that.
+    #[tokio::test]
+    async fn r09_a_task_stands_still_with_whoever_is_next() {
+        let desk = Desk::new().await;
+        let pause = async |who: AgentId, state: &str| {
+            let mut work = desk.begin().await;
+            sqlx::query(
+                "update app.agents set state = $2,
+                        paused_at = case when $2 = 'paused' then now() end where id = $1",
+            )
+            .bind(Uuid::from(who))
+            .bind(state)
+            .execute(work.connection())
+            .await
+            .unwrap();
+            work.commit().await.unwrap();
+        };
+        let stands_still = async || desk.read().await["standsStill"].clone();
+        // Maya is not next before the steps are done.
+        pause(desk.maya, "paused").await;
+        assert_eq!(stands_still().await, false);
+        pause(desk.maya, "waiting").await;
+        let first_step = async || desk.read().await["steps"][0]["state"].clone();
+        let mut work = desk.begin().await;
+        tasks::mark_step(&mut work, desk.task, FIRST, 1, StepState::Doing)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(first_step().await, "doing");
+        pause(desk.erik, "paused").await;
+        assert_eq!(stands_still().await, true);
+        assert_eq!(first_step().await, "next");
+        let at_work = async |who: Option<AgentId>| {
+            let mut work = desk.begin().await;
+            tasks::at_work(&mut work, desk.task, 1, who, STARTED)
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+        };
+        at_work(Some(desk.erik)).await;
+        assert_eq!(stands_still().await, false);
+        at_work(None).await;
+        let mut work = desk.begin().await;
+        for position in [1, 2] {
+            tasks::finish_step(&mut work, desk.task, 1, position, "It works.")
+                .await
+                .unwrap();
+        }
+        work.commit().await.unwrap();
+        // Now Maya is next. She checks nothing while Erik stands still, because he goes on when she sends it back.
+        assert_eq!(stands_still().await, true);
+        pause(desk.erik, "waiting").await;
+        assert_eq!(stands_still().await, false);
+        pause(desk.maya, "paused").await;
+        assert_eq!(stands_still().await, true);
+        // Sent back, it is his turn again, and not hers.
+        let sent_back = desk.send_back_open("Test with Swedish invoices too.").await;
+        assert_eq!(
+            (&sent_back["state"], &sent_back["standsStill"]),
+            (&json!("sentBack"), &json!(false))
+        );
+        pause(desk.erik, "paused").await;
+        assert_eq!(stands_still().await, true);
+        pause(desk.erik, "waiting").await;
+        pause(desk.maya, "waiting").await;
+        let stop = r#"{"confirm":true}"#;
+        let stopped = desk
+            .app
+            .ask("POST", "/api/v1/stop-all", &desk.cookie, stop)
+            .await;
+        assert_eq!(stopped.status, 200, "{}", stopped.body);
+        assert_eq!(stands_still().await, true);
+    }
+
+    /// What is over does not stand still.
+    #[tokio::test]
+    async fn a_finished_task_does_not_stand_still() {
+        let desk = Desk::new().await;
+        desk.finish().await;
+        let stop = r#"{"confirm":true}"#;
+        desk.app
+            .ask("POST", "/api/v1/stop-all", &desk.cookie, stop)
+            .await;
+        assert_eq!(desk.read().await["standsStill"], false);
     }
 
     /// A dropped business has no page to go back to.

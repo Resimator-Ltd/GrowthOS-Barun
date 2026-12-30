@@ -14,6 +14,9 @@ use crate::{Error, stop};
 /// How long the inbox still shows a question whose time ran out.
 const EXPIRED: Duration = Duration::days(1);
 
+/// How many of the last answers are looked at for one that holds.
+const DECISIONS: i64 = 20;
+
 /// A question with everything that the owner may read about it.
 #[derive(Clone, Debug)]
 pub struct Shown {
@@ -306,6 +309,34 @@ pub async fn of_business(
     .fetch_all(work.connection())
     .await?;
     shown(work, rows, now).await
+}
+
+/// What the owner decided last about a business, of what still holds: no yes that was not done, and none that
+/// is being taken back.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn last_decision(
+    work: &mut Work,
+    business: BusinessId,
+    now: OffsetDateTime,
+) -> Result<Option<Answered>, Error> {
+    let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{ROWS} and a.business_id = $1 and q.state = 'answered'
+            and (q.answer = 'no' or a.state in ('approved', 'running', 'done'))
+          order by q.answered_at desc, q.id desc limit $2"
+    )))
+    .bind(Uuid::from(business))
+    .bind(DECISIONS)
+    .fetch_all(work.connection())
+    .await?;
+    let all = shown(work, rows, now).await?.into_iter();
+    let mut holds = all.filter_map(|one| match one.state {
+        State::Answered(answer) if matches!(answer.became, Became::Counts(_)) => Some(answer),
+        _ => None,
+    });
+    Ok(holds.next())
 }
 
 /// One question, whatever became of it, with where its claims come from. Nothing when there is

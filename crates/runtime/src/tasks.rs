@@ -13,6 +13,7 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::records::{optional_id, read, unknown};
+use crate::still::Upcoming;
 
 /// Where a task is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -212,6 +213,20 @@ pub struct Task {
 }
 
 impl Task {
+    /// Who has to be free before somebody goes on with it.
+    #[must_use]
+    pub fn upcoming(&self) -> Upcoming {
+        let is_open = matches!(self.state, State::Running | State::Waiting);
+        let is_done = self.steps.iter().all(|step| step.state == StepState::Done);
+        Upcoming {
+            agent: self.agent,
+            checker: (is_open && is_done).then_some(self.checker),
+            business: self.business,
+            is_at_work: self.at_work.is_some(),
+            is_over: matches!(self.state, State::Done | State::Failed),
+        }
+    }
+
     /// How long the agents worked on it until `now`, in whole minutes.
     #[must_use]
     pub fn minutes(&self, now: OffsetDateTime) -> i64 {
@@ -671,6 +686,7 @@ pub struct Brief {
     pub agent: AgentId,
     /// Who checks it, and may have written the remark.
     pub checker: AgentId,
+    pub upcoming: Upcoming,
     pub title: String,
     pub state: State,
     pub remark: Option<String>,
@@ -680,11 +696,27 @@ pub struct Brief {
     pub proof: Option<Proof>,
 }
 
-const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
+const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.business_id, t.at_work is not null as is_at_work,
+        t.state in ('running', 'waiting') and not exists (
+          select from app.task_steps s where s.task_id = t.id and s.state <> 'done') as is_checked_next,
+        t.title, t.state, t.remark, t.started_at, t.finished_at,
         p.kind, p.value, p.label, p.source, p.fetched_at, p.url, p.alt_text
    from app.tasks t
    left join lateral (select * from app.task_proof p
                        where p.task_id = t.id and p.round = t.round order by p.id limit 1) p on true";
+
+/// From the columns that [`BRIEF`] names so.
+pub(crate) fn read_upcoming(row: &PgRow) -> Result<Upcoming, Error> {
+    let checker: Uuid = row.try_get("checker_id")?;
+    let is_checked_next: bool = row.try_get("is_checked_next")?;
+    Ok(Upcoming {
+        agent: row.try_get::<Uuid, _>("agent_id")?.into(),
+        checker: is_checked_next.then(|| checker.into()),
+        business: optional_id(row, "business_id")?,
+        is_at_work: row.try_get("is_at_work")?,
+        is_over: matches!(State::read(row)?, State::Done | State::Failed),
+    })
+}
 
 fn read_brief(row: &PgRow) -> Result<Brief, Error> {
     let kind: Option<&str> = row.try_get("kind")?;
@@ -692,6 +724,7 @@ fn read_brief(row: &PgRow) -> Result<Brief, Error> {
         id: row.try_get::<Uuid, _>("task_id")?.into(),
         agent: row.try_get::<Uuid, _>("agent_id")?.into(),
         checker: row.try_get::<Uuid, _>("checker_id")?.into(),
+        upcoming: read_upcoming(row)?,
         title: row.try_get("title")?,
         state: read(row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,
@@ -749,22 +782,22 @@ pub(crate) async fn seen_personal_data(work: &mut Work, id: TaskId) -> Result<bo
     )
 }
 
-/// The task that an agent is at: the one it does or checks at this moment, or else the last one that it
-/// has not finished.
+/// What an agent is at: first the task that it does or checks at this moment, then those that it has not
+/// finished, the last one first.
 ///
 /// # Errors
 ///
 /// Returns an error if the database cannot answer.
-pub async fn current(work: &mut Work, agent: AgentId) -> Result<Option<Brief>, Error> {
-    let row = sqlx::query(AssertSqlSafe(format!(
+pub async fn unfinished(work: &mut Work, agent: AgentId) -> Result<Vec<Brief>, Error> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "{BRIEF} where t.at_work = $1
                 or (t.agent_id = $1 and t.state in ('running', 'waiting', 'sent_back'))
-          order by t.at_work is not distinct from $1 desc, t.started_at desc, t.id desc limit 1"
+          order by t.at_work is not distinct from $1 desc, t.started_at desc, t.id desc"
     )))
     .bind(Uuid::from(agent))
-    .fetch_optional(work.connection())
+    .fetch_all(work.connection())
     .await?;
-    row.as_ref().map(read_brief).transpose()
+    rows.iter().map(read_brief).collect()
 }
 
 /// The tasks of an agent, the one that began last first.
