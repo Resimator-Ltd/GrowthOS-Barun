@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tries a key at its provider, and connects the provider when the key is right. This is the yes itself (F74). Nothing is
+         *     kept of a key that was not taken.
+         */
+        post: operations["connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/providers/{id}/limit": {
         parameters: {
             query?: never;
@@ -768,6 +788,8 @@ export interface components {
         };
         /** @description Everything on the page. A month is one in Helsinki, as for the limits of the agents. */
         Access: {
+            /** @description Those that the owner can connect now, by name. One of them can be among the others too, without a key. */
+            canConnect: components["schemas"]["CanConnect"][];
             /** @description What one finished task cost this month. Null when none was finished. */
             perTask: components["schemas"]["Spent"][] | null;
             /** @description The same for last month. */
@@ -957,6 +979,13 @@ export interface components {
             id: string;
             name: string;
             role: string;
+        };
+        /** @description What Growth OS knows of a provider that has no key yet. None of it can be chosen (F72). */
+        CanConnect: {
+            /** @description In which its limit is counted. */
+            currency: string;
+            hosted: components["schemas"]["Hosted"];
+            name: string;
         };
         /** @description What an event carries: which one changed, and nothing about it. */
         Changed: {
@@ -1256,6 +1285,8 @@ export interface components {
         ModelProvider: {
             /** @description How many agents have one of its models, also as a backup. */
             agents: number;
+            /** @description Whether it has a key. Without one it is never asked. */
+            connected: boolean;
             /** @description Of this month. */
             cost: components["schemas"]["Spent"][];
             /** @description In which its limit is counted. */
@@ -1284,6 +1315,20 @@ export interface components {
              * @description In the currency of the provider.
              */
             limitCents: number;
+        };
+        /** @description Connects a provider with a key of the owner. */
+        NewProvider: {
+            /**
+             * Format: password
+             * @description It goes in once and is in no answer.
+             */
+            key: string;
+            /**
+             * Format: int64
+             * @description What it may cost in a month.
+             */
+            limitCents: number;
+            name: string;
         };
         /** @description A question, and whoever is to answer it. */
         NewQuestion: {
@@ -1503,7 +1548,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "focus-changed" | "model-refused" | "paused-again";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "focus-changed" | "model-refused" | "paused-again" | "key-refused" | "key-without-money" | "key-not-allowed" | "provider-silent" | "provider-connected";
         ProofLink: {
             label: string;
             /** Format: date-time */
@@ -1826,6 +1871,38 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProvider"];
+            };
+        };
         responses: {
             200: {
                 headers: {
