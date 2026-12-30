@@ -1268,6 +1268,22 @@ mod tests {
     }
 
     #[test]
+    fn r19_a_pasted_key_loses_only_what_came_along_with_it() {
+        let pasted =
+            |typed: &str| Secret::pasted(typed.to_owned()).map(|one| one.read().to_owned());
+        for typed in ["a key", " a key", "a key\n", "\t a key \r\n"] {
+            assert_eq!(pasted(typed).as_deref(), Some("a key"), "{typed:?}");
+        }
+        assert_eq!(
+            pasted(&"x".repeat(LONGEST)).map(|key| key.len()),
+            Some(LONGEST)
+        );
+        for typed in [String::new(), " \n".to_owned(), "x".repeat(LONGEST + 1)] {
+            assert_eq!(pasted(&typed), None);
+        }
+    }
+
+    #[test]
     fn r19_vault_takes_only_a_master_key_that_nobody_else_can_read() {
         let folder = Folder::new();
         let file = folder.file();

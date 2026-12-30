@@ -42,7 +42,7 @@ until step 2.0.
   training ([stages](https://docs.mistral.ai/inference/model-lifecycle)). After a model is retired its name can lead to the one that
   replaces it, at that one's price. The day is announced before. Neither of our two is being retired.
 - **Limits.** A prompt and its answer may be 256,000 tokens long for Small and 1 million for Large. How many tokens a minute are served
-  first depends on what the account spent in the last 30 days. More are served too, unless the model is busy. Then the answer is 429, and
+  first depends on what the account spent in the last 30 days. More are served too, unless the model is busy. Then the answer is 429, as it always is over a fixed limit, and
   our router takes the backup or waits ([limits](https://docs.mistral.ai/inference/rate-limits)). The numbers for our two models are only in the account.
 - **What a refusal means** ([errors](https://docs.mistral.ai/resources/error-glossary)): 401 is a wrong or expired key. 402 is money: no credit, a failed payment, or a
   limit that the owner set there. 403 is no permission. 429 is too many requests or no room. 5xx is their fault. Only the refusals that this page names
