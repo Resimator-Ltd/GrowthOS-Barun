@@ -65,6 +65,7 @@ export function KeyDialog(props: {
     >
       <div className="access-fields">
         <p className="ty-ui">{en.access.replaceText(name)}</p>
+        {en.access.first[name] !== undefined && <p className="ty-ui">{en.access.first[name]}</p>}
         <KeyField
           place={field}
           value={key}

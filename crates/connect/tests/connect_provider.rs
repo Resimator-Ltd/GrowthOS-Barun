@@ -9,10 +9,11 @@ use growthos_connect::models::Connected;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::{self, Connects, Known, NotTaken};
 use growthos_connect::vault::{Of, Secret, Vault};
-use growthos_domain::models::{Models, Offer};
+use growthos_domain::models::Models;
 use growthos_domain::{Currency, MemberId, Money, SecretId, WorkspaceId};
 use growthos_store::Work;
 use growthos_store::testing::TestDatabase;
+use sqlx::{Connection, PgConnection};
 use time::OffsetDateTime;
 use time::macros::datetime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -296,11 +297,60 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
         providers::replace_key(&mut work, &desk.vault, (id.into(), known), &key(), who).await;
     assert!(replaced.unwrap());
     work.commit().await.unwrap();
-    let may = |offers: Vec<Offer>| -> Vec<bool> {
-        let may = offers.iter().map(|one| one.model.may_see_personal_data());
-        may.collect()
+    // Only the ones that the program knows may see personal data now, whatever was written down for another one (R-20).
+    let offers = connected.all().await.unwrap();
+    for offer in &offers {
+        assert_eq!(
+            offer.model.may_see_personal_data(),
+            offer.name != "Older",
+            "{}",
+            offer.name
+        );
+    }
+}
+
+/// R-20: a Mistral that was there before the owner's answer says the right place now. Its models see personal data only
+/// from its next key on, because that is where the owner reads what to turn off first (F24).
+#[tokio::test]
+async fn connect_provider_r20_corrects_the_place_and_opens_nothing() {
+    let desk = Desk::new().await;
+    let abroad = Known {
+        hosted_in_eu: false,
+        ..Mistral::new().unwrap().known()
     };
-    assert_eq!(may(connected.all().await.unwrap()), [true; 3]);
+    assert!(desk.connect_as(abroad).await);
+    let mut work = desk.work().await;
+    sqlx::query(
+        "insert into app.models (id, provider_id, name, kind, hosted_in_eu, allowed_for_personal_data,
+                                 input_cents, output_cents, currency)
+         select gen_random_uuid(), id, 'Older', 'language', true, true, 1, 1, 'EUR'
+           from app.providers where name = 'Mistral'",
+    )
+    .execute(work.connection())
+    .await
+    .unwrap();
+    work.commit().await.unwrap();
+    let mut owner = PgConnection::connect(&desk.database.url()).await.unwrap();
+    sqlx::raw_sql(include_str!("../../../migrations/0025_mistral_place.sql"))
+        .execute(&mut owner)
+        .await
+        .unwrap();
+    let places: Vec<(String, bool, bool, bool)> = sqlx::query_as(
+        "select m.name, p.hosted_in_eu, m.hosted_in_eu, m.allowed_for_personal_data
+           from app.models m join app.providers p on p.id = m.provider_id order by m.name collate \"C\"",
+    )
+    .fetch_all(&mut owner)
+    .await
+    .unwrap();
+    let is = |name: &str, in_eu| (name.to_owned(), in_eu, in_eu, false);
+    assert_eq!(
+        places,
+        [
+            is("Older", true),
+            is("mistral-large-4-0", true),
+            is("mistral-small-2603", true),
+        ]
+    );
 }
 
 /// A provider can lose its key in another window while a new one is tried. Then nothing is stored.

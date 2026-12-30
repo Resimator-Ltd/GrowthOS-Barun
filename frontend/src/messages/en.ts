@@ -351,7 +351,7 @@ export const en = {
     /** What the owner sets at the provider itself, by the name of the provider. */
     first: {
       Mistral:
-        'First turn off in your Mistral account that your data may be used for training. Growth OS cannot see or change that.',
+        'First turn off training with your API data in the admin panel of Mistral. Growth OS cannot see or change that.',
     } as Partial<Record<string, string>>,
     connectAndTest: 'Connect and test',
     noKeyYet: 'Paste the key first.',

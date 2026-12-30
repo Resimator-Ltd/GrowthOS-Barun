@@ -48,9 +48,9 @@ until step 2.0.
   limit that the owner set there. 403 is no permission. 429 is too many requests or no room. 5xx is their fault. Only the refusals that this page names
   count as free. After any other answer without a result we count the most that the call can cost (R-26).
 - **What Mistral keeps.** Not keeping what was sent has to be asked for, and Mistral can refuse
-  ([zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention)). Use for training is a setting of its own in the account. Both belong to
-  the owner, and the dialog
-  that connects Mistral asks the owner for the second one first (R-20).
+  ([zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention)). Use for training is a setting of its own, and the API has
+  another one than Vibe ([both](https://help.mistral.ai/en/articles/455207-can-i-opt-out-of-my-input-or-output-data-being-used-for-training)). Both
+  belong to the owner. The dialogs for a key of Mistral ask the owner to turn off training with API data first. Nothing here can check that (R-20).
 
 ## Growth
 

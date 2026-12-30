@@ -133,6 +133,16 @@ async fn write_down(work: &mut Work, provider: ProviderId, known: Known) -> Resu
             add_model(work, model).await?;
         }
     }
+    // Nobody can say anything about one that the program does not know, so it sees no personal data (R-20).
+    let names: Vec<_> = known.models.iter().map(|(name, _)| *name).collect();
+    sqlx::query(
+        "update app.models set allowed_for_personal_data = false
+          where provider_id = $1 and name <> all($2)",
+    )
+    .bind(Uuid::from(provider))
+    .bind(names)
+    .execute(work.connection())
+    .await?;
     Ok(())
 }
 

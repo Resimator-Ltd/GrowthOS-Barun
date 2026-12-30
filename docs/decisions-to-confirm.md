@@ -367,8 +367,8 @@ Read on 30 December 2026 in Mistral's documentation
   Whoever sets the limit chooses who gets an email at 90% and at 100%.
 - A million tokens in and out cost 0.15 and 0.60 dollars with Mistral Small 4, and 0.70 and 2.10
   dollars with Mistral Large 4, before the 10%.
-- Whether Mistral trains on what is sent through a paid key is not on these pages. It is checked
-  before an agent may send personal data there (R-20).
+- Whether Mistral trains on what is sent through a paid key is not on these pages. It is a
+  setting in the account, which Growth OS cannot see. The dialogs for a key of Mistral ask the owner to turn it off first (F83, point 4).
 
 **Answer: none is chosen in advance,** by the owner on 30 December 2026, asked whether to go with Mistral: "No, I think this
 should be the selection choice for me in settings or somewhere. I can choose Mistral or any other."
@@ -1487,7 +1487,9 @@ The picture is `docs/evidence/step-2.15-focus.jpg`.
    notes of the design want the provider's reason. Its words can repeat the key, so they are never shown (R-19).
 3. **"Where it runs" is told and not chosen,** and there is no provider by its address (F72).
 4. **For Mistral it says** "In the EU, Norway, Iceland, Liechtenstein and Switzerland.", which counts as in the EU since the owner's answer to F24. The dialog asks
-   the owner to turn off first, in the Mistral account, that the data may be used for training, because Growth OS cannot see or change that.
+   the owner to turn off training with API data at Mistral first, because Growth OS cannot see or change that, and so does the one that replaces the key.
+   A Mistral that was connected before that answer shows the right place, and its models see personal data only after its key was replaced.
+   A model that the program does not know never sees any.
 5. **A model that may see no personal data gets no memories,** because nothing says yet which of them hold any (F60, point 9). It cannot
    name one as a source either. When its backup may see personal data, the backup gets them. What was said with a memory can repeat it, so from
    then on the task or the talk counts as personal and goes only to models that may see that.
