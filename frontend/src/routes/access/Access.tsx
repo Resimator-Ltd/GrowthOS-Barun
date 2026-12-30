@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   type Access as All,
@@ -13,7 +13,13 @@ import type { Spent } from '../../api/models';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
-import { oldNews, type OldNews, useFocusAfterFailure, useNow } from '../../shell/page-parts';
+import {
+  goOnAt,
+  oldNews,
+  type OldNews,
+  useFocusAfterFailure,
+  useNow,
+} from '../../shell/page-parts';
 import { dayName, timeOf } from '../../shell/when';
 import {
   Banner,
@@ -100,9 +106,14 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
   const navigate = useNavigate();
   const { busy, saved, save } = useLimit();
   const [managed, setManaged] = useState<string | null>(null);
+  const list = useRef<HTMLElement>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
   // Until the owner leaves the page.
   const [connected, setConnected] = useState<string | null>(null);
+  useEffect(() => {
+    // The dialog gives the focus back to the button that opened it, and that one is gone.
+    if (connected !== null) goOnAt(list.current);
+  }, [connected]);
   const openModels = () => {
     void navigate({ to: '/agents/models' });
   };
@@ -132,7 +143,7 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
             </Section>
           )}
           <AtLimit providers={providers} onManage={manage} />
-          <section className="go-section" aria-label={en.access.providers}>
+          <section ref={list} tabIndex={-1} className="go-section" aria-label={en.access.providers}>
             <div className="access-head">
               <div>
                 <h2>{en.access.providers}</h2>

@@ -94,6 +94,11 @@ test('a right key connects the provider, and is nowhere afterwards', async () =>
   await screen.findByText('Mistral is connected');
   expect(asked).toEqual([{ name: 'Mistral', key: KEY, limitCents: 30_000 }]);
   expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => {
+    expect(document.activeElement?.closest('section')?.getAttribute('aria-label')).toBe(
+      'Model providers',
+    );
+  });
   screen.getByText('Connected');
   screen.getByRole('button', { name: 'Manage Mistral' });
   screen.getByText(

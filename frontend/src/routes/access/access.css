@@ -29,6 +29,7 @@
 .go .access-fields {
   display: grid;
   gap: 14px;
+  color: var(--ink);
 }
 .access-fields .access-facts {
   margin-bottom: 0;
