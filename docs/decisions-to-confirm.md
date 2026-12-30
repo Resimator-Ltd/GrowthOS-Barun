@@ -1123,7 +1123,7 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
    has one more try. After that the page says that there is no answer, and why. A source is a memory that the agent was
    shown, or something that Growth OS counted for this answer. "Nobody knows" with a number in it is refused in the same
    way; only how to find out may have one, such as "ask ten customers". What an agent was shown word for word, a memory, your focus or its own question, proves only
-   the numbers that stand in it, so an agent that works a number out itself is refused as well. "Four" and "4" are the same, and so are €50 and €50.00. Whether a number fits what was counted or read on a page is
+   the numbers that stand in it, so an agent that works a number out itself is refused as well. A number is compared as it is written: €50 and €50.00 are the same, "four" and "4" are not, because "four" can be the beginning of "four hundred". Whether a number fits what was counted or read on a page is
    not checked: that is why the source stands there with its time. Numbers written as words, such as "four", are held to the same for the common ones.
 3. **The steps stay** above the answer. The frame drops them, but its own words promise "the steps they took".
 4. **"Clara knows this best, and looks it up now."** in place of "I am asking her."

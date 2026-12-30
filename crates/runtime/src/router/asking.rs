@@ -72,7 +72,7 @@ const NO_SOURCE: &str =
 /// What the agent is told about an answer that was thrown away.
 const NAMES_NONE: &str = "it has a number in it and names no source";
 const NOT_IN_WORDS: &str = "it has a number in it that does not stand in the \"text\" of the memory, in the \"focus\" or in the \
-\"about\" that it names. The proof in \"about\" was not read, so it proves no other number";
+\"about\" that it names, written the same way. The proof in \"about\" was not read, so it proves no other number";
 const BROKEN: &str = "Something went wrong on our side. Ask again in a few minutes.";
 
 /// One of four: `answer` with or without `sources`, `unknown` with `way`, `use` with `with`, or `pass_to`.
@@ -716,65 +716,34 @@ fn has_a_number(text: &str) -> bool {
     numbers(text).next().is_some()
 }
 
-/// Each number, as it is written: "1,200" or "12.50". "Four" is 4, and "1,200.00" is 1,200.
+/// Each number, as it is written: "1,200", "12.50" or "four". Only "1,200.00" is the same as "1,200".
+///
+/// "Four" is not taken for 4, although it often is: "four hundred", "four or five million" and "four fifths" are not.
 fn numbers(text: &str) -> impl Iterator<Item = String> {
-    let text = joined(text).to_lowercase();
-    let is_part = |one: char| one.is_alphanumeric() || matches!(one, '.' | ',');
-    let words: Vec<_> = text
-        .split(|one| !is_part(one))
-        .filter(|word| !word.is_empty())
-        .collect();
-    let numbers: Vec<_> = (0..words.len())
-        .filter(|at| words.get(*at).is_some_and(|word| is_number(word)))
-        .filter_map(|at| in_digits(&words, at))
-        .collect();
-    numbers.into_iter()
-}
-
-fn is_number(word: &str) -> bool {
-    word.chars().any(char::is_numeric) || word.split(['.', ',']).any(is_number_word)
-}
-
-fn is_number_word(word: &str) -> bool {
     const WORDS: &str = "zero two three four five six seven eight nine ten eleven twelve thirteen fourteen \
         fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
         hundred hundreds thousand thousands million millions billion billions dozen dozens half twice \
         double triple none";
-    WORDS.split_whitespace().any(|number| number == word)
-}
-
-/// One way to write the number at this place, so that two can be compared.
-fn in_digits(words: &[&str], at: usize) -> Option<String> {
-    const SMALL: [&str; 13] = [
-        "zero", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-        "twelve", "none",
-    ];
-    // A comma or a full stop after a word parts it from the next one.
-    let ends = words.get(at)?.ends_with(['.', ',']);
-    let is_between = |word: &&&str| matches!(**word, "and" | "a" | "an");
-    let word = words.get(at)?.trim_matches(['.', ',']);
-    // "Twenty-four", "four hundred" and "a hundred and four" are not 4. Such a word stays as it is.
-    let mut before = words.get(..at)?.iter().rev().skip_while(is_between);
-    let mut after = words.get(at + 1..)?.iter().skip_while(is_between);
-    let has_more = before.next().is_some_and(|one| is_number_word(one))
-        || !ends
-            && after
-                .next()
-                .is_some_and(|one| is_number_word(one.trim_matches(['.', ','])));
-    let small = SMALL.iter().position(|small| *small == word);
-    if let Some(small) = small.filter(|_| !has_more) {
-        let digits = if matches!(small, 0 | 12) {
-            0
-        } else {
-            small + 1
-        };
-        return Some(digits.to_string());
-    }
-    let whole = word
-        .strip_suffix(".00")
-        .or_else(|| word.strip_suffix(",00"));
-    let whole = whole.filter(|whole| whole.ends_with(|one: char| one.is_ascii_digit()));
-    Some(whole.unwrap_or(word).to_owned())
+    let text = joined(text).to_lowercase();
+    let is_part = |one: char| one.is_alphanumeric() || matches!(one, '.' | ',');
+    let words: Vec<_> = text
+        .split(|one| !is_part(one))
+        .map(|word| word.trim_matches(['.', ',']))
+        .filter(|word| {
+            word.chars().any(char::is_numeric)
+                || word
+                    .split(['.', ','])
+                    .any(|word| WORDS.split_whitespace().any(|number| number == word))
+        })
+        .map(|word| {
+            let whole = word
+                .strip_suffix(".00")
+                .or_else(|| word.strip_suffix(",00"));
+            let whole = whole.filter(|whole| whole.ends_with(|one: char| one.is_ascii_digit()));
+            whole.unwrap_or(word).to_owned()
+        })
+        .collect();
+    words.into_iter()
 }
 
 #[cfg(test)]
@@ -821,33 +790,20 @@ mod tests {
     }
 
     #[test]
-    fn r16_a_number_is_the_same_in_digits_and_in_words() {
+    fn r16_a_number_is_compared_as_it_is_written() {
         for (one, other) in [
-            ("4 customers", "Four customers"),
-            ("In the city 4", "In the city four"),
-            ("4 of twenty paid.", "Of twenty, four paid."),
-            ("Four, 5 or six", "4, five or 6"),
-            ("Four, six", "4, 6"),
-            ("2 or 12", "Two or twelve"),
             ("€1,600", "€1 600.00"),
             ("€20", "20,00 €"),
-            ("0 are open", "None is open"),
+            ("Four came", "four"),
         ] {
             assert!(!has_other_numbers(one, other), "{one}");
             assert!(!has_other_numbers(other, one), "{other}");
         }
         for (one, other) in [
-            ("4 of them", "Twenty-four of them"),
-            ("20 of them", "Twenty-four of them"),
-            ("4 came", "Four hundred came"),
-            ("3 came", "Three thousand came"),
-            ("2 came", "Two dozen came"),
-            ("4 came", "A hundred and four came"),
-            ("4 came", "Twenty - four came"),
-            ("4 hours", "Four and a half hours"),
-            ("4 hours", "It took four million."),
+            ("4 came", "Four came"),
+            ("4 came", "Four or five hundred came"),
+            ("3 stayed", "Three quarters stayed"),
             ("€16", "€1,600.00"),
-            ("1 of them", "Two of them"),
             ("10", "1.000"),
         ] {
             assert!(has_other_numbers(one, other), "{one}");
