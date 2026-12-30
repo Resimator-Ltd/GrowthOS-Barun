@@ -96,7 +96,8 @@ enum Came {
 fn why(no: NoAnswer, who: &Agent) -> Result<String, NoAnswer> {
     Ok(match no {
         NoAnswer::Silent | NoAnswer::TooSlow => NO_ANSWER,
-        NoAnswer::AtLimit => AT_LIMIT,
+        NoAnswer::AtLimit | NoAnswer::AtProviderLimit(_) => AT_LIMIT,
+        NoAnswer::LimitKept => LIMIT_KEPT,
         NoAnswer::Busy => BUSY,
         NoAnswer::NoModel => NO_MODEL,
         NoAnswer::NotForPersonalData => NOT_FOR_PERSONAL_DATA,

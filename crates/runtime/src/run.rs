@@ -8,7 +8,7 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
-use growthos_domain::{AgentId, AnswerId, Clock, TaskId, WorkspaceId};
+use growthos_domain::{ActionId, AgentId, AnswerId, Clock, TaskId, WorkspaceId};
 use growthos_gate::{self as gate, End, Outcome, Proposer};
 use growthos_store::jobs::{self, Job};
 use growthos_store::{Store, Work};
@@ -27,6 +27,8 @@ pub const TASK: &str = "task";
 const UNDO_SHOWN: Duration = Duration::seconds(15);
 /// How long until a task that has to wait is looked at again.
 const SOON: Duration = Duration::seconds(30);
+/// How long work that waits for the limit of a provider does nothing, unless that limit is changed.
+const AT_LEAST: Duration = Duration::minutes(10);
 /// The longest wait after an answer that keeps failing.
 const LONGEST: Duration = Duration::minutes(10);
 /// How often one step may ask the gate for something that is not done then, and the checker may send
@@ -68,6 +70,13 @@ pub enum NoAnswer {
     /// It is not asked, because it could pass the monthly limit of the agent. The owner was asked.
     #[error("the monthly limit is reached")]
     AtLimit,
+    /// It is not asked, because it could pass the monthly limit of the provider, and no other provider can do
+    /// this work. This is what the owner was asked.
+    #[error("the monthly limit of the provider is reached")]
+    AtProviderLimit(ActionId),
+    /// The same, and the owner does not want to raise that limit.
+    #[error("the monthly limit of the provider is reached and stays")]
+    LimitKept,
     /// Whether another call fits into the limit is known when the calls that go on now are over.
     #[error("the agent waits for its other calls to end")]
     Busy,
@@ -354,10 +363,14 @@ impl Runner {
             Err(NoAnswer::TooSlow) if job.attempts >= PATIENCE => {
                 return self.give_up(job, &task, TOO_SLOW).await;
             }
-            Err(NoAnswer::AtLimit) => return self.wait(job, &task, true).await,
+            Err(NoAnswer::AtLimit) => return self.wait(job, &task, true, None).await,
+            Err(NoAnswer::AtProviderLimit(asked)) => {
+                return self.wait(job, &task, true, Some(asked)).await;
+            }
+            Err(NoAnswer::LimitKept) => return self.give_up(job, &task, AT_LIMIT).await,
             // Everything stopped in this moment, or other work comes first.
             Err(NoAnswer::Gate(gate::Error::Stopped) | NoAnswer::Busy) => {
-                return self.wait(job, &task, false).await;
+                return self.wait(job, &task, false, None).await;
             }
             Err(error) => return Err(error.into()),
         };
@@ -433,6 +446,12 @@ impl Runner {
             Turn::Step { .. } | Turn::Again => agent_may,
         });
         let mut turn = turn;
+        let waits_for = task.limit_action.filter(|(_, until)| *until > now);
+        if let (Some(_), Some((asked, _))) = (&turn, waits_for)
+            && gate::end_of(&mut work, asked, now).await?.is_none()
+        {
+            turn = None;
+        }
         if let Some(who) = turn.as_ref().map(|turn| turn.who(&task)) {
             match limit::standing(&mut work, who, now).await? {
                 Standing::Free => {}
@@ -594,7 +613,14 @@ impl Runner {
     }
 
     /// Nothing may begin now, which is no fault. With `for_owner` the owner has a question to answer.
-    async fn wait(&self, job: &Job, task: &Task, for_owner: bool) -> Result<(), Error> {
+    /// `limit` is that question, when it is about the limit of a provider.
+    async fn wait(
+        &self,
+        job: &Job,
+        task: &Task,
+        for_owner: bool,
+        limit: Option<ActionId>,
+    ) -> Result<(), Error> {
         let now = self.clock.now();
         let mut work = self.store.begin(self.workspace).await?;
         if !still_at(&mut work, job, task).await? {
@@ -604,6 +630,9 @@ impl Runner {
             tasks::change(&mut work, task.id, task.round, Change::Wait, now).await?;
         } else {
             tasks::at_work(&mut work, task.id, task.round, None, now).await?;
+        }
+        if let Some(asked) = limit {
+            tasks::wait_for_limit(&mut work, task.id, asked, now + AT_LEAST).await?;
         }
         jobs::go_on(&mut work, job, now + SOON).await?;
         Ok(work.commit().await?)

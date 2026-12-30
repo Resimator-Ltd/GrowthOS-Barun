@@ -143,6 +143,12 @@ still go on are in the way, the agent waits for them and asks nobody. An agent w
 None of this says anything about the work (`gave_up`), so the next try keeps what was wrong with it before, and
 only checks it when all steps were done.
 
+The owner can also set a limit a month for a provider. `connect` keeps it and gives it to the router with the model, and
+`runtime` counts what was spent from `model_calls`, so nothing is stored twice. Before a call that could pass it, the agent asks the
+owner to raise it, once for each limit and month, and the backup is asked when it is of another provider. Else the work waits
+and looks again after ten minutes at the latest, or as soon as the limit changes. So it does when the only other model is silent. A lock for each provider keeps two agents
+from taking the same rest. When the owner keeps the limit, work without another provider fails and says so.
+
 What a model is told is in `router/mind.rs`. What others wrote is given as data beside our own words, never
 among them.
 

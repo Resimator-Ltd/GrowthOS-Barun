@@ -189,6 +189,8 @@ pub struct Task {
     pub sent_back_by: Option<AgentId>,
     /// How often in a row the checker sent it back.
     pub returned: i32,
+    /// The question about the limit of a provider that it waits for, and until when it does nothing else.
+    pub limit_action: Option<(ActionId, OffsetDateTime)>,
     /// Who works on it at this moment. The checker too, while it checks.
     pub at_work: Option<AgentId>,
     /// Which try this is, counted from 1.
@@ -456,6 +458,23 @@ pub async fn at_work(
     Ok(())
 }
 
+/// Says which question about the limit of a provider a task waits for. It counts until the task or that limit
+/// changes, and no longer than `until`, because the limit may have changed in this moment.
+pub(crate) async fn wait_for_limit(
+    work: &mut Work,
+    id: TaskId,
+    question: ActionId,
+    until: OffsetDateTime,
+) -> Result<(), Error> {
+    sqlx::query("update app.tasks set limit_action_id = $2, limit_waits_until = $3 where id = $1")
+        .bind(Uuid::from(id))
+        .bind(Uuid::from(question))
+        .bind(until)
+        .execute(work.connection())
+        .await?;
+    Ok(())
+}
+
 /// The agents that work on a task at this moment. After a stop they finish what they do and nothing
 /// more.
 ///
@@ -626,7 +645,9 @@ pub async fn change(
         turn_is_over!("$4"),
         ",
                 at_work_since = null,
-                at_work = null
+                at_work = null,
+                limit_action_id = null,
+                limit_waits_until = null
           where id = $1 and state = any($5)
             and ($2 <> 'done' or state = 'running' or at_work is null)
           returning id"
@@ -809,7 +830,7 @@ pub async fn says_something(work: &mut Work, text: &str) -> Result<bool, Error> 
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
         "select agent_id, business_id, checker_id, kind, title, why, state, round, remark, gave_up, started_at,
-                coalesce(tried_at, started_at) as tried_at, finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
+                coalesce(tried_at, started_at) as tried_at, finished_at, sent_back_at, owner_said, sent_back_by, returned, limit_action_id, limit_waits_until, at_work, ai_cost_cents, currency, worked_ms,
                 at_work_since
            from app.tasks where id = $1",
     )
@@ -849,6 +870,8 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
         owner_said: row.try_get("owner_said")?,
         sent_back_by: optional_id(&row, "sent_back_by")?,
         returned: row.try_get("returned")?,
+        limit_action: optional_id(&row, "limit_action_id")?
+            .zip(row.try_get::<Option<OffsetDateTime>, _>("limit_waits_until")?),
         at_work: optional_id(&row, "at_work")?,
         round,
         started_at: row.try_get("started_at")?,

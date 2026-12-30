@@ -152,3 +152,17 @@ pub async fn open_question(
     }
     Ok(Some(id.into()))
 }
+
+/// The action that was proposed with this key. Nothing when none was.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn proposed_as(work: &mut Work, key: &str) -> Result<Option<ActionId>, Error> {
+    let id: Option<Uuid> =
+        sqlx::query_scalar("select id from app.actions where idempotency_key = $1")
+            .bind(key)
+            .fetch_optional(work.connection())
+            .await?;
+    Ok(id.map(ActionId::from))
+}

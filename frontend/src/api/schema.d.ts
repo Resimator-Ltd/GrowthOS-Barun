@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/providers/{id}/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74). */
+        put: operations["set_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/chart": {
         parameters: {
             query?: never;
@@ -1126,9 +1143,14 @@ export interface components {
             wouldCost: components["schemas"]["Spent"] | null;
         };
         ModelProvider: {
+            /** @description How many agents have one of its models, also as a backup. */
+            agents: number;
             /** @description Of this month. */
             cost: components["schemas"]["Spent"][];
+            /** @description In which its limit is counted. */
+            currency: string;
             hosted: components["schemas"]["Hosted"];
+            id: string;
             /** @description How many of its models do work or are a backup. */
             inUse: number;
             /**
@@ -1136,6 +1158,7 @@ export interface components {
              * @description When one of its models last answered. Null when none ever did.
              */
             lastUsedAt: string | null;
+            limit: components["schemas"]["ProviderLimit"] | null;
             name: string;
         };
         /**
@@ -1143,6 +1166,14 @@ export interface components {
          * @enum {string}
          */
         NeedsYes: "money" | "liveTrade" | "message" | "publish";
+        /** @description What the owner lets a provider cost in a month. */
+        NewLimit: {
+            /**
+             * Format: int64
+             * @description In the currency of the provider.
+             */
+            limitCents: number;
+        };
         /** @description A question, and whoever is to answer it. */
         NewQuestion: {
             /** @description The answer that the owner asks more about. Null at the beginning of a talk. */
@@ -1364,6 +1395,22 @@ export interface components {
             updatedAt: string;
             url: string;
         };
+        ProviderLimit: {
+            /** Format: int64 */
+            cents: number;
+            /**
+             * Format: int64
+             * @description What counts against it this month, in millionths of a cent.
+             */
+            millionths: number;
+            /** @description The question to raise it that the owner can answer now. */
+            question: string | null;
+            stands: components["schemas"]["Stands"];
+            /** @description How many agents have a backup from another provider that is not at its limit. */
+            withBackup: number;
+            /** @description How many agents have work for which there is no such backup. */
+            withoutBackup: number;
+        };
         /** @enum {string} */
         QuestionFilter: "money" | "start" | "access";
         SentBack: {
@@ -1415,6 +1462,8 @@ export interface components {
              */
             millionths: number;
         };
+        /** @enum {string} */
+        Stands: "below" | "near" | "reached";
         StartTeam: {
             /**
              * Format: date-time
@@ -1648,6 +1697,40 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_limit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLimit"];
+            };
+        };
         responses: {
             200: {
                 headers: {

@@ -269,6 +269,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
     let can_undo = run::can_undo(&task);
     // The agent also waits while an action that nobody has to answer for has not run yet.
     let current = task.steps.iter().find(|one| one.state == StepState::Doing);
+    let of_provider = task.limit_action.map(|(action, _)| action);
     let mut question = match (task.state, current.and_then(|one| one.action)) {
         (State::Waiting, Some(action)) => gate::open_question(work, action, now).await?,
         _ => None,
@@ -281,7 +282,9 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         } else {
             task.agent
         };
-        if let Some(action) = limit::reached(work, next, now).await? {
+        let own = limit::reached(work, next, now).await?;
+        // Or the provider of its model is at its limit, and no other one can do the work.
+        if let Some(action) = own.or(of_provider) {
             question = gate::open_question(work, action, now).await?;
         }
     }
