@@ -370,7 +370,11 @@ Read on 30 December 2026 in Mistral's documentation
 - Whether Mistral trains on what is sent through a paid key is not on these pages. It is checked
   before an agent may send personal data there (R-20).
 
-**Answer: open.**
+**Answer: the owner chooses in Growth OS, and no provider is fixed in advance,** by the owner on 30 December 2026: "this
+should be the selection choice for me in settings or somewhere. I can choose Mistral or any other." That is what
+`R7-Access-Provider` draws: Settings, "Costs and access", "Add a model provider", with the provider, its key and its limit
+a month. So nothing in the program waits for a choice any more, and the key goes straight into the vault and never into the
+server's settings. The account, its terms and its key stay with the owner. Which providers are in the list: F72.
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
 Businesses start in the idea factory (phase 5), and agents through the hiring form, which the
@@ -1273,7 +1277,10 @@ would let personal data out of the EU (R-20), and a wrong address would give a k
 memories with personal data before a provider outside the EU works here (F60, point 9).
 Recommendation: only the provider of F24, and only in the EU. The place and the address are fixed in the program and shown. Every other provider is a
 small step of its own when the owner wants it, and one outside the EU first needs the answer to F60. No provider by its address.
-**Answer: as recommended,** by the owner on 30 December 2026.
+**Answer: as recommended,** by the owner on 30 December 2026. **Changed later that day** by the owner's answer to F24: the owner
+wants to choose "Mistral or any other". So each provider in the frame that runs language models gets its small step: Mistral
+first, then OpenAI, Claude models, Gemini models and DeepSeek. What stays: the place and the address are fixed in the program, no
+provider by its address, and one outside the EU waits for the answer to F60, point 9.
 
 **F73. Do we ask OpenAI to let Growth OS use a ChatGPT plan?** Needed before those frames are built.
 Recommendation: not now. Only the owner can ask OpenAI, and a key does the same.

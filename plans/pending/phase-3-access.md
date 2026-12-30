@@ -89,13 +89,28 @@ Part A is planned step by step. Part B is an outline with its open questions, an
   - Afterwards the provider is connected with its limit, its models can be chosen in Models, and the log says who connected it
     and when. The field for the key is empty again, and nothing on the page or in the browser's storage holds it.
   - Where the provider runs, its address, its models and their prices come from its adapter. One outside the EU cannot be connected (F72).
-  - The key of phase 2 is entered here once. The server setting that held it and the code that read it are gone, and a test proves
-    that no provider's key is read from there. Nothing but a test can send a call to another address, which `scripts/check-release.sh` proves.
+  - The owner chooses among the providers that Growth OS has an adapter for (F24, F72). None is chosen in advance.
+  - No provider's key is read from the server's settings, which a test proves. Nothing but a test can send a call to another address, which `scripts/check-release.sh` proves.
 - Verification command: `just test-one connect_provider`
 - Files likely touched: `crates/connect/src/providers/*`, `crates/gate/src/log.rs`, `crates/api/src/access.rs`, `frontend/src/routes/access/*`.
 - Test seams: HTTP against a real Postgres, with a provider on the same machine.
 - Frames: `R7-Access-Provider`, `R7-Access-Provider-Error`, `R7-Access-Provider-Added`.
-- Blocked by: 3.2, 3.3, 2.0, 2.8, F72, F74.
+- Blocked by: 3.2, 3.3, 2.8, F72, F74.
+- Trigger path: second review.
+
+### Step 3.4b: One more provider (Size: S, once for each)
+
+- In this order: OpenAI by key, Claude models, Gemini models, DeepSeek.
+- Acceptance criteria:
+  - The provider can be chosen in "Add a model provider", and everything in 3.4 holds for it. Its adapter is written from its
+    current documentation, and `docs/architecture/integrations.md` says where it runs, what it costs and when that was read.
+  - One outside the EU is never asked about work with personal data, nor about a memory with personal data (R-20, F60).
+- Verification command: `just test-one connect_provider`
+- Files likely touched: `crates/connect/src/providers/*`, `docs/architecture/integrations.md`, `frontend/src/routes/access/*`.
+- Test seams: as in 3.4.
+- Frames: `R7-Access-Provider-OpenAI-Key`, `R7-Access-Provider-OpenAI-Key-Added`, `R7-Access-Provider-Claude`,
+  `R7-Access-Provider-Claude-Added`.
+- Blocked by: 3.4, and the owner's answer to F60, point 9, for one outside the EU.
 - Trigger path: second review.
 
 ### Step 3.5: Replace a key, and remove a provider (Size: M)
@@ -159,7 +174,6 @@ What has to be answered first:
 | Frames | To | Why |
 | --- | --- | --- |
 | `R7-Access-Provider-Plan`, `R7-Access-Provider-Plan-Added`, `R7-Access-Plan-Limit` | After OpenAI approved Growth OS (F73) | The owner has to ask OpenAI for it. |
-| `R7-Access-Provider-OpenAI-Key`, `R7-Access-Provider-OpenAI-Key-Added`, `R7-Access-Provider-Claude`, `R7-Access-Provider-Claude-Added` | One small step for each, when the owner wants that provider | Each is a new service with terms of its own (F72). |
 | "Another provider, by its address" in `R7-Access-Provider` | No phase | It would send a key to any address (F72). |
 | `R7-Access-Provider-Manage-3` | After the Jev spike (Q17) | The decision model's API is not known. |
 | `R7-Access-Limit` | Phase 6 | It is the limit for the AI of the whole company, which leads to Budgets (F76). |
@@ -191,7 +205,8 @@ What has to be answered first:
 | 3.1 What the AI costs | Merged | [#58](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/58) | `just check`, `just e2e`, `cargo test -p growthos-api --test access` |
 | 3.2 A limit for a provider | Merged | [#60](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/60) | `just check`, `just e2e`, `just test-one provider_limit` |
 | 3.3 The vault | Merged | [#62](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/62) | `just check`, `just e2e`, `just types`, `just test-one r19` |
-| 3.4 Add a provider | Not started. Waits for F24 | | |
+| 3.4 Add a provider | Not started. After 2.8 | | |
+| 3.4b More providers | Not started | | |
 | 3.5 Replace and remove | Not started | | |
 | 3.6 The journey of a key | Not started | | |
 | Part B | An outline | | |

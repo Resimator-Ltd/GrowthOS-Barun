@@ -117,7 +117,8 @@ Say these out loud before relying on them.
 
 ## Blockers
 
-- The first real model waits for a provider, its monthly limit and its key (F24), and with it staging. The drawings of
+- The first real model waits for "Add a model provider" (steps 2.8 and 3.4), where the owner chooses the provider, enters its key and sets its
+  limit (F24), and for staging. The drawings of
   one industry and of the tab "Now" came on 30 December (F27), and steps 2.14 and 2.15 are built from them. The owner still confirms F12 to
   F16, F18, F22, F47 to F50, F60 and point 10 of F62 in `docs/decisions-to-confirm.md`.
 - GitHub settings, needed before step 0.6. Only the owner can change them: protect `main` (a pull
