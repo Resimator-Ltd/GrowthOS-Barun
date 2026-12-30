@@ -1535,7 +1535,7 @@ The picture is `docs/evidence/step-3.5-key.jpg`.
 
 **F85. What does the owner see when the program cannot start in a browser?** Found on 30 December, when the page stayed empty on the owner's Mac.
 The cause was ours: `Commands.tsx` and `commands.ts` are one name on a Mac, so the wrong file was loaded and nothing started. One of them has another name now, and a test holds that
-no two files share one.
+no two files share one. The owner confirmed on the same day that the page opens.
 No frame shows it. After 8 seconds without anything on the page it says "Growth OS did not start" and "Load the page again. If it stays like this,
 update your browser, or open the page in another one."
 
