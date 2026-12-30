@@ -256,18 +256,8 @@ async fn save(
 
 async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTask, Problem> {
     let of_agent = records::agent(work, task.agent).await?;
-    let is_checked = task.steps.iter().all(|one| one.state == StepState::Done);
-    let next = if is_checked { task.checker } else { task.agent };
-    let next = records::agent(work, next)
-        .await?
-        .ok_or_else(Problem::server_error)?;
     let standing = Standing::read(work).await?;
-    let is_open = matches!(
-        task.state,
-        State::Running | State::Waiting | State::SentBack
-    );
-    let stands_still =
-        is_open && standing.task_stands_still(&next, task.business, task.at_work.is_some());
+    let stands_still = standing.task_stands_still(&task.upcoming());
     let agent = worker(work, task.agent).await?;
     let checker = worker(work, task.checker).await?;
     let business = match task.business {

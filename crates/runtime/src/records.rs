@@ -716,19 +716,6 @@ pub async fn paused(work: &mut Work) -> Result<Vec<AgentId>, Error> {
     Ok(paused.into_iter().map(AgentId::from).collect())
 }
 
-/// The businesses that are paused as a whole.
-///
-/// # Errors
-///
-/// Returns an error if the database cannot answer.
-pub async fn paused_businesses(work: &mut Work) -> Result<Vec<BusinessId>, Error> {
-    let paused: Vec<Uuid> =
-        sqlx::query_scalar("select id from app.businesses where paused_at is not null")
-            .fetch_all(work.connection())
-            .await?;
-    Ok(paused.into_iter().map(BusinessId::from).collect())
-}
-
 /// Whether an agent, the business of its team, or `business` is paused. It stays so until `work`
 /// ends. An agent that is gone counts as paused.
 ///
