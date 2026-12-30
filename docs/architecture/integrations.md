@@ -52,6 +52,33 @@ until step 2.0.
   the owner, and the dialog
   that connects Mistral asks the owner for the second one first (R-20).
 
+### OpenAI, by key
+
+Read in [OpenAI's documentation](https://developers.openai.com/api/docs) on 30 December 2026. **Built from it and not tried with a
+real key** until step 2.0.
+
+- **Where it runs.** `https://api.openai.com` promises no place, so its models see no personal data and no memories (R-20). There is also an address for the
+  EU, the EEA and Switzerland, `eu.api.openai.com`, for eligible organizations, at 10% more
+  ([places](https://developers.openai.com/api/docs/guides/data-residency)). Growth OS does not use it yet.
+- **Trying a key.** `GET /v1/models` lists the models that the key may use. It asks no model. It does not say whether the account has money.
+- **Asking.** `POST /v1/chat/completions` ([reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)).
+  Its answers have the shape of Mistral's, so both share `providers/chat.rs`.
+- **What it costs.** For a million tokens in and out ([prices](https://developers.openai.com/api/docs/pricing)): GPT-6.2 Sol (`gpt-6.2-sol`) $2 and $10, GPT-6 Luna
+  (`gpt-6-luna`) $0.10 and $0.50. The agents have limits in euros, and a model that is paid in another currency cannot be chosen. So a dollar counts as
+  €0.95. The [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) had it at
+  $1.0597 for a euro on that day, which is €0.9437 for a dollar. When a dollar costs more than €0.95, we count too little, and this number has to be changed in the program.
+- **What could cost more, and is turned off.** Input that is written into their cache costs 25% more, so we ask for no
+  writing ([caching](https://developers.openai.com/api/docs/guides/prompt-caching)). A faster service costs double, so we ask for the usual one. From
+  272,000 tokens on a question costs double, so a longer one is not asked.
+- **How much a model thinks.** Luna not at all, Sol a little, because it refuses not to think ([reasoning](https://developers.openai.com/api/docs/guides/reasoning)).
+- **Which name.** GPT-6.3 Astra costs four times as much as Sol and is left out. Neither of our two is being
+  retired ([list](https://developers.openai.com/api/docs/deprecations)).
+- **What a refusal means** ([errors](https://developers.openai.com/api/docs/guides/error-codes)): 401 is a wrong key. 404 is no such model. 429 is too many requests, no
+  credit or a limit in the account. These count as free. 400 and 403 can also come from a check of what was asked, and nobody says that this is free, so we count
+  the most that the call can cost, as after any other answer without a result (R-26).
+- **What OpenAI keeps.** It does not train with what comes through its API unless the owner allows it. It keeps it for up to 30 days to find
+  abuse ([data](https://developers.openai.com/api/docs/guides/your-data)). We ask it to keep no answer for later.
+
 ## Growth
 
 | Service | What the design assumes | What was found | Risk |

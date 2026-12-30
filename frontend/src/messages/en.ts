@@ -352,6 +352,8 @@ export const en = {
     first: {
       Mistral:
         'First turn off in your Mistral account that your data may be used for training. Growth OS cannot see or change that.',
+      OpenAI:
+        'OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days.',
     } as Partial<Record<string, string>>,
     connectAndTest: 'Connect and test',
     noKeyYet: 'Paste the key first.',

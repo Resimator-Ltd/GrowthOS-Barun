@@ -10,6 +10,7 @@ use growthos_connect::models::{
     Asks, Connected, Kind, NewModel, Provider, add_model, add_provider, give_key,
 };
 use growthos_connect::providers::mistral::Mistral;
+use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::vault::{Secret, Vault};
 use growthos_domain::models::{Models, Price, Prompt, Reply, Silence};
 use growthos_domain::{Currency, ProviderId};
@@ -29,6 +30,7 @@ const PROMPT: Prompt<'static> = Prompt {
     max_output: 900,
 };
 const IN_JSON: &str = include_str!("documented/mistral-json.json");
+const FROM_OPENAI: &str = include_str!("documented/openai-chat.json");
 const THINKING: &str = include_str!("documented/mistral-thinking.json");
 
 /// Everything that any part of the program logs, also what production leaves out.
@@ -91,6 +93,11 @@ impl Server {
         mistral
             .ask(&Secret::new(KEY.to_owned()), SMALL, PROMPT)
             .await
+    }
+
+    async fn ask_openai(&self, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
+        let openai = OpenAi::for_test(self.address.clone()).unwrap();
+        openai.ask(&Secret::new(KEY.to_owned()), name, prompt).await
     }
 
     fn asked(&self) -> Vec<String> {
@@ -267,6 +274,106 @@ async fn provider_mistral_is_not_asked_with_a_key_that_cannot_be_one() {
         Some(Silence::Free)
     );
     assert!(server.asked().is_empty());
+}
+
+#[tokio::test]
+async fn provider_openai_is_asked_as_its_documentation_says() {
+    let server = Server::with("200 OK", FROM_OPENAI).await;
+    for (name, effort) in [("gpt-6.2-sol", "low"), ("gpt-6-luna", "none")] {
+        let reply = server.ask_openai(name, PROMPT).await.ok().unwrap();
+        assert_eq!(reply.text, "Hello! How can I assist you today?");
+        assert_eq!((reply.input_tokens, reply.output_tokens), (19, 10));
+        let asked = server.asked();
+        let (head, body) = asked.last().unwrap().split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("POST /v1/chat/completions HTTP/1.1\r\n"));
+        assert!(head.contains(&format!("authorization: Bearer {KEY}")));
+        let body: Value = serde_json::from_str(body).unwrap();
+        // It keeps nothing for later, costs the usual price, and writes nothing into the cache, which would cost more.
+        assert_eq!(
+            body,
+            json!({
+                "model": name,
+                "messages": [
+                    { "role": "system", "content": "Answer in JSON." },
+                    { "role": "user", "content": "What do we cook?" },
+                ],
+                "max_completion_tokens": 900,
+                "response_format": { "type": "json_object" },
+                "reasoning_effort": effort,
+                "store": false,
+                "service_tier": "default",
+                "prompt_cache_options": { "mode": "explicit" },
+            })
+        );
+    }
+}
+
+/// R-26: a refusal of the model is paid for, and what it cost is known.
+#[tokio::test]
+async fn provider_openai_that_refuses_to_answer_costs_what_it_counted() {
+    let mut answer: Value = serde_json::from_str(FROM_OPENAI).unwrap();
+    let message = &mut answer["choices"][0]["message"];
+    message["content"] = Value::Null;
+    message["refusal"] = "I cannot help with that.".into();
+    let server = Server::with("200 OK", &answer.to_string()).await;
+    let reply = server.ask_openai("gpt-6-luna", PROMPT).await.ok().unwrap();
+    assert_eq!(reply.text, "");
+    assert_eq!((reply.input_tokens, reply.output_tokens), (19, 10));
+}
+
+/// R-26: only what its documentation says is refused before a model begins counts as nothing.
+#[tokio::test]
+async fn provider_openai_that_gives_no_answer_costs_nothing_only_when_that_is_certain() {
+    let error = |code: &str| {
+        json!({ "error": { "message": "No.", "type": "invalid_request_error", "param": null, "code": code } })
+            .to_string()
+    };
+    for (status, code, silence) in [
+        ("401 Unauthorized", "invalid_api_key", Silence::Free),
+        ("404 Not Found", "model_not_found", Silence::Free),
+        (
+            "429 Too Many Requests",
+            "credit_balance_exhausted",
+            Silence::Free,
+        ),
+        ("429 Too Many Requests", "slow_down", Silence::Free),
+        // It can come after the model has read all of it.
+        ("400 Bad Request", "content_policy", Silence::Unsure),
+        (
+            "403 Forbidden",
+            "misalignment_policy_violation",
+            Silence::Unsure,
+        ),
+        ("500 Internal Server Error", "server_error", Silence::Unsure),
+        (
+            "503 Service Unavailable",
+            "server_is_overloaded",
+            Silence::Unsure,
+        ),
+    ] {
+        let server = Server::with(status, &error(code)).await;
+        let silent = server.ask_openai("gpt-6-luna", PROMPT).await.err();
+        assert_eq!(silent, Some(silence), "{status} {code}");
+        assert_eq!(server.asked().len(), 1, "it asks once");
+    }
+}
+
+/// R-26: above a certain length all of it costs double, which no price here says.
+#[tokio::test]
+async fn provider_openai_is_not_asked_what_costs_double() {
+    let server = Server::with("200 OK", FROM_OPENAI).await;
+    let instructions = "x".repeat(20_000);
+    for (length, is_asked) in [(250_000, true), (250_001, false)] {
+        let content = "x".repeat(length);
+        let prompt = Prompt {
+            instructions: &instructions,
+            content: &content,
+            max_output: 900,
+        };
+        let answer = server.ask_openai("gpt-6.2-sol", prompt).await;
+        assert_eq!(answer.is_ok(), is_asked);
+        assert_eq!(server.asked().len(), 1);
+    }
 }
 
 /// R-19: the key comes from the vault for one call, and stands nowhere afterwards. Without one nobody is asked.

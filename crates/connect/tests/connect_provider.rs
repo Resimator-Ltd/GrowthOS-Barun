@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use growthos_connect::models::Connected;
 use growthos_connect::providers::mistral::Mistral;
+use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::providers::{self, Connects, Known, NotTaken};
 use growthos_connect::vault::{Of, Secret, Vault};
 use growthos_domain::models::{Models, Offer};
@@ -71,6 +72,36 @@ async fn connect_provider_tries_a_key_without_asking_a_model() {
     };
     assert!(request.starts_with("GET /v1/models HTTP/1.1\r\n"));
     assert!(request.contains("authorization: Bearer an invented key\r\n"));
+}
+
+#[tokio::test]
+async fn connect_provider_tries_a_key_of_openai_in_the_same_way() {
+    for (status, tried) in [
+        ("200 OK", Ok(())),
+        ("401 Unauthorized", Err(NotTaken::Refused)),
+        ("403 Forbidden", Err(NotTaken::NotAllowed)),
+        ("429 Too Many Requests", Err(NotTaken::NoAnswer)),
+    ] {
+        let (address, asked) = server(answer(status, "{}")).await;
+        let openai = OpenAi::for_test(address).unwrap();
+        assert_eq!(openai.try_key(&key()).await, tried, "{status}");
+        let asked = asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 1);
+        assert!(asked[0].starts_with("GET /v1/models HTTP/1.1\r\n"));
+    }
+}
+
+/// R-20: whoever adds a provider has to say here where it runs.
+#[test]
+fn connect_provider_r20_knows_which_ones_may_see_personal_data() {
+    let all = providers::all().unwrap();
+    let all: Vec<_> = all.iter().map(|one| one.known()).collect();
+    let places: Vec<_> = all.iter().map(|one| (one.name, one.hosted_in_eu)).collect();
+    assert_eq!(places, [("Mistral", true), ("OpenAI", false)]);
+    // The agents have limits in euros, so a model that is paid in anything else could never be chosen (R-26).
+    for (_, price) in all.iter().flat_map(|one| one.models) {
+        assert_eq!(price.currency, Currency::EUR);
+    }
 }
 
 /// What says nothing about the key is never told as a refused key.
@@ -236,6 +267,34 @@ async fn connect_provider_from_two_windows_connects_it_once() {
             .await
             .unwrap();
     assert_eq!(keys, 1);
+}
+
+/// R-20: neither model of one outside the EU may see personal data, and the ones of Mistral still may.
+#[tokio::test]
+async fn connect_provider_r20_keeps_personal_data_from_openai() {
+    let desk = Desk::new().await;
+    assert!(desk.connect().await);
+    assert!(desk.connect_as(OpenAi::new().unwrap().known()).await);
+    let connected = Connected {
+        store: desk.database.store().clone(),
+        workspace: desk.workspace,
+        asks: None,
+    };
+    let offers = connected.all().await.unwrap();
+    let mut may: Vec<_> = offers
+        .iter()
+        .map(|one| (one.name.as_str(), one.model.may_see_personal_data()))
+        .collect();
+    may.sort_unstable();
+    assert_eq!(
+        may,
+        [
+            ("gpt-6-luna", false),
+            ("gpt-6.2-sol", false),
+            ("mistral-large-4-0", true),
+            ("mistral-small-2603", true),
+        ]
+    );
 }
 
 /// One that is known without a key, for example from the example data, keeps its models and what they cost. Where it runs is
