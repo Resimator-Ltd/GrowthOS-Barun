@@ -255,7 +255,7 @@ The owner said yes to them (F31). Each passes the intake checklist in
 
 ### Step 2.14: The map as a list, and one industry (Size: M, split if F27 is late)
 
-- Frames: `R2-Map-List`, `R2-Industry`, `R2-Industry-One`, as F27 settles them.
+- Frames: `R2-Map-List`, and `R2-Industry-Plain` and `R2-Industry-One-Plain`, which have no 3D scene (F27).
 - Acceptance criteria:
   - Every place is a row, reachable by keyboard (R-39). Health is a shape and a word.
   - A place that is not built yet opens the page of F5.
@@ -268,8 +268,8 @@ The owner said yes to them (F31). Each passes the intake checklist in
 
 ### Step 2.15: One business, Now (Size: M)
 
-- Frames: `R2-Biz-Now`, `R2-Biz-Watch`, `R2-Biz-Act`, `R2-Biz-Focus`, `R2-Biz-FocusSet`,
-  `R2-Biz-PauseConfirm`, `R2-Biz-Paused`, as F27 settles them.
+- Frames: `R2-Biz-Now-Plain`, `R2-Biz-Watch-Plain`, `R2-Biz-Act-Plain`, `R2-Biz-Focus-Plain`, `R2-Biz-FocusSet-Plain`,
+  `R2-Biz-PauseConfirm-Plain`, `R2-Biz-Paused-Plain`, which have no 3D scene (F27).
 - Acceptance criteria:
   - The team, their tasks and an open question come from real data and change without a reload.
   - A new focus changes the plan and can be undone for 10 minutes.
@@ -279,8 +279,7 @@ The owner said yes to them (F31). Each passes the intake checklist in
 - Verification command: `just test-one business_now`
 - Files likely touched: `crates/api/src/businesses/*`, `frontend/src/routes/business/*`.
 - Test seams: HTTP, the rendered route.
-- Blocked by: 2.14, 2.10, F27 and F32. If the drawings are not there when the rest is done, this
-  step and the industry page move to the next phase, and the record says so.
+- Blocked by: 2.14, 2.10 and F32. The drawings came on 30 December 2026.
 
 ### Step 2.16: Plan and results (Size: S)
 
@@ -405,8 +404,8 @@ The owner said yes to them (F31). Each passes the intake checklist in
 | 2.11 From an answer to a task, and asking back | Merged. Asking before an answer (F67), and "Turn this into a task" (F68) | [54](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/54), [56](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/56) | `just test-one ask_back` exits 0: the tests over HTTP and of the router with a real Postgres, those of the numbers, and those of the page. Thirty-seven faults put in one at a time, and all caught in the end. A review found that an invented number could be shown with the proof of the question as its source. That is closed. For the task: `just test-one task_from_answer` and `just test-one r01` exit 0, with one test of the whole way from the answer to the start after the yes. Twenty-six faults put in one at a time. Two were missed at first: a test was added for one, and one showed a check that was not needed. Two reviews found that the page said "it starts soon" after an emergency stop, that "Send again" could turn a yes into a no, and that one answer could become two tasks. All closed, with twelve more faults that are all caught |
 | 2.12 Memory | Merged. Agents are handed what applies to them with the first model (2.3) | [45](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/45) | `just test-one memory` and `just test-one r14` exit 0: 15 tests with a real Postgres. Thirty-four faults put in one at a time and caught. One of them, a history that can be changed, needs both of its locks taken away. A review found that a contradiction among three facts could be lost, and that two windows could block each other. Both are fixed |
 | 2.13 Memory screen | Merged: the page, correcting, deleting, two facts that disagree, and lessons. The rules of "Always do this" stand there and end when they are deleted (F33, F62) | [46](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/46), [48](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/48) | `just test-one memory_screen` exits 0: 8 tests over HTTP with a real Postgres, and 26 of the page. Ten more of lessons on a task and on an agent. Thirty-six faults put in one at a time, each caught. A review found that a second window could say that something was settled when it was not. Now each press settles only what is shown, or nothing |
-| 2.14 Map and industry | The map as a list is merged. The page of one industry waits for its drawing, as F27 recommends | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
-| 2.15 Business, Now | Not started | | |
+| 2.14 Map and industry | The map as a list is merged. The page of one industry has its drawing since 30 December, and is in progress | [42](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/42) | `just test-one map_screen` exits 0: 11 tests over HTTP with a real Postgres, and 21 of the page. Twenty-nine faults put in one at a time, each caught |
+| 2.15 Business, Now | Claimed, right after the industry page of 2.14 | | |
 | 2.16 Plan and results | Merged. A business opens on it. The other tabs say that they are not built yet (F5, F64) | [50](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/50) | `just test-one business_plan` exits 0: 14 tests of the records and 7 over HTTP with a real Postgres, and 48 of the page, each frame among them. Forty-two faults put in one at a time, each caught. A review found that a win which the owner had sent back returned with the next try. Now it belongs to its own try |
 | 2.17 Company chart | Merged. Hiring is left out, as F25 recommends. Costs come with 2.3 | [41](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/41) | `just test-one chart` exits 0: 9 tests over HTTP with a real Postgres, and 12 of the page, each frame among them. Thirteen faults put in one at a time, each caught |
 | 2.18 Models | Merged. Trying models, suggestions and decision models wait for phase 3 (F30, F66) | [53](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/53) | `just test-one models_screen` exits 0: 10 tests over HTTP with a real Postgres, and 29 of the pages, each frame among them. Thirteen more of the choices against the router. Forty-two faults put in one at a time, each caught. A review found that one silent model made its whole provider silent, and that a new model got the cost of the old one |

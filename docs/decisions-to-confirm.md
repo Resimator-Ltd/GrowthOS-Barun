@@ -371,6 +371,8 @@ for the prototype (Q13). No frame shows them without a scene.
 Recommendation: the owner has the pages drawn without the scene. Until then the map is a list, a
 business opens on "Plan and results", and steps 2.14 (industry) and 2.15 wait.
 **Answer: yes, as recommended**, by the owner on 29 December 2026.
+The owner had nine frames drawn without the scene on 30 December 2026. Their names end in `-Plain`, and both pages are built
+from them. The frames with the scene stay for the 3D city.
 
 **F28. What happens to figures whose source is not connected?** Needed before step 2.19.
 `R1-Overview` shows money in and out, revenue for each agent, best and worst, and keep or drop. The
