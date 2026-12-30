@@ -1433,6 +1433,8 @@ filled in by F37 and with F32.
 
 1. **Each agent reads the focus with its next step** for the business, also whoever checks work, answers you or writes a task,
    and a shared team while it works for this business. It says what comes first. It allows nothing: what needs your yes still needs it.
+   A number in it can stand in an answer, with "The focus that you set" as its source (R-16). A business without agents of its own has
+   no field for a focus, as it has none for a question.
 2. **The page does not say "Maya changed today's plan"**, because no agent writes plans yet. It says "Each agent reads it with its
    next step." Once a manager writes the plan, that agent reads the focus too, and the sentence of the frame can come back.
 3. **"Undo" works for ten minutes**, like an answer (R-08), and brings the focus before it back. After that you set another one.
@@ -1440,7 +1442,7 @@ filled in by F37 and with F32.
 5. **What waits for you still stands there** after a focus was set. The frame has the focus in its place.
 6. **At most 500 letters**, because it goes with every step of every agent of the business and costs money each time.
 7. Both are in the log. The words stay as you wrote them.
-8. **New words:** "New focus: ... Each agent reads it with its next step.", "The focus was not set", "The focus may not be set", "The
+8. **New words:** "The focus that you set", "New focus: ... Each agent reads it with its next step.", "The focus was not set", "The focus may not be set", "The
    focus still counts", "The focus may still count", "Another focus counts now. Look at it again, then decide." and "This can no longer be
    undone. Set another focus instead."
 

@@ -16,7 +16,11 @@ export function useFocus(id: string) {
   const [said, setSaid] = useToast<string>();
 
   async function put(text: string) {
-    if (busy) return;
+    // An undo is under way. The field is empty by now, so the words stand beside it.
+    if (busy) {
+      setNotSet({ text, certain: true });
+      return;
+    }
     // Another focus takes the place of the one before, also of one that was not set.
     setNotSet(null);
     setNotUndone(null);
@@ -48,10 +52,16 @@ export function useFocus(id: string) {
 type Setting = ReturnType<typeof useFocus>;
 
 /** The words that were not set stand at the field. */
-export function FocusLost(props: { setting: Setting; field: RefObject<HTMLDivElement | null> }) {
-  const { setting, field } = props;
+export function FocusLost(props: {
+  setting: Setting;
+  field: RefObject<HTMLDivElement | null>;
+  /** The words that count now. */
+  focus: string | null;
+}) {
+  const { setting, field, focus } = props;
   const { notSet, put } = setting;
-  if (!notSet) return null;
+  // It may have arrived all the same, and then it counts.
+  if (!notSet || focus === notSet.text) return null;
   return (
     <Lost
       notSent={notSet}

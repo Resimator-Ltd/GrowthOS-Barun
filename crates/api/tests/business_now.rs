@@ -8,7 +8,7 @@ mod business_now {
     use growthos_domain::{AgentId, BusinessId, Clock, TaskId, WorkspaceId};
     use growthos_runtime::run;
     use growthos_runtime::tasks::{self, NewStep, NewTask};
-    use growthos_runtime::{example, records};
+    use growthos_runtime::{example, focus, records};
     use growthos_store::Work;
     use serde_json::{Value, json};
     use time::{Duration, OffsetDateTime};
@@ -590,5 +590,38 @@ mod business_now {
             (&page["state"], &page["task"]["title"]),
             (&json!("working"), &json!("Read the forums"))
         );
+    }
+
+    /// The second window waits for the first, and then finds the same words there.
+    #[tokio::test]
+    async fn the_same_focus_from_two_windows_stands_there_once() {
+        let desk = Desk::new().await;
+        let now = desk.app.clock.now();
+        let set = async || {
+            let mut work = desk.begin().await;
+            let set = focus::set(&mut work, desk.business.into(), "Win the café chain.", now).await;
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            work.commit().await.unwrap();
+            set.unwrap()
+        };
+        let (one, two) = tokio::join!(set(), set());
+        assert!(one.is_some() != two.is_some(), "{one:?} {two:?}");
+    }
+
+    /// The words stay as the owner wrote them, whatever the program does.
+    #[tokio::test]
+    async fn a_focus_is_neither_changed_nor_deleted() {
+        let desk = Desk::new().await;
+        assert_eq!(desk.focus("Win the café chain.").await.status, 200);
+        for statement in [
+            "update app.focuses set text = 'Something else'",
+            "delete from app.focuses",
+        ] {
+            let mut work = desk.begin().await;
+            let refused = sqlx::query(statement).execute(work.connection()).await;
+            let refused = refused.unwrap_err();
+            let code = refused.as_database_error().unwrap().code();
+            assert_eq!(code.as_deref(), Some("42501"), "{statement}");
+        }
     }
 }

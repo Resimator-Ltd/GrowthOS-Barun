@@ -14,7 +14,8 @@ use time::Duration;
 use time::format_description::well_known::Rfc3339;
 
 use super::{Of, Router};
-use crate::focus;
+use crate::asking;
+use crate::focus::{self, Focus};
 use crate::memory::{self, Memory};
 use crate::records;
 use crate::run::{Later, NoAnswer, Stepped, Thinks, Verdict};
@@ -276,7 +277,7 @@ impl Router {
     }
 
     /// What the owner wants to come first in the business that this is for.
-    async fn focus(&self, of: Of<'_>, who: AgentId) -> Result<Option<String>, NoAnswer> {
+    pub(super) async fn focus(&self, of: Of<'_>, who: AgentId) -> Result<Option<Focus>, NoAnswer> {
         let mut work = self.store.begin(self.workspace).await?;
         let own = records::agent(&mut work, who)
             .await?
@@ -284,14 +285,12 @@ impl Router {
         // A shared team works for another business each time, and whoever has one of its own for that.
         let business = match of {
             Of::Task(task) => task.business.or(own),
-            Of::Answer(_) => own,
+            Of::Answer(id) => asking::business_asked_about(&mut work, id).await?.or(own),
         };
         let Some(business) = business else {
             return Ok(None);
         };
-        Ok(focus::current(&mut work, business)
-            .await?
-            .map(|one| one.text))
+        Ok(focus::current(&mut work, business).await?)
     }
 
     /// Asks the model of `who`, and gives the words that came.
@@ -304,8 +303,11 @@ impl Router {
         silent: &mut Vec<ModelId>,
     ) -> Result<String, NoAnswer> {
         let mut document = document.clone();
-        if let Some(focus) = self.focus(of, who).await? {
-            document["focus"] = focus.into();
+        // An answer has it already, with the number under which it can be named.
+        if document.get("focus").is_none()
+            && let Some(focus) = self.focus(of, who).await?
+        {
+            document["focus"] = focus.text.into();
         }
         let prompt = Prompt {
             instructions: &format!("{ABOUT}\n\n{what}"),

@@ -119,7 +119,10 @@ impl Router {
         let said = json!({
             "question": from.question, "answer": from.text, "how_to_find_out": from.way,
         });
-        let known = words_in(&said);
+        // What the owner puts first was said too.
+        let focus = self.focus(Of::Answer(answer.id), who.id).await?;
+        let focus = focus.map_or_else(String::new, |focus| focus.text);
+        let known = format!("{}\n{focus}", words_in(&said));
         let mut document = json!({
             "you": { "name": who.name, "role": who.role }, "kinds": kinds,
             "question": from.question, "answer": from.text, "how_to_find_out": from.way,

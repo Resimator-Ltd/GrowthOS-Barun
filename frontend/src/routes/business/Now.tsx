@@ -92,7 +92,7 @@ export function Now({ plan, ...fields }: Fields & { plan: BusinessPlan }) {
           </Section>
         )}
         <Team plan={plan} />
-        {lead && <Ask to={lead.id} {...fields} />}
+        {lead && <Ask to={lead.id} focus={focus?.text ?? null} {...fields} />}
         {!plan.paused && (
           <Section>
             <Button
@@ -255,7 +255,7 @@ export function useAskLead() {
 }
 
 /** A question to whoever leads the business, or what all of it puts first. */
-function Ask({ to, asking, setting }: Fields & { to: string }) {
+function Ask({ to, focus, asking, setting }: Fields & { to: string; focus: string | null }) {
   const { bar, busy, lost, send, again } = asking;
   const [mode, setMode] = useState('ask');
   useField(bar, busy || setting.busy, mode === 'focus' ? LONGEST_FOCUS : undefined);
@@ -270,7 +270,7 @@ function Ask({ to, asking, setting }: Fields & { to: string }) {
           }}
         />
       ))}
-      <FocusLost setting={setting} field={bar} />
+      <FocusLost setting={setting} field={bar} focus={focus} />
       <Section>
         <div ref={bar} className="business-ask">
           <AskBar

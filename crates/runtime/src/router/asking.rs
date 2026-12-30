@@ -40,7 +40,7 @@ const ANSWER: &str = "The owner asks you something: \"question\". \"before\" is 
 anything was. It has no answer when that is not for you. \"task_written\" is the title of a task that was written of it. You are not told whether it started, so do not say so.
 
 If you know the answer, give it in a few plain sentences: {\"answer\": \"...\", \"sources\": [1, 2]}. \"sources\" \
-are the numbers of the rows in \"memory\" and of the proofs in \"read\" that say so. An answer with any number \
+are the numbers of the rows in \"memory\", of the \"focus\" and of the proofs in \"read\" that say so. An answer with any number \
 in it is thrown away when it names no source.
 If you do not know, never guess. Say so, and say how to find out, how long that takes and what it costs: \
 {\"unknown\": \"what nobody knows, and why\", \"way\": \"how to find out\"}.";
@@ -54,6 +54,8 @@ the whole of it have numbers that you can name as \"sources\", and only for a nu
 
 /// Where a number is from that the agent wrote into its own question.
 const ITSELF: &str = "The question of";
+/// Where a number is from that stands in what the owner wants to come first.
+const FOCUS: &str = "The focus that you set";
 const NOBODY: &str = "Nobody is there to ask.";
 const NO_MODEL: &str = "No AI model is set for this work.";
 const NOT_FOR_PERSONAL_DATA: &str =
@@ -332,6 +334,17 @@ impl Router {
             }
             row["number"] = sources.len().into();
         }
+        let focus = self
+            .focus(Of::Answer(answer.id), who.id)
+            .await?
+            .map(|focus| {
+                sources.push(Source {
+                    label: FOCUS.to_owned(),
+                    url: None,
+                    at: focus.set_at,
+                });
+                json!({ "number": sources.len(), "text": focus.text })
+            });
         // From here on they are the question and its proof. The agent knows only the question itself.
         let first_about = sources.len() + 1;
         let about = match answer.about {
@@ -356,6 +369,9 @@ impl Router {
             "memory": memory,
             "colleagues": colleagues.collect::<Vec<_>>(),
         });
+        if let Some(focus) = focus {
+            document["focus"] = focus;
+        }
         let mut what = if others.is_empty() {
             ANSWER.to_owned()
         } else {
