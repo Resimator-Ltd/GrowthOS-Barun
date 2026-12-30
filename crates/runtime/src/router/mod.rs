@@ -142,16 +142,21 @@ impl Router {
         // personal.
         let of_kind = of_work.is_none_or(|(_, personal_data)| personal_data);
         let personal_data = personal_data || of_kind || kept;
+        let refusals = refusals(&mut work, of, who).await?;
         drop(work);
 
         let mut refused = NoAnswer::NoModel;
         let mut asked = false;
-        // A model does not want to do this. Asked again, it would say the same and cost the same.
+        // A model does not want to do this, now or a while ago.
         let mut unwilling = false;
         // Why a provider that is at its limit was not asked.
         let mut full: Option<NoAnswer> = None;
         let mut instead_of = None;
         for id in models {
+            if refusals.contains(&id) {
+                (unwilling, instead_of) = (true, Some(id));
+                continue;
+            }
             if silent.contains(&id) {
                 (asked, instead_of) = (true, Some(id));
                 continue;
@@ -183,10 +188,7 @@ impl Router {
                             asked = true;
                             silent.push(id);
                         }
-                        Called::Refused => {
-                            unwilling = true;
-                            silent.push(id);
-                        }
+                        Called::Refused => unwilling = true,
                         // The backup can be of another provider.
                         Called::NoRoom(room) => full = first_to_change(full, room),
                     }
@@ -198,9 +200,10 @@ impl Router {
         Err(match full {
             // The owner can let this work go on, also when another model stays silent.
             Some(waits @ NoAnswer::AtProviderLimit(_)) => waits,
-            _ if unwilling => NoAnswer::Unusable,
+            // The one that is silent may come back. Whoever refused is not asked again.
             _ if asked => NoAnswer::Silent,
             Some(why) => why,
+            None if unwilling => NoAnswer::Unusable,
             None => refused,
         })
     }
@@ -279,6 +282,13 @@ impl Router {
 
         let answer = tokio::time::timeout(self.patience, self.models.ask(model.id, prompt)).await;
         let answer = answer.unwrap_or(Err(Silence::Unsure));
+        let called = match &answer {
+            // What it cost is known, and it says nothing.
+            Ok(reply) if reply.text.trim().is_empty() => Called::Refused,
+            Ok(reply) => Called::Answered(reply.text.clone()),
+            Err(Silence::Refused) => Called::Refused,
+            Err(Silence::Free | Silence::Unsure) => Called::Silent,
+        };
 
         let (state, tokens, cost) = match &answer {
             Ok(reply) => (
@@ -293,7 +303,7 @@ impl Router {
         let mut work = self.store.begin(self.workspace).await?;
         sqlx::query(
             "update app.model_calls
-                set state = $2, input_tokens = $3, output_tokens = $4, cost_millionths = $5, ms = $6
+                set state = $2, input_tokens = $3, output_tokens = $4, cost_millionths = $5, ms = $6, refused = $7
               where id = $1",
         )
         .bind(id)
@@ -302,6 +312,7 @@ impl Router {
         .bind(tokens.map(|(_, output)| i64::from(output)))
         .bind(cost)
         .bind(i64::try_from(took).unwrap_or(i64::MAX))
+        .bind(matches!(called, Called::Refused))
         .execute(work.connection())
         .await
         .map_err(Error::from)?;
@@ -318,14 +329,33 @@ impl Router {
         .await
         .map_err(Error::from)?;
         work.commit().await?;
-        Ok(match answer {
-            // What it cost is known, and it says nothing.
-            Ok(reply) if reply.text.trim().is_empty() => Called::Refused,
-            Ok(reply) => Called::Answered(reply.text),
-            Err(Silence::Refused) => Called::Refused,
-            Err(Silence::Free | Silence::Unsure) => Called::Silent,
-        })
+        Ok(called)
     }
+}
+
+/// The models that did not want to do this for `who`, in this try of a task or for this answer. Asked again, they would say
+/// the same and cost the same (R-26). Another try asks them anew, because the owner or the checker said something new.
+async fn refusals(work: &mut Work, of: Of<'_>, who: AgentId) -> Result<Vec<ModelId>, NoAnswer> {
+    let since = match of {
+        Of::Task(task) => match task.state {
+            State::SentBack | State::Failed => task.sent_back_at.or(task.finished_at),
+            State::Running | State::Waiting | State::Done => Some(task.tried_at),
+        },
+        Of::Answer(_) => None,
+    };
+    let models: Vec<Uuid> = sqlx::query_scalar(
+        "select distinct model_id from app.model_calls
+          where refused and agent_id = $1 and (task_id = $2 or answer_id = $3)
+            and ($4::timestamptz is null or at >= $4)",
+    )
+    .bind(Uuid::from(who))
+    .bind(of.task().map(Uuid::from))
+    .bind(of.answer().map(Uuid::from))
+    .bind(since)
+    .fetch_all(work.connection())
+    .await
+    .map_err(Error::from)?;
+    Ok(models.into_iter().map(ModelId::from).collect())
 }
 
 /// What came of asking one model.
