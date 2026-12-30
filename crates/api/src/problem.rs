@@ -44,6 +44,8 @@ pub enum ProblemType {
     MemoryChanged,
     /// Another choice of models counts since the owner looked at it.
     ModelsChanged,
+    /// Another focus counts since the owner looked at it.
+    FocusChanged,
     /// The model may not do this work (R-20).
     ModelRefused,
     /// The agent was started and paused again since the owner looked at it.
@@ -256,6 +258,26 @@ impl Problem {
             r#type: ProblemType::ModelRefused,
             title: "This model may not do this work",
             action: "Choose another one.",
+        }
+    }
+
+    #[must_use]
+    pub fn focus_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::FocusChanged,
+            title: "Another focus counts now",
+            action: "Look at it again, then decide.",
+        }
+    }
+
+    #[must_use]
+    pub fn focus_stays() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::UndoOver,
+            title: "This can no longer be undone",
+            action: "Set another focus instead.",
         }
     }
 

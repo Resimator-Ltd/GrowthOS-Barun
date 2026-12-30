@@ -40,8 +40,8 @@ const ANSWER: &str = "The owner asks you something: \"question\". \"before\" is 
 anything was. It has no answer when that is not for you. \"task_written\" is the title of a task that was written of it. You are not told whether it started, so do not say so.
 
 If you know the answer, give it in a few plain sentences: {\"answer\": \"...\", \"sources\": [1, 2]}. \"sources\" \
-are the numbers of the rows in \"memory\" and of the proofs in \"read\" that say so. An answer with any number \
-in it is thrown away when it names no source.
+are the numbers of the rows in \"memory\", of the \"focus\" and of the proofs in \"read\" that say so. An answer with any number \
+in it is thrown away when it names no source. Name the \"focus\" only for a number that stands in it.
 If you do not know, never guess. Say so, and say how to find out, how long that takes and what it costs: \
 {\"unknown\": \"what nobody knows, and why\", \"way\": \"how to find out\"}.";
 
@@ -54,6 +54,8 @@ the whole of it have numbers that you can name as \"sources\", and only for a nu
 
 /// Where a number is from that the agent wrote into its own question.
 const ITSELF: &str = "The question of";
+/// Where a number is from that stands in what the owner wants to come first.
+const FOCUS: &str = "The focus that you set";
 const NOBODY: &str = "Nobody is there to ask.";
 const NO_MODEL: &str = "No AI model is set for this work.";
 const NOT_FOR_PERSONAL_DATA: &str =
@@ -69,8 +71,8 @@ const NO_SOURCE: &str =
     "The agent gave a number and could not say where it is from, so it is not shown.";
 /// What the agent is told about an answer that was thrown away.
 const NAMES_NONE: &str = "it has a number in it and names no source";
-const NOT_IN_QUESTION: &str = "it has a number in it that does not stand in \"about\". Its proof was not read, so it \
-proves no other number";
+const NOT_IN_WORDS: &str = "it has a number in it that does not stand in the \"focus\" or \"about\" that it names. The proof in \
+\"about\" was not read, so it proves no other number";
 const BROKEN: &str = "Something went wrong on our side. Ask again in a few minutes.";
 
 /// One of four: `answer` with or without `sources`, `unknown` with `way`, `use` with `with`, or `pass_to`.
@@ -332,6 +334,21 @@ impl Router {
             }
             row["number"] = sources.len().into();
         }
+        // What the agent is shown word for word proves only the numbers that stand in it.
+        let mut in_words = Vec::new();
+        let focus = self
+            .focus(Of::Answer(answer.id), who.id)
+            .await?
+            .map(|focus| {
+                sources.push(Source {
+                    label: FOCUS.to_owned(),
+                    url: None,
+                    at: focus.set_at,
+                });
+                let number = sources.len();
+                in_words.push((number..=number, focus.text.clone()));
+                json!({ "number": number, "text": focus.text })
+            });
         // From here on they are the question and its proof. The agent knows only the question itself.
         let first_about = sources.len() + 1;
         let about = match answer.about {
@@ -342,8 +359,12 @@ impl Router {
             }
             None => Value::Null,
         };
-        let of_question = first_about..=sources.len();
-        let its_words = words_in(&about["words"]);
+        in_words.push((first_about..=sources.len(), words_in(&about["words"])));
+        let words_of = |one: usize| {
+            let mut all = in_words.iter();
+            all.find(|(places, _)| places.contains(&one))
+                .map(|(_, words)| words.as_str())
+        };
         let colleagues = others.iter().zip(1..).map(|(other, number)| {
             json!({ "number": number, "name": other.name, "role": other.role,
                     "business": other.business.is_some() })
@@ -356,6 +377,9 @@ impl Router {
             "memory": memory,
             "colleagues": colleagues.collect::<Vec<_>>(),
         });
+        if let Some(focus) = focus {
+            document["focus"] = focus;
+        }
         let mut what = if others.is_empty() {
             ANSWER.to_owned()
         } else {
@@ -391,17 +415,17 @@ impl Router {
                     pass_to: None,
                 } => {
                     let numbers = named.unwrap_or_default();
-                    let only_question =
-                        !numbers.is_empty() && numbers.iter().all(|one| of_question.contains(one));
-                    // A number from somewhere else does not get the proof of the question beside it,
-                    // because nobody read there that it is so.
-                    let is_new = answer.about.is_some() && has_other_numbers(&text, &its_words);
+                    let known: Vec<_> = numbers.iter().filter_map(|one| words_of(*one)).collect();
+                    let only_words = !numbers.is_empty() && known.len() == numbers.len();
+                    // A number from somewhere else does not get the question or the focus beside it, because
+                    // nobody read there that it is so.
+                    let is_new = has_other_numbers(&text, &known.join("\n"));
                     let numbers = numbers
                         .into_iter()
-                        .filter(|one| only_question || !is_new || !of_question.contains(one));
+                        .filter(|one| only_words || !is_new || words_of(*one).is_none());
                     let named = named_ones(&sources, numbers.collect())?;
-                    let has_no_source = if only_question {
-                        has_other_numbers(&text, &its_words)
+                    let has_no_source = if only_words {
+                        is_new
                     } else {
                         named.is_empty() && has_a_number(&text)
                     };
@@ -410,11 +434,7 @@ impl Router {
                             return Ok(Came::End(failed(NO_SOURCE)));
                         }
                         was_refused = true;
-                        let why = if only_question {
-                            NOT_IN_QUESTION
-                        } else {
-                            NAMES_NONE
-                        };
+                        let why = if only_words { NOT_IN_WORDS } else { NAMES_NONE };
                         document["thrown_away"] = thrown_away(&text, why);
                         continue;
                     }

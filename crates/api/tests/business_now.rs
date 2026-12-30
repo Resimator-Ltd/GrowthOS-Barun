@@ -8,7 +8,7 @@ mod business_now {
     use growthos_domain::{AgentId, BusinessId, Clock, TaskId, WorkspaceId};
     use growthos_runtime::run;
     use growthos_runtime::tasks::{self, NewStep, NewTask};
-    use growthos_runtime::{example, records};
+    use growthos_runtime::{example, focus, records};
     use growthos_store::Work;
     use serde_json::{Value, json};
     use time::{Duration, OffsetDateTime};
@@ -96,6 +96,18 @@ mod business_now {
             self.ask("POST", &path, &body).await
         }
 
+        async fn focus(&self, text: &str) -> Answer {
+            let path = format!("/businesses/{}/focus", self.business);
+            let body = json!({ "text": text }).to_string();
+            self.ask("PUT", &path, &body).await
+        }
+
+        async fn undo_focus(&self, focus: &Value) -> Answer {
+            let path = format!("/businesses/{}/focus/undo", self.business);
+            let body = json!({ "focus": focus }).to_string();
+            self.ask("POST", &path, &body).await
+        }
+
         async fn answers(&self, question: Uuid, choice: &str) {
             let path = format!("/questions/{question}/answer");
             let body = json!({ "choice": choice }).to_string();
@@ -162,7 +174,7 @@ mod business_now {
         async fn log(&self) -> Vec<(String, Value)> {
             let mut work = self.begin().await;
             sqlx::query_as(
-                "select event, detail from app.audit_log where event like 'business%' order by id",
+                "select event, detail from app.audit_log where event like 'business%' or event like 'focus%' order by id",
             )
             .fetch_all(work.connection())
             .await
@@ -386,6 +398,106 @@ mod business_now {
         assert!(paused.iter().all(Option::is_none));
     }
 
+    #[tokio::test]
+    async fn the_owner_sets_a_focus_and_takes_it_back() {
+        let desk = Desk::new().await;
+        assert_eq!(desk.page().await["now"]["focus"], Value::Null);
+        let first = desk.focus("  Win the café chain.  ").await;
+        assert_eq!(first.status, 200, "{}", first.body);
+        let first = first.body["now"]["focus"].clone();
+        assert_eq!(first["text"], "Win the café chain.");
+        assert_eq!(first["undoUntil"], "2026-12-25T10:25:00Z");
+        // The same words again are the same focus.
+        desk.app.clock.pass(Duration::minutes(1));
+        let again = desk.focus("Win the café chain.").await.body;
+        assert_eq!(again["now"]["focus"], first);
+        let second = desk.focus("Fix the import first.").await.body["now"]["focus"].clone();
+        assert_ne!(second["id"], first["id"]);
+        // One that does not count any more is not taken back.
+        let late = desk.undo_focus(&first["id"]).await;
+        assert_eq!(
+            (late.status, &late.body["type"]),
+            (409, &json!("focus-changed"))
+        );
+        let back = desk.undo_focus(&second["id"]).await;
+        assert_eq!((back.status, &back.body["now"]["focus"]), (200, &first));
+        let none = desk.undo_focus(&first["id"]).await;
+        assert_eq!(
+            (none.status, &none.body["now"]["focus"]),
+            (200, &Value::Null)
+        );
+        // Twice is once.
+        assert_eq!(desk.undo_focus(&first["id"]).await.status, 409);
+        let events: Vec<_> = desk
+            .log()
+            .await
+            .into_iter()
+            .map(|(event, detail)| {
+                assert_eq!(detail["business"], json!(desk.business));
+                (event, detail["focus"].clone())
+            })
+            .collect();
+        let of = |event: &str, focus: &Value| (event.to_owned(), focus["id"].clone());
+        assert_eq!(
+            events,
+            [
+                of("focus_set", &first),
+                of("focus_set", &second),
+                of("focus_undone", &second),
+                of("focus_undone", &first),
+            ]
+        );
+    }
+
+    /// R-08: ten minutes, and not a second more.
+    #[tokio::test]
+    async fn r08_a_focus_is_taken_back_for_ten_minutes() {
+        let desk = Desk::new().await;
+        let focus = desk.focus("Win the café chain.").await.body["now"]["focus"].clone();
+        desk.app.clock.pass(Duration::minutes(10));
+        let late = desk.undo_focus(&focus["id"]).await;
+        assert_eq!(
+            (late.status, &late.body["type"]),
+            (409, &json!("undo-over"))
+        );
+        assert_eq!(desk.page().await["now"]["focus"], focus);
+        desk.app.clock.pass(-Duration::seconds(1));
+        assert_eq!(desk.undo_focus(&focus["id"]).await.status, 200);
+    }
+
+    #[tokio::test]
+    async fn a_focus_says_something_short_about_a_business_that_is_there() {
+        let desk = Desk::new().await;
+        for text in ["", "  \n ", &"a".repeat(501)] {
+            assert_eq!(desk.focus(text).await.status, 400, "{text}");
+        }
+        assert_eq!(desk.focus(&"é".repeat(500)).await.status, 200);
+        let other = desk.id("businesses where name = 'Late payments'").await;
+        let focus = desk.page().await["now"]["focus"]["id"].clone();
+        let path = format!("/businesses/{other}/focus/undo");
+        let body = json!({ "focus": focus }).to_string();
+        assert_eq!(desk.ask("POST", &path, &body).await.status, 409);
+        let path = format!("/api/v1/businesses/{}/focus", desk.business);
+        let answer = desk.app.ask("PUT", &path, "", r#"{"text":"Mine."}"#).await;
+        assert_eq!(answer.status, 401);
+        desk.run("update app.businesses set dropped_at = now()")
+            .await;
+        assert_eq!(desk.focus("Too late.").await.status, 404);
+        assert_eq!(desk.undo_focus(&focus).await.status, 404);
+    }
+
+    #[tokio::test]
+    async fn two_windows_that_set_a_focus_at_once_leave_the_last_one() {
+        let desk = Desk::new().await;
+        let (one, two) = tokio::join!(desk.focus("One."), desk.focus("Two."));
+        assert_eq!((one.status, two.status), (200, 200));
+        let counts = desk.page().await["now"]["focus"].clone();
+        let (one, two) = (&one.body["now"]["focus"], &two.body["now"]["focus"]);
+        let before = if &counts == one { two } else { one };
+        let back = desk.undo_focus(&counts["id"]).await.body;
+        assert_eq!(&back["now"]["focus"], before);
+    }
+
     /// R-09: a shared team goes on, but not with the work for a business that is paused.
     #[tokio::test]
     async fn r09_what_a_shared_team_does_for_a_paused_business_stands_still_too() {
@@ -478,5 +590,38 @@ mod business_now {
             (&page["state"], &page["task"]["title"]),
             (&json!("working"), &json!("Read the forums"))
         );
+    }
+
+    /// The second window waits for the first, and then finds the same words there.
+    #[tokio::test]
+    async fn the_same_focus_from_two_windows_stands_there_once() {
+        let desk = Desk::new().await;
+        let now = desk.app.clock.now();
+        let set = async || {
+            let mut work = desk.begin().await;
+            let set = focus::set(&mut work, desk.business.into(), "Win the café chain.", now).await;
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            work.commit().await.unwrap();
+            set.unwrap()
+        };
+        let (one, two) = tokio::join!(set(), set());
+        assert!(one.is_some() != two.is_some(), "{one:?} {two:?}");
+    }
+
+    /// The words stay as the owner wrote them, whatever the program does.
+    #[tokio::test]
+    async fn a_focus_is_neither_changed_nor_deleted() {
+        let desk = Desk::new().await;
+        assert_eq!(desk.focus("Win the café chain.").await.status, 200);
+        for statement in [
+            "update app.focuses set text = 'Something else'",
+            "delete from app.focuses",
+        ] {
+            let mut work = desk.begin().await;
+            let refused = sqlx::query(statement).execute(work.connection()).await;
+            let refused = refused.unwrap_err();
+            let code = refused.as_database_error().unwrap().code();
+            assert_eq!(code.as_deref(), Some("42501"), "{statement}");
+        }
     }
 }

@@ -31,6 +31,7 @@ export const invoiceCheck: BusinessPlan = {
       text: 'A shared login by Friday',
       decidedAt: '2026-12-24T16:00:00+02:00',
     },
+    focus: null,
     team: [
       member('Maya', 'Manager', 'working', 'Plan next week'),
       member('Erik', 'Developer', 'working', 'Fix the PDF import'),
@@ -94,7 +95,7 @@ export const routeDay: BusinessPlan = {
   running: 'none',
   agents: 2,
   working: 2,
-  now: { line: null, pausedAt: null, decision: null, team: [] },
+  now: { line: null, pausedAt: null, decision: null, focus: null, team: [] },
   goal: null,
   teams: [{ id: 'team', name: 'Route day', goal: null, plan: [], wins: [], misses: [] }],
   week: { doneWithProof: 0, sentBack: 0 },
@@ -136,6 +137,25 @@ export function running({ server, state }: ReturnType<typeof fakeServer>, plan: 
           working,
           now: { ...has.plan.now, pausedAt: null, team },
         };
+        return HttpResponse.json(has.plan);
+      },
+    ),
+    http.put<{ id: string }, { text: string }>(
+      '*/api/v1/businesses/:id/focus',
+      async ({ params: { id }, request }) => {
+        const { text } = await request.json();
+        state.asked.push({ path: `focus ${id}`, body: { text } });
+        const undoUntil = new Date(Date.now() + 10 * 60_000).toISOString();
+        const focus = { id: text, text, undoUntil };
+        has.plan = { ...has.plan, now: { ...has.plan.now, focus } };
+        return HttpResponse.json(has.plan);
+      },
+    ),
+    http.post<{ id: string }>(
+      '*/api/v1/businesses/:id/focus/undo',
+      async ({ params: { id }, request }) => {
+        state.asked.push({ path: `undo focus ${id}`, body: await request.json() });
+        has.plan = { ...has.plan, now: { ...has.plan.now, focus: null } };
         return HttpResponse.json(has.plan);
       },
     ),

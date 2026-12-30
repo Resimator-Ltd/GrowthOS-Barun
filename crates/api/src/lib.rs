@@ -75,6 +75,8 @@ fn app() -> App {
         .route(Guarded::owner(routes!(plan::set_goal)))
         .route(Guarded::owner(routes!(now::pause_business)))
         .route(Guarded::owner(routes!(now::resume_business)))
+        .route(Guarded::owner(routes!(now::set_focus)))
+        .route(Guarded::owner(routes!(now::undo_focus)))
         .route(Guarded::owner(routes!(access::access)))
         .route(Guarded::owner(routes!(access::set_limit)))
         .route(Guarded::owner(routes!(models::models)))

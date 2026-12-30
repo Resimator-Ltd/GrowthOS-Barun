@@ -236,6 +236,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{id}/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets what a business puts first. Each of its agents reads it with the next step. The one before is kept. */
+        put: operations["set_focus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{id}/focus/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes a focus back within 10 minutes. The one before counts again. */
+        post: operations["undo_focus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{id}/goal": {
         parameters: {
             query?: never;
@@ -882,6 +916,7 @@ export interface components {
         /** @description What the tab "Now" shows. */
         BusinessNow: {
             decision: components["schemas"]["LastDecision"] | null;
+            focus: components["schemas"]["FocusNow"] | null;
             /** @description What the business does. Null until somebody wrote it. */
             line: string | null;
             /**
@@ -1020,6 +1055,16 @@ export interface components {
         Expiry: {
             /** Format: date-time */
             at: string;
+            text: string;
+        };
+        FocusNow: {
+            id: string;
+            text: string;
+            /** Format: date-time */
+            undoUntil: string;
+        };
+        /** @description What the owner wants a business to put first. */
+        FocusToSet: {
             text: string;
         };
         /** @enum {string} */
@@ -1458,7 +1503,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "model-refused" | "paused-again";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "focus-changed" | "model-refused" | "paused-again";
         ProofLink: {
             label: string;
             /** Format: date-time */
@@ -1655,6 +1700,11 @@ export interface components {
         /** @description The choice that the owner takes back. */
         ThisChoice: {
             choice: string;
+        };
+        /** @description Which focus is to be taken back. */
+        ThisFocus: {
+            /** @description The one that the owner looked at. So an undo that comes late takes back no newer one. */
+            focus: string;
         };
         /** @description Which pause is to end. */
         ThisPause: {
@@ -2278,6 +2328,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_focus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusToSet"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_focus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisFocus"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
             };
             /** @description What went wrong, and what to do about it. */
             default: {

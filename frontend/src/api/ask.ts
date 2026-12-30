@@ -18,6 +18,7 @@ const known = {
   'task-changed': true,
   'memory-changed': true,
   'models-changed': true,
+  'focus-changed': true,
   'model-refused': true,
   'paused-again': true,
   'not-an-email-address': true,

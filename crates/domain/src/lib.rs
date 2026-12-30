@@ -112,6 +112,10 @@ id!(
     GoalId
 );
 id!(
+    /// What the owner wants a business to put first.
+    FocusId
+);
+id!(
     /// Somebody who runs models.
     ProviderId
 );

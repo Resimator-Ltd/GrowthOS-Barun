@@ -103,7 +103,9 @@ model outside the EU that is allowed for personal data, and a call with personal
 `reached_at` all null until something measured it, `set_at`, `set_by null` for the owner, `replaced_at null`) has one that
 counts for each place. `results` (runtime: `business_id`, `team_id`, `went_well`, `text`, `learned null`, `task_id null`,
 `round null`, `at`) keeps what went well and wrong. A win always names its task and the try that it came from. `tasks.owner_sent_back` keeps when the owner sent work
-back, because the other columns forget it. `focuses` comes in a later step (F32).
+back, because the other columns forget it. `focuses` (runtime: `business_id`,
+`text`, `set_at`, `undone_at null`): what the owner wants the business to put first. The last one that was not taken back counts, and goes
+with every step for the business (F82).
 
 ## Phase 3: access
 

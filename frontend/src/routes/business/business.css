@@ -138,10 +138,6 @@ main:has(> .business-now) {
 .business-ask {
   max-width: 640px;
 }
-/* A focus is set here with the next part of step 2.15. */
-.business-ask .go-askbar .go-tabs {
-  display: none;
-}
 /* R-39: the parts of the design system are lower than 44 px here. */
 .shell .business-ask .go-askbar button,
 .shell .business-ask .go-askrow input {
