@@ -326,6 +326,8 @@ test('an Undo of another business that failed is not said here', async () => {
   follow('/inbox');
   const [undo] = await screen.findAllByRole('button', { name: /^Undo/ });
   if (!undo) throw new Error('no undo');
+  // Nobody presses anything in the first moment.
+  await pass(1_200);
   fireEvent.click(undo);
   await screen.findByText('Your answer was not taken back');
   follow('/business/invoice-check');
