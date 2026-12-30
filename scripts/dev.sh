@@ -35,8 +35,14 @@ export GROWTHOS_PUBLIC_URL=${GROWTHOS_PUBLIC_URL:-http://localhost:24680}
 export GROWTHOS_OWNER_EMAIL=${GROWTHOS_OWNER_EMAIL:-owner@example.com}
 export GROWTHOS_SMTP_URL=${GROWTHOS_SMTP_URL:-smtp://127.0.0.1:24683}
 export GROWTHOS_MAIL_FROM=${GROWTHOS_MAIL_FROM:-Growth OS <growthos@example.com>}
+# One for this machine, in the home folder, because every copy of the repository uses the same database.
+export GROWTHOS_MASTER_KEY_FILE=${GROWTHOS_MASTER_KEY_FILE:-$HOME/.local/share/growthos/master-key}
 
 cargo build --locked
+if [[ ! -e $GROWTHOS_MASTER_KEY_FILE ]]; then
+  mkdir -p "$(dirname "$GROWTHOS_MASTER_KEY_FILE")"
+  target/debug/growthos new-master-key "$GROWTHOS_MASTER_KEY_FILE"
+fi
 if [[ $example == yes ]]; then
   GROWTHOS_EXAMPLE_DATA=yes target/debug/growthos example seed/example.json
 fi

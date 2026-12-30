@@ -109,7 +109,7 @@ back, because the other columns forget it. `focuses` comes in a later step (F32)
 
 | Table | Owner | Columns beyond the conventions |
 | --- | --- | --- |
-| `secrets` | connect | `ciphertext bytea`, `data_key_wrapped bytea`, `key_version`, `kind`. No other table stores a secret. |
+| `secrets` | connect | Made (`0022_vault.sql`). `ciphertext bytea`, `data_key_wrapped bytea`, `key_version`, `kind` (check, provider_key). A row cannot be changed, only wrapped again. No other table stores a secret. |
 | `connections` | connect | `service`, `group`, `state` (connected, expired, off, trial), `secret_id null`, `limit_cents null`, `used_cents`, `last_used_at`, `hosted_in_eu`, `trial_ends_at null`, `may text[]`, `may_not text[]` |
 | `providers` | connect | Made in phase 2. Phase 3 still adds `kind` (key, plan), `secret_id`, `state` |
 | `service_requests` | connect | `service`, `asked_by` (agent, owner), `agent_id null`, `business_id`, `why`, `cost_text`, `checks jsonb`, `advice` (fits, against), `state`, `question_id` |

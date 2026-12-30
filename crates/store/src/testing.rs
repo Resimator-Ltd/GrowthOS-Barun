@@ -1,6 +1,8 @@
-//! A fresh database for each test, copied from one that is already up to date.
+//! A fresh database for each test, copied from one that is already up to date, and a search for keys in what the
+//! program says.
 #![allow(clippy::expect_used, clippy::missing_panics_doc)]
 
+use std::collections::HashSet;
 use std::env;
 use std::fmt;
 use std::str::FromStr;
@@ -19,6 +21,51 @@ const DEFAULT_URL: &str = "postgres://growthos@127.0.0.1:24682/growthos";
 
 /// Held while the database that the others are copied from is made.
 const LOCK: i64 = 0x0067_726F_7774_686F;
+
+/// Fails when a part of the key stands in what was said: four characters of it, or a few bytes more when it is written
+/// as hex, as base64 or as a list of numbers. The message never shows it.
+///
+/// A key that is made of letters should have a sign in every four of them, or it is found where it is not.
+pub fn holds_none_of(key: &[u8], said: &[u8], place: &str) {
+    let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
+    let numbers: Vec<String> = key.iter().map(u8::to_string).collect();
+    let mut parts: HashSet<Vec<u8>> = HashSet::new();
+    let mut look_for = |written: &[u8], length: usize| {
+        parts.extend(written.windows(length).map(<[u8]>::to_vec));
+    };
+    // Random bytes can look like anything, so more of them are looked for.
+    look_for(key, if key.is_ascii() { 4 } else { 6 });
+    look_for(hex.as_bytes(), 10);
+    look_for(hex.to_uppercase().as_bytes(), 10);
+    // Wherever it begins in what was encoded.
+    for start in 0..3 {
+        let written = base64(&key[start..]);
+        look_for(written.as_bytes(), 8);
+        look_for(written.replace('+', "-").replace('/', "_").as_bytes(), 8);
+    }
+    for few in numbers.windows(4) {
+        parts.insert(few.join(", ").into_bytes());
+        parts.insert(few.join(",").into_bytes());
+    }
+    let lengths: HashSet<usize> = parts.iter().map(Vec::len).collect();
+    for length in lengths {
+        let found = said.windows(length).any(|one| parts.contains(one));
+        assert!(!found, "a part of a key is in {place}");
+    }
+}
+
+/// Without what fills it up at the end.
+fn base64(bytes: &[u8]) -> String {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let whole = bytes.as_chunks::<3>().0;
+    whole
+        .iter()
+        .flat_map(|&[a, b, c]| {
+            let bits = u32::from_be_bytes([0, a, b, c]);
+            [18, 12, 6, 0].map(|shift| char::from(SIGNS[(bits >> shift & 63) as usize]))
+        })
+        .collect()
+}
 
 /// A database for one test. It is removed when this value is dropped.
 pub struct TestDatabase {
@@ -207,4 +254,32 @@ async fn run(connection: &mut PgConnection, command: String) {
         .execute(connection)
         .await
         .expect("the server does as it is told");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn r19_a_key_is_found_in_every_way_of_writing_it() {
+        const KEY: &[u8] = b"Q7~vX!2m~Z9!";
+        holds_none_of(
+            KEY,
+            b"The key is not told, only that it begins with Q7~",
+            "it",
+        );
+        assert_eq!(base64(b"Man"), "TWFu");
+        for said in [
+            "ends in ~Z9!",
+            "[55, 126, 118, 88, 33]",
+            "x:126,118,88,33",
+            "37 7e765821326d",
+            "7E765821326D",
+            // `echo -n 'user:Q7~vX!2m~Z9!' | base64`
+            "dXNlcjpRN352WCEybX5aOSE=",
+        ] {
+            let found = std::panic::catch_unwind(|| holds_none_of(KEY, said.as_bytes(), "it"));
+            assert!(found.is_err(), "{said}");
+        }
+    }
 }

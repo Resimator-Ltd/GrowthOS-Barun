@@ -551,6 +551,7 @@ dependencies = [
  "tower",
  "tower-http 0.7.1",
  "tracing",
+ "tracing-subscriber",
  "trybuild",
  "utoipa",
  "utoipa-axum",
@@ -568,6 +569,7 @@ dependencies = [
  "growthos-store",
  "html5ever",
  "reqwest",
+ "ring",
  "rustls",
  "serde",
  "serde_json",
@@ -575,8 +577,10 @@ dependencies = [
  "thiserror",
  "time",
  "tokio",
+ "tracing-subscriber",
  "trybuild",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]

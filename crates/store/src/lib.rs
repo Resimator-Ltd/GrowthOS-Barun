@@ -169,6 +169,12 @@ impl Work {
         &mut self.transaction
     }
 
+    /// Whose work it is.
+    #[must_use]
+    pub const fn workspace(&self) -> WorkspaceId {
+        self.workspace
+    }
+
     /// Saves everything done in this transaction.
     ///
     /// # Errors

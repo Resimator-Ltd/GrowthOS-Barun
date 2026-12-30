@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use growthos_api::auth::mail::Smtp;
 use growthos_api::{Prepared, Server, Settings};
+use growthos_connect::vault::{self, Vault};
 use growthos_domain::{Clock, WorkspaceId};
 use growthos_runtime::example;
 use growthos_store::Store;
@@ -33,18 +34,27 @@ const OWNER_EMAIL: &str = "GROWTHOS_OWNER_EMAIL";
 const PROXIES: &str = "GROWTHOS_TRUSTED_PROXIES";
 const SMTP_URL: &str = "GROWTHOS_SMTP_URL";
 const MAIL_FROM: &str = "GROWTHOS_MAIL_FROM";
+const MASTER_KEY: &str = "GROWTHOS_MASTER_KEY_FILE";
 const EXAMPLE: &str = "GROWTHOS_EXAMPLE_DATA";
 
 const USAGE: &str = "Say which mode to start:
   growthos api      answers the browser
   growthos worker   runs jobs and agents
   growthos example FILE
-                    adds example data to an empty database, never to the one of production";
+                    adds example data to an empty database, never to the one of production
+  growthos new-master-key FILE
+                    makes the key that opens all stored keys, in a new file
+  growthos change-master-key
+                    puts a new master key in place of the one in use";
+
+const KEEP_A_COPY: &str = "Keep a copy of the file, apart from the database and its backups: without it no stored key opens again";
 
 enum Mode {
     Api,
     Worker,
     Example(PathBuf),
+    NewMasterKey(PathBuf),
+    ChangeMasterKey,
 }
 
 fn main() -> ExitCode {
@@ -78,6 +88,11 @@ fn mode(mut args: impl Iterator<Item = OsString>) -> Result<Mode, String> {
             Some(file) => Mode::Example(file.into()),
             None => return Err("The file with the example data is missing. ".to_owned()),
         },
+        Some("new-master-key") => match args.next() {
+            Some(file) => Mode::NewMasterKey(file.into()),
+            None => return Err("The name of the new file is missing. ".to_owned()),
+        },
+        Some("change-master-key") => Mode::ChangeMasterKey,
         _ => return Err(format!("There is no mode {first:?}. ")),
     };
     match args.next() {
@@ -117,13 +132,28 @@ async fn run(mode: &Mode) -> Result<(), Box<dyn Error>> {
         }
         Mode::Worker => {
             let store = tokio::select! {
-                store = database() => store?,
+                store = worker_store() => store?,
                 () = &mut stop => return Ok(()),
             };
             info!("worker started");
             worker::run(store, Arc::new(SystemClock), stop).await?;
         }
         Mode::Example(file) => return add_example(file).await,
+        Mode::NewMasterKey(file) => {
+            vault::new_key_file(file)?;
+            info!("the master key is written. {KEEP_A_COPY}");
+            return Ok(());
+        }
+        Mode::ChangeMasterKey => {
+            return tokio::select! {
+                changed = change_master_key() => changed,
+                () = &mut stop => Err(format!(
+                    "the change of the master key was interrupted. `growthos change-master-key` finishes it. \
+                     Until then keep the file that {MASTER_KEY} names, and the one beside it that ends in .new"
+                )
+                .into()),
+            };
+        }
     }
     info!("stopped");
     Ok(())
@@ -150,9 +180,51 @@ async fn add_example(file: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Puts a new master key in place of the one in use. When it was interrupted, the next call finishes it.
+async fn change_master_key() -> Result<(), Box<dyn Error>> {
+    let file = PathBuf::from(setting(MASTER_KEY)?);
+    let store = database(&setting(DATABASE_URL)?).await?;
+    vault::change_key(&store, WorkspaceId::FIRST, &file)
+        .await
+        .map_err(|error| format!("{MASTER_KEY}: {error}"))?;
+    info!(
+        "the master key is changed. Start the api and the worker again. {KEEP_A_COPY}. \
+         A backup of the database from before today needs the old one"
+    );
+    Ok(())
+}
+
+/// The vault, before anything else is done.
+fn vault() -> Result<Vault, String> {
+    Vault::from_file(Path::new(&setting(MASTER_KEY)?))
+        .map_err(|error| format!("{MASTER_KEY}: {error}"))
+}
+
+/// Stops the start when the master key is not the one of this database.
+async fn check(vault: &Vault, store: &Store) -> Result<(), String> {
+    vault
+        .check(store, WorkspaceId::FIRST)
+        .await
+        .map_err(|error| match error {
+            vault::Error::WrongKey => format!(
+                "{MASTER_KEY}: {error}. It needs the file that it was first started with, or the one after the \
+                 last change. If a change was interrupted, `growthos change-master-key` finishes it"
+            ),
+            other => other.to_string(),
+        })
+}
+
+async fn worker_store() -> Result<Store, Box<dyn Error>> {
+    let database_url = setting(DATABASE_URL)?;
+    let vault = vault()?;
+    let store = database(&database_url).await?;
+    check(&vault, &store).await?;
+    Ok(store)
+}
+
 /// The database, brought up to date. The api and the worker may do this at the same time.
-async fn database() -> Result<Store, Box<dyn Error>> {
-    let store = Store::connect(&setting(DATABASE_URL)?).await?;
+async fn database(url: &str) -> Result<Store, Box<dyn Error>> {
+    let store = Store::connect(url).await?;
     store.migrate().await?;
     Ok(store)
 }
@@ -166,17 +238,20 @@ async fn server() -> Result<Prepared, Box<dyn Error>> {
         .map_err(|error| format!("{error}. See {PUBLIC_URL}, {OWNER_EMAIL} and {PROXIES}"))?;
     let mailer = Smtp::new(&setting(SMTP_URL)?, &setting(MAIL_FROM)?)
         .map_err(|error| format!("{SMTP_URL} or {MAIL_FROM} makes no sense: {error}"))?;
-    let store = Store::connect(&database_url).await?;
-    store.migrate().await?;
-    Ok(Server {
+    let vault = vault()?;
+    let store = database(&database_url).await?;
+    let prepared = Server {
         models: Arc::new(worker::models(store.clone())),
-        store,
+        store: store.clone(),
         clock: Arc::new(SystemClock),
         mailer: Arc::new(mailer),
         settings,
     }
     .into_prepared()
-    .await?)
+    .await?;
+    // Only now is there a workspace for sure.
+    check(&vault, &store).await?;
+    Ok(prepared)
 }
 
 /// A setting that has to be there. The message names it and never shows a value.
