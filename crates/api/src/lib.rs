@@ -12,6 +12,7 @@ mod health;
 mod map;
 mod memory;
 mod models;
+mod now;
 mod overview;
 mod plan;
 pub mod problem;
@@ -72,6 +73,8 @@ fn app() -> App {
         .route(Guarded::owner(routes!(map::map)))
         .route(Guarded::owner(routes!(plan::business_plan)))
         .route(Guarded::owner(routes!(plan::set_goal)))
+        .route(Guarded::owner(routes!(now::pause_business)))
+        .route(Guarded::owner(routes!(now::resume_business)))
         .route(Guarded::owner(routes!(access::access)))
         .route(Guarded::owner(routes!(access::set_limit)))
         .route(Guarded::owner(routes!(models::models)))

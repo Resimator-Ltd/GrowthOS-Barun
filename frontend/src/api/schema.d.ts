@@ -253,6 +253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pauses a business. Its agents finish the step that they are at and begin no other, and no shared team works
+         *     for it. What the owner approved already still happens.
+         */
+        post: operations["pause_business"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{id}/plan": {
         parameters: {
             query?: never;
@@ -264,6 +284,23 @@ export interface paths {
         get: operations["business_plan"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets a paused business go on where it was. An agent that is paused by itself stays so. */
+        post: operations["resume_business"];
         delete?: never;
         options?: never;
         head?: never;
@@ -684,6 +721,8 @@ export interface components {
     schemas: {
         /** @description What a question is about: a business, or a team without one, such as the idea factory. */
         About: {
+            /** @description Null when it is about none. */
+            business: string | null;
             health?: components["schemas"]["BusinessHealth"] | null;
             name: string;
             /** @description Its industry or how far it is, in words. Empty when nothing is known. */
@@ -840,7 +879,20 @@ export interface components {
         };
         /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
-        /** @description Everything on the page of a business, on its tab "Plan and results". */
+        /** @description What the tab "Now" shows. */
+        BusinessNow: {
+            decision: components["schemas"]["LastDecision"] | null;
+            /** @description What the business does. Null until somebody wrote it. */
+            line: string | null;
+            /**
+             * Format: date-time
+             * @description Since when it is paused. Null while it is not.
+             */
+            pausedAt: string | null;
+            /** @description Whoever leads the business stands first. */
+            team: components["schemas"]["TeamMember"][];
+        };
+        /** @description Everything on the page of a business, on its tabs "Now" and "Plan and results". */
         BusinessPlan: {
             agents: number;
             goal: components["schemas"]["PlanGoal"] | null;
@@ -850,6 +902,8 @@ export interface components {
             /** @description Whether it was launched. */
             launched: boolean;
             name: string;
+            now: components["schemas"]["BusinessNow"];
+            paused: boolean;
             running: components["schemas"]["BusinessRunning"];
             stage: components["schemas"]["BusinessStage"];
             /** @description Its own teams, and shared ones that work for it today. */
@@ -1045,6 +1099,12 @@ export interface components {
         };
         /** @enum {string} */
         Language: "en";
+        LastDecision: {
+            /** Format: date-time */
+            decidedAt: string;
+            /** @description In a few words, without a full stop. */
+            text: string;
+        };
         Lead: {
             name: string;
             role: string;
@@ -1106,6 +1166,7 @@ export interface components {
             /** @description What it does. Null until somebody wrote it. */
             line: string | null;
             name: string;
+            paused: boolean;
             /** @description How many wait for the owner. */
             questions: number;
             running: components["schemas"]["BusinessRunning"];
@@ -1190,6 +1251,8 @@ export interface components {
         /** @description An agent as its page shows it. */
         OneAgent: {
             business: components["schemas"]["WorkPlace"] | null;
+            /** @description Then it stands still too, and goes on with its business. */
+            businessPaused: boolean;
             checker: components["schemas"]["Colleague"] | null;
             face: string | null;
             id: string;
@@ -1557,6 +1620,15 @@ export interface components {
         };
         /** @enum {string} */
         TaskStepState: "done" | "doing" | "next";
+        TeamMember: {
+            face: string | null;
+            id: string;
+            name: string;
+            role: string;
+            state: components["schemas"]["AgentStands"];
+            /** @description The task that it is at, also while it stands still. */
+            task: string | null;
+        };
         TeamPlan: {
             goal: components["schemas"]["PlanGoal"] | null;
             id: string;
@@ -1586,7 +1658,7 @@ export interface components {
         ThisPause: {
             /**
              * Format: date-time
-             * @description The one of the agent that the owner looked at. So a start that comes late ends no newer pause.
+             * @description The one of the agent or business that the owner looked at. So a start that comes late ends no newer pause.
              */
             pausedAt: string;
         };
@@ -2250,6 +2322,36 @@ export interface operations {
             };
         };
     };
+    pause_business: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     business_plan: {
         parameters: {
             query?: never;
@@ -2260,6 +2362,40 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resume_business: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisPause"];
+            };
+        };
         responses: {
             200: {
                 headers: {

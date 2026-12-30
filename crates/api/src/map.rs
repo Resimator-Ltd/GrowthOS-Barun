@@ -64,6 +64,7 @@ pub(crate) struct MapBusiness {
     health: Option<BusinessHealth>,
     stage: BusinessStage,
     running: BusinessRunning,
+    paused: bool,
     agents: usize,
     /// How many of them are not stopped or paused.
     working: usize,
@@ -157,6 +158,7 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
             health: business.health.map(health),
             stage: stage(business.stage),
             running: running(business.running),
+            paused: business.paused_at.is_some(),
             agents: agents.iter().filter(|one| one.business == id).count(),
             working: agents
                 .iter()

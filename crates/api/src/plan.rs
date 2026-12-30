@@ -17,6 +17,7 @@ use crate::Shared;
 use crate::body::{Body, Id};
 use crate::map::{BusinessRunning, BusinessStage, running, stage};
 use crate::memory::plain;
+use crate::now::{self, BusinessNow};
 use crate::problem::Problem;
 use crate::questions::{BusinessHealth, health};
 use crate::stop::Standing;
@@ -24,7 +25,7 @@ use crate::stop::Standing;
 /// The largest target that a goal can have. A figure above it is a slip of the finger.
 const LARGEST: i32 = 1_000_000_000;
 
-/// Everything on the page of a business, on its tab "Plan and results".
+/// Everything on the page of a business, on its tabs "Now" and "Plan and results".
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BusinessPlan {
@@ -41,6 +42,8 @@ pub(crate) struct BusinessPlan {
     health: Option<BusinessHealth>,
     stage: BusinessStage,
     running: BusinessRunning,
+    paused: bool,
+    now: BusinessNow,
     agents: usize,
     /// How many of them are not stopped or paused (R-09).
     working: usize,
@@ -190,7 +193,13 @@ pub(crate) async fn set_goal(
     Ok(Json(page))
 }
 
-async fn show(
+impl BusinessPlan {
+    pub(crate) const fn is_paused(&self) -> bool {
+        self.paused
+    }
+}
+
+pub(crate) async fn show(
     work: &mut Work,
     id: BusinessId,
     now: OffsetDateTime,
@@ -238,7 +247,11 @@ async fn show(
         });
     }
     let week = plan::this_week(work, id, now).await?;
-    let own = || everybody.iter().filter(|one| one.business == Some(id));
+    let own: Vec<_> = everybody
+        .iter()
+        .filter(|one| one.business == Some(id))
+        .collect();
+    let at_work = now::read(work, &business, &own, &standing, now).await?;
     Ok(BusinessPlan {
         id: id.into(),
         name: business.name,
@@ -253,8 +266,10 @@ async fn show(
         health: business.health.map(health),
         stage: stage(business.stage),
         running: running(business.running),
-        agents: own().count(),
-        working: own().filter(|one| !standing.stands_still(one)).count(),
+        paused: business.paused_at.is_some(),
+        now: at_work,
+        agents: own.len(),
+        working: own.iter().filter(|one| !standing.stands_still(one)).count(),
         goal: goals.remove(&None),
         teams,
         week: WeekFigures {

@@ -1,0 +1,292 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
+
+import { askAgent, askQuery, talkQuery } from '../../api/asking';
+import { type BusinessPlan, pauseBusiness, planQuery, resumeBusiness } from '../../api/business';
+import { inboxQuery } from '../../api/inbox';
+import type { Inbox } from '../../api/questions';
+import { NoAnswer } from '../../api/settings';
+import { type NotDone, useTell } from '../../api/tell';
+import { en } from '../../messages/en';
+import { goOnAt, useNow } from '../../shell/page-parts';
+import { dayName, timeOf } from '../../shell/when';
+import { AgentRow, AskBar, Banner, Button, Section, Skeleton } from '../../ui';
+import { Lost, type NotSent, useField } from '../ask/talk';
+import { NotUndone } from '../inbox/NotUndone';
+import { AnswerHere, Done, Refused, useAnswering } from '../question/AnswerHere';
+import { PauseBusiness } from './PauseBusiness';
+
+type Member = BusinessPlan['now']['team'][number];
+
+/** What the owner asked for and what did not happen. It is said while it is still so. */
+interface Failed extends NotDone {
+  what: 'pause' | 'resume';
+}
+
+/** Without a word from the server nobody knows whether the agents work, and the page says so. */
+function titleOf({ what, certain }: Failed, name: string): string {
+  if (what === 'pause') return en.agent.mayStillWork(name);
+  return certain ? en.agent.notStarted(name) : en.agent.mayWorkAgain(name);
+}
+
+/** The tab "Now" of a business (R2-Biz-Now-Plain). */
+export function Now({ plan }: { plan: BusinessPlan }) {
+  const { id, name, agents, now } = plan;
+  const { line, decision, team, pausedAt } = now;
+  const { busy, tell } = useTell<BusinessPlan>(planQuery(id).queryKey);
+  const side = useRef<HTMLDivElement>(null);
+  const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState<Failed | null>(null);
+  const [lead] = team;
+
+  async function pause() {
+    setFailed(null);
+    const why = await tell(pauseBusiness(id), (after) => after.paused);
+    setAsking(false);
+    goOnAt(side.current);
+    if (why) setFailed({ ...why, what: 'pause' });
+  }
+  async function resume(from: string) {
+    setFailed(null);
+    const why = await tell(resumeBusiness(id, from), (after) => !after.paused);
+    goOnAt(side.current);
+    if (why) setFailed({ ...why, what: 'resume' });
+  }
+
+  // Only while it is still true: it may have been paused or started somewhere else meanwhile.
+  const stillFailed = failed !== null && plan.paused === (failed.what === 'resume') ? failed : null;
+  return (
+    <div className="go-withside business-now">
+      <div>
+        {(line !== null || decision) && (
+          <Section>
+            <div className="business-says">
+              {line !== null && <p className="ty-ui">{line}</p>}
+              {decision && (
+                <div>
+                  <p className="ty-small inbox-soft">{en.business.lastDecision}</p>
+                  <p className="ty-ui">{en.inbox.sentence(decision.text)}</p>
+                </div>
+              )}
+            </div>
+          </Section>
+        )}
+        <Team plan={plan} />
+        {lead && <Ask to={lead.id} />}
+        {!plan.paused && (
+          <Section>
+            <Button
+              onClick={() => {
+                setAsking(true);
+              }}
+            >
+              {en.business.pause}
+            </Button>
+          </Section>
+        )}
+      </div>
+      <div ref={side} role="group" aria-label={en.business.needsYou} tabIndex={-1}>
+        {stillFailed && (
+          <Section>
+            <Banner
+              title={titleOf(stillFailed, name)}
+              tone="act"
+              {...(stillFailed.what === 'pause' && {
+                action: en.errors.tryAgain,
+                onAction: () => {
+                  void pause();
+                },
+              })}
+            >
+              {stillFailed.text}
+            </Banner>
+          </Section>
+        )}
+        {pausedAt === null ? (
+          <Questions business={id} side={side} />
+        ) : (
+          <Paused
+            since={pausedAt}
+            onStart={() => {
+              void resume(pausedAt);
+            }}
+          />
+        )}
+      </div>
+      {asking && (
+        <PauseBusiness
+          name={name}
+          agents={agents}
+          busy={busy}
+          onPause={() => {
+            void pause();
+          }}
+          onClose={() => {
+            setAsking(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Paused({ since, onStart }: { since: string; onStart: () => void }) {
+  const day = dayName(since, useNow());
+  return (
+    <Section>
+      <Banner
+        title={en.agent.pausedAt(day === en.time.today ? null : day, timeOf(since))}
+        tone="watch"
+        action={en.agent.startAgain}
+        onAction={onStart}
+      >
+        {en.business.startsNothing}
+      </Banner>
+    </Section>
+  );
+}
+
+/** Who works here, and at what. What stands still is not called working (R-09). */
+function Team({ plan }: { plan: BusinessPlan }) {
+  const { team } = plan.now;
+  const { paused, working } = plan;
+  const navigate = useNavigate();
+  return (
+    <Part label={en.business.team}>
+      <div className="business-count">
+        <p className="ty-figure-lg">{working}</p>
+        <p className="ty-ui-strong">{en.business.working(working)}</p>
+      </div>
+      <p className="ty-small inbox-soft">
+        {paused ? en.business.allPaused : en.business.standing(countOf(team))}
+      </p>
+      <div className="business-members">
+        {team.map(({ id, name, role, face, state, task }) => (
+          <AgentRow
+            key={id}
+            name={name}
+            role={role}
+            {...(face && { face })}
+            {...(state === 'waiting' && { state })}
+            task={doing(state, task)}
+            onSelect={() => {
+              void navigate({ to: '/agent/$agentId', params: { agentId: id } });
+            }}
+          />
+        ))}
+      </div>
+    </Part>
+  );
+}
+
+function countOf(team: Member[]): Record<Member['state'], number> {
+  const count = { working: 0, waiting: 0, stuck: 0, paused: 0, stopped: 0, idle: 0 };
+  for (const { state } of team) count[state] += 1;
+  return count;
+}
+
+function doing(state: Member['state'], task: string | null): string {
+  if (state === 'idle') return en.agent.nothing;
+  if (state === 'working' || state === 'waiting') return task ?? '';
+  return en.business.stands(en.agent.stands[state], task);
+}
+
+/** A question to whoever leads the business. The focus comes next. */
+function Ask({ to }: { to: string }) {
+  const queries = useQueryClient();
+  const navigate = useNavigate();
+  const bar = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [notSent, setNotSent] = useState<NotSent | null>(null);
+  useField(bar, busy);
+
+  async function send(text: string) {
+    if (busy) return;
+    setBusy(true);
+    setNotSent(null);
+    try {
+      const asked = await askAgent({ text, to, after: null });
+      queries.setQueryData(talkQuery(asked.id).queryKey, asked);
+      void queries.invalidateQueries(askQuery);
+      // Whoever went on to another page finds it under "Asked lately".
+      if (bar.current) void navigate({ to: '/ask', search: { to, talk: asked.id } });
+    } catch (error) {
+      if (!(error instanceof NoAnswer)) throw error;
+      setNotSent({ text, certain: error.failure !== 'no-answer' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {notSent && (
+        <Lost
+          notSent={notSent}
+          onAgain={() => {
+            void send(notSent.text);
+          }}
+        />
+      )}
+      <Section>
+        <div ref={bar} className="business-ask">
+          <AskBar
+            onSend={(_, text) => {
+              void send(text);
+            }}
+          />
+        </div>
+      </Section>
+    </>
+  );
+}
+
+/** What waits for the owner in this business. It is answered here, as on Overview. */
+function Questions(props: { business: string; side: RefObject<HTMLDivElement | null> }) {
+  const { business, side } = props;
+  const { data } = useQuery(inboxQuery);
+  // That it did not come stands above the tabs.
+  if (!data) {
+    return (
+      <Section>
+        <Skeleton rows={2} faces />
+      </Section>
+    );
+  }
+  const isHere = ({ about }: { about: { business: string | null } }) => about.business === business;
+  const inbox = {
+    ...data,
+    open: data.open.filter(isHere),
+    answeredToday: data.answeredToday.filter(isHere),
+  };
+  return <Waiting inbox={inbox} side={side} />;
+}
+
+function Waiting(props: { inbox: Inbox; side: RefObject<HTMLDivElement | null> }) {
+  const { inbox, side } = props;
+  const { answer, undo, refused, done, next } = useAnswering(inbox, side);
+  return (
+    <>
+      {refused && <Refused change={refused} />}
+      <NotUndone inbox={inbox} now={useNow()} onUndo={undo} />
+      <Part label={en.overview.waiting}>
+        {next ? (
+          <AnswerHere question={next} onAnswer={answer} />
+        ) : (
+          <p className="ty-small inbox-soft">{en.map.nothingWaits}</p>
+        )}
+      </Part>
+      {done && <Done answered={done} onUndo={undo} />}
+    </>
+  );
+}
+
+/** A part whose name is not drawn, and is read aloud. */
+function Part({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className="go-section" aria-label={label}>
+      {children}
+    </section>
+  );
+}

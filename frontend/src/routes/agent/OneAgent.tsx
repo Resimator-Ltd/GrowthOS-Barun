@@ -169,6 +169,20 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
         {en.agent.startsNothing(name)}
       </Banner>
     );
+  } else if (agent.businessPaused && agent.business) {
+    const { business } = agent;
+    banner = (
+      <Banner
+        title={en.agent.businessPaused(business.name)}
+        tone="watch"
+        action={en.agent.openBusiness(business.name)}
+        onAction={() => {
+          void navigate({ to: '/business/$businessId', params: { businessId: business.id } });
+        }}
+      >
+        {en.agent.startsNothing(name)}
+      </Banner>
+    );
   } else if (state === 'stopped') {
     banner = (
       <Banner
@@ -253,7 +267,7 @@ function Loaded({ agent, old }: { agent: Agent; old: OldNews }) {
             </Section>
           )}
           {banner && <Section>{banner}</Section>}
-          {question && !isPaused && state !== 'stopped' && (
+          {question && state !== 'paused' && state !== 'stopped' && (
             <Section title={question.question}>
               <p className="ty-ui">{question.recommendation}</p>
               <div className="agent-answer">

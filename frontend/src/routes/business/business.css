@@ -99,7 +99,63 @@
 .go-pmark.go-waiting {
   border-color: var(--ink);
 }
+/* What R2-Biz-Now-Plain sets beside it. */
+.business-now {
+  overflow-wrap: anywhere;
+}
+.business-now > div {
+  min-width: 0;
+}
+.business-says,
+.business-members {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+.business-members {
+  gap: 0 32px;
+  margin: 12px -10px 0;
+}
+.business-count {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.business-ask {
+  max-width: 640px;
+}
+/* A focus is set here with the next part of step 2.15. */
+.business-ask .go-askbar .go-tabs {
+  display: none;
+}
+/* R-39: the parts of the design system are lower than 44 px here. */
+.shell .business-ask .go-askbar button,
+.shell .business-ask .go-askrow input {
+  height: auto;
+  min-height: 44px;
+}
+.business-facts {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+.business-facts > div {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 16px;
+}
+.business-facts dt {
+  color: var(--ink-soft);
+}
+.business-facts dd {
+  margin: 0;
+}
 @media (width < 900px) {
+  .business-says,
+  .business-members {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .business-team {
     grid-template-columns: minmax(0, 1fr);
   }

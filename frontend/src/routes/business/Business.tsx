@@ -10,6 +10,7 @@ import {
   setGoal,
   type TeamPlan,
 } from '../../api/business';
+import { inboxQuery } from '../../api/inbox';
 import { type CityMap, mapQuery } from '../../api/map';
 import { useTell } from '../../api/tell';
 import { en } from '../../messages/en';
@@ -34,18 +35,21 @@ import {
 import '../inbox/inbox.css';
 import './business.css';
 import { ChangeGoal, type Wrong } from './ChangeGoal';
+import { Now } from './Now';
 import { type Tab, tabs } from './tabs';
 
 /** In the order in which a business goes through them. */
 const stages = Object.keys(en.map.stage);
 
-/** One business. It opens on its plan and results, and the other tabs come later (F5, F27). */
+/** One business. It opens on what happens now. The tabs after the plan come later (F5). */
 export function Business({ id, tab }: { id: string; tab: Tab }) {
   const known = useQuery({ ...planQuery(id), refetchInterval: ASK_EVERY });
   const { data, errorUpdateCount, refetch } = known;
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = data === undefined && errorUpdateCount > 0;
   const onMap = headOf(useQuery({ ...mapQuery, enabled: false }).data, id);
+  // The questions stand on "Now", and are as old as they are.
+  const inbox = useQuery({ ...inboxQuery, enabled: tab === 'now' });
   const navigate = useNavigate();
   useFocusAfterFailure(failed);
 
@@ -68,7 +72,9 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
       {...(head && !failed && { note: aboutOf(head) })}
       back={back}
       busy={!data && !failed}
-      {...(data ? { old: oldNews(known) } : { ownProblem: true })}
+      {...(data
+        ? { old: tab === 'now' ? oldNews(known, inbox) : oldNews(known) }
+        : { ownProblem: true })}
     >
       {!failed && (
         <TabsBar id={id} tab={tab}>
@@ -94,11 +100,17 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
           />
         </Section>
       )}
-      {!failed && tab !== 'plan' && (
+      {!failed && tab !== 'plan' && tab !== 'now' && (
         <Section>
           <EmptyState title={en.pages.notBuiltTitle} icon="city">
             {en.pages.notBuiltText}
           </EmptyState>
+        </Section>
+      )}
+      {tab === 'now' && data && <Now plan={data} />}
+      {tab === 'now' && !data && !failed && (
+        <Section>
+          <Skeleton rows={5} faces />
         </Section>
       )}
       {tab === 'plan' && data && <PlanAndResults plan={data} />}
@@ -118,7 +130,15 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
 /** What stands above the tabs. */
 type Head = Pick<
   BusinessPlan,
-  'name' | 'industry' | 'launched' | 'health' | 'stage' | 'running' | 'agents' | 'working'
+  | 'name'
+  | 'industry'
+  | 'launched'
+  | 'health'
+  | 'stage'
+  | 'running'
+  | 'paused'
+  | 'agents'
+  | 'working'
 >;
 
 /** What the map already knows about a business, for as long as its own page is on the way. */
@@ -145,9 +165,11 @@ function stageOf({ stage }: Head) {
 }
 
 /** Where it stands and how much of it runs. What stands still is not called running (R-09). */
-function aboutOf({ industry, launched, stage, running, agents, working }: Head): string {
+function aboutOf(head: Head): string {
+  const { industry, launched, stage, running, paused, agents, working } = head;
   const still = agents - working;
   const place = launched ? (industry?.name ?? null) : en.business.inProduction;
+  if (paused) return en.business.about(place, en.map.paused, 0);
   if (agents > 0 && working === 0) return en.business.about(place, en.map.allStill, 0);
   const does = running === 'none' ? en.map.stage[stage] : en.map.running[running];
   return en.business.about(place, does, still);
@@ -164,11 +186,11 @@ function TabsBar({ id, tab, children }: { id: string; tab: Tab; children?: React
         value={tab}
         items={tabs.map((value) => ({ value, label: en.business.tabs[value] }))}
         onChange={(value: string) => {
-          const to = tabs.find((one) => one === value) ?? 'plan';
+          const to = tabs.find((one) => one === value) ?? 'now';
           void navigate({
             to: '/business/$businessId',
             params: { businessId: id },
-            search: to === 'plan' ? {} : { tab: to },
+            search: to === 'now' ? {} : { tab: to },
           });
         }}
       />

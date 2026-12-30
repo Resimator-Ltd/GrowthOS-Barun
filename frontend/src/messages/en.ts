@@ -520,6 +520,50 @@ export const en = {
       finance: 'Finance',
     },
     inProduction: 'In production',
+    // R2-Biz-Now-Plain and the frames after it, without what waits for later steps (F80)
+    lastDecision: 'Last decision',
+    team: 'Team',
+    needsYou: 'What needs you',
+    working: (agents: number) => (agents === 1 ? 'agent working' : 'agents working'),
+    allPaused: 'Paused. Nobody starts anything new.',
+    standing: (of: {
+      working: number;
+      waiting: number;
+      stuck: number;
+      paused: number;
+      stopped: number;
+      idle: number;
+    }) => {
+      const parts = [
+        [of.working, 'at a task'],
+        [of.waiting, of.waiting === 1 ? 'waits for you' : 'wait for you'],
+        [of.stuck, 'stuck'],
+        [of.paused, 'paused'],
+        [of.stopped, 'stopped'],
+        [of.idle, 'free'],
+      ] as const;
+      const said = parts.filter(([count]) => count > 0);
+      if (said.length === 0) return 'Nobody works here yet.';
+      return `${said.map(([count, does]) => `${String(count)} ${does}`).join(', ')}.`;
+    },
+    stands: (stand: string, task: string | null) => (task === null ? stand : `${stand}. ${task}`),
+    pause: 'Pause this business',
+    pauseIt: 'Pause it',
+    keepRunning: 'Keep it running',
+    /** Everybody stops, also whoever answers customers. The gate still does what has a yes already (F50). */
+    pauseText: (agents: number) => {
+      const start = 'start nothing new. Nothing is deleted.';
+      if (agents === 0) return `Its agents ${start}`;
+      if (agents === 1)
+        return 'Its agent finishes the step in progress and starts nothing new. Nothing is deleted.';
+      return `${agents === 2 ? 'Both' : `All ${String(agents)}`} agents finish the step in progress and ${start}`;
+    },
+    pausing: {
+      keeps: ['Still happens', 'What you already approved'],
+      stops: ['Stops', 'New steps and new tasks, also of shared teams'],
+      startAgain: ['Start again', 'Any time, from this page'],
+    },
+    startsNothing: 'Agents start nothing new. What you already approved still happens.',
     about: (place: string | null, does: string, still: number) =>
       `${place === null ? does : `${place}, ${inSentence(does)}`}${
         still === 0 ? '' : `, ${agentCount(still)} stopped or paused`
@@ -615,6 +659,7 @@ export const en = {
     },
     running: { partly: 'Partly running', fully: 'Fully running' },
     allStill: 'Stopped or paused',
+    paused: 'Paused',
     agentsHere: (agents: number, still: number) =>
       `${agentCount(agents)}${someStill(agents, still)}`,
     teams: (count: number, still: number) => {
@@ -708,6 +753,8 @@ export const en = {
     openQuestion: 'Open the question',
     stuck: (name: string) => `${name} is stuck`,
     allStopped: 'You stopped all agents',
+    businessPaused: (business: string) => `${business} is paused`,
+    openBusiness: (business: string) => `Open ${business}`,
     startsWithTeam: (name: string) => `${name} goes on when you start the team again.`,
     openSettings: 'Open Settings',
     // What an agent may do

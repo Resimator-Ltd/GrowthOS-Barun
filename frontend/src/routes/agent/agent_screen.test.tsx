@@ -413,6 +413,17 @@ test.each([
   });
 });
 
+test('an agent of a paused business says so, and the business starts it again', async () => {
+  const { location } = await open({ ...agents.working, state: 'paused', businessPaused: true });
+  screen.getByText('Invoice check is paused');
+  screen.getByText('Clara starts nothing new. What you already approved still happens.');
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull();
+  press('Open Invoice check');
+  await vi.waitFor(() => {
+    expect(location()).toBe('/business/invoice-check');
+  });
+});
+
 test('Back leads to the business', async () => {
   const { location } = await open(agents.working);
   fireEvent.click(screen.getByRole('button', { name: 'Invoice check' }));

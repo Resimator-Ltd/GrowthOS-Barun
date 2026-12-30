@@ -26,10 +26,10 @@ pub use approved::Approved;
 pub use growthos_domain::gate::Scope;
 pub use inbox::{
     Answered, Became, Earlier, Shown, Source, State, Step as Progress, count_rules, inbox,
-    of_business, oldest_question, question, question_about,
+    last_decision, of_business, oldest_question, question, question_about,
 };
 pub use later::{ask_again, asked_by, expire};
-pub use log::{Noted, note, note_provider_limit};
+pub use log::{Noted, note, note_business, note_provider_limit};
 pub use propose::{Outcome, Proposer, propose};
 pub use provider_limit::RaiseProviderLimit;
 pub use question::{

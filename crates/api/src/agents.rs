@@ -19,6 +19,7 @@ use crate::body::{Body, Id};
 use crate::memory::plain;
 use crate::models::WorkPlace;
 use crate::problem::Problem;
+use crate::stop::Standing;
 
 /// How many of the latest tasks the page shows.
 const LATEST: i64 = 5;
@@ -48,6 +49,8 @@ pub(crate) struct OneAgent {
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime, required)]
     paused_at: Option<OffsetDateTime>,
+    /// Then it stands still too, and goes on with its business.
+    business_paused: bool,
     /// The oldest question of this agent that the owner can answer now.
     #[schema(required)]
     question: Option<AgentQuestion>,
@@ -83,7 +86,7 @@ pub(crate) struct Learned {
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum AgentStands {
-    /// By the owner, and only this one.
+    /// By the owner, alone or with its business.
     Paused,
     /// By the emergency stop (R-09).
     Stopped,
@@ -201,10 +204,10 @@ pub(crate) struct AgentChange {
 #[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ThisPause {
-    /// The one of the agent that the owner looked at. So a start that comes late ends no newer pause.
+    /// The one of the agent or business that the owner looked at. So a start that comes late ends no newer pause.
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
-    paused_at: OffsetDateTime,
+    pub(crate) paused_at: OffsetDateTime,
 }
 
 /// One agent.
@@ -282,6 +285,55 @@ async fn save(mut work: Work, id: AgentId, now: OffsetDateTime) -> Result<Json<O
     Ok(Json(shown))
 }
 
+/// What an agent does at this moment, and why.
+pub(crate) struct Stand {
+    pub(crate) state: AgentStands,
+    question: Option<gate::Shown>,
+    pub(crate) task: Option<Brief>,
+    stuck: Option<Stuck>,
+    latest: Vec<Brief>,
+}
+
+pub(crate) async fn where_is(
+    work: &mut Work,
+    agent: &Agent,
+    standing: &Standing,
+    now: OffsetDateTime,
+) -> Result<Stand, Problem> {
+    let question = gate::oldest_question(work, agent.id, now).await?;
+    let task = tasks::current(work, agent.id).await?;
+    let latest = tasks::latest(work, agent.id, LATEST).await?;
+    let stuck = match latest.first() {
+        Some(last) if task.is_none() && last.state == State::Failed => {
+            last.remark.clone().map(|why| Stuck {
+                task: last.id.into(),
+                why,
+            })
+        }
+        _ => None,
+    };
+    let state = if standing.is_paused(agent) {
+        AgentStands::Paused
+    } else if standing.holds(agent.team) {
+        AgentStands::Stopped
+    } else if question.is_some() {
+        AgentStands::Waiting
+    } else if stuck.is_some() {
+        AgentStands::Stuck
+    } else if task.is_some() {
+        AgentStands::Working
+    } else {
+        AgentStands::Idle
+    };
+    Ok(Stand {
+        state,
+        question,
+        task,
+        stuck,
+        latest,
+    })
+}
+
 async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAgent, Problem> {
     let agent = records::agent(work, id).await?;
     let agent = agent.ok_or_else(Problem::not_found)?;
@@ -293,37 +345,19 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         .into_iter()
         // A dropped one has no page to go back to.
         .find(|one| Some(one.id) == agent.business && !one.dropped);
+    let business_paused = business.as_ref().is_some_and(|one| one.paused_at.is_some());
     let checker = match agent.checker {
         Some(id) => records::agent(work, id).await?.map(colleague),
         None => None,
     };
-    let stop = gate::last_stop(work).await?;
-    let stopped = stop.is_some_and(|stop| stop.holds(agent.team));
-    let question = gate::oldest_question(work, id, now).await?;
-    let task = tasks::current(work, id).await?;
-    let latest = tasks::latest(work, id, LATEST).await?;
-    let stuck = match latest.first() {
-        Some(last) if task.is_none() && last.state == State::Failed => {
-            last.remark.clone().map(|why| Stuck {
-                task: last.id.into(),
-                why,
-            })
-        }
-        _ => None,
-    };
-    let state = if agent.paused_at.is_some() {
-        AgentStands::Paused
-    } else if stopped {
-        AgentStands::Stopped
-    } else if question.is_some() {
-        AgentStands::Waiting
-    } else if stuck.is_some() {
-        AgentStands::Stuck
-    } else if task.is_some() {
-        AgentStands::Working
-    } else {
-        AgentStands::Idle
-    };
+    let standing = Standing::read(work).await?;
+    let Stand {
+        state,
+        question,
+        task,
+        stuck,
+        latest,
+    } = where_is(work, &agent, &standing, now).await?;
     Ok(OneAgent {
         id: id.into(),
         name: agent.name,
@@ -334,6 +368,7 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         since: agent.since,
         state,
         paused_at: agent.paused_at,
+        business_paused,
         question: question.map(|asked| AgentQuestion {
             id: asked.id.into(),
             question: asked.question,

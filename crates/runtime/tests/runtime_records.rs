@@ -200,6 +200,7 @@ mod runtime_records {
                 running: Running::Fully,
                 health: Some(Health::Good),
                 summary: None,
+                paused_at: None,
                 dropped: false,
             }]
         );

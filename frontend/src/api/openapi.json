@@ -659,6 +659,43 @@
         }
       }
     },
+    "/api/v1/businesses/{id}/pause": {
+      "post": {
+        "summary": "Pauses a business. Its agents finish the step that they are at and begin no other, and no shared team works\nfor it. What the owner approved already still happens.",
+        "operationId": "pause_business",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/businesses/{id}/plan": {
       "get": {
         "summary": "One business, with its plan and its results. A business that was dropped has none.",
@@ -673,6 +710,53 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{id}/resume": {
+      "post": {
+        "summary": "Lets a paused business go on where it was. An agent that is paused by itself stays so.",
+        "operationId": "resume_business",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisPause"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -1704,10 +1788,18 @@
         "type": "object",
         "description": "What a question is about: a business, or a team without one, such as the idea factory.",
         "required": [
+          "business",
           "name",
           "note"
         ],
         "properties": {
+          "business": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when it is about none."
+          },
           "health": {
             "oneOf": [
               {
@@ -2279,9 +2371,54 @@
           "Act"
         ]
       },
+      "BusinessNow": {
+        "type": "object",
+        "description": "What the tab \"Now\" shows.",
+        "required": [
+          "line",
+          "pausedAt",
+          "decision",
+          "team"
+        ],
+        "properties": {
+          "decision": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LastDecision",
+                "description": "What the owner decided last, of what still holds."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the business does. Null until somebody wrote it."
+          },
+          "pausedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when it is paused. Null while it is not."
+          },
+          "team": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMember"
+            },
+            "description": "Whoever leads the business stands first."
+          }
+        }
+      },
       "BusinessPlan": {
         "type": "object",
-        "description": "Everything on the page of a business, on its tab \"Plan and results\".",
+        "description": "Everything on the page of a business, on its tabs \"Now\" and \"Plan and results\".",
         "required": [
           "id",
           "name",
@@ -2290,6 +2427,8 @@
           "health",
           "stage",
           "running",
+          "paused",
+          "now",
           "agents",
           "working",
           "goal",
@@ -2343,6 +2482,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/BusinessNow"
+          },
+          "paused": {
+            "type": "boolean"
           },
           "running": {
             "$ref": "#/components/schemas/BusinessRunning"
@@ -2985,6 +3130,23 @@
           "en"
         ]
       },
+      "LastDecision": {
+        "type": "object",
+        "required": [
+          "text",
+          "decidedAt"
+        ],
+        "properties": {
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string",
+            "description": "In a few words, without a full stop."
+          }
+        }
+      },
       "Lead": {
         "type": "object",
         "required": [
@@ -3159,6 +3321,7 @@
           "health",
           "stage",
           "running",
+          "paused",
           "agents",
           "working",
           "teams",
@@ -3192,6 +3355,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
           },
           "questions": {
             "type": "integer",
@@ -3499,6 +3665,7 @@
           "since",
           "state",
           "pausedAt",
+          "businessPaused",
           "question",
           "task",
           "stuck",
@@ -3519,6 +3686,10 @@
                 "type": "null"
               }
             ]
+          },
+          "businessPaused": {
+            "type": "boolean",
+            "description": "Then it stands still too, and goes on with its business."
           },
           "checker": {
             "oneOf": [
@@ -4671,6 +4842,44 @@
           "next"
         ]
       },
+      "TeamMember": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "face",
+          "state",
+          "task"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AgentStands"
+          },
+          "task": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The task that it is at, also while it stands still."
+          }
+        }
+      },
       "TeamPlan": {
         "type": "object",
         "required": [
@@ -4779,7 +4988,7 @@
           "pausedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "The one of the agent that the owner looked at. So a start that comes late ends no newer pause."
+            "description": "The one of the agent or business that the owner looked at. So a start that comes late ends no newer pause."
           }
         }
       },

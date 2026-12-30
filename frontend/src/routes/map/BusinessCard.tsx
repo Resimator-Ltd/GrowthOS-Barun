@@ -5,8 +5,10 @@ import { en } from '../../messages/en';
 import { Count, Face, Health } from '../../ui';
 
 /** How far a business is or how much of it runs, and who does it. What stands still is not called running. */
-export function stateOf({ stage, running, agents, working, teams }: MapBusiness): [string, string] {
+export function stateOf(business: MapBusiness): [string, string] {
+  const { stage, running, paused, agents, working, teams } = business;
   const still = agents - working;
+  if (paused) return [en.map.paused, en.map.teams(teams, 0)];
   if (running === 'none') return [en.map.stage[stage], en.map.agentsHere(agents, still)];
   if (agents > 0 && working === 0) return [en.map.allStill, en.map.teams(teams, 0)];
   return [en.map.running[running], en.map.teams(teams, still)];

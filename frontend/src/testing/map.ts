@@ -9,6 +9,7 @@ const business = (name: string, more: Partial<MapBusiness>): MapBusiness => ({
   health: 'Good',
   stage: 'Growing',
   running: 'none',
+  paused: false,
   agents: 1,
   teams: 1,
   questions: 0,
