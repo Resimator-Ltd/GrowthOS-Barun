@@ -211,7 +211,7 @@ What has to be answered first:
 | 3.1 What the AI costs | Merged | [#58](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/58) | `just check`, `just e2e`, `cargo test -p growthos-api --test access` |
 | 3.2 A limit for a provider | Merged | [#60](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/60) | `just check`, `just e2e`, `just test-one provider_limit` |
 | 3.3 The vault | Merged | [#62](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/62) | `just check`, `just e2e`, `just types`, `just test-one r19` |
-| 3.4 Add a provider | In review. Built from the documentation, and not tried with a real key until step 2.0 (F83) | PR34 | `just test-one connect_provider` exits 0: 5 tests of the adapter and the database, 3 over HTTP and 9 of the page. Twenty-two faults put in one at a time, each caught |
+| 3.4 Add a provider | In review. Built from the documentation, and not tried with a real key until step 2.0 (F83) | [70](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/70) | `just test-one connect_provider` exits 0: 5 tests of the adapter and the database, 3 over HTTP and 9 of the page. Twenty-two faults put in one at a time, each caught |
 | 3.4b More providers | Not started | | |
 | 3.5 Replace and remove | Not started | | |
 | 3.6 The journey of a key | Not started | | |
