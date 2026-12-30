@@ -286,6 +286,23 @@ test('R2-Biz-Focus and R2-Biz-FocusSet: a focus is set, stands there, and can be
   ]);
 });
 
+test('a focus that another window replaced is not called set any more', async () => {
+  const { has } = await open();
+  await write(CAFES);
+  await screen.findByText('Focus set for Invoice check.');
+  const { focus } = has.plan.now;
+  if (!focus) throw new Error('no focus');
+  const newer = { ...focus, id: 'newer', text: 'Fix the import first.' };
+  has.plan = { ...has.plan, now: { ...has.plan.now, focus: newer } };
+  act(() => {
+    FakeEvents.live[0]?.says('agent.state');
+  });
+  await screen.findByText(
+    'New focus: Fix the import first. Each agent reads it with its next step.',
+  );
+  expect(screen.queryByText('Focus set for Invoice check.')).toBeNull();
+});
+
 test('R-08: after ten minutes the focus stays, without Undo', async () => {
   await open();
   await write(CAFES);
