@@ -22,6 +22,28 @@ Every integration follows the same rules:
 | A Claude plan | Not offered. | Anthropic does not permit other products to sign in with a Claude plan. Claude models connect by a key. | None: the design already shows key only. |
 | TypeSafe, Jev | A decision model that writes no text. It gets the prospects and the rules, one typed question (yes or no, a choice, or a score), and returns the answer with a probability. Runs in the EU for European data and in the US for US business. | This is the owner's description of the model. Its API was not checked. | High: a new kind of provider. Needs a spike before phase 4: the real API shape, regions, price, limits (Q17). |
 
+### Mistral, by key
+
+Read in [Mistral's documentation](https://docs.mistral.ai) on 30 December 2026. **Built from it and not tried with a real key**
+until step 2.0.
+
+- **Where it runs.** `https://api.eu.mistral.ai` works in data centers of the EU and of EFTA
+  ([places](https://docs.mistral.ai/inference/regional-inference)). The usual address promises no place, so Growth OS never uses it.
+  The account, its keys, the bills and the usage numbers may be kept elsewhere.
+- **Trying a key.** `GET /v1/models` lists the models that this key may use at this address. It asks no model.
+- **Asking.** `POST /v1/chat/completions`. The answer says how many tokens went in and out, and why it ended.
+- **What it costs.** For a million tokens in and out, before the 10% for the EU address
+  ([prices](https://docs.mistral.ai/inference/pricing)): Mistral Small 4 (`mistral-small-2603`) €0.1275 and €0.51, Mistral Large 4
+  (`mistral-large-4-0`) €0.595 and €1.785. We store whole cents and round up, so a cost is never shown too low.
+- **Which name.** Names that end in `latest` can become another model with another price, so we do not use them. We leave out models in
+  "Labs" and "Public Preview", because they can change without a word and what they are sent cannot be kept out of
+  training ([stages](https://docs.mistral.ai/inference/model-lifecycle)).
+- **What a refusal means** ([errors](https://docs.mistral.ai/resources/error-glossary)): 401 is a wrong or expired key. 402 is money: no credit, a failed payment, or a
+  limit that the owner set there. 403 is no permission. 429 is too many requests or no room. 5xx is their fault.
+- **What Mistral keeps.** Not keeping what was sent has to be asked for, and Mistral can refuse
+  ([zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention)). Use for training is a setting of its own in the account. Both belong to
+  the owner, and both are settled before an agent sends personal data there (R-20).
+
 ## Growth
 
 | Service | What the design assumes | What was found | Risk |
