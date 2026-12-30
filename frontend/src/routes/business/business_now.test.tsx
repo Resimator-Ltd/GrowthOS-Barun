@@ -390,10 +390,12 @@ test('R2-Biz-Focus and R2-Biz-FocusSet: a focus is set, stands there, and can be
   expect(main()).not.toMatch(/changed today/);
   const [undo] = screen.getAllByRole('button', { name: 'Undo' });
   if (!undo) throw new Error('no undo');
+  undo.focus();
   fireEvent.click(undo);
   await vi.waitFor(() => {
     expect(screen.queryByText(/^New focus/)).toBeNull();
   });
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'What needs you' }));
   expect(screen.queryByText('Focus set for Invoice check.')).toBeNull();
   expect(screen.queryByText('Focus')).toBeNull();
   expect(state.asked).toEqual([
