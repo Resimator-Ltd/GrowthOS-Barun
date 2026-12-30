@@ -32,6 +32,8 @@ until step 2.0.
   The account, its keys, the bills and the usage numbers may be kept elsewhere.
 - **Trying a key.** `GET /v1/models` lists the models that this key may use at this address. It asks no model.
 - **Asking.** `POST /v1/chat/completions`. The answer says how many tokens went in and out, and why it ended.
+- **How much a model thinks.** What it thinks is paid for and takes room from its answer. Mistral Large 4 thinks as much as it can when it is
+  told nothing ([reasoning](https://docs.mistral.ai/inference/conversations/reasoning)). So we say it: Small not at all, Large a little.
 - **What it costs.** For a million tokens in and out, before the 10% for the EU address
   ([prices](https://docs.mistral.ai/inference/pricing)): Mistral Small 4 (`mistral-small-2603`) €0.1275 and €0.51, Mistral Large 4
   (`mistral-large-4-0`) €0.595 and €1.785. We store whole cents and round up, so a cost is never shown too low.

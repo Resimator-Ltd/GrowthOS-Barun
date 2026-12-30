@@ -16,13 +16,20 @@ use sqlx::{AssertSqlSafe, Row};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::vault::{self, Of, Secret, Vault};
+
 type Later<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The adapter of one provider. Asking a model changes nothing in the world, so it needs no approval, but
 /// it costs money, so only the router asks.
 pub trait Provider: Send + Sync {
-    /// Asks the model that the provider calls `name`, once.
-    fn ask<'a>(&'a self, name: &'a str, prompt: Prompt<'a>) -> Later<'a, Result<Reply, Silence>>;
+    /// Asks the model that the provider calls `name`, once, with the key of the owner.
+    fn ask<'a>(
+        &'a self,
+        key: &'a Secret,
+        name: &'a str,
+        prompt: Prompt<'a>,
+    ) -> Later<'a, Result<Reply, Silence>>;
 }
 
 /// What a model does.
@@ -73,6 +80,26 @@ pub async fn add_provider(
         .execute(work.connection())
         .await?;
     Ok(id.into())
+}
+
+/// Puts the key of a provider into the vault. Without one it is never asked.
+///
+/// # Errors
+///
+/// The master key is another one, or the database refuses.
+pub async fn give_key(
+    work: &mut Work,
+    vault: &Vault,
+    provider: ProviderId,
+    key: &Secret,
+) -> Result<(), vault::Error> {
+    let secret = vault.store(work, Of::Provider(provider), key).await?;
+    sqlx::query("update app.providers set secret_id = $2 where id = $1")
+        .bind(Uuid::from(provider))
+        .bind(Uuid::from(secret))
+        .execute(work.connection())
+        .await?;
+    Ok(())
 }
 
 /// The owner sets what a provider may cost in a month. That is the yes itself (F74), so it goes into the log,
@@ -190,6 +217,7 @@ pub struct Connected {
     pub workspace: WorkspaceId,
     /// By the name of the provider.
     pub providers: HashMap<String, Arc<dyn Provider>>,
+    pub vault: Arc<Vault>,
 }
 
 // A model is in the EU only when its provider is too.
@@ -262,16 +290,26 @@ impl Connected {
         rows.iter().map(read_offer).collect()
     }
 
-    /// The names of the provider and of the model.
-    async fn names(&self, id: ModelId) -> Result<Option<(String, String)>, Error> {
+    /// The names of the provider and of the model, and the key of the owner. Nothing when there is no key.
+    async fn with_key(
+        &self,
+        id: ModelId,
+    ) -> Result<Option<(String, String, Secret)>, vault::Error> {
         let mut work = self.store.begin(self.workspace).await?;
-        Ok(sqlx::query_as(
-            "select p.name, m.name from app.models m join app.providers p on p.id = m.provider_id
-              where m.id = $1",
+        let row: Option<(Uuid, String, String, Uuid)> = sqlx::query_as(
+            "select p.id, p.name, m.name, p.secret_id
+               from app.models m join app.providers p on p.id = m.provider_id
+              where m.id = $1 and p.secret_id is not null",
         )
         .bind(Uuid::from(id))
         .fetch_optional(work.connection())
-        .await?)
+        .await?;
+        let Some((id, provider, model, secret)) = row else {
+            return Ok(None);
+        };
+        let of = Of::Provider(id.into());
+        let key = self.vault.open(&mut work, secret.into(), of).await?;
+        Ok(key.map(|key| (provider, model, key)))
     }
 }
 
@@ -287,10 +325,10 @@ impl Models for Connected {
     fn ask<'a>(&'a self, model: ModelId, prompt: Prompt<'a>) -> Later<'a, Result<Reply, Silence>> {
         Box::pin(async move {
             // Nobody was asked until the provider is.
-            let names = self.names(model).await.map_err(|_| Silence::Free)?;
-            let (provider, name) = names.ok_or(Silence::Free)?;
+            let found = self.with_key(model).await.map_err(|_| Silence::Free)?;
+            let (provider, name, key) = found.ok_or(Silence::Free)?;
             let provider = self.providers.get(&provider).ok_or(Silence::Free)?;
-            provider.ask(&name, prompt).await
+            provider.ask(&key, &name, prompt).await
         })
     }
 }

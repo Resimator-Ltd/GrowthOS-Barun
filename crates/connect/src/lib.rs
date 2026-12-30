@@ -5,6 +5,7 @@
 pub mod fake;
 pub mod fetch;
 pub mod models;
+pub mod providers;
 pub mod vault;
 pub mod worker;
 

@@ -49,7 +49,7 @@ struct NotPublic;
 /// Looks names up. It is asked for each connection, and the connection goes to what it says. So a name that
 /// leads elsewhere the second time gains nothing.
 #[derive(Clone, Default)]
-struct Names {
+pub(crate) struct Names {
     #[cfg(feature = "testing")]
     test: Option<Arc<TestNames>>,
 }
@@ -94,6 +94,26 @@ impl Resolve for Names {
     }
 }
 
+/// How anything leaves this machine for the web: to public machines only, and never on to where an answer points.
+pub(crate) fn way_out(names: Names) -> Result<Client, NoAuthorities> {
+    // The one that mail and the database use. Choosing it fails only when somebody chose before, which
+    // then counts.
+    #[expect(
+        deprecated,
+        reason = "the other one is a large package of C code that we do not have"
+    )]
+    let encryption = rustls::crypto::ring::default_provider();
+    let _ = encryption.install_default();
+    Client::builder()
+        .user_agent(READER)
+        .redirect(redirect::Policy::none())
+        // A proxy from the environment would look the name up itself, and nobody would check where it leads.
+        .no_proxy()
+        .dns_resolver(names)
+        .build()
+        .map_err(NoAuthorities)
+}
+
 impl Fetch {
     /// # Errors
     ///
@@ -108,24 +128,8 @@ impl Fetch {
         scheme: &'static str,
         patience: Duration,
     ) -> Result<Self, NoAuthorities> {
-        // The one that mail and the database use. Choosing it fails only when somebody chose before, which
-        // then counts.
-        #[expect(
-            deprecated,
-            reason = "the other one is a large package of C code that we do not have"
-        )]
-        let encryption = rustls::crypto::ring::default_provider();
-        let _ = encryption.install_default();
-        let client = Client::builder()
-            .user_agent(READER)
-            .redirect(redirect::Policy::none())
-            // A proxy from the environment would look the name up itself, and nobody would check where it leads.
-            .no_proxy()
-            .dns_resolver(names)
-            .build()
-            .map_err(NoAuthorities)?;
         Ok(Self {
-            client,
+            client: way_out(names)?,
             clock,
             scheme,
             patience,
