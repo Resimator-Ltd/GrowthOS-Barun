@@ -102,7 +102,10 @@ impl Anthropic {
         if name == HAIKU {
             question["thinking"] = json!({ "type": "disabled" });
         }
-        let answer = self.0.post("/v1/messages", key, &question, FREE).await?;
+        let answer = self
+            .0
+            .post("/v1/messages", key, &question, (FREE, &[]))
+            .await?;
         reply(&answer).ok_or(Silence::Unsure)
     }
 }
@@ -120,25 +123,12 @@ fn reply(answer: &Value) -> Option<Reply> {
         .filter(|part| part["type"] == "text")
         .filter_map(|part| part["text"].as_str())
         .collect();
-    // What stands there after a refusal is only the beginning of something.
+    // What stands there after a refusal is only the beginning of something. Without it, the backup is asked.
     let is_refused = answer["stop_reason"] == "refusal";
     chat::counted(Reply {
-        text: if is_refused {
-            String::new()
-        } else {
-            unwrapped(&text).to_owned()
-        },
+        text: if is_refused { String::new() } else { text },
         input_tokens: u32::try_from(input).ok()?,
         output_tokens: u32::try_from(count("output_tokens")?).ok()?,
-    })
-}
-
-/// It has no way to ask for JSON without describing it, and then likes to put it between two marks for code.
-fn unwrapped(text: &str) -> &str {
-    let inside = text.trim().strip_prefix("```");
-    let inside = inside.and_then(|text| text.strip_suffix("```"));
-    inside.map_or(text, |text| {
-        text.strip_prefix("json").unwrap_or(text).trim()
     })
 }
 
@@ -174,21 +164,6 @@ impl Provider for Anthropic {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_provider_anthropic_gives_json_without_the_marks_around_it() {
-        for text in [
-            "{\"found\": \"a\"}",
-            "```json\n{\"found\": \"a\"}\n```",
-            " ```\n{\"found\": \"a\"}\n```\n",
-        ] {
-            assert_eq!(unwrapped(text), "{\"found\": \"a\"}");
-        }
-        // Everything else is as the model wrote it, and marks inside of it stay.
-        for text in ["```json\n{", "{\"found\": \"```x```\"}", ""] {
-            assert_eq!(unwrapped(text), text);
-        }
-    }
 
     /// R-20: none of its places is the EU.
     #[test]

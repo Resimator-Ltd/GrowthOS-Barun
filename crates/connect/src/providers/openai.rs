@@ -25,13 +25,15 @@ const MODELS: &[(&str, Price)] = &[
     ("gpt-6.2-sol", euros(190, 950)),
     ("gpt-6-luna", euros(10, 48)),
 ];
-/// They refuse before a model begins: a wrong key, no such model, too many requests, no money. The documentation does not say
-/// that about 400 and 403, which can also come from a check of what was asked.
+/// They refuse before a model begins: a wrong key, no such model, too many requests, no money.
 const FREE: &[StatusCode] = &[
     StatusCode::UNAUTHORIZED,
     StatusCode::NOT_FOUND,
     StatusCode::TOO_MANY_REQUESTS,
 ];
+/// A check of what was asked can say these, and `OpenAI` wants nobody to ask the same again. The documentation does not say that
+/// they are free.
+const REFUSED: &[StatusCode] = &[StatusCode::BAD_REQUEST, StatusCode::FORBIDDEN];
 /// From 272,000 tokens on, all of a question costs double. No token is shorter than a byte, and a little is added there.
 const LONGEST_QUESTION: usize = 270_000;
 
@@ -93,7 +95,7 @@ impl OpenAi {
             // Writing into their cache costs a quarter more. Without a place that is marked for it, nothing is written.
             "prompt_cache_options": { "mode": "explicit" },
         });
-        self.0.ask(key, &question, FREE).await
+        self.0.ask(key, &question, (FREE, REFUSED)).await
     }
 }
 

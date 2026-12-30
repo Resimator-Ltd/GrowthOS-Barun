@@ -47,21 +47,21 @@ impl Chat {
         &self,
         key: &Secret,
         question: &Value,
-        free: &[StatusCode],
+        ends: (&[StatusCode], &[StatusCode]),
     ) -> Result<Reply, Silence> {
         let path = "/v1/chat/completions";
-        let answer = self.post(path, key, question, free).await?;
+        let answer = self.post(path, key, question, ends).await?;
         reply(&answer).ok_or(Silence::Unsure)
     }
 
-    /// Asks once. `free` are the refusals that certainly cost nothing, which each provider says for itself. After any
-    /// other one a model may have worked.
+    /// Asks once. `free` are the answers that certainly cost nothing, and after `refused` ones nobody should ask the same
+    /// again. Each provider says for itself which these are. After any other one a model may have worked.
     pub(super) async fn post(
         &self,
         path: &str,
         key: &Secret,
         question: &Value,
-        free: &[StatusCode],
+        (free, refused): (&[StatusCode], &[StatusCode]),
     ) -> Result<Value, Silence> {
         // Nobody was asked with a key that cannot be one.
         let shown = (self.shows)(key).ok_or(Silence::Free)?;
@@ -81,7 +81,8 @@ impl Chat {
         })?;
         match answer.status() {
             StatusCode::OK => {}
-            refused if free.contains(&refused) => return Err(Silence::Free),
+            status if free.contains(&status) => return Err(Silence::Free),
+            status if refused.contains(&status) => return Err(Silence::Refused),
             _ => return Err(Silence::Unsure),
         }
         read(answer).await.ok_or(Silence::Unsure)

@@ -383,7 +383,7 @@ async fn page(shared: &Shared) -> Result<Access, Problem> {
         .collect();
     for one in providers
         .iter_mut()
-        .filter(|one| one.connected && one.hosted == Hosted::InEu)
+        .filter(|one| one.hosted == Hosted::InEu)
     {
         if let Some(known) = known().find(|known| known.name == one.name && known.also_in_efta) {
             one.hosted = hosted(known);

@@ -74,21 +74,21 @@ real key** until step 2.0.
 - **Which name.** GPT-6.3 Astra costs four times as much as Sol and is left out. Neither of our two is being
   retired ([list](https://developers.openai.com/api/docs/deprecations)).
 - **What a refusal means** ([errors](https://developers.openai.com/api/docs/guides/error-codes)): 401 is a wrong key. 404 is no such model. 429 is too many requests, no
-  credit or a limit in the account. These count as free. 400 and 403 can also come from a check of what was asked, and nobody says that this is free, so we count
-  the most that the call can cost, as after any other answer without a result (R-26).
+  credit or a limit in the account. These count as free. 400 and 403 can also come from a check of what was asked, and nobody says that this is free. So we count
+  the most that the call can cost, as after any other answer without a result (R-26). OpenAI asks not to send the same again, so the backup is asked, and otherwise the task ends.
 - **What OpenAI keeps.** It does not train with what comes through its API unless the owner allows it. It keeps it for up to 30 days to find
   abuse ([data](https://developers.openai.com/api/docs/guides/your-data)). We ask it to keep no answer for later.
 
 ### Claude models of Anthropic, by key
 
 Read in [Anthropic's documentation](https://platform.claude.com/docs) on 30 December 2026. **Built from it and not tried with a real
-key** until step 2.0. Anthropic has a package for Rust. We do not use it, because every call goes through our own way out (D14), and it would be one more dependency.
+key** until step 2.0. Anthropic has a package for Rust. We do not use it, because every call goes through our own guarded way out, and it would be one more dependency.
 
 - **Where it runs.** Anywhere, or only in the USA ([places](https://platform.claude.com/docs/en/build-with-claude/data-residency)). There is no place in the
   EU to choose, so its models see no personal data and no memories (R-20). We ask for "anywhere", because the USA costs 10% more.
 - **Trying a key.** `GET /v1/models`. It asks no model.
 - **Asking.** `POST /v1/messages`, version `2026-10-21`. The instructions stand beside the messages, and the answer comes in parts. JSON can only be asked for with
-  a description of it, which our router does not have. So the instructions ask for it, and marks for code around the whole answer are taken off.
+  a description of it, which our router does not have. So the instructions ask for it, and our router takes off marks for code around the whole answer.
 - **What it costs.** For a million tokens in and out ([prices](https://platform.claude.com/docs/en/about-claude/pricing)): Claude Opus 5.6 $4 and $20, Claude Sonnet 5.6 $2
   and $10, Claude Haiku 5.5 $0.10 and $0.50. A dollar counts as €0.95, as with OpenAI. Above 100,000 tokens Haiku costs five times as much, so it is not asked
   such a question. The faster service is not used.

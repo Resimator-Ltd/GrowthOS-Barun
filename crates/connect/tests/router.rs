@@ -793,6 +793,46 @@ mod router {
         }
     }
 
+    /// The backup may be willing. What a refusal cost counts.
+    #[tokio::test]
+    async fn the_backup_answers_when_the_model_does_not_want_to() {
+        for (say, state) in [
+            (Say::Text(" \n"), "answered"),
+            (Say::Nothing(Silence::Refused), "unsure"),
+        ] {
+            let world = World::new(false, PLENTY).await;
+            world.say("large", [say]);
+            world.say("small", [Say::Text(FOUND)]);
+            world.turn().await.unwrap().unwrap();
+            let task = world.task().await;
+            assert_eq!(task.steps[0].found.as_deref(), Some("The short one wins."));
+            let calls = world.calls().await;
+            assert_eq!((calls.len(), &*calls[0].state), (2, state));
+            assert!(calls[0].cost > 0, "{calls:?}");
+        }
+    }
+
+    /// R-26: asked again it would say the same, and cost the same again.
+    #[tokio::test]
+    async fn r26_nobody_asks_again_when_a_model_does_not_want_to() {
+        let refused = || Say::Nothing(Silence::Refused);
+        let silent = || Say::Nothing(Silence::Free);
+        let empty = || Say::Text("");
+        let pairs: [[&dyn Fn() -> Say; 2]; 3] =
+            [[&refused, &refused], [&refused, &silent], [&empty, &empty]];
+        for [large, small] in pairs {
+            let world = World::new(false, PLENTY).await;
+            world.say("large", (0..20).map(|_| large()));
+            world.say("small", (0..20).map(|_| small()));
+            world.turns().await;
+            assert_eq!(world.asked_models(), ["large", "small"]);
+            let task = world.task().await;
+            assert_eq!(task.state, State::Failed);
+            let said = "The agent gave an answer that cannot be used.";
+            assert_eq!(task.remark.as_deref(), Some(said));
+        }
+    }
+
     #[tokio::test]
     async fn an_agent_gets_the_memories_that_apply_to_it_with_their_sources() {
         let world = World::new(false, PLENTY).await;
@@ -1491,7 +1531,6 @@ mod router {
     async fn an_answer_in_another_shape_is_not_guessed_at() {
         for text in [
             "I did it.",
-            "",
             "[]",
             r#"{"done": true}"#,
             r#"{"found": 5}"#,

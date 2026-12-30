@@ -100,6 +100,8 @@ pub enum Silence {
     Free,
     /// It may have worked on it, and may take money for that.
     Unsure,
+    /// It does not want to do this, and would say so again. It may take money for that.
+    Refused,
 }
 
 /// Nobody can say now which models there are.

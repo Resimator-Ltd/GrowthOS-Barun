@@ -345,12 +345,12 @@ async fn provider_openai_that_gives_no_answer_costs_nothing_only_when_that_is_ce
             Silence::Free,
         ),
         ("429 Too Many Requests", "slow_down", Silence::Free),
-        // It can come after the model has read all of it.
-        ("400 Bad Request", "content_policy", Silence::Unsure),
+        // It can come after the model has read all of it, and it would come again.
+        ("400 Bad Request", "content_policy", Silence::Refused),
         (
             "403 Forbidden",
             "misalignment_policy_violation",
-            Silence::Unsure,
+            Silence::Refused,
         ),
         ("500 Internal Server Error", "server_error", Silence::Unsure),
         (
@@ -426,7 +426,10 @@ async fn provider_claude_gives_only_an_answer_and_counts_everything() {
         { "type": "text", "text": "```json\n{\"found\":" },
         { "type": "text", "text": " \"a\"}\n```" },
     ]);
-    for (stop, text) in [("end_turn", "{\"found\": \"a\"}"), ("refusal", "")] {
+    for (stop, text) in [
+        ("end_turn", "```json\n{\"found\": \"a\"}\n```"),
+        ("refusal", ""),
+    ] {
         answer["stop_reason"] = stop.into();
         let server = Server::with("200 OK", &answer.to_string()).await;
         let reply = server.ask_claude("claude-haiku-5-5", PROMPT).await;
