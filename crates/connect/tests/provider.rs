@@ -165,6 +165,8 @@ async fn provider_mistral_that_gives_no_answer_costs_nothing_only_when_that_is_c
     let failed = IN_JSON.replace(r#""finish_reason": "stop""#, r#""finish_reason": "error""#);
     let uncounted = IN_JSON.replace("completion_tokens", "tokens");
     assert!(failed != IN_JSON && uncounted != IN_JSON);
+    // It could be read, but not all of it is.
+    let too_long = format!("{}{IN_JSON}", " ".repeat(3 * 1024 * 1024));
     let limit = error("2313", "Spending limit reached.", 402);
     let model = error("1500", "Invalid model: x", 400);
     let too_many = error("1300", "Rate limit exceeded", 429);
@@ -182,7 +184,7 @@ async fn provider_mistral_that_gives_no_answer_costs_nothing_only_when_that_is_c
         ("200 OK", &uncounted, Silence::Unsure),
         ("200 OK", &"no JSON".to_owned(), Silence::Unsure),
         ("200 OK", &"{}".to_owned(), Silence::Unsure),
-        ("200 OK", &" ".repeat(3 * 1024 * 1024), Silence::Unsure),
+        ("200 OK", &too_long, Silence::Unsure),
     ] {
         let server = Server::with(status, body).await;
         assert_eq!(server.ask().await.err(), Some(silence), "{status}");
