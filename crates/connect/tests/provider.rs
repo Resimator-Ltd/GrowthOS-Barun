@@ -421,6 +421,8 @@ async fn provider_claude_gives_only_an_answer_and_counts_everything() {
     let mut answer: Value = serde_json::from_str(FROM_CLAUDE).unwrap();
     answer["content"] = json!([
         { "type": "thinking", "thinking": "Let me see.", "signature": "x" },
+        // A kind that comes later is no answer either.
+        { "type": "another", "text": "Not this." },
         { "type": "text", "text": "```json\n{\"found\":" },
         { "type": "text", "text": " \"a\"}\n```" },
     ]);
