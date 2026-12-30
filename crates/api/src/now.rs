@@ -108,9 +108,13 @@ pub(crate) async fn read(
         let boss = one.reports_to;
         own.iter().any(|other| Some(other.id) == boss)
     });
+    // The oldest comes first, and all of them are read once.
+    let mut open = gate::inbox(work, now, now).await?;
+    open.retain(|one| matches!(one.state, gate::State::Open));
     let mut team = Vec::with_capacity(own.len());
     for agent in in_order {
-        let stand = where_is(work, agent, standing, now).await?;
+        let question = open.iter().find(|one| one.agent == agent.id).cloned();
+        let stand = where_is(work, agent, standing, question).await?;
         team.push(TeamMember {
             id: agent.id.into(),
             name: agent.name.clone(),

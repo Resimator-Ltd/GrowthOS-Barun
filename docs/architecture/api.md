@@ -112,11 +112,12 @@ stop".
 
 Built in step 2.7, from the notes of `R2-Agent`. Models, lessons and costs come with their steps.
 
-- `state` is the first of these that is true: `paused` (by the owner, this agent), `stopped` (by the emergency
+- `state` is the first of these that is true: `paused` (by the owner, this agent or its whole business), `stopped` (by the emergency
   stop), `waiting` (there is a `question` that the owner can answer now), `stuck` (its last task failed and
   nothing came after it), `working`, `idle`.
 - `task` is what it does or checks at this moment, or else the last one that it has not finished. It is there
-  also while the agent is paused or waits.
+  also while the agent is paused or waits. What a shared team began for a business that is paused now is not that task.
+- `pausedAt` is there when this agent was paused alone, and `businessPaused` is true when its business is paused.
 - `tasksWithProof` counts the tasks done since the month began in Helsinki.
 
 ### What one task needs
@@ -149,7 +150,7 @@ GET /questions → {
   answeredToday: [{ id, about, short, text, answeredAt, undoUntil }],
   rules:         how many answers are kept as rules
 }
-about = { name, note, health: Good | Watch | Act }
+about = { business: id | null, name, note, health: Good | Watch | Act | null }
 ```
 
 - `open` comes in the order of the page: "No deadline" first, then by `expiresAt`, then by `askedAt`.

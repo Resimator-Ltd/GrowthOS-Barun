@@ -750,7 +750,8 @@ pub(crate) async fn seen_personal_data(work: &mut Work, id: TaskId) -> Result<bo
 }
 
 /// The task that an agent is at: the one it does or checks at this moment, or else the last one that it
-/// has not finished.
+/// has not finished. What a shared team began for a business that is paused now stands still, and it can be at
+/// something else.
 ///
 /// # Errors
 ///
@@ -758,7 +759,13 @@ pub(crate) async fn seen_personal_data(work: &mut Work, id: TaskId) -> Result<bo
 pub async fn current(work: &mut Work, agent: AgentId) -> Result<Option<Brief>, Error> {
     let row = sqlx::query(AssertSqlSafe(format!(
         "{BRIEF} where t.at_work = $1
-                or (t.agent_id = $1 and t.state in ('running', 'waiting', 'sent_back'))
+                or (t.agent_id = $1 and t.state in ('running', 'waiting', 'sent_back')
+                    and not exists (
+                      select from app.businesses b
+                       where b.id = t.business_id and b.paused_at is not null
+                         and b.id is distinct from (
+                           select own.business_id from app.agents a join app.teams own on own.id = a.team_id
+                            where a.id = $1)))
           order by t.at_work is not distinct from $1 desc, t.started_at desc, t.id desc limit 1"
     )))
     .bind(Uuid::from(agent))

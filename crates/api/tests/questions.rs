@@ -6,7 +6,7 @@ mod common;
 /// In a module, so that `just test-one questions_api` finds them.
 mod questions_api {
     use growthos_domain::gate::{Act, MoneyAct, Permission};
-    use growthos_domain::{BusinessId, Currency, Money, QuestionId, WorkspaceId};
+    use growthos_domain::{BusinessId, Clock, Currency, Money, QuestionId, WorkspaceId};
     use growthos_gate::{
         self as gate, Action, Always, AlwaysFor, Deadline, Decided, Filter, NewQuestion, NoAnswer,
         Outcome, Proof, Proposer, Step,
@@ -1014,5 +1014,54 @@ mod questions_api {
             assert_eq!(answer.status, 401, "{method}");
         }
         assert_eq!(desk.said(id).await, Value::Null);
+    }
+
+    /// What stands on the page of a business as the last decision: the newest answer about it that holds.
+    #[tokio::test]
+    async fn the_last_decision_is_the_newest_one_of_the_business_that_holds() {
+        let desk = Desk::new().await;
+        let clara = desk.clara().await;
+        let business = clara.business.unwrap();
+        let other = desk.business("Shift swap", None).await;
+        let john = desk.agent("John", Some(other), "Shift swap").await;
+        let decision = async || {
+            let mut work = desk.begin().await;
+            let now = desk.app.clock.now();
+            let decision = gate::last_decision(&mut work, business, now).await.unwrap();
+            decision.map(|answer| answer.short)
+        };
+        let answer = async |who: &Proposer, short: &'static str, body: &str| {
+            desk.app.clock.pass(Duration::minutes(1));
+            let decided = Decided {
+                short,
+                text: "It is decided.",
+            };
+            let asks = NewQuestion {
+                after_yes: decided,
+                after_no: decided,
+                ..question()
+            };
+            let id = desk.asked(who, desk.app.clock.now(), &asks).await;
+            assert_eq!(desk.say(id, body).await.status, 200);
+            id
+        };
+        answer(&clara, "The first", NO).await;
+        answer(&clara, "The second", NO).await;
+        answer(&john, "Of another business", NO).await;
+        assert_eq!(decision().await.as_deref(), Some("The second"));
+        // However many were not done since, they hide none that holds.
+        for _ in 0..21 {
+            let id = answer(&clara, "Not done", YES).await;
+            desk.action_is(id, "state = 'failed', ran_at = run_after")
+                .await;
+        }
+        assert_eq!(decision().await.as_deref(), Some("The second"));
+        let id = answer(&clara, "Done", YES).await;
+        desk.action_is(id, "state = 'done', ran_at = run_after")
+            .await;
+        assert_eq!(decision().await.as_deref(), Some("Done"));
+        // It was undone before, and nobody knows whether that worked.
+        desk.reversal_is(id, "lost").await;
+        assert_eq!(decision().await.as_deref(), Some("The second"));
     }
 }

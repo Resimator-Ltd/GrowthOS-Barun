@@ -839,8 +839,7 @@ F27, F28 and F30 as recommended.
 7. **"Happening now" says who is at a task at this moment**, and since when.
 8. **After a stop, or while its agents are paused, nothing is called running** (R-09): "Stopped or paused in
    1 team", or "2 agents, 1 stopped or paused". Whoever finishes a step still works, as in Settings. A
-   business that is paused as a whole comes with step 2.15. The frame shows a day
-   on which everybody works.
+   business that is paused as a whole is called paused (F81). The frame shows a day on which everybody works.
 9. **Every industry has the same icon.** The frame gives each its own. The table has a place for one, which
    nothing fills yet.
 10. **New words:** those of point 8, "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
@@ -1414,7 +1413,8 @@ The picture is `docs/evidence/step-2.14-industry.jpg`.
 7. **The big number is how many agents there are**, and the line under it says what they do: "3 at a task, 1 waits for you, 1 free."
    The frame says "5 agents working" also when the business is paused, and nothing that stands still is called working (R-09).
 8. **A paused business is called paused** on the map, in its industry and in its header, and each of its agents says "Invoice check is
-   paused" with the way there. While it is paused its question waits in the inbox and not here, as for a paused agent (F54).
+   paused" with the way there. While it is paused its question waits in the inbox and not here, as on the page of a
+   paused agent. An answer or an "Undo" that failed is said all the same.
 9. **"Ask" goes to whoever leads the business**, and opens the talk. A question that was not sent stays, and can be sent again.
 10. **New words:** those of points 5, 7 and 8, "Paused. Nobody starts anything new.", "Paused. 1 agent still finishes a step.", "Still
    happens", "What you already approved", "New steps and new tasks, also of shared teams", "Agents start nothing new. What you already

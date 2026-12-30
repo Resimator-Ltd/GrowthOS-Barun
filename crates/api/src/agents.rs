@@ -294,13 +294,13 @@ pub(crate) struct Stand {
     latest: Vec<Brief>,
 }
 
+/// `question` is the one of this agent that has waited longest.
 pub(crate) async fn where_is(
     work: &mut Work,
     agent: &Agent,
     standing: &Standing,
-    now: OffsetDateTime,
+    question: Option<gate::Shown>,
 ) -> Result<Stand, Problem> {
-    let question = gate::oldest_question(work, agent.id, now).await?;
     let task = tasks::current(work, agent.id).await?;
     let latest = tasks::latest(work, agent.id, LATEST).await?;
     let stuck = match latest.first() {
@@ -351,13 +351,14 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         None => None,
     };
     let standing = Standing::read(work).await?;
+    let asked = gate::oldest_question(work, id, now).await?;
     let Stand {
         state,
         question,
         task,
         stuck,
         latest,
-    } = where_is(work, &agent, &standing, now).await?;
+    } = where_is(work, &agent, &standing, asked).await?;
     Ok(OneAgent {
         id: id.into(),
         name: agent.name,

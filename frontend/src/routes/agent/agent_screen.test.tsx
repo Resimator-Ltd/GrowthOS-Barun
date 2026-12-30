@@ -414,7 +414,13 @@ test.each([
 });
 
 test('an agent of a paused business says so, and the business starts it again', async () => {
-  const { location } = await open({ ...agents.working, state: 'paused', businessPaused: true });
+  const { location } = await open({
+    ...agents.waiting,
+    state: 'paused',
+    businessPaused: true,
+  });
+  // Its question waits in the inbox.
+  expect(screen.queryByRole('button', { name: 'Open the question' })).toBeNull();
   screen.getByText('Invoice check is paused');
   screen.getByText('Clara starts nothing new. What you already approved still happens.');
   expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull();
