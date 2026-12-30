@@ -370,7 +370,27 @@ Read on 30 December 2026 in Mistral's documentation
 - Whether Mistral trains on what is sent through a paid key is not on these pages. It is checked
   before an agent may send personal data there (R-20).
 
-**Answer: open.**
+**Answer: none is chosen in advance,** by the owner on 30 December 2026, asked whether to go with Mistral: "No, I think this
+should be the selection choice for me in settings or somewhere. I can choose Mistral or any other."
+
+How we read it, not confirmed by the owner:
+
+1. The choice is what `R7-Access-Provider` draws: Settings, "Costs and access", "Add a model provider", with the provider,
+   its key and its limit a month. The key goes straight into the vault and never into the server's settings.
+2. No step waits for a choice any more. The account, its terms and its key stay with the owner.
+3. **An adapter is built before anybody can try it,** because the key is entered on the page that needs the adapter. The rule is the
+   other way round: a spike first, and tests with recorded real answers (the skill `growthos-connector`, `plans/roadmap.md`). Until
+   the owner connects a provider, its tests use the examples in the provider's own documentation, with the address and the date. The step
+   counts as built and not tried, and is not done before step 2.0 has tried it and recorded real answers take their place.
+
+**Still open: does a provider that runs in the EU and in EFTA count as "in the EU" for R-20?** It is about Mistral. Recommendation: yes.
+The GDPR also applies in Norway, Iceland and Liechtenstein
+([EFTA](https://www.efta.int/media-resources/news/general-data-protection-regulation-gdpr-entered-force-eea)), and the EU
+recognises the protection in Switzerland as adequate
+([European Commission](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en)).
+Both were looked up on 30 December 2026. This is no legal advice (Q12). A yes changes the words of R-20 to "the EU, or Norway, Iceland,
+Liechtenstein and Switzerland". Until then Mistral can be connected, but its models count as ones that may not see personal data: they get
+no work with it, and no memories at all, because nothing says yet which memories hold it (F60, point 9).
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
 Businesses start in the idea factory (phase 5), and agents through the hiring form, which the
@@ -960,7 +980,7 @@ and with F30 as recommended.
    that was sent back.
 9. **What agents remember goes to their model.** Only the kind of work says whether it holds personal data. So a memory
    with personal data can reach a model outside the EU when the work itself is marked as free of it. The
-   owner chooses the models (F66), and with one provider in the EU (F24) it cannot happen. Before a provider
+   owner chooses the models (F66), and before a provider is connected it cannot happen. Before a provider
    outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
    then only given to models that may see it. A task that began with personal data keeps
    that, also when its kind of work is marked otherwise later (step 2.4).
@@ -1273,7 +1293,11 @@ would let personal data out of the EU (R-20), and a wrong address would give a k
 memories with personal data before a provider outside the EU works here (F60, point 9).
 Recommendation: only the provider of F24, and only in the EU. The place and the address are fixed in the program and shown. Every other provider is a
 small step of its own when the owner wants it, and one outside the EU first needs the answer to F60. No provider by its address.
-**Answer: as recommended,** by the owner on 30 December 2026.
+**Answer: as recommended,** by the owner on 30 December 2026. Later that day the owner said about F24: "I can choose
+Mistral or any other." How we read it, not confirmed by the owner: "only the provider of F24" no longer holds, and each provider in the frame
+that runs language models gets its small step, Mistral first, then OpenAI, Claude models, Gemini models and DeepSeek. We chose the
+order. We keep the rest: the place and the address are fixed in the program, no provider by its address, and one outside the EU
+waits for the answer to F60, point 9.
 
 **F73. Do we ask OpenAI to let Growth OS use a ChatGPT plan?** Needed before those frames are built.
 Recommendation: not now. Only the owner can ask OpenAI, and a key does the same.
