@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use crate::Shared;
 use crate::chart::CHIEF;
+use crate::models::WorkPlace;
 use crate::problem::Problem;
 use crate::questions::{BusinessHealth, health};
 use crate::stop::Standing;
@@ -112,6 +113,8 @@ pub(crate) struct Decision {
     question: String,
     /// The business, or the team when it is about none.
     about: String,
+    #[schema(value_type = Option<String>, required)]
+    business: Option<Uuid>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -120,7 +123,7 @@ pub(crate) struct AtWork {
     role: String,
     title: String,
     #[schema(required)]
-    business: Option<String>,
+    business: Option<WorkPlace>,
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
     since: OffsetDateTime,
@@ -187,15 +190,12 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
     }
     industries.sort_by_key(|industry| industry.name.to_lowercase());
 
-    let name_of = |id: BusinessId| {
-        let business = everything.iter().find(|business| business.id == id);
-        business.map(|business| business.name.clone())
-    };
+    let business_of = |id: Option<BusinessId>| everything.iter().find(|one| Some(one.id) == id);
     let decisions = open
         .iter()
         .map(|one| {
             let about = match one.business {
-                Some(id) => name_of(id),
+                Some(_) => business_of(one.business).map(|business| business.name.clone()),
                 None => {
                     let team = teams.iter().find(|team| team.id == one.team);
                     team.map(|team| team.name.clone())
@@ -205,6 +205,7 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
                 id: one.id.into(),
                 question: one.question.clone(),
                 about: about.ok_or_else(Problem::server_error)?,
+                business: one.business.map(Uuid::from),
             })
         })
         .collect::<Result<_, Problem>>()?;
@@ -218,7 +219,7 @@ pub(crate) async fn map(Extension(shared): Extension<Shared>) -> Result<Json<Map
                 name: agent.name.clone(),
                 role: agent.role.clone(),
                 title: one.title,
-                business: one.business.and_then(name_of),
+                business: business_of(one.business).cloned().map(WorkPlace::from),
                 since: one.since,
             })
         })

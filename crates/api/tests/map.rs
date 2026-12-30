@@ -177,13 +177,23 @@ mod map_screen {
         let decisions = map["decisions"].as_array().unwrap();
         assert_eq!(decisions.len(), open.len());
         for one in open {
-            assert!(decisions.contains(&json!({
-                "id": one["id"], "question": one["question"], "about": one["about"]["name"],
-            })));
+            let shown = decisions
+                .iter()
+                .find(|shown| shown["id"] == one["id"])
+                .unwrap();
+            assert_eq!(
+                (&shown["question"], &shown["about"]),
+                (&one["question"], &one["about"]["name"])
+            );
         }
         let budget = "Raise the ad budget from €450 to €600?";
-        assert!(decisions.iter().any(|one| one["question"] == budget));
+        let budget = decisions.iter().find(|one| one["question"] == budget);
         let invoices = &map["industries"][0]["businesses"][0];
+        assert_eq!(budget.unwrap()["business"], invoices["id"]);
+        // What a shared team asks is about no business.
+        let shared = decisions.iter().filter(|one| one["business"].is_null());
+        let about: Vec<_> = shared.map(|one| &one["about"]).collect();
+        assert_eq!(about, ["Trading, on paper", "Idea factory"]);
         assert_eq!(
             (&invoices["name"], &invoices["questions"]),
             (&json!("Invoice check"), &json!(1))
@@ -306,7 +316,7 @@ mod map_screen {
         assert_eq!(now.as_array().unwrap().len(), 1);
         let clara = &now[0];
         assert_eq!(
-            (&clara["name"], &clara["role"], &clara["business"]),
+            (&clara["name"], &clara["role"], &clara["business"]["name"]),
             (
                 &json!("Clara"),
                 &json!("Ads manager"),

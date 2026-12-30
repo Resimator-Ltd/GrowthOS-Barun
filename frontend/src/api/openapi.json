@@ -2169,9 +2169,13 @@
         ],
         "properties": {
           "business": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "name": {
@@ -2323,11 +2327,15 @@
             "type": "string"
           },
           "industry": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Null while it is in no industry."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InIndustry",
+                "description": "Null while it is in no industry."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "launched": {
             "type": "boolean",
@@ -2641,12 +2649,19 @@
         "required": [
           "id",
           "question",
-          "about"
+          "about",
+          "business"
         ],
         "properties": {
           "about": {
             "type": "string",
             "description": "The business, or the team when it is about none."
+          },
+          "business": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string"
@@ -2834,6 +2849,22 @@
           "outside-eu",
           "both"
         ]
+      },
+      "InIndustry": {
+        "type": "object",
+        "description": "With what leads to its page.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "Inbox": {
         "type": "object",

@@ -28,3 +28,8 @@
   height: auto;
   min-height: 44px;
 }
+.page-icon {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}

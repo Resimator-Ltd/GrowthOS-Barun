@@ -33,7 +33,7 @@ pub(crate) struct BusinessPlan {
     name: String,
     /// Null while it is in no industry.
     #[schema(required)]
-    industry: Option<String>,
+    industry: Option<InIndustry>,
     /// Whether it was launched.
     launched: bool,
     /// Null until something measured it.
@@ -94,6 +94,14 @@ pub(crate) struct PlannedTask {
     /// The agent that does it.
     who: String,
     state: PlannedState,
+}
+
+/// With what leads to its page.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct InIndustry {
+    #[schema(value_type = String)]
+    id: Uuid,
+    name: String,
 }
 
 #[derive(Clone, Copy, Serialize, ToSchema)]
@@ -234,7 +242,13 @@ async fn show(
     Ok(BusinessPlan {
         id: id.into(),
         name: business.name,
-        industry: business.industry_name,
+        industry: business
+            .industry
+            .zip(business.industry_name)
+            .map(|(id, name)| InIndustry {
+                id: id.into(),
+                name,
+            }),
         launched: business.stage as i16 >= Stage::Launching as i16,
         health: business.health.map(health),
         stage: stage(business.stage),

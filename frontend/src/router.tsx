@@ -27,7 +27,7 @@ import { CityMap } from './routes/map/CityMap';
 import { Memory } from './routes/memory/Memory';
 import { Access } from './routes/access/Access';
 import { Models } from './routes/models/Models';
-import { NotBuiltIndustry } from './routes/map/NotBuiltIndustry';
+import { Industry } from './routes/map/Industry';
 import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
@@ -251,7 +251,7 @@ const industry = createRoute({
   component: function IndustryPage() {
     const { industryId } = industry.useParams();
     // Another one is another page, so that the keyboard begins there.
-    return <NotBuiltIndustry key={industryId} id={industryId} />;
+    return <Industry key={industryId} id={industryId} />;
   },
 });
 

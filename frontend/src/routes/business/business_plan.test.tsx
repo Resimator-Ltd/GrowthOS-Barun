@@ -409,8 +409,12 @@ test('from one business to the next nothing is left of the first', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('"Map" leads back', async () => {
-  const { location } = await open();
-  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Map' }));
-  expect(location()).toBe('/map');
+test.each([
+  ['its industry', invoiceCheck, 'Finance tech', '/industry/finance'],
+  ['the map without one', { ...invoiceCheck, industry: null }, 'Map', '/map'],
+  ['the map before it was launched', { ...invoiceCheck, launched: false }, 'Map', '/map'],
+])('a business leads back to %s', async (_, plan, name, to) => {
+  const { location } = await open(plan);
+  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name }));
+  expect(location()).toBe(to);
 });

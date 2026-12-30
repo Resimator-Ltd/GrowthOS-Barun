@@ -638,6 +638,18 @@ export const en = {
     nothingFoundText: 'Check the spelling, or look for another word.',
     clear: 'Clear the search',
     kind: { industry: 'Industry', business: 'Business' },
+    // R2-Industry-Plain and R2-Industry-One-Plain
+    wholeCity: 'Whole city',
+    itsBusinesses: 'Businesses',
+    inIndustry: 'In this industry',
+    fullyRunning: (count: number, running: number) => {
+      const all = businessCount(count);
+      if (count === 1) return running === 1 ? `${all}, fully running` : all;
+      if (running === 0) return `${all}, none fully running`;
+      if (running < count) return `${all}, ${String(running)} fully running`;
+      return `${all}, ${count === 2 ? 'both' : 'all'} fully running`;
+    },
+    alsoStage: (stage: string) => `, ${stage.toLowerCase()}`,
   },
   // R7-Chart and the frames after it, without cost and hiring
   chart: {

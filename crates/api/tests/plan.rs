@@ -143,7 +143,7 @@ mod business_plan {
             json!({
                 "id": id,
                 "name": "Route day",
-                "industry": plan["industry"],
+                "industry": plan["industry"]["name"],
                 "launched": false,
                 "health": "Act",
                 "stage": "Validating",

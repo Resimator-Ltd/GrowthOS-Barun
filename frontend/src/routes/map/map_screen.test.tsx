@@ -162,7 +162,6 @@ test.each([
   ['Open Idea factory', '/ideas', 'Idea factory'],
   ['Open R&D lab', '/lab', 'R&D lab'],
   ['Open Production', '/production', 'Production'],
-  ['Open Finance tech', '/industry/finance', 'Finance tech'],
   ['Open Private home', '/private', 'Private'],
 ])('%s opens a page that says that it is not built yet', async (name, path, title) => {
   const { location } = await open();

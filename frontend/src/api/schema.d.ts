@@ -810,7 +810,7 @@ export interface components {
             role: string;
         };
         AtWork: {
-            business: string | null;
+            business: components["schemas"]["WorkPlace"] | null;
             name: string;
             role: string;
             /** Format: date-time */
@@ -846,8 +846,7 @@ export interface components {
             goal: components["schemas"]["PlanGoal"] | null;
             health: components["schemas"]["BusinessHealth"] | null;
             id: string;
-            /** @description Null while it is in no industry. */
-            industry: string | null;
+            industry: components["schemas"]["InIndustry"] | null;
             /** @description Whether it was launched. */
             launched: boolean;
             name: string;
@@ -940,6 +939,7 @@ export interface components {
         Decision: {
             /** @description The business, or the team when it is about none. */
             about: string;
+            business: string | null;
             id: string;
             question: string;
         };
@@ -1002,6 +1002,11 @@ export interface components {
          * @enum {string}
          */
         Hosted: "in-eu" | "outside-eu" | "both";
+        /** @description With what leads to its page. */
+        InIndustry: {
+            id: string;
+            name: string;
+        };
         /** @description Everything that the inbox shows. */
         Inbox: {
             /** @description Newest first. Also what is older than today and can still be undone. */
