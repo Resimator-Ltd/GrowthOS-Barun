@@ -38,6 +38,14 @@
 .map-decision + .map-decision {
   border-top: 1px solid var(--seam);
 }
+/* The line between the columns reaches the bottom, as in R2-Industry-Plain. */
+main:has(> .map-industry) {
+  display: flex;
+  flex-direction: column;
+}
+.map-industry {
+  flex: 1;
+}
 @media (width <= 900px) {
   .map-cards {
     grid-template-columns: minmax(0, 1fr);

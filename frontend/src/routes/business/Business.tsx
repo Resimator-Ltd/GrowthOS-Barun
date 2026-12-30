@@ -47,17 +47,21 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
   const failed = data === undefined && errorUpdateCount > 0;
   const onMap = headOf(useQuery({ ...mapQuery, enabled: false }).data, id);
   const navigate = useNavigate();
-  const back = {
-    label: en.menu.map,
-    onBack: () => {
-      void navigate({ to: '/map' });
-    },
-  };
   useFocusAfterFailure(failed);
 
   // An old link leads where every address without a page leads (F21).
   if (data === null) return <Navigate to="/overview" replace />;
   const head = data ?? onMap;
+  // One that is not launched yet hangs under the map, because Production has no page.
+  const industry = head?.launched ? head.industry : null;
+  const back = {
+    label: industry?.name ?? en.menu.map,
+    onBack: () => {
+      if (industry)
+        void navigate({ to: '/industry/$industryId', params: { industryId: industry.id } });
+      else void navigate({ to: '/map' });
+    },
+  };
   return (
     <Page
       title={head?.name ?? en.map.kind.business}
@@ -123,8 +127,8 @@ function headOf(map: CityMap | undefined, id: string): Head | null {
   const places = [
     { industry: null, launched: false, businesses: map.production },
     { industry: null, launched: true, businesses: map.others },
-    ...map.industries.map(({ name, businesses }) => ({
-      industry: name,
+    ...map.industries.map(({ id, name, businesses }) => ({
+      industry: { id, name },
       launched: true,
       businesses,
     })),
@@ -143,7 +147,7 @@ function stageOf({ stage }: Head) {
 /** Where it stands and how much of it runs. What stands still is not called running (R-09). */
 function aboutOf({ industry, launched, stage, running, agents, working }: Head): string {
   const still = agents - working;
-  const place = launched ? industry : en.business.inProduction;
+  const place = launched ? (industry?.name ?? null) : en.business.inProduction;
   if (agents > 0 && working === 0) return en.business.about(place, en.map.allStill, 0);
   const does = running === 'none' ? en.map.stage[stage] : en.map.running[running];
   return en.business.about(place, does, still);

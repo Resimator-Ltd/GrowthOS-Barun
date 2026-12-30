@@ -831,8 +831,7 @@ F27, F28 and F30 as recommended.
    (F28), the steps of the idea factory (phase 4), the next call (phase 8), and what a business does until
    somebody wrote it.
 2. **The page has its name at the top**, as every other page. The frame begins with the search.
-3. **A business, an industry and Production open "Not built yet"** (F5), with the name from the map and the
-   way back. The page of an industry waits for its drawing without the city (F27).
+3. **Production opens "Not built yet"** (F5), with the way back. A business (F64) and an industry (F80) have their pages.
 4. **What needs you most comes first** in each place: Act, then Watch, then by name. The frame has no rule.
 5. **A business that nobody measured has no health mark.** The card of the design system would call it good.
 6. **A business stands in Production until it launches**, and then in its industry. One without an industry
@@ -1080,7 +1079,8 @@ as recommended.
 7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a
    plan now". The page without a plan says "The work of an agent stands here as soon as it has a task."
 8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
-9. **"Back" leads to the map**, until the page of an industry is there (F27). An agent and a task go back to their business (F54).
+9. **"Back" leads to the industry** (F80), and to the map before a launch or without an industry. An agent and a task go back to
+   their business (F54).
 10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
 11. **While it loads**, the page has the name and the state that the map already knew. Opened by a link it says "Business"
    until the answer is there. "Good, selling" is made of the health and the step, so the reason in "Act, too few talks" and
@@ -1377,3 +1377,20 @@ host.
 No screen shows any of this, and no word on a page is new.
 
 **Answer: used**, because it follows F70.
+
+**F80. Where does the page of an industry differ from its frames?** Built in step 2.14 from `R2-Industry-Plain` and
+`R2-Industry-One-Plain`, filled in by F37 and with F28 as recommended.
+
+1. **Left out until they work:** money, customers and "Together" (F28), as the notes of the frames say, and "One business so
+   far" with "See them", because no agent collects ideas yet (phase 4).
+2. **It shows the businesses that were launched**, in the order of the map. Before that a business stands in Production.
+3. **The icon is the same for each industry**, as on the map (F55).
+4. **Whoever began a task last stands on the card**, with the name of the task: "Clara Test a new headline". The frame has
+   words of its own for it.
+5. **An industry without a business is no page.** A link to it opens Overview (F21).
+6. **New words:** "1 business", "2 businesses, 1 fully running", "2 businesses, none fully running" and "3 businesses, all fully
+   running". What is stopped or paused is not counted as running (R-09).
+
+The picture is `docs/evidence/step-2.14-industry.jpg`.
+
+**Answer: used**, by F37.

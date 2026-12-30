@@ -8,7 +8,7 @@ import { problem } from './server';
 export const invoiceCheck: BusinessPlan = {
   id: 'invoice-check',
   name: 'Invoice check',
-  industry: 'Finance tech',
+  industry: { id: 'finance', name: 'Finance tech' },
   launched: true,
   health: 'Good',
   stage: 'Selling',
@@ -63,7 +63,7 @@ export const routeDay: BusinessPlan = {
   ...invoiceCheck,
   id: 'route-day',
   name: 'Route day',
-  industry: 'Transport',
+  industry: { id: 'transport', name: 'Transport' },
   launched: false,
   health: 'Act',
   stage: 'Validating',

@@ -175,7 +175,7 @@ test('R2-Biz-Plan-Loading: the tabs and the rows are on their way', async () => 
 
 test('R2-Biz-Plan-Loading: whoever comes from the map reads the name and the state at once', async () => {
   server.use(http.get('*/api/v1/businesses/:id/plan', () => delay('infinite')));
-  renderAt('/map');
+  const { location } = renderAt('/map');
   await screen.findByRole('searchbox');
   const card = screen
     .getAllByRole('button')
@@ -186,6 +186,9 @@ test('R2-Biz-Plan-Loading: whoever comes from the map reads the name and the sta
   expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
   screen.getByText('Finance tech, fully running');
   screen.getByRole('region', { name: 'Team goals' });
+  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Finance tech' }));
+  await screen.findByRole('heading', { level: 1, name: 'Finance tech' });
+  expect(location()).toBe('/industry/finance');
 });
 
 test.each(['Now', 'Product', 'Growth', 'Operations', 'Finance'])(
@@ -409,8 +412,12 @@ test('from one business to the next nothing is left of the first', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('"Map" leads back', async () => {
-  const { location } = await open();
-  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Map' }));
-  expect(location()).toBe('/map');
+test.each([
+  ['its industry', invoiceCheck, 'Finance tech', '/industry/finance'],
+  ['the map without one', { ...invoiceCheck, industry: null }, 'Map', '/map'],
+  ['the map before it was launched', { ...invoiceCheck, launched: false }, 'Map', '/map'],
+])('a business leads back to %s', async (_, plan, name, to) => {
+  const { location } = await open(plan);
+  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name }));
+  expect(location()).toBe(to);
 });

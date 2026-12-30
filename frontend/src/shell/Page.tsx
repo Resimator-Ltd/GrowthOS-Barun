@@ -2,7 +2,7 @@ import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef } from 'react';
 
 import { en } from '../messages/en';
-import { Banner, Button, EmptyState, PageHeader } from '../ui';
+import { BackLink, Banner, Button, EmptyState, Icon, PageHeader } from '../ui';
 import { useConnection } from './connection';
 import { type OldNews, useAge } from './page-parts';
 import { useStop } from './stop';
@@ -25,6 +25,8 @@ function useWasMoved(): boolean {
 /** One page in the shell: its header, what is wrong with the connection, and what it shows. */
 export function Page(props: {
   title: string;
+  /** Stands before the title, as on the page of an industry. */
+  icon?: string;
   note?: string;
   actions?: ReactNode;
   /** The page that this one hangs under. */
@@ -36,7 +38,7 @@ export function Page(props: {
   old?: OldNews;
   children: ReactNode;
 }) {
-  const { title, note, actions, back, busy, ownProblem, old, children } = props;
+  const { title, icon, note, actions, back, busy, ownProblem, old, children } = props;
   const { lostSince, tryAgain } = useConnection();
   const page = useRef<HTMLElement>(null);
   const lost = lostSince !== null || old?.lost === true;
@@ -67,12 +69,26 @@ export function Page(props: {
         inside.current = false;
       }}
     >
-      <PageHeader
-        title={title}
-        {...(note !== undefined && { note })}
-        {...(back && { back: back.label, onBack: back.onBack })}
-        actions={actions}
-      />
+      {icon === undefined ? (
+        <PageHeader
+          title={title}
+          {...(note !== undefined && { note })}
+          {...(back && { back: back.label, onBack: back.onBack })}
+          actions={actions}
+        />
+      ) : (
+        // The header of the design system takes only words, and R2-Industry-Plain has an icon before them.
+        <header className="go-page">
+          <div>
+            {back && <BackLink onClick={back.onBack}>{back.label}</BackLink>}
+            <h1 className="page-icon">
+              <Icon name={icon} size={26} />
+              {title}
+            </h1>
+            {note !== undefined && <p>{note}</p>}
+          </div>
+        </header>
+      )}
       <StopNotConfirmed />
       {lost && !ownProblem && (
         <div className="go-section">
