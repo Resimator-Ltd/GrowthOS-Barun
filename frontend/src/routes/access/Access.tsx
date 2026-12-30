@@ -19,6 +19,7 @@ import {
   type OldNews,
   useFocusAfterFailure,
   useNow,
+  useToast,
 } from '../../shell/page-parts';
 import { dayName, timeOf } from '../../shell/when';
 import {
@@ -38,6 +39,7 @@ import { amountOf, amountsOf, CENT, limitOf, WHOLE } from '../models/words';
 import './access.css';
 import { AtLimit } from './AtLimit';
 import { ConnectDialog } from './ConnectDialog';
+import { KeyDialog } from './KeyDialog';
 import { ProviderDialog } from './ProviderDialog';
 import { useLimit } from './limit';
 
@@ -114,6 +116,8 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
     // The dialog gives the focus back to the button that opened it, and that one is gone.
     if (connected !== null) goOnAt(list.current);
   }, [connected]);
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const [replaced, setReplaced] = useToast<string>();
   const openModels = () => {
     void navigate({ to: '/agents/models' });
   };
@@ -125,6 +129,14 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
     setManaged(null);
   };
   const one = providers.find(({ id }) => id === managed);
+  const other = providers.find(({ id }) => id === replacing);
+  const endReplacing = () => {
+    setReplacing(null);
+    // The button that led here is gone with its dialog.
+    setTimeout(() => {
+      goOnAt(list.current);
+    });
+  };
   return (
     <Page title={en.pages.access} note={en.access.note} back={useBack()} old={old}>
       <div className="go-withside">
@@ -229,7 +241,22 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
             if (wrong === null) close();
             return wrong;
           }}
+          onReplaceKey={() => {
+            close();
+            setReplacing(one.id);
+          }}
           onClose={close}
+        />
+      )}
+      {other && (
+        <KeyDialog
+          key={other.id}
+          provider={other}
+          onReplaced={() => {
+            endReplacing();
+            setReplaced(en.access.keyReplaced(other.name));
+          }}
+          onClose={endReplacing}
         />
       )}
       {connecting !== null && (
@@ -245,9 +272,9 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
           }}
         />
       )}
-      {saved !== null && (
+      {(saved ?? replaced) !== null && (
         <div className="inbox-toast">
-          <Toast>{saved}</Toast>
+          <Toast>{saved ?? replaced}</Toast>
         </div>
       )}
     </Page>
