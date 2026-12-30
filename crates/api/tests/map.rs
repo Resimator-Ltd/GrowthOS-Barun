@@ -324,6 +324,10 @@ mod map_screen {
             )
         );
         assert_eq!(clara["title"], "Test a new headline");
+        // Her page of the map finds it by the id, because two businesses can have one name.
+        let map = desk.map().await;
+        let invoices = &map["industries"][0]["businesses"][0];
+        assert_eq!(clara["business"]["id"], invoices["id"]);
         assert_eq!(clara["since"], "2026-12-25T10:15:00Z");
 
         // Between two turns nobody is at it.

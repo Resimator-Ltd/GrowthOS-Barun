@@ -91,6 +91,38 @@ test('the line under the name counts only what really runs (R-09)', async () => 
   await says('2 businesses, 1 fully running', invoices, { ...late, running: 'partly' });
 });
 
+test('a business with somebody who stands still is not counted as fully running (R-09)', async () => {
+  const [finance, ...others] = city.industries;
+  if (!finance) throw new Error('no industry');
+  const businesses = finance.businesses.map((one) => ({ ...one, agents: 4, working: 1 }));
+  await open({ ...city, industries: [{ ...finance, businesses }, ...others] });
+  screen.getByText('2 businesses, none fully running');
+  expect(cards()[1]).toContain('3 agents stopped or paused');
+});
+
+test('two businesses with one name are not mixed up', async () => {
+  const [finance, food] = busyCity.industries;
+  const [invoices] = finance?.businesses ?? [];
+  if (!finance || !food || !invoices) throw new Error('no business');
+  const twin = { ...invoices, id: 'twin', questions: 0 };
+  await open({ ...busyCity, industries: [finance, { ...food, businesses: [twin] }] }, 'food');
+  expect(cards()).toEqual([
+    'Invoice checkFinds mistakes in supplier invoicesFully running in 4 teams, growing',
+  ]);
+  part('In this industry').getByText('Nothing waits for you here.');
+  part('Happening now').getByText('Nobody is at a task right now.');
+});
+
+test('on one card stands only who works for that business', async () => {
+  const [finance, ...others] = busyCity.industries;
+  const [invoices] = finance?.businesses ?? [];
+  if (!finance || !invoices) throw new Error('no business');
+  const businesses = [invoices, { ...invoices, id: 'twin' }];
+  await open({ ...busyCity, industries: [{ ...finance, businesses }, ...others] });
+  expect(cards()[0]).toContain('Clara');
+  expect(cards()[1]).not.toContain('Clara');
+});
+
 test.each([
   ['Whole city', '/map'],
   [/Late payments/, '/business/late-payments'],
@@ -111,6 +143,16 @@ test('an industry that is not there opens Overview (F21)', async () => {
   });
 });
 
+test('an industry that came since the last look is waited for', async () => {
+  state.map = { ...city, industries: [] };
+  const { follow, location } = renderAt('/map');
+  await screen.findByRole('searchbox');
+  state.map = busyCity;
+  follow('/industry/finance');
+  await screen.findByRole('heading', { level: 1, name: 'Finance tech' });
+  expect(location()).toBe('/industry/finance');
+});
+
 test('a step of an agent shows at once', async () => {
   await open(city);
   part('Happening now').getByText('Nobody is at a task right now.');
@@ -127,6 +169,7 @@ test('while it opens it says so, and has a way back', async () => {
   await pass(2_000);
   screen.getByRole('heading', { level: 1, name: 'Industry' });
   screen.getByText('Opening your city');
+  expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
   screen.getByRole('button', { name: 'Whole city' });
 });
 
@@ -137,8 +180,23 @@ test('without the server it says so, and comes after all', async () => {
   await screen.findByText('Connection lost');
   server.resetHandlers();
   await pass(600);
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  const again = screen.getByRole('button', { name: 'Try again' });
+  again.focus();
+  fireEvent.click(again);
   await screen.findByRole('heading', { level: 1, name: 'Finance tech' });
+  // The button is gone, and the keyboard goes on in the page.
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+});
+
+test('a lost connection is said once, and not above the page too', async () => {
+  server.use(http.get('*/api/v1/map', () => HttpResponse.error()));
+  renderAt('/industry/finance');
+  await screen.findByText('Connection lost');
+  server.use(http.get('*/api/v1/settings', () => HttpResponse.error()));
+  await pass(61_000);
+  expect(screen.getAllByText('Connection lost')).toHaveLength(1);
 });
 
 test('R-17: an old page says how old it is', async () => {

@@ -175,7 +175,7 @@ test('R2-Biz-Plan-Loading: the tabs and the rows are on their way', async () => 
 
 test('R2-Biz-Plan-Loading: whoever comes from the map reads the name and the state at once', async () => {
   server.use(http.get('*/api/v1/businesses/:id/plan', () => delay('infinite')));
-  renderAt('/map');
+  const { location } = renderAt('/map');
   await screen.findByRole('searchbox');
   const card = screen
     .getAllByRole('button')
@@ -187,6 +187,9 @@ test('R2-Biz-Plan-Loading: whoever comes from the map reads the name and the sta
   screen.getByText('Finance tech, fully running');
   press('Plan and results');
   await screen.findByRole('region', { name: 'Team goals' });
+  fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Finance tech' }));
+  await screen.findByRole('heading', { level: 1, name: 'Finance tech' });
+  expect(location()).toBe('/industry/finance');
 });
 
 test.each(['Product', 'Growth', 'Operations', 'Finance'])(
