@@ -70,7 +70,7 @@ just check
 ```
 
 This runs everything a pull request must pass: format, lint and all tests. `just` alone lists the
-other commands. The tests start the Postgres they need with Docker.
+other commands. How it runs on a server is in [docs/runbook.md](docs/runbook.md). The tests start the Postgres they need with Docker.
 
 ## This repository is public
 

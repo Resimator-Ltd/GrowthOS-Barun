@@ -75,6 +75,27 @@ Recommendation: yes, to be confirmed against their current prices. It is a Finni
 its managed Postgres has Helsinki locations and point-in-time recovery, and it keeps the data
 in the EU (R-20). Say another provider if you already have an account elsewhere. You create
 the account. Claude Code never signs up or pays.
+Compared on 28 December 2026, from the providers' own pages. Prices are for a month, without VAT.
+
+| | UpCloud | DigitalOcean | Hetzner |
+| --- | --- | --- | --- |
+| Company | Finland | US | Germany |
+| Closest place in the EU | Helsinki | Frankfurt, not checked for this plan | Helsinki |
+| Managed Postgres | From €9, versions 15 to 18 | From $15.15 | None found on its pages |
+| Back to any minute of the last | 3 days, or 15 days from €60 | 7 days | We would build it |
+| Smallest sensible server | €6 (2 GB) | $5 for each program, and there are two | €5.99 (4 GB), sold out that day |
+| Staging in all | About €15 | About $25 | About €6, and our own work |
+
+Scaleway refused to show its pages to the check, so it is not compared.
+Recommendation: UpCloud in Helsinki, with the smallest managed Postgres and a 2 GB server, about €15
+a month without VAT. It is the only one of the three that is an EU company and also runs the
+database for us. Production is a second set, decided when there is real data. Its database needs a
+longer way back than 3 days, and the first plan with 15 days costs €60.
+
+Checked: the migrations run as a database user without administrator rights, on Postgres 17, and
+UpCloud lists the one extension they need. Not checked: whether UpCloud's own database user may
+create a role, which the first migration does. During the free trial its firewall is locked to
+certain ports, so mail may only work after the first payment.
 **Answer: not decided yet.** The owner names the host later. It may be UpCloud or another provider. Nothing before step 0.8 depends on it. Confirmed by the owner on 26 December 2026.
 
 **Q5. A new private repository named `growth-os` under your GitHub organisation?**
@@ -516,6 +537,23 @@ money, accounts, terms, keys, a host, new screens, packages outside the plan, pr
 policy of the owner gate still need his yes.
 
 By this answer the words in F34 are used as recommended.
+
+**F38. What stands in front of the program on the server?** Needed before staging (step 0.8). Q4 is a
+plain server and a managed database, so the front door is ours to choose.
+Recommendation, already built and rehearsed, not merged before a yes:
+
+1. nginx, from its own image. It is the one that has all three things the step asks for without an
+   extra part: its own certificates, limits for each visitor, and time limits. Caddy has no limits for
+   each visitor without an addition from someone else.
+2. Two images: the program on Google's `distroless` base, which has no shell, and nginx with the page.
+   They are built with the official Rust and Node images. All are pinned by digest and older than a
+   week.
+3. Certificates from Let's Encrypt, which are free. Using it accepts its terms, which is for the owner:
+   https://letsencrypt.org/repository. Until then nothing starts.
+4. Rules for browsers on every answer: only the page's own code runs, no other site may frame it, https
+   only, and search engines leave it out.
+
+**Answer: open.**
 
 **F39. Where does the inbox differ from its frames?** Built in step 1.7, filled in by F37.
 

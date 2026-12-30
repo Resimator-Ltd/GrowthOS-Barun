@@ -1,0 +1,17 @@
+include place.conf;
+
+# Longer than the 15 seconds in which live events say something.
+proxy_timeout 60s;
+proxy_protocol on;
+
+server {
+  listen ${GROWTHOS_HTTP_PORT};
+  listen [::]:${GROWTHOS_HTTP_PORT};
+  proxy_pass unix:/tmp/http.sock;
+}
+
+server {
+  listen ${GROWTHOS_HTTPS_PORT};
+  listen [::]:${GROWTHOS_HTTPS_PORT};
+  proxy_pass unix:/tmp/https.sock;
+}

@@ -122,6 +122,20 @@ jobs:
         working-directory: frontend
       - run: just e2e
 
+  # The images of the server, and a rehearsal with them: encryption, limits, a restart, the journeys
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: just install
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - run: just rehearse browser
+
   # Known faults and licences of the packages we use
   deps:
     runs-on: ubuntu-24.04

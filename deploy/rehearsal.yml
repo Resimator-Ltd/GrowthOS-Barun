@@ -1,0 +1,42 @@
+# On top of compose.yml, for a rehearsal on one machine: a certificate made for the day, and a database
+# and a mail catcher in place of the hosted ones. scripts/rehearse.sh uses it.
+services:
+  web:
+    environment:
+      GROWTHOS_HTTP_PORT: 24685
+      GROWTHOS_HTTPS_PORT: 24686
+      GROWTHOS_CERTIFICATE: "ssl_certificate /certificate/server.pem; ssl_certificate_key /certificate/server.key"
+    volumes:
+      - "${GROWTHOS_REHEARSAL:?}:/certificate:ro"
+      # Nothing asks Let's Encrypt for a certificate in a rehearsal.
+      - /dev/null:/etc/nginx/templates/certificate.conf.template:ro
+
+  api:
+    depends_on:
+      database: { condition: service_healthy }
+
+  worker:
+    depends_on:
+      database: { condition: service_healthy }
+
+  database:
+    # postgres:17-alpine, as in docker-compose.yml
+    image: postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_PASSWORD: rehearsal
+    volumes:
+      - "${GROWTHOS_REHEARSAL:?}:/rehearsal:ro"
+    entrypoint: [sh, /rehearsal/database.sh]
+    healthcheck:
+      test: [CMD-SHELL, "PGPASSWORD=rehearsal psql -h 127.0.0.1 -U host_admin -d growthos -c 'select 1'"]
+      interval: 1s
+      retries: 40
+    networks:
+      inside: { aliases: [database.rehearsal, other.rehearsal] }
+
+  mail:
+    # axllent/mailpit:v1.35.1, as in docker-compose.yml
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    # In the api's own network, because the program sends no mail in the open to another machine.
+    network_mode: service:api
