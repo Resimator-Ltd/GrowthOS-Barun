@@ -712,7 +712,7 @@ fn has_a_number(text: &str) -> bool {
     numbers(text).next().is_some()
 }
 
-/// Each number, as it is written: "1,200", "12.50" or "four".
+/// Each number, as it is written: "1,200" or "12.50". "Four" is 4, and "1,200.00" is 1,200.
 fn numbers(text: &str) -> impl Iterator<Item = String> {
     const WORDS: &str = "zero two three four five six seven eight nine ten eleven twelve thirteen fourteen \
         fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
@@ -720,18 +720,52 @@ fn numbers(text: &str) -> impl Iterator<Item = String> {
         double triple none";
     let text = joined(text).to_lowercase();
     let is_part = |one: char| one.is_alphanumeric() || matches!(one, '.' | ',');
+    let mut before = "";
     let words: Vec<_> = text
         .split(|one| !is_part(one))
         .map(|word| word.trim_matches(['.', ',']))
-        .filter(|word| {
+        .map(|word| (std::mem::replace(&mut before, word), word))
+        .filter(|(_, word)| {
             word.chars().any(char::is_numeric)
                 || word
                     .split(['.', ','])
                     .any(|word| WORDS.split_whitespace().any(|number| number == word))
         })
-        .map(ToOwned::to_owned)
+        .map(|(before, word)| in_digits(before, word))
         .collect();
     words.into_iter()
+}
+
+/// One way to write a number, so that two can be compared.
+fn in_digits(before: &str, word: &str) -> String {
+    const TENS: [&str; 8] = [
+        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+    ];
+    const SMALL: [&str; 13] = [
+        "zero", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+        "twelve", "none",
+    ];
+    // "Twenty-four" is not 4. It stays as it is.
+    if TENS.contains(&before) {
+        return word.to_owned();
+    }
+    let digits = match SMALL.iter().position(|small| *small == word) {
+        Some(0 | 12) => Some(0),
+        Some(at) => Some(at + 1),
+        None => None,
+    };
+    let whole = || {
+        let whole = word
+            .strip_suffix(".00")
+            .or_else(|| word.strip_suffix(",00"))?;
+        whole
+            .ends_with(|one: char| one.is_ascii_digit())
+            .then_some(whole)
+    };
+    digits.map_or_else(
+        || whole().unwrap_or(word).to_owned(),
+        |digits| digits.to_string(),
+    )
 }
 
 #[cfg(test)]
@@ -775,6 +809,30 @@ mod tests {
             assert!(has_other_numbers(text, &known), "{text}");
         }
         assert!(!has_other_numbers("In 2026", "In 2026 600 came"));
+    }
+
+    #[test]
+    fn r16_a_number_is_the_same_in_digits_and_in_words() {
+        for (one, other) in [
+            ("4 customers", "Four customers"),
+            ("In the city 4", "In the city four"),
+            ("2 or 12", "Two or twelve"),
+            ("€1,600", "€1 600.00"),
+            ("€20", "20,00 €"),
+            ("0 are open", "None is open"),
+        ] {
+            assert!(!has_other_numbers(one, other), "{one}");
+            assert!(!has_other_numbers(other, one), "{other}");
+        }
+        for (one, other) in [
+            ("4 of them", "Twenty-four of them"),
+            ("20 of them", "Twenty-four of them"),
+            ("€16", "€1,600.00"),
+            ("1 of them", "Two of them"),
+            ("10", "1.000"),
+        ] {
+            assert!(has_other_numbers(one, other), "{one}");
+        }
     }
 
     #[test]
