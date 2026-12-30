@@ -1525,4 +1525,8 @@ The picture is `docs/evidence/step-3.4-provider.jpg`. It was built from Mistral'
 
 The picture is `docs/evidence/step-3.5-key.jpg`.
 
+**F85. What does the owner see when the program cannot start in a browser?** Found on 30 December, when the page stayed empty on the owner's Mac.
+No frame shows it. After 8 seconds without anything on the page it says "Growth OS did not start" and "Load the page again. If it stays like this,
+update your browser, or open the page in another one."
+
 **Answer: used**, by F37.
