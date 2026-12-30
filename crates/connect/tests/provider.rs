@@ -155,6 +155,23 @@ async fn provider_mistral_leaves_out_what_a_model_thought() {
     assert_eq!((reply.input_tokens, reply.output_tokens), (77, 1_114));
 }
 
+/// An answer that was cut off is paid for. It comes as it is, and half of an object is no JSON, so the router does not
+/// take it for a whole one.
+#[tokio::test]
+async fn provider_mistral_gives_an_answer_that_was_cut_off_as_it_is() {
+    let mut answer: Value = serde_json::from_str(IN_JSON).unwrap();
+    let choice = &mut answer["choices"][0];
+    choice["finish_reason"] = "length".into();
+    let whole = choice["message"]["content"].as_str().unwrap().to_owned();
+    let half = &whole[..whole.len() / 2];
+    choice["message"]["content"] = half.into();
+    let server = Server::with("200 OK", &answer.to_string()).await;
+    let reply = server.ask().await.ok().unwrap();
+    assert_eq!(reply.text, half);
+    assert_eq!((reply.input_tokens, reply.output_tokens), (21, 107));
+    assert!(serde_json::from_str::<Value>(&reply.text).is_err());
+}
+
 /// R-26: only what is certainly free counts as nothing. Everything else counts as the most that it can cost.
 #[tokio::test]
 async fn provider_mistral_that_gives_no_answer_costs_nothing_only_when_that_is_certain() {
