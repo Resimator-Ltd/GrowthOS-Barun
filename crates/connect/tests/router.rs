@@ -1739,6 +1739,35 @@ mod router {
     const READS_TASKS: &str =
         r#"{"use": "own_records", "with": {"about": "tasks", "since": "week"}}"#;
 
+    /// R-09: an agent is not told that something runs which stands still, so it cannot say so to the owner.
+    #[tokio::test]
+    async fn r09_an_agent_reads_that_a_task_stands_still() {
+        let world = World::new(true, PLENTY).await;
+        world.allow(world.clara).await;
+        let mail = world
+            .another(world.business, "Writer", "Answer the mail")
+            .await;
+        let mail = world.read(mail).await;
+        let mut work = world.work().await;
+        records::pause(&mut work, mail.agent, world.clock.now())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        world.say(
+            "large",
+            [
+                Say::Text(READS_TASKS),
+                Say::Text(r#"{"found": "One is open.", "proof": [3]}"#),
+            ],
+        );
+        world.step().await.unwrap();
+        let row = &world.contents()[1]["read"][0]["result"]["rows"][0];
+        assert_eq!(
+            (&row["task"], &row["state"]),
+            (&"Answer the mail".into(), &"stopped or paused".into())
+        );
+    }
+
     /// The whole way of R-15 and R-16 with a tool: a model points at a number, and the tool wrote it.
     #[tokio::test]
     async fn r22_an_agent_reads_with_its_tool_and_proves_with_what_that_counted() {

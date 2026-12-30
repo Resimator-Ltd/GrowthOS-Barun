@@ -222,6 +222,16 @@ mod task_screen {
             answer.body
         }
 
+        /// The checker sends back what is not done yet.
+        async fn send_back_open(&self, text: &str) -> Value {
+            let back = Change::Return {
+                by: self.maya,
+                text,
+            };
+            self.change(FIRST, back, STARTED).await;
+            self.read().await
+        }
+
         async fn send_back(&self, text: &str) -> Answer {
             let body = json!({ "text": text, "round": 1 }).to_string();
             self.ask("POST", "/send-back", &body).await
@@ -347,10 +357,21 @@ mod task_screen {
                 .unwrap();
         }
         work.commit().await.unwrap();
-        // Now Maya is next, and she works.
+        // Now Maya is next. She checks nothing while Erik stands still, because he goes on when she sends it back.
+        assert_eq!(stands_still().await, true);
+        pause(desk.erik, "waiting").await;
         assert_eq!(stands_still().await, false);
         pause(desk.maya, "paused").await;
         assert_eq!(stands_still().await, true);
+        // Sent back, it is his turn again, and not hers.
+        let sent_back = desk.send_back_open("Test with Swedish invoices too.").await;
+        assert_eq!(
+            (&sent_back["state"], &sent_back["standsStill"]),
+            (&json!("sentBack"), &json!(false))
+        );
+        pause(desk.erik, "paused").await;
+        assert_eq!(stands_still().await, true);
+        pause(desk.erik, "waiting").await;
         pause(desk.maya, "waiting").await;
         let stop = r#"{"confirm":true}"#;
         let stopped = desk

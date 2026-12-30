@@ -233,7 +233,7 @@ pub(crate) async fn show(
             goal: goals.remove(&Some(team.id)),
             plan: of_team
                 .into_iter()
-                .map(|one| planned(one, &agents, &standing, id))
+                .map(|one| planned(one, &agents, &standing))
                 .collect::<Result<_, _>>()?,
             wins: came.iter().filter_map(|one| win(one)).collect(),
             misses: came
@@ -295,7 +295,6 @@ fn planned(
     task: &Planned,
     agents: &HashMap<AgentId, &Agent>,
     standing: &Standing,
-    business: BusinessId,
 ) -> Result<PlannedTask, Problem> {
     let agent = agents.get(&task.agent).ok_or_else(Problem::server_error)?;
     Ok(PlannedTask {
@@ -304,10 +303,8 @@ fn planned(
         who: agent.name.clone(),
         state: match task.state {
             // Whoever finishes a step still works, also after a stop.
-            State::Running if task.at_work => PlannedState::Doing,
-            State::Running if standing.task_stands_still(agent, Some(business), task.at_work) => {
-                PlannedState::Still
-            }
+            State::Running if task.upcoming.is_at_work => PlannedState::Doing,
+            State::Running if standing.task_stands_still(&task.upcoming) => PlannedState::Still,
             State::Running => PlannedState::Next,
             State::Waiting => PlannedState::Waiting,
             State::SentBack => PlannedState::SentBack,

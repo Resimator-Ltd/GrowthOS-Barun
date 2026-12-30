@@ -5,9 +5,9 @@ mod common;
 
 /// In a module, so that `just test-one business_now` finds them.
 mod business_now {
-    use growthos_domain::{AgentId, Clock, WorkspaceId};
+    use growthos_domain::{AgentId, BusinessId, Clock, TaskId, WorkspaceId};
     use growthos_runtime::run;
-    use growthos_runtime::tasks::{NewStep, NewTask};
+    use growthos_runtime::tasks::{self, NewStep, NewTask};
     use growthos_runtime::{example, records};
     use growthos_store::Work;
     use serde_json::{Value, json};
@@ -125,6 +125,17 @@ mod business_now {
 
         /// Gives an agent a task of the business, which `checker` checks.
         async fn start(&self, agent: &str, checker: &str, title: &str) {
+            let business = Some(self.business.into());
+            self.start_for(agent, checker, title, business).await;
+        }
+
+        async fn start_for(
+            &self,
+            agent: &str,
+            checker: &str,
+            title: &str,
+            business: Option<BusinessId>,
+        ) -> TaskId {
             let (id, checker) = (self.agent(agent).await, self.agent(checker).await);
             self.run(&format!(
                 "update app.agents set checker_id = '{}' where id = '{}'",
@@ -135,7 +146,7 @@ mod business_now {
             let mut work = self.begin().await;
             let new = NewTask {
                 agent: id,
-                business: Some(self.business.into()),
+                business,
                 kind: "ads",
                 title,
                 why: "It is in the plan.",
@@ -144,10 +155,11 @@ mod business_now {
                     who: agent,
                 }],
             };
-            run::start(&mut work, new, self.app.clock.now())
+            let task = run::start(&mut work, new, self.app.clock.now())
                 .await
                 .unwrap();
             work.commit().await.unwrap();
+            task
         }
 
         /// Everybody who may begin no step for the business.
@@ -547,5 +559,36 @@ mod business_now {
         }
         desk.resume(&paused["now"]["pausedAt"]).await;
         assert_eq!(stream.event().await.unwrap().0, "agent.state");
+    }
+
+    /// R-09: the work of Amina is done, and nobody checks it while Erik stands still with his business. An older
+    /// task of hers goes on.
+    #[tokio::test]
+    async fn r09_work_that_waits_for_a_checker_who_stands_still_does_too() {
+        let desk = Desk::new().await;
+        let amina = format!("/agents/{}", Uuid::from(desk.agent("Amina").await));
+        let task = desk.start_for("Amina", "Erik", "Find buyers", None).await;
+        let mut work = desk.begin().await;
+        tasks::finish_step(&mut work, task, 1, 1, "Ten of them.")
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(desk.get(&amina).await["state"], "working");
+        let paused = desk.pause().await.body;
+        let page = desk.get(&amina).await;
+        assert_eq!(
+            (&page["state"], &page["task"], &page["tasks"][0]["state"]),
+            (&json!("idle"), &Value::Null, &json!("still"))
+        );
+        desk.resume(&paused["now"]["pausedAt"]).await;
+        desk.app.clock.pass(-Duration::minutes(1));
+        desk.start_for("Amina", "Peter", "Read the forums", None)
+            .await;
+        desk.pause().await;
+        let page = desk.get(&amina).await;
+        assert_eq!(
+            (&page["state"], &page["task"]["title"]),
+            (&json!("working"), &json!("Read the forums"))
+        );
     }
 }

@@ -303,7 +303,10 @@ pub(crate) async fn where_is(
     standing: &Standing,
     question: Option<gate::Shown>,
 ) -> Result<Stand, Problem> {
-    let task = tasks::current(work, agent.id).await?;
+    // Whoever is free is not at a task that stands still, and can be at something else.
+    let is_free = !standing.is_paused(agent) && !standing.holds(agent.team);
+    let mut open = tasks::unfinished(work, agent.id).await?.into_iter();
+    let task = open.find(|one| !is_free || !standing.task_stands_still(&one.upcoming));
     let latest = tasks::latest(work, agent.id, LATEST).await?;
     let stuck = match latest.first() {
         Some(last) if task.is_none() && last.state == State::Failed => {
@@ -362,7 +365,7 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         latest,
     } = where_is(work, &agent, &standing, asked).await?;
     let own = latest.into_iter();
-    let tasks = own.map(|task| brief(task, &agent, &standing)).collect();
+    let tasks = own.map(|task| brief(task, &standing)).collect();
     Ok(OneAgent {
         id: id.into(),
         name: agent.name,
@@ -414,8 +417,8 @@ fn colleague(agent: Agent) -> Colleague {
     }
 }
 
-fn brief(task: Brief, agent: &Agent, standing: &Standing) -> BriefTask {
-    let stands_still = standing.task_stands_still(agent, task.business, task.is_at_work);
+fn brief(task: Brief, standing: &Standing) -> BriefTask {
+    let stands_still = standing.task_stands_still(&task.upcoming);
     let state = match task.state {
         State::Running | State::Waiting if stands_still => BriefState::Still,
         State::Running | State::Waiting => BriefState::Running,
