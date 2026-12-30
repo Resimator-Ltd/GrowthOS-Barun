@@ -2959,6 +2959,35 @@ mod router {
         assert_eq!(answer.state, asking::State::Failed);
     }
 
+    /// An agent never invents a number, also not beside something that it really remembers.
+    #[tokio::test]
+    async fn r16_a_memory_proves_only_the_numbers_that_stand_in_it() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.remembers("In December 4 customers came.").await;
+        world.remembers("Each of them pays €50.").await;
+        // The day that it is from is 24 December, which says nothing about how many came.
+        for made_up in [
+            r#"{"answer": "447 customers came.", "sources": [1]}"#,
+            r#"{"answer": "24 customers came.", "sources": [1, 2]}"#,
+            r#"{"answer": "4 customers came, and pay €50.", "sources": [1]}"#,
+            r#"{"answer": "4 customers came, and pay €50.", "sources": [2]}"#,
+        ] {
+            world.say("large", [Say::Text(made_up), Say::Text(made_up)]);
+            let answer = world.looked(Some(world.clara), None).await;
+            assert_eq!(answer.state, asking::State::Failed, "{made_up}");
+            assert!(answer.text.unwrap().starts_with("The agent gave a number"));
+            let told = &world.contents().pop().unwrap()["thrown_away"]["why"];
+            assert!(told.as_str().unwrap().contains("does not stand in"));
+        }
+        let said = r#"{"answer": "4 customers came, and pay €50.00.", "sources": [1, 2]}"#;
+        world.say("large", [Say::Text(said)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Answered);
+        // Both are from the same place.
+        assert_eq!(answer.sources.len(), 1);
+    }
+
     #[tokio::test]
     async fn the_chief_passes_a_question_to_whoever_knows_best() {
         let world = World::new(false, PLENTY).await;
@@ -3242,10 +3271,16 @@ mod router {
         assert!(answer.text.unwrap().starts_with("The agent gave a number"));
         let told = &world.contents().pop().unwrap()["thrown_away"]["why"];
         assert!(told.as_str().unwrap().contains("does not stand in"));
-        // A memory says it, and the focus does not stand beside a number that is not in it.
+        // Each number has its source, and the focus stands only beside one that is in it.
         for (said, count) in [
             (r#"{"answer": "4 came.", "sources": [1, 2]}"#, 1),
             (r#"{"answer": "We go for 20 cafés.", "sources": [1, 2]}"#, 2),
+            (
+                r#"{"answer": "4 came, and we go for 20.", "sources": [1, 2]}"#,
+                2,
+            ),
+            // Without a number it says what the focus says.
+            (r#"{"answer": "Cafés come first.", "sources": [1, 2]}"#, 2),
         ] {
             world.say("large", [Say::Text(said)]);
             let answer = world.looked(Some(world.clara), None).await;
@@ -3857,7 +3892,7 @@ mod router {
         }
     }
 
-    /// A memory can say more. Then the proof of the question does not stand beside a number that it was not read for.
+    /// A memory can say more. The question and its proof stand beside it only when a number of theirs is in the answer.
     #[tokio::test]
     async fn r16_ask_back_a_new_number_shows_only_where_it_is_from() {
         let world = World::new(false, PLENTY).await;
@@ -3867,7 +3902,7 @@ mod router {
         let labels = |answer: asking::Answer| -> Vec<String> {
             answer.sources.into_iter().map(|one| one.label).collect()
         };
-        let said = r#"{"answer": "4 customers came for €50.", "sources": [1, 2, 3]}"#;
+        let said = r#"{"answer": "4 customers came.", "sources": [1, 2, 3]}"#;
         world.say("large", [Say::Text(said)]);
         assert_eq!(labels(delivered(&world, id).await), ["Stripe, December"]);
         let said = r#"{"answer": "The limit is €50.", "sources": [1, 2]}"#;

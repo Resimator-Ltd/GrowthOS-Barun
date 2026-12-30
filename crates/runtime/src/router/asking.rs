@@ -41,7 +41,7 @@ anything was. It has no answer when that is not for you. \"task_written\" is the
 
 If you know the answer, give it in a few plain sentences: {\"answer\": \"...\", \"sources\": [1, 2]}. \"sources\" \
 are the numbers of the rows in \"memory\", of the \"focus\" and of the proofs in \"read\" that say so. An answer with any number \
-in it is thrown away when it names no source. Name the \"focus\" only for a number that stands in it.
+in it is thrown away when it names no source. A memory and the \"focus\" prove only a number that stands in their text.
 If you do not know, never guess. Say so, and say how to find out, how long that takes and what it costs: \
 {\"unknown\": \"what nobody knows, and why\", \"way\": \"how to find out\"}.";
 
@@ -71,8 +71,8 @@ const NO_SOURCE: &str =
     "The agent gave a number and could not say where it is from, so it is not shown.";
 /// What the agent is told about an answer that was thrown away.
 const NAMES_NONE: &str = "it has a number in it and names no source";
-const NOT_IN_WORDS: &str = "it has a number in it that does not stand in the \"focus\" or \"about\" that it names. The proof in \
-\"about\" was not read, so it proves no other number";
+const NOT_IN_WORDS: &str = "it has a number in it that does not stand in the \"text\" of the memory, in the \"focus\" or in the \
+\"about\" that it names, written the same way. The proof in \"about\" was not read, so it proves no other number";
 const BROKEN: &str = "Something went wrong on our side. Ask again in a few minutes.";
 
 /// One of four: `answer` with or without `sources`, `unknown` with `way`, `use` with `with`, or `pass_to`.
@@ -321,6 +321,8 @@ impl Router {
         let mut memory = mind::as_much_memory(rows.collect());
         // What the agent can point at, counted from 1. Only what it is shown.
         let mut sources: Vec<Source> = Vec::new();
+        // What it is shown word for word proves only the numbers that stand in it.
+        let mut in_words = Vec::new();
         for row in &mut memory {
             let at = row["number"]
                 .as_u64()
@@ -331,11 +333,11 @@ impl Router {
                     url: memory.source_url.clone(),
                     at: memory.source_date,
                 });
+                in_words.push((sources.len()..=sources.len(), memory.text.clone()));
             }
             row["number"] = sources.len().into();
         }
-        // What the agent is shown word for word proves only the numbers that stand in it.
-        let mut in_words = Vec::new();
+        let of_memory = sources.len();
         let focus = self
             .focus(Of::Answer(answer.id), who.id)
             .await?
@@ -417,12 +419,13 @@ impl Router {
                     let numbers = named.unwrap_or_default();
                     let known: Vec<_> = numbers.iter().filter_map(|one| words_of(*one)).collect();
                     let only_words = !numbers.is_empty() && known.len() == numbers.len();
-                    // A number from somewhere else does not get the question or the focus beside it, because
-                    // nobody read there that it is so.
                     let is_new = has_other_numbers(&text, &known.join("\n"));
+                    // The question and the focus stand beside a number only when one of theirs is in the answer.
+                    let has_part =
+                        |words: &str| !has_a_number(&text) || shares_a_number(&text, words);
                     let numbers = numbers
                         .into_iter()
-                        .filter(|one| only_words || !is_new || words_of(*one).is_none());
+                        .filter(|one| *one <= of_memory || words_of(*one).is_none_or(has_part));
                     let named = named_ones(&sources, numbers.collect())?;
                     let has_no_source = if only_words {
                         is_new
@@ -691,6 +694,12 @@ fn joined(text: &str) -> String {
     joined
 }
 
+/// Whether a number stands in both.
+fn shares_a_number(text: &str, known: &str) -> bool {
+    let known: HashSet<_> = numbers(known).collect();
+    numbers(text).any(|one| known.contains(&one))
+}
+
 /// Whether a text has a number in it that `known` does not have.
 pub(super) fn has_other_numbers(text: &str, known: &str) -> bool {
     let known: HashSet<_> = numbers(known).collect();
@@ -703,7 +712,9 @@ fn has_a_number(text: &str) -> bool {
     numbers(text).next().is_some()
 }
 
-/// Each number, as it is written: "1,200", "12.50" or "four".
+/// Each number, as it is written: "1,200", "12.50" or "four". Only "1,200.00" is the same as "1,200".
+///
+/// "Four" is not taken for 4, although it often is: "four hundred", "four or five million" and "four fifths" are not.
 fn numbers(text: &str) -> impl Iterator<Item = String> {
     const WORDS: &str = "zero two three four five six seven eight nine ten eleven twelve thirteen fourteen \
         fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
@@ -720,7 +731,13 @@ fn numbers(text: &str) -> impl Iterator<Item = String> {
                     .split(['.', ','])
                     .any(|word| WORDS.split_whitespace().any(|number| number == word))
         })
-        .map(ToOwned::to_owned)
+        .map(|word| {
+            let whole = word
+                .strip_suffix(".00")
+                .or_else(|| word.strip_suffix(",00"));
+            let whole = whole.filter(|whole| whole.ends_with(|one: char| one.is_ascii_digit()));
+            whole.unwrap_or(word).to_owned()
+        })
         .collect();
     words.into_iter()
 }
@@ -766,6 +783,27 @@ mod tests {
             assert!(has_other_numbers(text, &known), "{text}");
         }
         assert!(!has_other_numbers("In 2026", "In 2026 600 came"));
+    }
+
+    #[test]
+    fn r16_a_number_is_compared_as_it_is_written() {
+        for (one, other) in [
+            ("€1,600", "€1 600.00"),
+            ("€20", "20,00 €"),
+            ("Four came", "four"),
+        ] {
+            assert!(!has_other_numbers(one, other), "{one}");
+            assert!(!has_other_numbers(other, one), "{other}");
+        }
+        for (one, other) in [
+            ("4 came", "Four came"),
+            ("4 came", "Four or five hundred came"),
+            ("3 stayed", "Three quarters stayed"),
+            ("€16", "€1,600.00"),
+            ("10", "1.000"),
+        ] {
+            assert!(has_other_numbers(one, other), "{one}");
+        }
     }
 
     #[test]
