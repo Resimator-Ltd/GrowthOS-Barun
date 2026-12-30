@@ -6,7 +6,7 @@ import { stopQuery } from '../../api/stop';
 import { StopDialog } from '../../routes/settings/StopDialog';
 import { useStop } from '../stop';
 import { CommandMenu } from './CommandMenu';
-import type { Command } from './commands';
+import type { Command } from './entries';
 
 /** Opens the command menu with Ctrl K or Cmd K, on every page, and does what is picked in it. */
 export function Commands(props: { waiting: number; night: boolean; onLook: () => void }) {
