@@ -85,9 +85,7 @@ test('a provider that is not connected says so and leads to the dialog', async (
   // Where it runs is told and cannot be chosen (F72).
   dialog.getByText(/^In the EU, Norway, Iceland, Liechtenstein and Switzerland\./);
   expect(dialog.queryByLabelText('Where it runs')).toBeNull();
-  dialog.getByText(
-    /^First turn off in your Mistral account that your data may be used for training\./,
-  );
+  dialog.getByText(/^First turn off training with your API data in the admin panel of Mistral\./);
 });
 
 test('a right key connects the provider, and is nowhere afterwards', async () => {
@@ -240,7 +238,7 @@ test('a key never goes to another provider than the one it was pasted for', asyn
   dialog.getByText('Outside the EU. Its models never see personal data.');
   // What the owner should know before the key goes in, and what is only true of Mistral is gone.
   dialog.getByText(/^OpenAI bills in dollars\. Growth OS counts a dollar as €0\.95/);
-  expect(dialog.queryByText(/turn off in your Mistral account/)).toBeNull();
+  expect(dialog.queryByText(/^First turn off training/)).toBeNull();
 });
 
 test('closed and opened again, the dialog has forgotten the key', async () => {
@@ -314,6 +312,8 @@ test('another key takes the place of the old one', async () => {
 
 test('a key that was not taken leaves the old one, and says so', async () => {
   const { dialog } = await openReplacing();
+  // A new key can be the moment from which its models see personal data.
+  dialog.getByText(/^First turn off training with your API data in the admin panel of Mistral\./);
   press('Test and replace');
   dialog.getByText('Paste the key first.');
   server.use(http.put(put, () => problem(422, 'key-refused')));
