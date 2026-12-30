@@ -214,12 +214,12 @@ async fn check(vault: &Vault, store: &Store) -> Result<(), String> {
         })
 }
 
-async fn worker_store() -> Result<(Store, Arc<Vault>), Box<dyn Error>> {
+async fn worker_store() -> Result<(Store, Vault), Box<dyn Error>> {
     let database_url = setting(DATABASE_URL)?;
     let vault = vault()?;
     let store = database(&database_url).await?;
     check(&vault, &store).await?;
-    Ok((store, Arc::new(vault)))
+    Ok((store, vault))
 }
 
 /// The database, brought up to date. The api and the worker may do this at the same time.
@@ -238,10 +238,10 @@ async fn server() -> Result<Prepared, Box<dyn Error>> {
         .map_err(|error| format!("{error}. See {PUBLIC_URL}, {OWNER_EMAIL} and {PROXIES}"))?;
     let mailer = Smtp::new(&setting(SMTP_URL)?, &setting(MAIL_FROM)?)
         .map_err(|error| format!("{SMTP_URL} or {MAIL_FROM} makes no sense: {error}"))?;
-    let vault = Arc::new(vault()?);
+    let vault = vault()?;
     let store = database(&database_url).await?;
     let prepared = Server {
-        models: Arc::new(worker::models(store.clone(), vault.clone())),
+        models: Arc::new(worker::models(store.clone())),
         store: store.clone(),
         clock: Arc::new(SystemClock),
         mailer: Arc::new(mailer),

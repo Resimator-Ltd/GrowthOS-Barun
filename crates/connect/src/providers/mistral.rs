@@ -93,8 +93,15 @@ impl Mistral {
         })?;
         match answer.status() {
             StatusCode::OK => {}
-            // They refused before a model began: a wrong key, no money, a limit, too many requests.
-            status if status.is_client_error() => return Err(Silence::Free),
+            // They refused before a model began: a request or a key that is wrong, no money, a limit, too many
+            // requests. Only what the documentation names. After any other one a model may have worked.
+            StatusCode::BAD_REQUEST
+            | StatusCode::UNAUTHORIZED
+            | StatusCode::PAYMENT_REQUIRED
+            | StatusCode::FORBIDDEN
+            | StatusCode::NOT_FOUND
+            | StatusCode::UNPROCESSABLE_ENTITY
+            | StatusCode::TOO_MANY_REQUESTS => return Err(Silence::Free),
             _ => return Err(Silence::Unsure),
         }
         let answer = read(answer).await.ok_or(Silence::Unsure)?;
@@ -120,12 +127,15 @@ fn reply(answer: &Value) -> Option<Reply> {
     if choice["finish_reason"] == "error" {
         return None;
     }
-    let tokens = |which: &str| answer["usage"][which].as_u64()?.try_into().ok();
-    Some(Reply {
+    let tokens = |which: &str| u32::try_from(answer["usage"][which].as_u64()?).ok();
+    let reply = Reply {
         text: text(&choice["message"]["content"])?,
         input_tokens: tokens("prompt_tokens")?,
         output_tokens: tokens("completion_tokens")?,
-    })
+    };
+    // Where nothing was counted there stands 0, and an answer is never free.
+    let is_counted = reply.input_tokens > 0 && (reply.output_tokens > 0 || reply.text.is_empty());
+    is_counted.then_some(reply)
 }
 
 /// A model that thinks first answers in parts, and what it thought is not its answer.

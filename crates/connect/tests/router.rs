@@ -9,7 +9,8 @@ mod router {
     use std::sync::{Arc, Mutex};
 
     use growthos_connect::models::{
-        self as providers, Connected, Kind, NewModel, Provider, add_model, add_provider, give_key,
+        self as providers, Asks, Connected, Kind, NewModel, Provider, add_model, add_provider,
+        give_key,
     };
     use growthos_connect::vault::{Secret, Vault};
     use growthos_domain::gate::Permission;
@@ -357,8 +358,10 @@ mod router {
             Connected {
                 store: self.database.store().clone(),
                 workspace: self.workspace,
-                providers: providers.into(),
-                vault: self.vault.clone(),
+                asks: Some(Asks {
+                    providers: providers.into(),
+                    vault: self.vault.clone(),
+                }),
             }
         }
 

@@ -41,7 +41,8 @@ until step 2.0.
   "Labs" and "Public Preview", because they can change without a word and what they are sent cannot be kept out of
   training ([stages](https://docs.mistral.ai/inference/model-lifecycle)).
 - **What a refusal means** ([errors](https://docs.mistral.ai/resources/error-glossary)): 401 is a wrong or expired key. 402 is money: no credit, a failed payment, or a
-  limit that the owner set there. 403 is no permission. 429 is too many requests or no room. 5xx is their fault.
+  limit that the owner set there. 403 is no permission. 429 is too many requests or no room. 5xx is their fault. Only the refusals that this page names
+  count as free. After any other answer without a result we count the most that the call can cost (R-26).
 - **What Mistral keeps.** Not keeping what was sent has to be asked for, and Mistral can refuse
   ([zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention)). Use for training is a setting of its own in the account. Both belong to
   the owner, and both are settled before an agent sends personal data there (R-20).

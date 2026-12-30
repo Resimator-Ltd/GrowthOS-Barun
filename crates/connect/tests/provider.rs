@@ -7,16 +7,18 @@ use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
 use growthos_connect::models::{
-    Connected, Kind, NewModel, Provider, add_model, add_provider, give_key,
+    Asks, Connected, Kind, NewModel, Provider, add_model, add_provider, give_key,
 };
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::vault::{Secret, Vault};
-use growthos_domain::Currency;
 use growthos_domain::models::{Models, Price, Prompt, Reply, Silence};
+use growthos_domain::{Currency, ProviderId};
+use growthos_store::Work;
 use growthos_store::testing::{self, TestDatabase};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+use uuid::Uuid;
 
 /// Invented. No service knows it. With a sign in every few letters, so that a part of it is found nowhere else.
 const KEY: &str = "Q7~vX!2m~Z9!kP~4t!Lw~8R!jH";
@@ -164,6 +166,9 @@ async fn provider_mistral_that_gives_no_answer_costs_nothing_only_when_that_is_c
     let refused = r#"{"detail": "Invalid API Key"}"#.to_owned();
     let failed = IN_JSON.replace(r#""finish_reason": "stop""#, r#""finish_reason": "error""#);
     let uncounted = IN_JSON.replace("completion_tokens", "tokens");
+    let nothing_in = IN_JSON.replace(r#""prompt_tokens": 21"#, r#""prompt_tokens": 0"#);
+    let nothing_out = IN_JSON.replace(r#""completion_tokens": 107"#, r#""completion_tokens": 0"#);
+    assert!(nothing_in != IN_JSON && nothing_out != IN_JSON);
     assert!(failed != IN_JSON && uncounted != IN_JSON);
     // It could be read, but not all of it is.
     let too_long = format!("{}{IN_JSON}", " ".repeat(3 * 1024 * 1024));
@@ -176,12 +181,20 @@ async fn provider_mistral_that_gives_no_answer_costs_nothing_only_when_that_is_c
         ("401 Unauthorized", &refused, Silence::Free),
         ("402 Payment Required", &limit, Silence::Free),
         ("403 Forbidden", &refused, Silence::Free),
+        ("404 Not Found", &model, Silence::Free),
+        ("422 Unprocessable Entity", &model, Silence::Free),
         ("429 Too Many Requests", &too_many, Silence::Free),
+        // Nobody says that these are free, and after some of them a model may have worked.
+        ("408 Request Timeout", &String::new(), Silence::Unsure),
+        ("409 Conflict", &String::new(), Silence::Unsure),
+        ("499 Client Closed Request", &String::new(), Silence::Unsure),
         ("500 Internal Server Error", &no_room, Silence::Unsure),
         ("503 Service Unavailable", &no_room, Silence::Unsure),
         ("504 Gateway Timeout", &String::new(), Silence::Unsure),
         ("200 OK", &failed, Silence::Unsure),
         ("200 OK", &uncounted, Silence::Unsure),
+        ("200 OK", &nothing_in, Silence::Unsure),
+        ("200 OK", &nothing_out, Silence::Unsure),
         ("200 OK", &"no JSON".to_owned(), Silence::Unsure),
         ("200 OK", &"{}".to_owned(), Silence::Unsure),
         ("200 OK", &too_long, Silence::Unsure),
@@ -274,20 +287,23 @@ async fn provider_r19_is_asked_with_the_key_from_the_vault_and_never_without() {
         providers.insert(name.to_owned(), Arc::new(adapter));
     }
     work.commit().await.unwrap();
-    let connected = Connected {
+    let connected = |vault: &Arc<Vault>| Connected {
         store: database.store().clone(),
         workspace,
-        providers,
-        vault: vault.clone(),
+        asks: Some(Asks {
+            providers: providers.clone(),
+            vault: vault.clone(),
+        }),
     };
-    let ask = async |at: usize| connected.ask(models[at].1, PROMPT).await;
+    let worker = connected(&vault);
+    let ask = async |at: usize| worker.ask(models[at].1, PROMPT).await;
     assert_eq!(ask(0).await.err(), Some(Silence::Free));
     assert!(server.asked().is_empty(), "it has no key yet");
 
     let mut work = database.store().begin(workspace).await.unwrap();
     for (provider, _) in &models {
         let key = Secret::new(KEY.to_owned());
-        give_key(&mut work, &vault, *provider, &key).await.unwrap();
+        assert!(give_key(&mut work, &vault, *provider, &key).await.unwrap());
     }
     work.commit().await.unwrap();
     let reply = ask(0).await.ok().unwrap();
@@ -297,17 +313,17 @@ async fn provider_r19_is_asked_with_the_key_from_the_vault_and_never_without() {
     assert_eq!(ask(1).await.err(), Some(Silence::Free));
     assert_eq!(refused.asked().len(), 1);
 
-    // Another master key opens nothing, and then nobody is asked.
-    let other = Connected {
-        vault: Arc::new(Vault::for_test().unwrap()),
-        store: database.store().clone(),
-        workspace,
-        providers: connected.providers.clone(),
+    // Another master key opens nothing, and then nobody is asked. The web server has none, and shows them all the same.
+    let other = connected(&Arc::new(Vault::for_test().unwrap()));
+    let shows = Connected {
+        asks: None,
+        ..connected(&vault)
     };
-    assert_eq!(
-        other.ask(models[0].1, PROMPT).await.err(),
-        Some(Silence::Free)
-    );
+    for silent in [other, shows] {
+        let answer = silent.ask(models[0].1, PROMPT).await;
+        assert_eq!(answer.err(), Some(Silence::Free));
+        assert_eq!(silent.all().await.unwrap().len(), 2);
+    }
     assert_eq!(server.asked().len(), 1);
 
     let log = LOG.lock().unwrap().clone();
@@ -316,4 +332,30 @@ async fn provider_r19_is_asked_with_the_key_from_the_vault_and_never_without() {
         "nothing was logged, so this proves nothing"
     );
     testing::holds_none_of(KEY.as_bytes(), &log, "the log");
+}
+
+/// A key that the owner replaced is gone, and none is kept for a provider that there is not.
+#[tokio::test]
+async fn provider_r19_has_one_key_and_no_other_is_kept() {
+    let database = TestDatabase::new().await;
+    let workspace = database.store().create_workspace("One").await.unwrap();
+    let vault = Vault::for_test().unwrap();
+    let mut work = database.store().begin(workspace).await.unwrap();
+    let provider = add_provider(&mut work, "Mistral", true).await.unwrap();
+    let keys = async |work: &mut Work| -> Vec<Uuid> {
+        sqlx::query_scalar("select id from app.secrets where kind = 'provider_key'")
+            .fetch_all(work.connection())
+            .await
+            .unwrap()
+    };
+    let key = Secret::new(KEY.to_owned());
+    assert!(give_key(&mut work, &vault, provider, &key).await.unwrap());
+    let first = keys(&mut work).await;
+    assert!(give_key(&mut work, &vault, provider, &key).await.unwrap());
+    let second = keys(&mut work).await;
+    assert_eq!((first.len(), second.len()), (1, 1));
+    assert_ne!(first, second);
+    let nobody = ProviderId::from(Uuid::now_v7());
+    assert!(!give_key(&mut work, &vault, nobody, &key).await.unwrap());
+    assert_eq!(keys(&mut work).await, second);
 }

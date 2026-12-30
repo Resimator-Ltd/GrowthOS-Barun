@@ -74,9 +74,9 @@ Start with six crates. Split a module out when it earns it, not before.
 
 The vault is `crates/connect/src/vault.rs` (D4, R-19). Each value is encrypted with a key of its own, and that one
 with the master key. A `Secret` and the keys are wiped from memory when they are dropped. What `ring` works out from a
-key while it encrypts, and the memory of the server that received the request, are not. Both seals name the workspace,
+key while it encrypts, the memory of the server that received the request, and what the worker sends to a service with a key are not. Both seals name the workspace,
 the row and the kind, and the inner one also the provider, so what is copied to another place does not open there.
-`api` makes a `Secret` from what the owner typed, and only `connect` can read one.
+`api` makes a `Secret` from what the owner typed, and only `connect` can read one. Only the worker asks a provider with it (`Asks`).
 The program never makes a master key by itself:
 
 - `growthos new-master-key FILE` writes one into a new file and replaces none. The file belongs to the user of the program and
