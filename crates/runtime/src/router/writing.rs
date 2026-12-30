@@ -135,7 +135,8 @@ impl Router {
             }
             let said = self
                 .prompt(Of::Answer(answer.id), who.id, WRITE, &document, &mut silent)
-                .await?;
+                .await?
+                .text;
             let Said {
                 title,
                 why,

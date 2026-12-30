@@ -3050,6 +3050,40 @@ mod router {
         assert_eq!(world.asked_models(), [""; 0]);
     }
 
+    /// Nobody says yet which memories hold personal data, so a model that may not see any gets none of them. Another
+    /// one of the same agent still gets them.
+    #[tokio::test]
+    async fn r20_a_model_that_may_see_no_personal_data_gets_no_memories() {
+        let world = World::new(false, PLENTY).await;
+        world.remembers("In December 4 customers came.").await;
+        let pair = [world.known.abroad, world.known.large];
+        world.choose(world.clara, KIND, pair, false).await.unwrap();
+        world
+            .choose(world.clara, ASKING, pair, false)
+            .await
+            .unwrap();
+        let memories = |content: &serde_json::Value| content["memory"].as_array().unwrap().len();
+        world.say("abroad", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert_eq!(memories(&world.contents()[0]), 0);
+        // It is silent, and its backup in the EU is asked.
+        world.say("abroad", [Say::Free]);
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        let asked = world.contents();
+        assert_eq!((memories(&asked[0]), memories(&asked[1])), (0, 1));
+        // So it cannot name one as a source either.
+        let named = r#"{"answer": "4 customers came.", "sources": [1]}"#;
+        world.say("abroad", [Say::Text(named)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Failed);
+        assert_eq!(memories(&world.contents()[0]), 0);
+        world.say("abroad", [Say::Free]);
+        world.say("large", [Say::Text(named)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Answered);
+    }
+
     /// What was read in one answer is personal for the next one in the same talk.
     #[tokio::test]
     async fn r20_a_talk_that_saw_personal_data_stays_in_the_eu() {

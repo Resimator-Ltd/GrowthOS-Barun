@@ -404,7 +404,7 @@ impl Router {
             let said = self
                 .prompt(Of::Answer(answer.id), who.id, &what, &document, &mut silent)
                 .await?;
-            match mind::read(&said)? {
+            match mind::read(&said.text)? {
                 Said {
                     answer: Some(text),
                     sources: named,
@@ -415,6 +415,10 @@ impl Router {
                     pass_to: None,
                 } => {
                     let numbers = named.unwrap_or_default();
+                    if !said.saw_memory && numbers.iter().any(|one| (1..=of_memory).contains(one)) {
+                        // It names what it was not shown.
+                        return Err(NoAnswer::Unusable);
+                    }
                     let known: Vec<_> = numbers.iter().filter_map(|one| words_of(*one)).collect();
                     let only_words = !numbers.is_empty() && known.len() == numbers.len();
                     // A number from somewhere else does not get the question or the focus beside it, because
