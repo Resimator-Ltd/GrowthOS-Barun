@@ -49,7 +49,8 @@ until step 2.0.
   count as free. After any other answer without a result we count the most that the call can cost (R-26).
 - **What Mistral keeps.** Not keeping what was sent has to be asked for, and Mistral can refuse
   ([zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention)). Use for training is a setting of its own in the account. Both belong to
-  the owner, and both are settled before an agent sends personal data there (R-20).
+  the owner, and the dialog
+  that connects Mistral asks the owner for the second one first (R-20).
 
 ## Growth
 

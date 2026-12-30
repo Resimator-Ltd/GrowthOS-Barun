@@ -89,7 +89,7 @@ Part A is planned step by step. Part B is an outline with its open questions, an
   - Afterwards the provider is connected with its limit, its models can be chosen in Models, and the log says who connected it
     and when. The field for the key is empty again, and nothing on the page or in the browser's storage holds it.
   - Where the provider runs, its address, its models and their prices come from its adapter. Only Mistral can be
-    connected in this step. Until the owner answered the open question in F24, its models may not see personal data.
+    connected in this step.
   - A model that may not see personal data gets no work with it and no memories (R-20, F60, point 9). The router leaves them out, which
     a test proves.
   - The owner chooses among the providers that Growth OS has an adapter for (F24, F72). None is chosen in advance.
@@ -105,7 +105,7 @@ Part A is planned step by step. Part B is an outline with its open questions, an
 
 ### Step 3.4b: One more provider (Size: S, once for each)
 
-- In this order: OpenAI by key, Claude models, Gemini models, DeepSeek.
+- In this order: OpenAI by key, Claude models, Gemini models, DeepSeek. The owner said on 30 December 2026: "Just build everything."
 - Acceptance criteria:
   - The provider can be chosen in "Add a model provider", and everything in 3.4 holds for it. Its adapter is written from its
     current documentation, and `docs/architecture/integrations.md` says where it runs, what it costs and when that was read.
@@ -116,7 +116,7 @@ Part A is planned step by step. Part B is an outline with its open questions, an
 - Test seams: as in 3.4.
 - Frames: `R7-Access-Provider-OpenAI-Key`, `R7-Access-Provider-OpenAI-Key-Added`, `R7-Access-Provider-Claude`,
   `R7-Access-Provider-Claude-Added`.
-- Blocked by: 3.4, and the owner's answer to F60, point 9, for one outside the EU.
+- Blocked by: 3.4. The owner answered F60, point 9, on 30 December 2026.
 - Trigger path: second review.
 
 ### Step 3.5: Replace a key, and remove a provider (Size: M)

@@ -47,7 +47,7 @@ the owner made during design.
 | Id | Rule | Source | How it is tested |
 | --- | --- | --- | --- |
 | R-19 | No key, token or password is ever in a response, a log or a screen. A key goes up once, is tested, is stored encrypted, and never comes back. | Brief, journey "Costs and access" | Canary test: a known fake secret is stored, every endpoint is called, and the canary appears in no response and no log line. |
-| R-20 | Personal data stays in the EU. A model hosted outside the EU is never used or suggested for a task with personal data. The server refuses it. | Journeys "Models", "Hire an agent" | Policy test in the model router. |
+| R-20 | Personal data stays in the EU, where Norway, Iceland, Liechtenstein and Switzerland count as in it (F24). A model hosted outside is never used or suggested for a task with personal data. The server refuses it. | Journeys "Models", "Hire an agent" | Policy test in the model router. |
 | R-21 | The decision model runs in Europe for European data and in the US for a business that sells in the US. | Owner, 26 December 2026 | Router test per business region. |
 | R-22 | An agent reaches only the services named for it. | Journey "New services" | Authorisation test at the connector boundary. |
 | R-23 | Customers are shown by role and place in examples. Real customer names or faces are not shown without asking the owner first. | Design system | Seed data test. No screen in phases 0 to 3 shows a real customer's name. |
