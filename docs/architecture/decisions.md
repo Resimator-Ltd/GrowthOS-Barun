@@ -53,7 +53,8 @@ data key, and data keys are wrapped by a master key that lives outside the datab
 are held in a type that cannot be printed, logged or serialised. No endpoint returns one.
 **Why:** Rule R-19, and the fact that agents and model providers see what the server sees.
 **Cost:** A lost master key loses every connection. It is backed up apart from the database.
-**Open:** where the master key lives depends on the host, which the owner names later (Q4).
+**The master key** is in a file outside the database that only the program may read, named by
+`GROWTHOS_MASTER_KEY_FILE` (F70). `docs/architecture/overview.md` says how it is made and changed.
 
 ## D5. REST with a generated client, events for live data
 
