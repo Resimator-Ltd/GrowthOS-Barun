@@ -1535,7 +1535,7 @@ The picture is `docs/evidence/step-3.5-key.jpg`.
 
 **F85. What does the owner see when the program cannot start in a browser?** Found on 30 December, when the page stayed empty on the owner's Mac.
 The cause was ours: `Commands.tsx` and `commands.ts` are one name on a Mac, so the wrong file was loaded and nothing started. One of them has another name now, and a test holds that
-no two files share one.
+no two files share one. The owner confirmed on the same day that the page opens.
 No frame shows it. After 8 seconds without anything on the page it says "Growth OS did not start" and "Load the page again. If it stays like this,
 update your browser, or open the page in another one."
 
@@ -1585,5 +1585,16 @@ The picture is `docs/evidence/step-3.4b-claude.jpg`.
 5. **New words:** "DeepSeek stores data in China and may train its models with it, so first turn off "Improve the model for everyone" in your account there. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ."
 
 The picture is `docs/evidence/step-3.4b-deepseek.jpg`.
+
+**Answer: used**, by F37.
+
+**F89. How do Gemini models come in?** Built in step 3.4b from `R7-Access-Provider` and `R7-Access-Provider-Added`, like OpenAI (F86).
+
+1. **Its models see no personal data and no memories.** The frames say "In the EU" and "Hosted in the EU". Google's terms promise no place, so we tell it as outside (R-20). The owner was told on 30 December 2026.
+2. **Lists say "Google, Gemini models",** and sentences say "Google", as in the frames.
+3. **Three models:** Gemini Carbon for the hardest work, Gemini Helium for everyday work and Gemini 3.5 Flash-Lite for simple, frequent work.
+4. **New words:** "Google may store what agents send in any country where it has facilities, keeps it for 55 days to find misuse, and does not train its models with it. Its prices are in dollars. Growth OS counts a dollar as €0.95, so the bill can differ."
+
+The picture is `docs/evidence/step-3.4b-gemini.jpg`.
 
 **Answer: used**, by F37.

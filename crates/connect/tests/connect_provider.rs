@@ -8,6 +8,7 @@ use std::time::Duration;
 use growthos_connect::models::Connected;
 use growthos_connect::providers::anthropic::Anthropic;
 use growthos_connect::providers::deepseek::DeepSeek;
+use growthos_connect::providers::google::Google;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::providers::{self, Connects, Known, NotTaken};
@@ -106,6 +107,16 @@ async fn connect_provider_tries_a_key_of_the_others_in_the_same_way() {
     }
 }
 
+#[tokio::test]
+async fn connect_provider_tries_a_key_of_google() {
+    let (address, asked) = server(answer("200 OK", "{}")).await;
+    let google = Google::for_test(&address).unwrap();
+    assert_eq!(google.try_key(&key()).await, Ok(()));
+    let asked = asked.lock().unwrap().clone();
+    assert!(asked[0].starts_with("GET /v1beta/models HTTP/1.1\r\n"));
+    assert!(asked[0].contains("x-goog-api-key: an invented key\r\n"));
+}
+
 /// Such a key is right, so nobody should read that the provider was silent. The others have none like it.
 #[tokio::test]
 async fn connect_provider_tells_a_key_for_a_whole_organization_apart() {
@@ -115,6 +126,13 @@ async fn connect_provider_tells_a_key_for_a_whole_organization_apart() {
     assert_eq!(anthropic.try_key(&key()).await, Err(why));
     let openai = OpenAi::for_test(&address).unwrap();
     assert_eq!(openai.try_key(&key()).await, Err(NotTaken::NoAnswer));
+    // Google says the same of a key that is wrong.
+    let google = Google::for_test(&address).unwrap();
+    assert_eq!(google.try_key(&key()).await, Err(NotTaken::Refused));
+    let unpaid = r#"{"error": {"code": 400, "status": "FAILED_PRECONDITION", "message": "No."}}"#;
+    let (address, _) = server(answer("400 Bad Request", unpaid)).await;
+    let google = Google::for_test(&address).unwrap();
+    assert_eq!(google.try_key(&key()).await, Err(NotTaken::NoMoney));
 }
 
 /// R-20, R-26: whoever adds a provider has to say here where it runs and what it costs.
@@ -129,7 +147,8 @@ fn connect_provider_knows_the_place_and_the_prices_of_each_one() {
             ("Mistral", true),
             ("OpenAI", false),
             ("Anthropic", false),
-            ("DeepSeek", false)
+            ("DeepSeek", false),
+            ("Google", false)
         ]
     );
     // What a limit counts with, in cents for a million tokens in and out. The documentation of each provider says it, and
@@ -151,6 +170,9 @@ fn connect_provider_knows_the_place_and_the_prices_of_each_one() {
             ("claude-haiku-5-5", 10, 48),
             ("deepseek-v4-pro", 126, 377),
             ("deepseek-flash", 29, 114),
+            ("gemini-4-carbon", 380, 1_900),
+            ("gemini-helium", 143, 713),
+            ("gemini-3.5-flash-lite", 29, 238),
         ]
     );
     // The agents have limits in euros, so a model that is paid in anything else could never be chosen (R-26).
@@ -332,6 +354,7 @@ async fn connect_provider_r20_keeps_personal_data_from_the_others() {
     assert!(desk.connect_as(OpenAi::new().unwrap().known()).await);
     assert!(desk.connect_as(Anthropic::new().unwrap().known()).await);
     assert!(desk.connect_as(DeepSeek::new().unwrap().known()).await);
+    assert!(desk.connect_as(Google::new().unwrap().known()).await);
     let connected = Connected {
         store: desk.database.store().clone(),
         workspace: desk.workspace,
@@ -351,6 +374,9 @@ async fn connect_provider_r20_keeps_personal_data_from_the_others() {
             ("claude-sonnet-5-6", false),
             ("deepseek-flash", false),
             ("deepseek-v4-pro", false),
+            ("gemini-3.5-flash-lite", false),
+            ("gemini-4-carbon", false),
+            ("gemini-helium", false),
             ("gpt-6-luna", false),
             ("gpt-6.2-sol", false),
             ("mistral-large-4-0", true),

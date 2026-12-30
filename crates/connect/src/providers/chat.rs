@@ -26,19 +26,19 @@ pub(super) struct Chat {
     client: Client,
     pub(super) address: String,
     shows: Shows,
-    /// What it means for a key when the question which models there are is refused as wrong.
-    bad_request: NotTaken,
+    /// What it means for a key when the question which models there are is refused as wrong. Never in its words.
+    bad_request: fn(&Value) -> NotTaken,
 }
 
 impl Chat {
     pub(super) fn at(address: String) -> Result<Self, NoAuthorities> {
-        Self::shown(address, bearer, NotTaken::NoAnswer)
+        Self::shown(address, bearer, |_| NotTaken::NoAnswer)
     }
 
     pub(super) fn shown(
         address: String,
         shows: Shows,
-        bad_request: NotTaken,
+        bad_request: fn(&Value) -> NotTaken,
     ) -> Result<Self, NoAuthorities> {
         let client = fetch::way_out(fetch::Names::default())?;
         Ok(Self {
@@ -49,7 +49,7 @@ impl Chat {
         })
     }
 
-    /// Asks a model in the shape that all but Anthropic share.
+    /// Asks a model in the shape that all but Anthropic and Google share.
     pub(super) async fn ask(
         &self,
         key: &Secret,
@@ -107,7 +107,10 @@ impl Chat {
             StatusCode::UNAUTHORIZED => Err(NotTaken::Refused),
             StatusCode::PAYMENT_REQUIRED => Err(NotTaken::NoMoney),
             StatusCode::FORBIDDEN => Err(NotTaken::NotAllowed),
-            StatusCode::BAD_REQUEST => Err(self.bad_request),
+            StatusCode::BAD_REQUEST => {
+                let answer = read(answer).await.unwrap_or_default();
+                Err((self.bad_request)(&answer))
+            }
             _ => Err(NotTaken::NoAnswer),
         }
     }
@@ -193,7 +196,11 @@ mod tests {
     #[test]
     fn r19_no_provider_shows_a_key_to_whoever_writes_headers_down() {
         let key = Secret::new("an invented key".to_owned());
-        for shows in [bearer, crate::providers::anthropic::shows] {
+        let others = [
+            crate::providers::anthropic::shows,
+            crate::providers::google::shows,
+        ];
+        for shows in others.into_iter().chain([bearer as Shows]) {
             let shown = format!("{:?}", shows(&key));
             assert!(shown.contains("Sensitive"), "{shown}");
             assert!(!shown.contains("invented"));

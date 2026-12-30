@@ -212,7 +212,7 @@ What has to be answered first:
 | 3.2 A limit for a provider | Merged | [#60](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/60) | `just check`, `just e2e`, `just test-one provider_limit` |
 | 3.3 The vault | Merged | [#62](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/62) | `just check`, `just e2e`, `just types`, `just test-one r19` |
 | 3.4 Add a provider | In review. Built from the documentation, and not tried with a real key until step 2.0 (F83) | [70](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/70) | `just test-one connect_provider` exits 0: 6 tests of the adapter and the database, 3 over HTTP and 12 of the page. Thirty-two faults put in one at a time, each caught |
-| 3.4b More providers | OpenAI (F86) is merged. Claude models (F87) and DeepSeek (F88) are in review. Gemini models follow | | `just test-one connect_provider` and `just test-one provider` exit 0. All are built from their documentation and not tried with a key |
+| 3.4b More providers | OpenAI (F86) is merged. Claude models (F87) are too. DeepSeek (F88) and Gemini models (F89) are in review | | `just test-one connect_provider` and `just test-one provider` exit 0. All are built from their documentation and not tried with a key |
 | 3.5 Replace and remove | Replacing is in review (F84). Removing comes with the second provider of 3.4b, because the last one cannot be removed | [72](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/72) | `just test-one connect_provider` exits 0, with one more test of the database, two over HTTP and six of the page. Nineteen faults put in one at a time, each caught |
 | 3.6 The journey of a key | Not started | | |
 | Part B | An outline | | |
