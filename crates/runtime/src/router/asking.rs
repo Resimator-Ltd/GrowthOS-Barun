@@ -745,16 +745,15 @@ fn in_digits(words: &[&str], at: usize) -> Option<String> {
         "zero", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
         "twelve", "none",
     ];
-    let ends = |word: &&str| word.ends_with(['.', ',']);
+    // A comma or a full stop after a word parts it from the next one.
+    let ends = words.get(at)?.ends_with(['.', ',']);
     let is_between = |word: &&&str| matches!(**word, "and" | "a" | "an");
     let word = words.get(at)?.trim_matches(['.', ',']);
     // "Twenty-four", "four hundred" and "a hundred and four" are not 4. Such a word stays as it is.
     let mut before = words.get(..at)?.iter().rev().skip_while(is_between);
     let mut after = words.get(at + 1..)?.iter().skip_while(is_between);
-    let has_more = before
-        .next()
-        .is_some_and(|one| !ends(one) && is_number_word(one))
-        || !ends(words.get(at)?)
+    let has_more = before.next().is_some_and(|one| is_number_word(one))
+        || !ends
             && after
                 .next()
                 .is_some_and(|one| is_number_word(one.trim_matches(['.', ','])));
@@ -824,6 +823,7 @@ mod tests {
             ("In the city 4", "In the city four"),
             ("4 of twenty paid.", "Of twenty, four paid."),
             ("Four, 5 or six", "4, five or 6"),
+            ("Four, six", "4, 6"),
             ("2 or 12", "Two or twelve"),
             ("€1,600", "€1 600.00"),
             ("€20", "20,00 €"),
