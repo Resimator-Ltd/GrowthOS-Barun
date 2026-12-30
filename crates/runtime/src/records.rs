@@ -629,14 +629,12 @@ pub async fn pause_business(
     id: BusinessId,
     now: OffsetDateTime,
 ) -> Result<bool, Error> {
-    let paused = sqlx::query(
-        "update app.businesses set paused_at = $2
-          where id = $1 and paused_at is null and dropped_at is null",
-    )
-    .bind(Uuid::from(id))
-    .bind(now)
-    .execute(work.connection())
-    .await?;
+    let paused =
+        sqlx::query("update app.businesses set paused_at = $2 where id = $1 and paused_at is null")
+            .bind(Uuid::from(id))
+            .bind(now)
+            .execute(work.connection())
+            .await?;
     told_all(work, id, paused.rows_affected()).await
 }
 

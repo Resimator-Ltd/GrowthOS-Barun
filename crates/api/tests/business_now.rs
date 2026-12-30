@@ -192,6 +192,21 @@ mod business_now {
     }
 
     #[tokio::test]
+    async fn whoever_reports_to_nobody_in_the_business_leads_it() {
+        let desk = Desk::new().await;
+        // Maya, who stood first, reports to Sofia now, and Sofia to the Chief.
+        desk.run(
+            "update app.agents set reports_to = case name
+                    when 'Maya' then (select id from app.agents where name = 'Sofia')
+                    else (select id from app.agents where name = 'Victoria') end
+              where name in ('Maya', 'Sofia')",
+        )
+        .await;
+        let page = desk.page().await;
+        assert_eq!(page["now"]["team"][0]["name"], "Sofia");
+    }
+
+    #[tokio::test]
     async fn the_last_decision_is_one_that_still_holds() {
         let desk = Desk::new().await;
         assert_eq!(desk.page().await["now"]["decision"], Value::Null);
