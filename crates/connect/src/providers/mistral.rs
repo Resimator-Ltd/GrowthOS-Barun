@@ -14,6 +14,8 @@ use crate::fetch::{self, NoAuthorities};
 use crate::models::Provider;
 use crate::vault::Secret;
 
+/// What it is called in Growth OS.
+pub const NAME: &str = "Mistral";
 /// The only address that Growth OS uses. The usual one promises no place at all (R-20, F24).
 const ADDRESS: &str = "https://api.eu.mistral.ai";
 /// The longest answer, in bytes.
