@@ -355,9 +355,9 @@ export const en = {
       Mistral:
         'First turn off training with your API data in the admin panel of Mistral. Growth OS cannot see or change that.',
       OpenAI:
-        'OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days.',
+        'OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days, or longer when it suspects misuse.',
       Anthropic:
-        'The key is from the Claude Console. Anthropic bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. Anthropic keeps what agents send for up to 30 days.',
+        'The key is from the Claude Console. Anthropic bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. Anthropic keeps what agents send for up to 30 days, or longer when it suspects misuse.',
     } as Partial<Record<string, string>>,
     connectAndTest: 'Connect and test',
     noKeyYet: 'Paste the key first.',

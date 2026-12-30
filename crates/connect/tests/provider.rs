@@ -591,6 +591,9 @@ async fn provider_r19_is_asked_with_the_key_from_the_vault_and_never_without() {
         assert_eq!(silent.all().await.unwrap().len(), 2);
     }
     assert_eq!(server.asked().len(), 1);
+    // Another one is shown the key in a place of its own.
+    server.ask_claude("claude-haiku-5-5", PROMPT).await.err();
+    assert!(server.asked()[1].contains(&format!("x-api-key: {KEY}\r\n")));
 
     let log = LOG.lock().unwrap().clone();
     assert!(

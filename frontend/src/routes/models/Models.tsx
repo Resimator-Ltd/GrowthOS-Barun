@@ -154,7 +154,7 @@ function Loaded(props: { all: AllModels; business: string | undefined; old: OldN
               <div key={name} className="models-rule">
                 <Icon name="plug" />
                 <div>
-                  <p className="ty-ui-strong">{name}</p>
+                  <p className="ty-ui-strong">{en.access.listed(name)}</p>
                   <p className="ty-small inbox-soft">
                     {en.models.provider(inUse, amountsOf(cost))}
                   </p>

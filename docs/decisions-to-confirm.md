@@ -1553,7 +1553,7 @@ update your browser, or open the page in another one."
 6. **When a model does not want to do something, the backup is asked,** whichever provider it is from, and does the rest of this try. The one that refused is not asked again in it, because
    that would cost the same again. When the backup is silent or at a limit, the work waits for it as always. When it refuses too, the task ends with "The agent gave an answer that
    cannot be used."
-7. **New words:** "OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days."
+7. **New words:** "OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days, or longer when it suspects misuse."
 
 The picture is `docs/evidence/step-3.4b-openai.jpg`.
 
@@ -1565,7 +1565,9 @@ The picture is `docs/evidence/step-3.4b-openai.jpg`.
 2. **Its models see no personal data and no memories,** because Anthropic offers no place in the EU (R-20).
 3. **Three models:** Claude Opus 5.6 for the hardest work, Claude Sonnet 5.6 for everyday work and Claude Haiku 5.5 for simple, frequent work. The owner chooses in Models.
 4. **The sentence under the key** in the frame says that a Claude plan cannot be used, so a key is the only way. The dialog has no choice between the two, so it says only where the key is from.
-5. **New words:** "The key is from the Claude Console. Anthropic bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. Anthropic keeps what agents send for up to 30 days."
+5. **New words:** "The key is from the Claude Console. Anthropic bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. Anthropic keeps what agents send for up to 30 days, or longer when it suspects misuse."
+6. **A key for the whole organization is refused** with "The key is for the whole organization. Make a key for one workspace at the provider, then paste that one." Anthropic wants such a key only
+   together with the name of a workspace, and the dialog has no field for it.
 
 The picture is `docs/evidence/step-3.4b-claude.jpg`.
 

@@ -44,6 +44,8 @@ pub enum NotTaken {
     NoMoney,
     /// The key is right, but may not do this.
     NotAllowed,
+    /// The key is right, and works only together with the name of a workspace, for which there is no place here.
+    ForManyWorkspaces,
     /// The provider did not answer, or not clearly. That says nothing about the key.
     NoAnswer,
 }

@@ -99,6 +99,17 @@ async fn connect_provider_tries_a_key_of_the_others_in_the_same_way() {
     }
 }
 
+/// Such a key is right, so nobody should read that the provider was silent. The others have none like it.
+#[tokio::test]
+async fn connect_provider_tells_a_key_for_a_whole_organization_apart() {
+    let (address, _) = server(answer("400 Bad Request", "{}")).await;
+    let anthropic = Anthropic::for_test(address.clone()).unwrap();
+    let why = NotTaken::ForManyWorkspaces;
+    assert_eq!(anthropic.try_key(&key()).await, Err(why));
+    let openai = OpenAi::for_test(address).unwrap();
+    assert_eq!(openai.try_key(&key()).await, Err(NotTaken::NoAnswer));
+}
+
 /// R-20, R-26: whoever adds a provider has to say here where it runs and what it costs.
 #[test]
 fn connect_provider_knows_the_place_and_the_prices_of_each_one() {

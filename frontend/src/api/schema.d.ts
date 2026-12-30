@@ -1581,7 +1581,7 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "focus-changed" | "model-refused" | "paused-again" | "key-refused" | "key-without-money" | "key-not-allowed" | "provider-silent" | "provider-connected";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "focus-changed" | "model-refused" | "paused-again" | "key-refused" | "key-without-money" | "key-not-allowed" | "key-for-many-workspaces" | "provider-silent" | "provider-connected";
         ProofLink: {
             label: string;
             /** Format: date-time */

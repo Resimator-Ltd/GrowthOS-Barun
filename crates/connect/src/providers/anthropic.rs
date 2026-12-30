@@ -70,7 +70,7 @@ impl Anthropic {
     ///
     /// This machine has no list of trusted authorities.
     pub fn new() -> Result<Self, NoAuthorities> {
-        Chat::shown(ADDRESS.to_owned(), shows).map(Self)
+        Self::at(ADDRESS.to_owned())
     }
 
     /// Asks a server on this machine. For tests only.
@@ -80,7 +80,12 @@ impl Anthropic {
     /// This machine has no list of trusted authorities.
     #[cfg(feature = "testing")]
     pub fn for_test(address: String) -> Result<Self, NoAuthorities> {
-        Chat::shown(address, shows).map(Self)
+        Self::at(address)
+    }
+
+    fn at(address: String) -> Result<Self, NoAuthorities> {
+        // The question for the models is always the same. So when it is wrong, the name of a workspace is missing.
+        Chat::shown(address, shows, NotTaken::ForManyWorkspaces).map(Self)
     }
 
     async fn once(&self, key: &Secret, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {

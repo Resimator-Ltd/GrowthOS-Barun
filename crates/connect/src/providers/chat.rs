@@ -26,19 +26,26 @@ pub(super) struct Chat {
     client: Client,
     pub(super) address: String,
     shows: Shows,
+    /// What it means for a key when the question which models there are is refused as wrong.
+    bad_request: NotTaken,
 }
 
 impl Chat {
     pub(super) fn at(address: String) -> Result<Self, NoAuthorities> {
-        Self::shown(address, bearer)
+        Self::shown(address, bearer, NotTaken::NoAnswer)
     }
 
-    pub(super) fn shown(address: String, shows: Shows) -> Result<Self, NoAuthorities> {
+    pub(super) fn shown(
+        address: String,
+        shows: Shows,
+        bad_request: NotTaken,
+    ) -> Result<Self, NoAuthorities> {
         let client = fetch::way_out(fetch::Names::default())?;
         Ok(Self {
             client,
             address,
             shows,
+            bad_request,
         })
     }
 
@@ -101,6 +108,7 @@ impl Chat {
             StatusCode::UNAUTHORIZED => Err(NotTaken::Refused),
             StatusCode::PAYMENT_REQUIRED => Err(NotTaken::NoMoney),
             StatusCode::FORBIDDEN => Err(NotTaken::NotAllowed),
+            StatusCode::BAD_REQUEST => Err(self.bad_request),
             _ => Err(NotTaken::NoAnswer),
         }
     }

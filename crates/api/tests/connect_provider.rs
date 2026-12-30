@@ -114,6 +114,7 @@ mod connect_provider {
             (NotTaken::Refused, "key-refused"),
             (NotTaken::NoMoney, "key-without-money"),
             (NotTaken::NotAllowed, "key-not-allowed"),
+            (NotTaken::ForManyWorkspaces, "key-for-many-workspaces"),
             (NotTaken::NoAnswer, "provider-silent"),
         ] {
             *app.provider.not_taken.lock().unwrap() = Some(why);
