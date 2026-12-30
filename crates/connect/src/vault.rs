@@ -157,6 +157,21 @@ impl Vault {
         Ok(Self { master })
     }
 
+    /// A master key that nobody keeps. For tests only.
+    ///
+    /// # Errors
+    ///
+    /// The system gave no random numbers.
+    #[cfg(feature = "testing")]
+    pub fn for_test() -> Result<Self, BadFile> {
+        let mut master = no_key_yet();
+        let random = SystemRandom::new();
+        random
+            .fill(&mut master[..])
+            .map_err(|_| BadFile::NoRandom)?;
+        Ok(Self { master })
+    }
+
     /// Whether this is the master key of the workspace. The first one that asks makes it so. In a new database that
     /// has no workspace yet there is nothing to compare it with.
     ///
