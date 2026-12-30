@@ -14,7 +14,7 @@ mod business_now {
     use time::{Duration, OffsetDateTime};
     use uuid::Uuid;
 
-    use super::common::{Answer, Running};
+    use super::common::{Answer, Running, Stream};
 
     /// The example company, and its business "Invoice check".
     struct Desk {
@@ -94,6 +94,13 @@ mod business_now {
             let path = format!("/businesses/{}/resume", self.business);
             let body = json!({ "pausedAt": paused_at }).to_string();
             self.ask("POST", &path, &body).await
+        }
+
+        async fn answers(&self, question: Uuid, choice: &str) {
+            let path = format!("/questions/{question}/answer");
+            let body = json!({ "choice": choice }).to_string();
+            let answer = self.ask("POST", &path, &body).await;
+            assert_eq!(answer.status, 200, "{}", answer.body);
         }
 
         /// The business as the map shows it.
@@ -352,5 +359,60 @@ mod business_now {
                 .await
                 .unwrap();
         assert!(paused.iter().all(Option::is_none));
+    }
+
+    /// R-09: a shared team goes on, but not with the work for a business that is paused.
+    #[tokio::test]
+    async fn r09_what_a_shared_team_does_for_a_paused_business_stands_still_too() {
+        let desk = Desk::new().await;
+        desk.start("Amina", "Peter", "Find buyers for it").await;
+        let amina = format!("/agents/{}", Uuid::from(desk.agent("Amina").await));
+        assert_eq!(desk.get(&amina).await["state"], "working");
+        let state = |page: &Value| {
+            let teams = page["teams"].as_array().unwrap();
+            let ideas = teams.iter().find(|one| one["name"] == "Idea factory");
+            ideas.unwrap()["plan"][0]["state"].clone()
+        };
+        assert_eq!(state(&desk.page().await), "next");
+        let paused = desk.pause().await.body;
+        assert_eq!(state(&paused), "still");
+        // She is not paused and can do something else.
+        let page = desk.get(&amina).await;
+        assert_eq!(
+            (&page["state"], &page["task"]),
+            (&json!("idle"), &Value::Null)
+        );
+        desk.resume(&paused["now"]["pausedAt"]).await;
+        assert_eq!(desk.get(&amina).await["state"], "working");
+        assert_eq!(state(&desk.page().await), "next");
+    }
+
+    #[tokio::test]
+    async fn a_yes_that_the_emergency_stop_ended_is_no_decision_that_holds() {
+        let desk = Desk::new().await;
+        let id = desk
+            .id("questions where question like 'Raise the ad budget%'")
+            .await;
+        desk.answers(id, "yes").await;
+        assert!(desk.page().await["now"]["decision"].is_object());
+        let stop = desk.ask("POST", "/stop-all", r#"{"confirm":true}"#).await;
+        assert_eq!(stop.status, 200, "{}", stop.body);
+        assert_eq!(desk.page().await["now"]["decision"], Value::Null);
+    }
+
+    /// Every page hears of it at once: the event of each agent.
+    #[tokio::test]
+    async fn a_pause_and_a_start_are_told_to_every_page() {
+        let desk = Desk::new().await;
+        let mut stream = Stream::open(desk.app.address, &desk.cookie).await;
+        let paused = desk.pause().await.body;
+        let team = paused["now"]["team"].as_array().unwrap();
+        for _ in team {
+            let (name, about) = stream.event().await.unwrap();
+            assert_eq!(name, "agent.state");
+            assert!(team.iter().any(|one| one["id"] == about["id"]), "{about}");
+        }
+        desk.resume(&paused["now"]["pausedAt"]).await;
+        assert_eq!(stream.event().await.unwrap().0, "agent.state");
     }
 }

@@ -324,6 +324,7 @@ pub async fn last_decision(
 ) -> Result<Option<Answered>, Error> {
     let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{ROWS} and a.business_id = $1 and q.state = 'answered'
+            and (q.answer = 'no' or a.state in ('approved', 'running', 'done'))
           order by q.answered_at desc, q.id desc limit $2"
     )))
     .bind(Uuid::from(business))
