@@ -27,8 +27,8 @@ const MODELS: &[(&str, Price)] = &[
     ("mistral-large-4-0", euros(66, 197)),
     ("mistral-small-2603", euros(15, 57)),
 ];
-/// How long the owner waits until a key was tried.
-const PATIENCE: Duration = Duration::from_secs(20);
+/// How long a key is tried. The page waits ten seconds for our server, and has to hear that the provider was silent.
+const PATIENCE: Duration = Duration::from_secs(8);
 /// The longest answer, in bytes.
 const LONGEST: usize = 2 * 1024 * 1024;
 

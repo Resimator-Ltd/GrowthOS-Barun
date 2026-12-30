@@ -138,7 +138,9 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
                 action={en.access.openModels}
                 onAction={openModels}
               >
-                {en.access.nobodyUsesIt}
+                {providers.some(({ name, inUse }) => name === connected && inUse > 0)
+                  ? en.access.alreadyUsed
+                  : en.access.nobodyUsesIt}
               </Banner>
             </Section>
           )}

@@ -216,7 +216,6 @@ pub(crate) async fn connect(
         Problem::server_error()
     })?
     .ok_or_else(Problem::provider_connected)?;
-    limit::look_again(&mut work).await?;
     work.commit().await?;
     page(&shared).await.map(Json)
 }

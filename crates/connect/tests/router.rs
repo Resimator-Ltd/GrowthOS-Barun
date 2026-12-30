@@ -3143,7 +3143,11 @@ mod router {
         world.say("large", [Say::Text(FOUND)]);
         world.say("small", [Say::Text(GOOD)]);
         world.step().await.unwrap();
-        world.router().check(&world.task().await, &[]).await.unwrap();
+        world
+            .router()
+            .check(&world.task().await, &[])
+            .await
+            .unwrap();
         let models: Vec<_> = world.asked().into_iter().map(|one| one.model).collect();
         assert_eq!(models, ["abroad", "large", "small"]);
     }

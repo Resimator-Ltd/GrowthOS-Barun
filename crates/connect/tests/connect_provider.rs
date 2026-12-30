@@ -3,6 +3,7 @@
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use growthos_connect::models::Connected;
 use growthos_connect::providers::mistral::Mistral;
@@ -105,6 +106,17 @@ async fn connect_provider_says_why_a_key_was_not_taken() {
     let lines = Secret::new("two\nlines".to_owned());
     assert_eq!(mistral.try_key(&lines).await, Err(NotTaken::Refused));
     assert!(asked.lock().unwrap().is_empty());
+}
+
+/// The page waits ten seconds. By then the owner has to read that the provider was silent.
+#[tokio::test]
+async fn connect_provider_gives_up_on_a_silent_one_before_the_page_does() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let mistral = Mistral::for_test(address).unwrap();
+    let key = key();
+    let tried = tokio::time::timeout(Duration::from_secs(9), mistral.try_key(&key)).await;
+    assert_eq!(tried, Ok(Err(NotTaken::NoAnswer)));
 }
 
 struct Desk {

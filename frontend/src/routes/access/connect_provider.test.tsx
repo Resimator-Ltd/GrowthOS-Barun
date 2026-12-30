@@ -134,9 +134,16 @@ test('a refused key says so at the field, which keeps the focus', async () => {
 
 test('a provider that did not answer is not told as a refused key', async () => {
   const { dialog } = await openDialog();
-  server.use(http.post(post, () => problem(422, 'provider-silent')));
+  const silent = {
+    type: 'provider-silent',
+    title: 'The provider did not answer, so the key was not tried',
+    action: 'Try again in a few minutes.',
+  };
+  server.use(http.post(post, () => HttpResponse.json(silent, { status: 422 })));
   fill();
-  await dialog.findByText(/^Mistral was not connected\./);
+  await dialog.findByText(
+    'Mistral was not connected. The provider did not answer, so the key was not tried. Try again in a few minutes.',
+  );
   expect(dialog.queryByText(/refused/)).toBeNull();
 });
 
@@ -157,6 +164,51 @@ test('without an answer the page looks whether it is connected', async () => {
   );
   press('Connect and test');
   await screen.findByText('Mistral is connected');
+});
+
+test('one that another window connected first says so, and keeps nothing of this key', async () => {
+  const { dialog } = await openDialog();
+  fireEvent.change(keyField(), { target: { value: KEY } });
+  state.access = connected();
+  act(() => {
+    window.dispatchEvent(new Event('focus'));
+  });
+  await pass(60_000);
+  // It has not gone without a word.
+  dialog.getByText('Add a model provider');
+  server.use(http.post(post, () => problem(409, 'provider-connected')));
+  fill();
+  await dialog.findByText(
+    'Mistral was connected in another window meanwhile. This key and this limit were not kept.',
+  );
+  expect(screen.queryByText('Mistral is connected')).toBeNull();
+});
+
+test('one that was known and is still without a key is not told as connected', async () => {
+  const providers = access.providers.map((one) =>
+    one.name === 'Mistral' ? { ...one, connected: false } : one,
+  );
+  const { dialog } = await openDialog({ ...access, providers, canConnect: nothingYet.canConnect });
+  server.use(http.post(post, () => HttpResponse.error()));
+  fill();
+  await dialog.findByText(/^Mistral was not connected\./);
+});
+
+test('one whose models are in use does not say that nobody uses them', async () => {
+  const providers = access.providers.map((one) =>
+    one.name === 'Mistral' ? { ...one, connected: false } : one,
+  );
+  await openDialog({ ...access, providers, canConnect: nothingYet.canConnect });
+  server.use(
+    http.post(post, () => {
+      state.access = access;
+      return HttpResponse.json(access);
+    }),
+  );
+  fill();
+  await screen.findByText('Mistral is connected');
+  screen.getByText('Its models that agents use are asked from now on.');
+  expect(screen.queryByText(/No agent uses its models yet/)).toBeNull();
 });
 
 test('what is missing is said before anybody is asked', async () => {

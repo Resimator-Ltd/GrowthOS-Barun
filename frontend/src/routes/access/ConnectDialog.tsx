@@ -15,7 +15,9 @@ export function ConnectDialog(props: {
   onConnected: (name: string) => void;
   onClose: () => void;
 }) {
-  const { all, first, onConnected, onClose } = props;
+  const { first, onConnected, onClose } = props;
+  // As they were when it opened. Another window can connect one meanwhile, and the owner hears that here.
+  const [all] = useState(props.all);
   const { busy, tell } = useTell<Access>(accessQuery.queryKey);
   const [name, setName] = useState(first);
   const [key, setKey] = useState('');
@@ -24,7 +26,6 @@ export function ConnectDialog(props: {
   const keyField = useRef<HTMLDivElement>(null);
   const limitField = useRef<HTMLDivElement>(null);
   const close = useCarefulClose(busy, onClose);
-  // Another window can connect it meanwhile, and then it is no longer among them.
   const one = all.find((known) => known.name === name) ?? all[0];
   if (!one) return null;
   const { currency, hosted } = one;
@@ -51,6 +52,7 @@ export function ConnectDialog(props: {
     );
     if (!why) onConnected(name);
     else if (why.failure === 'key-refused') say({ key: en.access.keyRefused(name) });
+    else if (why.failure === 'provider-connected') say({ key: en.access.connectedMeanwhile(name) });
     else {
       const says = why.certain ? en.access.notConnected : en.access.maybeNotConnected;
       say({ key: says(name, why.text) });

@@ -356,6 +356,9 @@ export const en = {
     maybeNotConnected: (name: string, what: string) => `${name} may not be connected. ${what}`,
     isConnected: (name: string) => `${name} is connected`,
     nobodyUsesIt: 'No agent uses its models yet. Choose them in Models.',
+    alreadyUsed: 'Its models that agents use are asked from now on.',
+    connectedMeanwhile: (name: string) =>
+      `${name} was connected in another window meanwhile. This key and this limit were not kept.`,
     manage: 'Manage',
     manageOne: (name: string) => `Manage ${name}`,
     atLimit: (name: string) => `${name} is at its limit`,
