@@ -1129,7 +1129,7 @@ export interface components {
          * @description Where the models of a provider run.
          * @enum {string}
          */
-        Hosted: "in-eu" | "outside-eu" | "both";
+        Hosted: "in-eu" | "outside-eu" | "eu-and-efta" | "both";
         /** @description With what leads to its page. */
         InIndustry: {
             id: string;

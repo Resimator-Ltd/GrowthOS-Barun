@@ -1,0 +1,206 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+import type { Access } from '../../api/access';
+import { access, nothingYet } from '../../testing/access';
+import { at1015 } from '../../testing/agents';
+import { renderAt } from '../../testing/render';
+import { fakeServer, problem } from '../../testing/server';
+
+const { server, state } = fakeServer();
+beforeEach(() => {
+  vi.useFakeTimers({ now: at1015, shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Invented. */
+const KEY = 'an invented key';
+const post = '*/api/v1/access/providers';
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const press = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+const keyField = () => screen.getByLabelText<HTMLInputElement>('Key');
+const limitField = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Limit a month' });
+
+async function open(shown: Access = nothingYet) {
+  state.access = shown;
+  const page = renderAt('/access');
+  await screen.findByRole('heading', { level: 1, name: 'Costs and access' });
+  await pass(600);
+  return page;
+}
+async function openDialog(shown?: Access) {
+  const page = await open(shown);
+  press('Connect Mistral');
+  const dialog = within(await screen.findByRole('dialog', { name: 'Add a model provider' }));
+  await pass(600);
+  return { ...page, dialog };
+}
+function fill(key = KEY, limit = '300') {
+  fireEvent.change(keyField(), { target: { value: key } });
+  fireEvent.change(limitField(), { target: { value: limit } });
+  press('Connect and test');
+}
+const connected = (): Access => {
+  const [, mistral] = access.providers;
+  if (!mistral) throw new Error('no provider');
+  const { limit } = mistral;
+  const one = {
+    ...mistral,
+    hosted: 'eu-and-efta' as const,
+    inUse: 0,
+    agents: 0,
+    cost: [],
+    lastUsedAt: null,
+    limit: limit && { ...limit, cents: 30_000, millionths: 0 },
+  };
+  return { ...nothingYet, providers: [one], canConnect: [] };
+};
+/** Takes the key as the server does. */
+function takes() {
+  const asked: unknown[] = [];
+  server.use(
+    http.post(post, async ({ request }) => {
+      asked.push(await request.json());
+      state.access = connected();
+      return HttpResponse.json(state.access);
+    }),
+  );
+  return asked;
+}
+
+test('a provider that is not connected says so and leads to the dialog', async () => {
+  await open();
+  const region = within(screen.getByRole('region', { name: 'Model providers' }));
+  region.getByText('Mistral');
+  region.getByText('Not connected. By key.');
+  region.getByText('Not connected');
+  press('Connect Mistral');
+  const dialog = within(await screen.findByRole('dialog', { name: 'Add a model provider' }));
+  expect(dialog.getByLabelText<HTMLInputElement>('Key').type).toBe('password');
+  // Where it runs is told and cannot be chosen (F72).
+  dialog.getByText(/^In the EU, Norway, Iceland, Liechtenstein and Switzerland\./);
+  expect(dialog.queryByLabelText('Where it runs')).toBeNull();
+});
+
+test('a right key connects the provider, and is nowhere afterwards', async () => {
+  const { location } = await openDialog();
+  const asked = takes();
+  fill();
+  await screen.findByText('Mistral is connected');
+  expect(asked).toEqual([{ name: 'Mistral', key: KEY, limitCents: 30_000 }]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  screen.getByText('Connected');
+  screen.getByRole('button', { name: 'Manage Mistral' });
+  screen.getByText(
+    /^0 models in use\. Hosted in the EU and EFTA\. No personal data yet\. €0 of a €300 limit/,
+  );
+  const everywhere = [
+    document.documentElement.outerHTML,
+    JSON.stringify(Object.entries(localStorage)),
+    JSON.stringify(Object.entries(sessionStorage)),
+    location(),
+  ];
+  expect(everywhere.join()).not.toContain(KEY);
+  const [inBanner] = screen.getAllByRole('button', { name: 'Open Models' });
+  if (!inBanner) throw new Error('no button');
+  fireEvent.click(inBanner);
+  await waitFor(() => {
+    expect(location()).toBe('/agents/models');
+  });
+});
+
+test('a refused key says so at the field, which keeps the focus', async () => {
+  const { dialog } = await openDialog();
+  server.use(http.post(post, () => problem(422, 'key-refused')));
+  fill();
+  await dialog.findByText(
+    'Mistral refused this key. Check that it was copied whole, then paste it again.',
+  );
+  expect(document.activeElement).toBe(keyField());
+  expect(keyField().value).toBe(KEY);
+  fireEvent.change(keyField(), { target: { value: 'another one' } });
+  expect(dialog.queryByText(/refused this key/)).toBeNull();
+});
+
+test('a provider that did not answer is not told as a refused key', async () => {
+  const { dialog } = await openDialog();
+  server.use(http.post(post, () => problem(422, 'provider-silent')));
+  fill();
+  await dialog.findByText(/^Mistral was not connected\./);
+  expect(dialog.queryByText(/refused/)).toBeNull();
+});
+
+test('without an answer the page looks whether it is connected', async () => {
+  const { dialog } = await openDialog();
+  server.use(
+    http.post(post, () => HttpResponse.error()),
+    http.get('*/api/v1/access', () => HttpResponse.error()),
+  );
+  fill();
+  await dialog.findByText(/^Mistral may not be connected\./);
+  server.resetHandlers();
+  server.use(
+    http.post(post, () => {
+      state.access = connected();
+      return HttpResponse.error();
+    }),
+  );
+  press('Connect and test');
+  await screen.findByText('Mistral is connected');
+});
+
+test('what is missing is said before anybody is asked', async () => {
+  const { dialog } = await openDialog();
+  const asked = takes();
+  press('Connect and test');
+  dialog.getByText('Paste the key first.');
+  expect(document.activeElement).toBe(keyField());
+  fill(KEY, '');
+  dialog.getByText('Write a whole amount above 0.');
+  expect(document.activeElement).toBe(limitField());
+  fill(KEY, '20000000');
+  dialog.getByText(/^Use at most €10,000,000/);
+  await pass(600);
+  expect(asked).toEqual([]);
+});
+
+test('a key never goes to another provider than the one it was pasted for', async () => {
+  const two = [
+    ...nothingYet.canConnect,
+    { name: 'OpenAI', hosted: 'outside-eu' as const, currency: 'USD' },
+  ];
+  const { dialog } = await openDialog({ ...nothingYet, canConnect: two });
+  fireEvent.change(keyField(), { target: { value: KEY } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Provider' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'OpenAI' }));
+  expect(keyField().value).toBe('');
+  dialog.getByText('Outside the EU. Its models never see personal data.');
+});
+
+test('closed and opened again, the dialog has forgotten the key', async () => {
+  await openDialog();
+  fireEvent.change(keyField(), { target: { value: KEY } });
+  press('Not now');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  press('Connect Mistral');
+  await screen.findByRole('dialog', { name: 'Add a model provider' });
+  expect(keyField().value).toBe('');
+});
+
+test('one that is known without a key can be connected in its own row', async () => {
+  const providers = access.providers.map((one) =>
+    one.name === 'Mistral' ? { ...one, connected: false } : one,
+  );
+  await open({ ...access, providers, canConnect: nothingYet.canConnect });
+  screen.getByText(/Not connected, so none of its models is asked\.$/);
+  screen.getByRole('button', { name: 'Connect Mistral' });
+  expect(screen.queryByRole('button', { name: 'Manage Mistral' })).toBeNull();
+  expect(screen.getAllByText('Connected')).toHaveLength(2);
+});

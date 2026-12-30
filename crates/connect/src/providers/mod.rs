@@ -22,8 +22,11 @@ use mistral::Mistral;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Known {
     pub name: &'static str,
-    /// Mistral also runs in EFTA, and the owner has not said yet whether that counts (F24).
+    /// Whether that counts for personal data (R-20).
     pub hosted_in_eu: bool,
+    /// It runs in the EU, and in Norway, Iceland, Liechtenstein or Switzerland too. The owner has not said yet whether
+    /// that counts (F24).
+    pub also_in_efta: bool,
     /// What the provider calls each one, and what it costs.
     pub models: &'static [(&'static str, Price)],
 }

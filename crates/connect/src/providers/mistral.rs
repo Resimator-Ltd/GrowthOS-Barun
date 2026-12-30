@@ -184,6 +184,7 @@ impl Connects for Mistral {
             name: NAME,
             // It also runs in EFTA. Until the owner says that this counts, its models see no personal data (F24).
             hosted_in_eu: false,
+            also_in_efta: true,
             models: MODELS,
         }
     }

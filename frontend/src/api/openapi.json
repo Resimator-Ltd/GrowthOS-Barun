@@ -3197,6 +3197,7 @@
         "enum": [
           "in-eu",
           "outside-eu",
+          "eu-and-efta",
           "both"
         ]
       },

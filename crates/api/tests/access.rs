@@ -254,7 +254,7 @@ mod access_costs {
             answer.body,
             json!({
                 "providers": [], "spent": [], "perTask": null, "perTaskBefore": null,
-                "canConnect": [{ "name": "Mistral", "hosted": "outside-eu", "currency": "EUR" }],
+                "canConnect": [{ "name": "Mistral", "hosted": "eu-and-efta", "currency": "EUR" }],
             })
         );
         assert_eq!(app.ask("GET", "/api/v1/access", "", "").await.status, 401);

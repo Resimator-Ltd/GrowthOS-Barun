@@ -143,11 +143,9 @@ test('two currencies stand by themselves', async () => {
 });
 
 test('without a provider, a task or a limit it says so', async () => {
-  await open(nothingYet);
+  await open({ ...nothingYet, canConnect: [] });
   part('Model providers').getByText('No model provider is connected');
-  part('Model providers').getByText(
-    'Agents need a model to do any work. Connecting one here comes later.',
-  );
+  part('Model providers').getByText('Agents need a model to do any work.');
   const spend = part('AI spend this month');
   spend.getByText('All agents');
   expect(spend.queryByText(/The limit is/)).toBeNull();

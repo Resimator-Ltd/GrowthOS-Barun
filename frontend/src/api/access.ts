@@ -9,6 +9,7 @@ type Schemas = components['schemas'];
 
 export type Access = Schemas['Access'];
 export type ModelProvider = Schemas['ModelProvider'];
+export type CanConnect = Schemas['CanConnect'];
 export type ProviderLimit = Schemas['ProviderLimit'];
 export type AiSpent = Schemas['AiSpent'];
 
@@ -19,6 +20,15 @@ export const accessQuery = queryOptions({
   retry: false,
   networkMode: 'always',
 });
+
+/** Tries a key at its provider, and connects the provider when the key is right. */
+export async function connectProvider(
+  name: string,
+  key: string,
+  limitCents: number,
+): Promise<Access> {
+  return use(await ask(api.POST('/api/v1/access/providers', { body: { name, key, limitCents } })));
+}
 
 /** What a provider may cost in a month from now on. */
 export async function setLimit(id: string, limitCents: number): Promise<Access> {

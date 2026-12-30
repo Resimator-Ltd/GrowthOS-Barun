@@ -137,6 +137,8 @@ pub(crate) struct NewLimit {
 pub(crate) enum Hosted {
     InEu,
     OutsideEu,
+    /// In the EU, and in Norway, Iceland, Liechtenstein or Switzerland too. Its models see no personal data yet (F24).
+    EuAndEfta,
     /// Some here and some there.
     Both,
 }
@@ -230,6 +232,16 @@ fn is_limit(cents: i64) -> bool {
     (100..=HIGHEST).contains(&cents) && cents % 100 == 0
 }
 
+const fn hosted(known: Known) -> Hosted {
+    if known.hosted_in_eu {
+        Hosted::InEu
+    } else if known.also_in_efta {
+        Hosted::EuAndEfta
+    } else {
+        Hosted::OutsideEu
+    }
+}
+
 fn currency_known(known: Known) -> Currency {
     let first = known.models.first();
     first.map_or(Currency::EUR, |(_, price)| price.currency)
@@ -307,7 +319,8 @@ async fn page(shared: &Shared) -> Result<Access, Problem> {
             place.insert(stands(&mut work, provider, &used, now).await?);
         }
     }
-    let providers: Vec<_> = by_provider(&offers, &chosen)
+    let known = || shared.connects.iter().map(|one| one.known());
+    let mut providers: Vec<_> = by_provider(&offers, &chosen)
         .into_iter()
         .map(|(name, in_use)| {
             provider(
@@ -318,21 +331,24 @@ async fn page(shared: &Shared) -> Result<Access, Problem> {
             )
         })
         .collect();
+    for one in providers
+        .iter_mut()
+        .filter(|one| one.hosted == Hosted::OutsideEu)
+    {
+        if let Some(known) = known().find(|known| known.name == one.name && known.also_in_efta) {
+            one.hosted = hosted(known);
+        }
+    }
     let has_key = |name: &str| {
         providers
             .iter()
             .any(|one| one.connected && one.name == name)
     };
-    let known = shared.connects.iter().map(|one| one.known());
-    let mut can_connect: Vec<_> = known
+    let mut can_connect: Vec<_> = known()
         .filter(|known| !has_key(known.name))
         .map(|known| CanConnect {
             name: known.name.to_owned(),
-            hosted: if known.hosted_in_eu {
-                Hosted::InEu
-            } else {
-                Hosted::OutsideEu
-            },
+            hosted: hosted(known),
             currency: currency_known(known).to_string(),
         })
         .collect();
