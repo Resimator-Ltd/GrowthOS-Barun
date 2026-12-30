@@ -1122,8 +1122,9 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
 2. **A number names its source, or you do not see the answer.** An agent that gives a number without a source is told so and
    has one more try. After that the page says that there is no answer, and why. A source is a memory that the agent was
    shown, or something that Growth OS counted for this answer. "Nobody knows" with a number in it is refused in the same
-   way; only how to find out may have one, such as "ask ten customers". Whether a source fits the number is not checked: that is why
-   it stands there with its time. Numbers written as words, such as "four", are held to the same for the common ones.
+   way; only how to find out may have one, such as "ask ten customers". What an agent was shown word for word, a memory, your focus or its own question, proves only
+   the numbers that stand in it, so an agent that works a number out itself is refused as well. Whether a number fits what was counted or read on a page is
+   not checked: that is why the source stands there with its time. Numbers written as words, such as "four", are held to the same for the common ones.
 3. **The steps stay** above the answer. The frame drops them, but its own words promise "the steps they took".
 4. **"Clara knows this best, and looks it up now."** in place of "I am asking her."
 5. **A question costs money** like any work of an agent. It counts against the monthly limit of whoever answers, and of a
@@ -1211,8 +1212,8 @@ The frame is `R1-Question-AskBack`, and the picture is `docs/evidence/step-2.11-
    time is over, the talk can still be read, without a field.
 3. **"Where this comes from"** stands under the talk, as on the page "Ask", because each number names its source (R-16). The frame has
    none. A number that already stands in the question may name "The question of Clara" or a proof of it as its source. No other
-   number may, because Clara is not shown again what the proof says. It needs a memory or something she looks up, and then only
-   that is shown as its source.
+   number may, because Clara is not shown again what the proof says. It needs a memory or something she looks up. The question is
+   shown beside it only when a number of the question is in the answer too.
 4. **What an agent wrote into a question counts as personal data.** Nobody can tell whether it holds a name, so only AI models
    that may see personal data answer here (R-20).
 5. **Left out:** the first line of Clara, who says nothing before she is asked, and the suggestions "What if it stops working?" and
