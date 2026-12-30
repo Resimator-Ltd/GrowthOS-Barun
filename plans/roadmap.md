@@ -1,6 +1,6 @@
 # Roadmap
 
-The design has 531 frames in 64 journeys. They are not built at once. Each phase is a set of
+The design has 540 frames in 64 journeys. They are not built at once. Each phase is a set of
 vertical slices that ends with something the owner can use and judge.
 
 Phase 1 is finished (`plans/archive/`), and of phase 0 only staging is left (`plans/pending/`).
