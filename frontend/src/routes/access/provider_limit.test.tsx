@@ -135,11 +135,10 @@ test('R7-Access-Provider-Manage: where it runs, who uses it, what it cost, and i
     ['Where it runs', 'In the EU'],
     ['Used by', '38 agents'],
     ['This month', '€1,740'],
+    ['Key', 'Saved on 2 October. It is never shown.'],
   ]);
   expect(field().value).toBe('2200');
   dialog.getByText('At the limit, agents move to their backups and you are asked.');
-  // Its key comes with the vault.
-  expect(dialog.queryByText(/key|remove/i)).toBeNull();
   fireEvent.click(dialog.getByRole('button', { name: 'Keep the limit' }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });

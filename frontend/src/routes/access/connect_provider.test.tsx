@@ -261,3 +261,148 @@ test('one that is known without a key can be connected in its own row', async ()
   expect(screen.queryByRole('button', { name: 'Manage Mistral' })).toBeNull();
   expect(screen.getAllByText('Connected')).toHaveLength(2);
 });
+
+const put = '*/api/v1/access/providers/:id/key';
+const [, mistral] = access.providers;
+if (!mistral) throw new Error('no provider');
+const later = (): Access => ({
+  ...access,
+  providers: access.providers.map((one) =>
+    one.id === mistral.id ? { ...one, keySavedAt: '2026-12-25T08:15:00Z' } : one,
+  ),
+});
+async function openReplacing() {
+  const page = await open(access);
+  press('Manage Mistral');
+  const manage = within(await screen.findByRole('dialog', { name: 'Mistral' }));
+  manage.getByText('Saved on 2 October. It is never shown.');
+  await pass(600);
+  press('Replace the key');
+  const dialog = within(await screen.findByRole('dialog', { name: 'Replace the key of Mistral' }));
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  await pass(600);
+  return { ...page, dialog };
+}
+function paste(key = KEY) {
+  fireEvent.change(keyField(), { target: { value: key } });
+  press('Test and replace');
+}
+
+test('another key takes the place of the old one', async () => {
+  await openReplacing();
+  const asked: unknown[] = [];
+  server.use(
+    http.put(put, async ({ params, request }) => {
+      asked.push([params.id, await request.json()]);
+      state.access = later();
+      return HttpResponse.json(state.access);
+    }),
+  );
+  paste();
+  await screen.findByText('Mistral works with the new key.');
+  expect(asked).toEqual([[mistral.id, { key: KEY }]]);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => {
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Model providers');
+  });
+  expect(document.documentElement.outerHTML).not.toContain(KEY);
+});
+
+test('a key that was not taken leaves the old one, and says so', async () => {
+  const { dialog } = await openReplacing();
+  press('Test and replace');
+  dialog.getByText('Paste the key first.');
+  server.use(http.put(put, () => problem(422, 'key-refused')));
+  paste();
+  await dialog.findByText(/^Mistral refused this key\./);
+  expect(document.activeElement).toBe(keyField());
+  server.use(http.put(put, () => problem(500, 'server-error')));
+  await pass(600);
+  paste('another');
+  await dialog.findByText(/^The key may not be replaced\./);
+});
+
+test('only the server says that this key counts, not a new day beside it', async () => {
+  const { dialog } = await openReplacing();
+  // Another window replaces it, and ours gets no answer.
+  server.use(
+    http.put(put, () => {
+      state.access = later();
+      return HttpResponse.error();
+    }),
+  );
+  paste();
+  await dialog.findByText(/^The key may not be replaced\./);
+  // The page knows that day now, and the server fails.
+  server.use(http.put(put, () => problem(500, 'server-error')));
+  await pass(600);
+  press('Test and replace');
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Test and replace' }).getAttribute('aria-busy')).toBe(
+      null,
+    );
+  });
+  dialog.getByText(/^The key may not be replaced\./);
+  expect(screen.queryByText('Mistral works with the new key.')).toBeNull();
+  // It is no longer connected.
+  server.use(http.put(put, () => problem(404, 'not-found')));
+  await pass(600);
+  press('Test and replace');
+  await dialog.findByText(/^The key was not replaced\./);
+});
+
+test('while a key is tried the dialog stays, and no browser keeps the key', async () => {
+  const { dialog } = await openReplacing();
+  const gate = new EventTarget();
+  const slow = new Promise((done) => {
+    gate.addEventListener('open', done);
+  });
+  server.use(
+    http.put(put, async () => {
+      await slow;
+      state.access = later();
+      return HttpResponse.json(state.access);
+    }),
+  );
+  paste();
+  await pass(600);
+  press('Keep the old key');
+  dialog.getByLabelText('Key');
+  const kept = [...Object.entries(localStorage), ...Object.entries(sessionStorage)];
+  expect(JSON.stringify(kept)).not.toContain(KEY);
+  gate.dispatchEvent(new Event('open'));
+  await screen.findByText('Mistral works with the new key.');
+});
+
+test('the newest word stands, also right after a limit was saved', async () => {
+  await openReplacing();
+  press('Keep the old key');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  server.use(
+    http.put('*/api/v1/access/providers/:id/limit', () => HttpResponse.json(state.access)),
+    http.put(put, () => HttpResponse.json(state.access)),
+  );
+  press('Manage Mistral');
+  await pass(600);
+  press('Save the limit');
+  await screen.findByText(/^Mistral may now cost/);
+  await pass(600);
+  press('Manage Mistral');
+  await pass(600);
+  press('Replace the key');
+  await pass(600);
+  paste();
+  await screen.findByText('Mistral works with the new key.');
+  expect(screen.queryByText(/^Mistral may now cost/)).toBeNull();
+});
+
+test('one without a key has none to replace', async () => {
+  const providers = access.providers.map((one) => ({ ...one, connected: false, keySavedAt: null }));
+  await open({ ...access, providers });
+  press('Manage Mistral');
+  const manage = within(await screen.findByRole('dialog', { name: 'Mistral' }));
+  expect(manage.queryByText(/Saved on/)).toBeNull();
+  expect(manage.queryByRole('button', { name: 'Replace the key' })).toBeNull();
+});

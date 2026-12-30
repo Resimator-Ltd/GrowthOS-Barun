@@ -156,4 +156,87 @@ mod connect_provider {
         assert_eq!(app.provider.tried.load(Ordering::SeqCst), 0);
         assert_eq!(kept(&app).await, [0; 4]);
     }
+
+    async fn replace(app: &Running, cookie: &str, id: &str, key: &str) -> Answer {
+        let body = json!({ "key": key }).to_string();
+        app.ask("PUT", &format!("{PATH}/{id}/key"), cookie, &body)
+            .await
+    }
+
+    async fn secret(app: &Running) -> uuid::Uuid {
+        let store = app.database.store();
+        let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+        sqlx::query_scalar("select id from app.secrets where kind = 'provider_key'")
+            .fetch_one(work.connection())
+            .await
+            .unwrap()
+    }
+
+    /// One key at a time: the old one is gone, and a refused one changes nothing.
+    #[tokio::test]
+    async fn another_key_takes_the_place_of_the_old_one_only_when_it_is_right() {
+        let app = Running::new().await;
+        let cookie = app.sign_in().await;
+        let page = connect(&app, &cookie, &body(KEY, 30_000)).await.body;
+        let provider = &page["providers"][0];
+        assert!(provider["keySavedAt"].is_string());
+        let id = provider["id"].as_str().unwrap();
+        let first = secret(&app).await;
+
+        *app.provider.not_taken.lock().unwrap() = Some(NotTaken::Refused);
+        let refused = replace(&app, &cookie, id, "another key").await;
+        assert_eq!(
+            (refused.status, &refused.body["type"]),
+            (422, &json!("key-refused"))
+        );
+        assert_eq!(secret(&app).await, first);
+
+        *app.provider.not_taken.lock().unwrap() = None;
+        let taken = replace(&app, &cookie, id, " another key\n").await;
+        assert_eq!(taken.status, 200, "{}", taken.body);
+        // The limit stays what it was.
+        assert_eq!(taken.body["providers"][0]["limit"]["cents"], 30_000);
+        assert_ne!(secret(&app).await, first);
+        assert_eq!(kept(&app).await, [1, 2, 1, 1]);
+        let store = app.database.store();
+        let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+        let noted: Vec<(String, String)> = sqlx::query_as(
+            "select actor, detail::text from app.audit_log where event = 'provider_key_replaced'",
+        )
+        .fetch_all(work.connection())
+        .await
+        .unwrap();
+        let [(actor, detail)] = &noted[..] else {
+            panic!("once in the log")
+        };
+        assert_eq!(actor, "owner");
+        assert!(detail.contains(id) && !detail.contains("another key"));
+    }
+
+    /// Only the owner, and only for a provider that has a key.
+    #[tokio::test]
+    async fn no_key_is_tried_for_a_provider_that_is_not_connected() {
+        let app = Running::new().await;
+        let cookie = app.sign_in().await;
+        let nobody = uuid::Uuid::now_v7().to_string();
+        assert_eq!(replace(&app, &cookie, &nobody, KEY).await.status, 404);
+        let store = app.database.store();
+        let mut work = store.begin(WorkspaceId::FIRST).await.unwrap();
+        sqlx::query(
+            "insert into app.providers (id, name, hosted_in_eu) values ($1, 'Mistral', false)",
+        )
+        .bind(uuid::Uuid::parse_str(&nobody).unwrap())
+        .execute(work.connection())
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        assert_eq!(replace(&app, &cookie, &nobody, KEY).await.status, 404);
+        assert_eq!(replace(&app, "", &nobody, KEY).await.status, 401);
+        assert_eq!(
+            replace(&app, &cookie, &nobody, " ").await.body["type"],
+            "unreadable-request"
+        );
+        assert_eq!(app.provider.tried.load(Ordering::SeqCst), 0);
+        assert_eq!(kept(&app).await, [1, 0, 0, 0]);
+    }
 }

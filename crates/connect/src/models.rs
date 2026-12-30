@@ -114,17 +114,37 @@ pub async fn give_key(
     Ok(true)
 }
 
-/// The providers that have a key.
+/// The providers that have a key, and since when.
 ///
 /// # Errors
 ///
 /// The database cannot answer.
-pub async fn with_a_key(work: &mut Work) -> Result<Vec<ProviderId>, Error> {
-    let all: Vec<Uuid> =
-        sqlx::query_scalar("select id from app.providers where secret_id is not null")
-            .fetch_all(work.connection())
-            .await?;
-    Ok(all.into_iter().map(ProviderId::from).collect())
+pub async fn with_a_key(work: &mut Work) -> Result<Vec<(ProviderId, OffsetDateTime)>, Error> {
+    let all: Vec<(Uuid, OffsetDateTime)> = sqlx::query_as(
+        "select p.id, s.created_at from app.providers p join app.secrets s on s.id = p.secret_id",
+    )
+    .fetch_all(work.connection())
+    .await?;
+    Ok(all.into_iter().map(|(id, at)| (id.into(), at)).collect())
+}
+
+/// What a provider that has a key is called.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn connected_name(
+    work: &mut Work,
+    provider: ProviderId,
+) -> Result<Option<String>, Error> {
+    Ok(
+        sqlx::query_scalar(
+            "select name from app.providers where id = $1 and secret_id is not null",
+        )
+        .bind(Uuid::from(provider))
+        .fetch_optional(work.connection())
+        .await?,
+    )
 }
 
 /// The owner sets what a provider may cost in a month. That is the yes itself (F74), so it goes into the log,

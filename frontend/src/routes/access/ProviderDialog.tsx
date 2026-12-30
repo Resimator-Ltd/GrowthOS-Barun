@@ -2,7 +2,8 @@ import { type ChangeEvent, useState } from 'react';
 
 import type { ModelProvider } from '../../api/access';
 import { en } from '../../messages/en';
-import { useCarefulClose } from '../../shell/page-parts';
+import { useCarefulClose, useNow } from '../../shell/page-parts';
+import { sinceDay } from '../../shell/when';
 import { Button, Dialog, Field } from '../../ui';
 import { amountsOf, limitOf } from '../models/words';
 import { readLimit, signOf } from './limit';
@@ -14,10 +15,12 @@ export function ProviderDialog(props: {
   busy: boolean;
   /** Gives what is wrong, or null when it is saved. */
   onSave: (cents: number) => Promise<string | null>;
+  onReplaceKey: () => void;
   onClose: () => void;
 }) {
-  const { provider, busy, onSave, onClose } = props;
-  const { name, hosted, agents, cost, currency } = provider;
+  const { provider, busy, onSave, onReplaceKey, onClose } = props;
+  const { name, hosted, agents, cost, currency, keySavedAt } = provider;
+  const now = useNow();
   const is = provider.limit?.cents ?? null;
   // The one that the owner has seen. A yes in the inbox or another window can set another one meanwhile.
   const [seen, setSeen] = useState(is);
@@ -50,6 +53,11 @@ export function ProviderDialog(props: {
           >
             {en.access.saveLimit}
           </Button>
+          {keySavedAt !== null && (
+            <Button disabled={busy} onClick={onReplaceKey}>
+              {en.access.replaceKey}
+            </Button>
+          )}
           <Button onClick={close}>
             {seen === null ? en.access.noLimitNow : en.access.keepLimit}
           </Button>
@@ -63,6 +71,12 @@ export function ProviderDialog(props: {
         <dd>{agents === 0 ? en.access.nobody : en.access.agents(agents)}</dd>
         <dt>{en.access.thisMonth}</dt>
         <dd>{amountsOf(cost)}</dd>
+        {keySavedAt !== null && (
+          <>
+            <dt>{en.access.key}</dt>
+            <dd>{en.access.keySaved(sinceDay(keySavedAt, now))}</dd>
+          </>
+        )}
       </dl>
       <Field
         label={en.access.limit}

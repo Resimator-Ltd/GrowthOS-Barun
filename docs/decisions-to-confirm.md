@@ -1509,6 +1509,26 @@ The picture is `docs/evidence/step-3.4-provider.jpg`. It was built from Mistral'
 
 **Answer: used**, by F37.
 
+**F84. How does the owner replace the key of a provider, and what of step 3.5 comes later?** Built in the first part of step 3.5 from
+`R7-Access-Provider-Manage`, after F74.
+
+1. **"Manage" says when the key was saved,** and "Replace the key" leads to a dialog with one field.
+2. **The new key is tried first,** as in F83. Only one that was taken takes the place of the old one, which is deleted in the same step. After a refusal
+   the old one stays and goes on working. The log says who replaced it and when.
+3. **The old key is only deleted here.** At the provider it stays valid until the owner ends it there, and the dialog says so. After a leak that matters
+   more than the new key.
+4. **The frame leads to the dialog for a new provider.** That one also asks for the provider and the limit, which stay as they are, so this one leaves them out.
+5. **"Remove" comes with the second provider** (step 3.4b). The last connected one cannot be removed, so today there is none to remove. For the same reason
+   "Manage" does not offer it yet.
+6. **Only the server says that a new key counts.** Without its answer the page says "The key may not be replaced", also when the day beside the key is a new one,
+   because another window can have replaced it. Trying the same key again does no harm.
+7. **New words:** "Replace the key of Mistral", "The old key works until the new one was tried, and is deleted then. At Mistral it stays valid until you end it
+   there.", "Test and replace", "Keep the old key", "Mistral works with the new key.", "The key was not replaced.", "The key may not be replaced."
+
+The picture is `docs/evidence/step-3.5-key.jpg`.
+
+**Answer: used**, by F37.
+
 **F85. What does the owner see when the program cannot start in a browser?** Found on 30 December, when the page stayed empty on the owner's Mac.
 No frame shows it. After 8 seconds without anything on the page it says "Growth OS did not start" and "Load the page again. If it stays like this,
 update your browser, or open the page in another one."

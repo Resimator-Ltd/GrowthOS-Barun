@@ -359,6 +359,16 @@ export const en = {
     alreadyUsed: 'Its models that agents use are asked from now on.',
     connectedMeanwhile: (name: string) =>
       `${name} was connected in another window meanwhile. This key and this limit were not kept.`,
+    keySaved: (day: string) => `Saved on ${day}. It is never shown.`,
+    replaceKey: 'Replace the key',
+    replaceKeyOf: (name: string) => `Replace the key of ${name}`,
+    replaceText: (name: string) =>
+      `The old key works until the new one was tried, and is deleted then. At ${name} it stays valid until you end it there.`,
+    testAndReplace: 'Test and replace',
+    keepKey: 'Keep the old key',
+    keyReplaced: (name: string) => `${name} works with the new key.`,
+    keyStays: (what: string) => `The key was not replaced. ${what}`,
+    keyMayStay: (what: string) => `The key may not be replaced. ${what}`,
     manage: 'Manage',
     manageOne: (name: string) => `Manage ${name}`,
     atLimit: (name: string) => `${name} is at its limit`,

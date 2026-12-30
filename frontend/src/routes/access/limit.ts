@@ -21,7 +21,7 @@ export function readLimit(written: string, currency: string): number | string {
   return whole * 100;
 }
 
-/** Saves what a provider may cost, and says for a moment that it is saved. */
+/** Saves what a provider may cost, and says for a moment that it is saved. `say` puts something newer in that place. */
 export function useLimit() {
   const { busy, tell } = useTell<Access>(accessQuery.queryKey);
   const [saved, setSaved] = useToast<string>();
@@ -39,5 +39,5 @@ export function useLimit() {
     return null;
   }
 
-  return { busy, saved, save };
+  return { busy, saved, save, say: setSaved };
 }

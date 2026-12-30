@@ -132,6 +132,34 @@ pub async fn connect(
     Ok(Some(provider))
 }
 
+/// Puts a key that was tried in the place of the one that a connected provider has, which is deleted. The log says who
+/// did it. That is the yes itself (F74). Says whether it is still connected.
+///
+/// # Errors
+///
+/// The master key is another one, or the database refuses.
+pub async fn replace_key(
+    work: &mut Work,
+    vault: &Vault,
+    provider: ProviderId,
+    key: &Secret,
+    (member, now): (MemberId, OffsetDateTime),
+) -> Result<bool, Error> {
+    // Held until `work` ends, so that nobody removes it meanwhile.
+    let is_connected: Option<bool> = sqlx::query_scalar(
+        "select secret_id is not null from app.providers where id = $1 for update",
+    )
+    .bind(Uuid::from(provider))
+    .fetch_optional(work.connection())
+    .await?;
+    if is_connected != Some(true) {
+        return Ok(false);
+    }
+    give_key(work, vault, provider, key).await?;
+    gate::note_provider_key_replaced(work, member, provider, now).await?;
+    Ok(true)
+}
+
 /// Why a provider was not connected. None of these says anything about a key.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

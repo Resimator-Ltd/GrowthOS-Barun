@@ -282,3 +282,30 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
         }
     }
 }
+
+/// A provider can lose its key in another window while a new one is tried. Then nothing is stored.
+#[tokio::test]
+async fn connect_provider_replaces_no_key_where_there_is_none() {
+    let desk = Desk::new().await;
+    let mut work = desk.work().await;
+    let id = Uuid::now_v7();
+    sqlx::query("insert into app.providers (id, name, hosted_in_eu) values ($1, 'Mistral', false)")
+        .bind(id)
+        .execute(work.connection())
+        .await
+        .unwrap();
+    let who = (desk.owner, NOW);
+    for provider in [id, Uuid::now_v7()] {
+        let replaced =
+            providers::replace_key(&mut work, &desk.vault, provider.into(), &key(), who).await;
+        assert!(!replaced.unwrap());
+    }
+    let kept: i64 = sqlx::query_scalar(
+        "select (select count(*) from app.secrets where kind = 'provider_key')
+              + (select count(*) from app.audit_log)",
+    )
+    .fetch_one(work.connection())
+    .await
+    .unwrap();
+    assert_eq!(kept, 0);
+}
