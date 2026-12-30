@@ -186,7 +186,7 @@ test('R2-Biz-Plan-Loading: whoever comes from the map reads the name and the sta
   expect(screen.getByRole('main').getAttribute('aria-busy')).toBe('true');
   screen.getByText('Finance tech, fully running');
   press('Plan and results');
-  screen.getByRole('region', { name: 'Team goals' });
+  await screen.findByRole('region', { name: 'Team goals' });
 });
 
 test.each(['Product', 'Growth', 'Operations', 'Finance'])(

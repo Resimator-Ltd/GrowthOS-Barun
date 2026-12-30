@@ -50,7 +50,7 @@ test('R2-Biz-Now: what it does, who does what, and what waits for you', async ()
   screen.getByText('Finds mistakes in supplier invoices.');
   screen.getByText('Last decision');
   screen.getByText('A shared login by Friday.');
-  expect(part('Team').getByText('agents working').previousSibling?.textContent).toBe('5');
+  expect(part('Team').getByText('agents').previousSibling?.textContent).toBe('5');
   part('Team').getByText('3 at a task, 1 waits for you, 1 free.');
   expect(team()).toEqual([
     'MMaya (Manager)Plan next week',
@@ -151,7 +151,6 @@ test('R2-Biz-Paused: nobody is called working, and it can start again (R-09)', a
   await screen.findByText('Paused by you at 10:15');
   screen.getByText('Agents start nothing new. What you already approved still happens.');
   screen.getByText('Finance tech, paused');
-  expect(part('Team').getByText('agents working').previousSibling?.textContent).toBe('0');
   part('Team').getByText('Paused. Nobody starts anything new.');
   expect(team()[1]).toBe('EErik (Developer)Paused. Fix the PDF import');
   // It waits until the business goes on, as on the page of an agent.
@@ -170,9 +169,9 @@ test('R2-Biz-Paused: nobody is called working, and it can start again (R-09)', a
   ]);
 });
 
-test('whoever still finishes a step counts as working', async () => {
+test('while somebody still finishes a step, the pause says so', async () => {
   await open({ ...paused, working: 1 });
-  expect(part('Team').getByText('agent working').previousSibling?.textContent).toBe('1');
+  part('Team').getByText('Paused. 1 agent still finishes a step.');
   screen.getByText('Finance tech, paused');
 });
 

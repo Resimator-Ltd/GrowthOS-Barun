@@ -147,19 +147,19 @@ function Paused({ since, onStart }: { since: string; onStart: () => void }) {
   );
 }
 
-/** Who works here, and at what. What stands still is not called working (R-09). */
+/** Who is here, and at what. Nobody who stands still is called working (R-09). */
 function Team({ plan }: { plan: BusinessPlan }) {
   const { team } = plan.now;
-  const { paused, working } = plan;
+  const { paused, agents, working } = plan;
   const navigate = useNavigate();
   return (
     <Part label={en.business.team}>
       <div className="business-count">
-        <p className="ty-figure-lg">{working}</p>
-        <p className="ty-ui-strong">{en.business.working(working)}</p>
+        <p className="ty-figure-lg">{agents}</p>
+        <p className="ty-ui-strong">{en.business.agents(agents)}</p>
       </div>
       <p className="ty-small inbox-soft">
-        {paused ? en.business.allPaused : en.business.standing(countOf(team))}
+        {paused ? en.business.allPaused(working) : en.business.standing(countOf(team))}
       </p>
       <div className="business-members">
         {team.map(({ id, name, role, face, state, task }) => (
@@ -286,6 +286,7 @@ function Waiting(props: { inbox: Inbox; side: RefObject<HTMLDivElement | null> }
 function Part({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="go-section" aria-label={label}>
+      <h2 className="inbox-unseen">{label}</h2>
       {children}
     </section>
   );

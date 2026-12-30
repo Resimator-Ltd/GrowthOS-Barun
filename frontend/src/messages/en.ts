@@ -524,8 +524,11 @@ export const en = {
     lastDecision: 'Last decision',
     team: 'Team',
     needsYou: 'What needs you',
-    working: (agents: number) => (agents === 1 ? 'agent working' : 'agents working'),
-    allPaused: 'Paused. Nobody starts anything new.',
+    agents: (agents: number) => (agents === 1 ? 'agent' : 'agents'),
+    allPaused: (finishing: number) =>
+      finishing === 0
+        ? 'Paused. Nobody starts anything new.'
+        : `Paused. ${agentCount(finishing)} still ${finishing === 1 ? 'finishes' : 'finish'} a step.`,
     standing: (of: {
       working: number;
       waiting: number;

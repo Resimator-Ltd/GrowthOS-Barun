@@ -106,6 +106,20 @@
 .business-now > div {
   min-width: 0;
 }
+/* The line between the columns reaches the bottom, and the notice in the narrow one breaks, as in the frames. */
+main:has(> .business-now) {
+  display: flex;
+  flex-direction: column;
+}
+.business-now {
+  flex: 1;
+}
+.business-now .go-banner {
+  flex-wrap: wrap;
+}
+.business-now .go-banner > div {
+  flex: 1 1 220px;
+}
 .business-says,
 .business-members {
   display: grid;
@@ -134,10 +148,11 @@
   height: auto;
   min-height: 44px;
 }
-.business-facts {
+.shell .business-facts {
   display: grid;
   gap: 10px;
-  margin: 14px 0 0;
+  margin-top: 14px;
+  color: var(--ink);
 }
 .business-facts > div {
   display: grid;
