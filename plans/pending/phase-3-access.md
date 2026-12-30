@@ -127,6 +127,7 @@ Part A is planned step by step. Part B is an outline with its open questions, an
     cannot be removed. When an agent would be left without a model and another one as its backup, the removal is refused, and the page
     leads to Models, where the owner chooses. Nobody else picks a model.
   - What the provider did and cost stays, and the page says "Not connected. Removed today."
+  - Work that waited for the limit of a removed provider goes on when it is connected again (`limit::look_again` in `connect`).
 - Verification command: `just test-one remove_provider`
 - Files likely touched: `crates/connect/src/providers/*`, `crates/runtime/src/choices.rs`, `crates/gate/src/log.rs`, `frontend/src/routes/access/*`.
 - Test seams: HTTP against a real Postgres.
@@ -211,7 +212,7 @@ What has to be answered first:
 | 3.1 What the AI costs | Merged | [#58](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/58) | `just check`, `just e2e`, `cargo test -p growthos-api --test access` |
 | 3.2 A limit for a provider | Merged | [#60](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/60) | `just check`, `just e2e`, `just test-one provider_limit` |
 | 3.3 The vault | Merged | [#62](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/62) | `just check`, `just e2e`, `just types`, `just test-one r19` |
-| 3.4 Add a provider | In review. Built from the documentation, and not tried with a real key until step 2.0 (F83) | [70](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/70) | `just test-one connect_provider` exits 0: 6 tests of the adapter and the database, 3 over HTTP and 12 of the page. Thirty-two faults put in one at a time, each caught |
+| 3.4 Add a provider | Merged. Built from the documentation, and not tried with a real key until step 2.0 (F83) | [70](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/70) | `just test-one connect_provider` exits 0: 6 tests of the adapter and the database, 3 over HTTP and 12 of the page. Thirty-two faults put in one at a time, each caught |
 | 3.4b More providers | Not started | | |
 | 3.5 Replace and remove | Not started | | |
 | 3.6 The journey of a key | Not started | | |

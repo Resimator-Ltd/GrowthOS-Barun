@@ -43,7 +43,14 @@ Then on the server, once:
 
    `GROWTHOS_ADDRESS` and `GROWTHOS_TRUSTED_PROXIES` are not in it, because `compose.yml` sets them.
 3. Save the host's own authority for the database as `/etc/growthos/database-ca.pem`, mode 644.
-4. Make the folder `/srv/growthos` and write `/srv/growthos/.env`, which compose reads by itself:
+4. Make the folder of the master key, which opens the vault. It belongs to the user of the program, and nobody else may look into
+   it:
+
+   ```bash
+   install --directory --mode 700 --owner 65532 --group 65532 /etc/growthos/keys
+   ```
+
+5. Make the folder `/srv/growthos` and write `/srv/growthos/.env`, which compose reads by itself:
 
    ```
    GROWTHOS_HOST=the name of step 4 above, without https
@@ -53,6 +60,15 @@ Then on the server, once:
    ```
 
    The second line only once the owner said yes to the terms.
+6. Bring the first version there, as the next part says, but before the first `docker compose up` make the master key. It
+   is written into the folder and shown nowhere:
+
+   ```bash
+   cd /srv/growthos && docker compose run --rm --no-deps key new-master-key /keys/master-key
+   ```
+
+7. Keep a copy of the file `/etc/growthos/keys/master-key` apart from the server, the database and their backups, for example as a file in a
+   password manager. Never open, print or send it. Without it every provider has to be connected again.
 
 ## A new version
 
@@ -81,6 +97,23 @@ The program brings the tables up to date before it answers. From another machine
 
 `docker compose up --detach` also takes a changed setting. `docker compose restart` does not: it starts
 again with the old ones. Every `docker compose` command on the server is given in `/srv/growthos`.
+
+## A new master key
+
+When somebody may have seen the old one:
+
+```bash
+docker compose run --rm key change-master-key
+docker compose restart api worker
+```
+
+Everything in the vault stays, and opens only with the new one. When the command is interrupted, the same command finishes it. Keep a copy of
+the new file as above. A backup of the database from before needs the old one, so keep that as long as those backups.
+
+## A provider of models
+
+The owner connects one in the app: Settings, "Costs and access". The key is typed there and nowhere else, never in a setting on the
+server. The program must be able to reach the provider's address, which `docs/architecture/integrations.md` names.
 
 ## Example data, on staging only
 
@@ -122,5 +155,6 @@ Not done yet: it needs the host.
 | "Connection lost" on every page | `docker compose logs api` | It names the setting that is missing or wrong, never its value |
 | "a database on another machine needs sslmode=verify-full" | `GROWTHOS_DATABASE_URL` | Add it. Do not go around it |
 | "invalid peer certificate" | `database-ca.pem` and the name of the database | The file must be the host's, and the name the one in its panel |
+| "GROWTHOS_MASTER_KEY_FILE" in the log | `/etc/growthos/keys` | The file is missing, others may read it, or it is not the one of this database. Put the right one back. Never make a new one for a database that is in use |
 | No mail arrives | The log of `api`, then the panel of the mail service | |
 | Something broke with a new version | | Write the commit before it into both images in `.env`, then `docker compose up --detach` |

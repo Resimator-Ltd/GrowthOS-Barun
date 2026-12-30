@@ -8,6 +8,10 @@ x-settings: &settings
 x-authority: &authority
   "${GROWTHOS_DATABASE_CA:-/etc/growthos/database-ca.pem}:/database-ca.pem:ro"
 
+# The folder of the master key, which opens the vault (D4, F70). The program only reads it.
+x-key: &key
+  "${GROWTHOS_KEYS:-/etc/growthos/keys}:/keys:ro"
+
 x-safe: &safe
   restart: unless-stopped
   read_only: true
@@ -49,7 +53,8 @@ services:
       GROWTHOS_ADDRESS: 0.0.0.0:8080
       # The front door comes in from the server, which has this address here.
       GROWTHOS_TRUSTED_PROXIES: 172.30.41.1
-    volumes: [*authority]
+      GROWTHOS_MASTER_KEY_FILE: /keys/master-key
+    volumes: [*authority, *key]
     networks:
       inside: { ipv4_address: 172.30.41.2 }
 
@@ -61,7 +66,8 @@ services:
     environment:
       # It sends no mail, so it does not get the password for that.
       GROWTHOS_SMTP_URL: ""
-    volumes: [*authority]
+      GROWTHOS_MASTER_KEY_FILE: /keys/master-key
+    volumes: [*authority, *key]
     networks: [inside]
     # It finishes what it has begun before it stops.
     stop_grace_period: 60s
@@ -77,9 +83,27 @@ services:
     environment:
       # The program starts as the api does, which wants to know its front door.
       GROWTHOS_TRUSTED_PROXIES: 172.30.41.1
+      GROWTHOS_MASTER_KEY_FILE: /keys/master-key
     volumes:
       - *authority
+      - *key
       - "${GROWTHOS_EXAMPLE_FILE:-./example.json}:/example.json:ro"
+    networks: [inside]
+
+  # Never starts by itself either. Makes the master key, or puts a new one in its place, and only this one may
+  # write into its folder. docs/runbook.md says how.
+  key:
+    <<: *safe
+    profiles: [key]
+    restart: "no"
+    image: "${GROWTHOS_PROGRAM_IMAGE:?names the image of the program}"
+    env_file: *settings
+    environment:
+      GROWTHOS_SMTP_URL: ""
+      GROWTHOS_MASTER_KEY_FILE: /keys/master-key
+    volumes:
+      - *authority
+      - "${GROWTHOS_KEYS:-/etc/growthos/keys}:/keys"
     networks: [inside]
 
 networks:

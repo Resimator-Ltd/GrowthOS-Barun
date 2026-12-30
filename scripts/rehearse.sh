@@ -12,7 +12,7 @@ plain=http://localhost:24685
 here=$(mktemp -d)
 chmod 755 "$here"
 export GROWTHOS_REHEARSAL=$here
-export GROWTHOS_SETTINGS=$here/settings GROWTHOS_DATABASE_CA=$here/authority.pem
+export GROWTHOS_SETTINGS=$here/settings GROWTHOS_DATABASE_CA=$here/authority.pem GROWTHOS_KEYS=$here/keys
 export GROWTHOS_HOST=localhost GROWTHOS_ACME_TERMS="not asked in a rehearsal"
 if [[ -z ${GROWTHOS_WEB_IMAGE:-} || -z ${GROWTHOS_PROGRAM_IMAGE:-} ]]; then
   export GROWTHOS_WEB_IMAGE=growthos-web GROWTHOS_PROGRAM_IMAGE=growthos-program
@@ -62,6 +62,17 @@ GROWTHOS_SMTP_URL=smtp://127.0.0.1:1025
 GROWTHOS_MAIL_FROM=Growth OS <growthos@example.com>
 SETTINGS
 
+# The program has a user of its own, and whoever rehearses may not give a folder away. On a server it belongs to that
+# user alone, see docs/runbook.md.
+mkdir "$here/keys"
+chmod 777 "$here/keys"
+# Without its master key the program does not start, and says which setting it is.
+said=$(server run --rm --no-deps --quiet-pull worker 2>&1 || true)
+[[ $said == *GROWTHOS_MASTER_KEY_FILE* ]] || { echo "It does not say that the master key is missing: $said" >&2; exit 1; }
+server run --rm --no-deps key new-master-key /keys/master-key >/dev/null 2>&1
+[[ $(stat --format %a "$here/keys/master-key") == 600 ]] || { echo "Others may read the master key." >&2; exit 1; }
+echo "The master key is made"
+
 server up --detach --quiet-pull 2>&1 | tail -3
 ask() { curl --silent --max-time 5 --cacert "$here/authority.pem" --output /dev/null --write-out '%{http_code}' "$@" || true; }
 for _ in $(seq 60); do
@@ -89,6 +100,7 @@ refused() { # what is wrong, then the address of the database
   local said
   said=$(timeout 20 docker run --rm --network growthos-rehearsal_inside --env-file "$here/settings" \
     --env "GROWTHOS_DATABASE_URL=postgres://host_admin:rehearsal@$2" \
+    --env GROWTHOS_MASTER_KEY_FILE=/keys/master-key --volume "$here/keys:/keys:ro" \
     --volume "$here/authority.pem:/database-ca.pem:ro" "$GROWTHOS_PROGRAM_IMAGE" api 2>&1 || true)
   [[ $said == *"invalid peer certificate"* ]] || { echo "Taken for the database: $1. $said" >&2; exit 1; }
   echo "Not taken for the database: $1"
@@ -143,8 +155,18 @@ echo "Four hundred requests at once: $many"
 sleep 4
 [[ $(ask "$page/api/v1/health") == 200 ]] || { echo "The page did not recover." >&2; exit 1; }
 
+# Another master key takes the place of the first, with the command of the runbook. Then it has to start with that.
+was=$(stat --format %i "$here/keys/master-key")
+server run --rm key change-master-key >/dev/null 2>&1
+[[ $(stat --format %i "$here/keys/master-key") != "$was" ]] || { echo "The master key is still the old one." >&2; exit 1; }
+echo "The master key is changed"
+
 # It stops when asked, and starts again with what it had.
-server restart --timeout 10 api >/dev/null 2>&1
+server restart --timeout 10 api worker >/dev/null 2>&1
 for _ in $(seq 30); do [[ $(ask "$page/api/v1/health") == 200 ]] && break; sleep 1; done
 [[ $(ask "$page/api/v1/health") == 200 ]] || { echo "It does not start again." >&2; exit 1; }
+sleep 3
+for one in api worker; do
+  [[ $(docker inspect --format '{{.RestartCount}}' "$(server ps --quiet $one)") == 0 ]] || { echo "The $one does not start with the new master key." >&2; exit 1; }
+done
 echo "The rehearsal went well."
