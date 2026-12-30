@@ -67,12 +67,20 @@ function Loaded(props: { all: AllModels; business: string | undefined; old: OldN
   const { all, business, old } = props;
   const { models, providers, cost, work } = all;
   const back = useBack();
+  const navigate = useNavigate();
   const now = useNow();
   if (providers.length === 0) {
     return (
       <Page title={en.pages.models} note={en.models.note} back={back} old={old}>
         <Section>
-          <EmptyState title={en.models.empty} icon="plug">
+          <EmptyState
+            title={en.models.empty}
+            icon="plug"
+            action={en.models.addProvider}
+            onAction={() => {
+              void navigate({ to: '/access' });
+            }}
+          >
             {en.models.emptyText}
           </EmptyState>
         </Section>

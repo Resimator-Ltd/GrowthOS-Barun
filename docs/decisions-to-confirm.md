@@ -1474,3 +1474,37 @@ filled in by F37 and with F32.
 The picture is `docs/evidence/step-2.15-focus.jpg`.
 
 **Answer: used**, by F37.
+
+**F83. How does the owner connect a provider of models, and where does it differ from its frames?** Built in step 3.4 from
+`R7-Access-Provider`, `R7-Access-Provider-Error` and `R7-Access-Provider-Added`, after F24, F72 and F74.
+
+1. **"Connect and test" tries the key first.** It asks the provider which models the key may use, which costs nothing. Only a key that was
+   taken goes into the vault. Then its models can be chosen, its limit is set, and the log says who connected it and when.
+2. **Why a key was not taken** is said at the field, in our words: the provider refused it, the account cannot pay, the key may not
+   use the models, or the provider did not answer. The last one says nothing about the key, so it is not told as a refusal. The
+   notes of the design want the provider's reason. Its words can repeat the key, so they are never shown (R-19).
+3. **"Where it runs" is told and not chosen,** and there is no provider by its address (F72).
+4. **For Mistral it says** "In the EU, Norway, Iceland, Liechtenstein and Switzerland. Its models see no personal data yet." It stays so until the owner
+   answers the open question in F24.
+5. **A model that may see no personal data gets no memories,** because nothing says yet which of them hold any (F60, point 9). It cannot
+   name one as a source either. When its backup may see personal data, the backup gets them. What was said with a memory can repeat it, so from
+   then on the task or the talk counts as personal and goes only to models that may see that.
+6. **The list has only providers that Growth OS can connect to.** Today that is Mistral. The others follow in step 3.4b.
+7. **The limit is empty at first.** The €300 in the frame is an example, and an amount of money is the owner's to choose.
+8. **Another provider chosen in the dialog empties the key,** so that a key never goes to a provider that it is not from. The key is also gone when the
+   dialog closes.
+9. **A provider that is known without a key** says so in its row and has "Connect". Another key for one that is connected comes in step 3.5.
+10. **Left out:** "Elias (R&D lead) tries them on past work before he suggests any", because no agent does that yet. In its place stands "Choose them in
+    Models." "Models" without a provider leads here with "Add a provider".
+11. **The row of a new provider** does not say "Connected today", because the page does not know the day, and says "0 models in use" and "Not used yet" in place of
+    "No agent uses it yet". When two windows connect the same one, the second reads that its key and limit were not kept.
+12. **New words:** "Not connected, so none of its models is asked.", "Paste the key first.", "Mistral was not connected.", "Mistral may not be connected.",
+    "Hosted in the EU and EFTA. No personal data yet.", the sentence in point 4, "No agent uses its models yet. Choose them in Models.", "Its models that agents use are asked from now on.", "Mistral was
+    connected in another window meanwhile. This key and this limit were not kept.", "Agents need a model to
+    do any work. Connect a provider, then choose which model does which work.", "The key is right, but the account cannot pay. Look at the credit and the limits of
+    your account at the provider, then try again.", "The key is right, but may not use the models. Allow it at the provider, or paste another
+    key.", "The provider did not answer, so the key was not tried. Try again in a few minutes.", "This provider is connected already. Look at it again."
+
+The picture is `docs/evidence/step-3.4-provider.jpg`. It was built from Mistral's documentation, and nobody has tried it with a real key.
+
+**Answer: used**, by F37.

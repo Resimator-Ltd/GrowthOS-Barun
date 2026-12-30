@@ -18,6 +18,7 @@ export const access: Access = {
     {
       id: '00000000-0000-4000-8000-000000000001',
       name: 'DeepSeek',
+      connected: true,
       hosted: 'outside-eu',
       inUse: 2,
       cost: euros(570),
@@ -29,6 +30,7 @@ export const access: Access = {
     {
       id: '00000000-0000-4000-8000-000000000002',
       name: 'Mistral',
+      connected: true,
       hosted: 'in-eu',
       inUse: 3,
       cost: euros(1740),
@@ -40,6 +42,7 @@ export const access: Access = {
     {
       id: '00000000-0000-4000-8000-000000000003',
       name: 'TypeSafe',
+      connected: true,
       hosted: 'both',
       inUse: 1,
       cost: euros(0.4),
@@ -49,6 +52,7 @@ export const access: Access = {
       limit: limitOf(0.4, 20),
     },
   ],
+  canConnect: [],
   spent: [
     {
       currency: 'EUR',
@@ -86,6 +90,7 @@ export function atItsLimit(more: Partial<ProviderLimit> = {}): Access {
 
 export const nothingYet: Access = {
   providers: [],
+  canConnect: [{ name: 'Mistral', hosted: 'eu-and-efta', currency: 'EUR' }],
   spent: [
     {
       currency: 'EUR',

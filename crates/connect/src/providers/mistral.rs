@@ -3,8 +3,10 @@
 //! Built from the documentation. Nobody has tried it with a real key yet (step 2.0).
 
 use std::pin::Pin;
+use std::time::Duration;
 
-use growthos_domain::models::{Prompt, Reply, Silence};
+use growthos_domain::Currency;
+use growthos_domain::models::{Price, Prompt, Reply, Silence};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
 use reqwest::{Client, Response, StatusCode};
 use serde_json::{Value, json};
@@ -12,14 +14,31 @@ use zeroize::Zeroizing;
 
 use crate::fetch::{self, NoAuthorities};
 use crate::models::Provider;
+use crate::providers::{Connects, Known, NotTaken};
 use crate::vault::Secret;
 
 /// What it is called in Growth OS.
 pub const NAME: &str = "Mistral";
 /// The only address that Growth OS uses. The usual one promises no place at all (R-20, F24).
 const ADDRESS: &str = "https://api.eu.mistral.ai";
+/// Read on 30 December 2026. In whole cents for a million tokens, with the 10% for this address and rounded up, so that a
+/// cost is never shown too low: €0.1275 and €0.51, and €0.595 and €1.785.
+const MODELS: &[(&str, Price)] = &[
+    ("mistral-large-4-0", euros(66, 197)),
+    ("mistral-small-2603", euros(15, 57)),
+];
+/// How long a key is tried. The page waits ten seconds for our server, and has to hear that the provider was silent.
+const PATIENCE: Duration = Duration::from_secs(8);
 /// The longest answer, in bytes.
 const LONGEST: usize = 2 * 1024 * 1024;
+
+const fn euros(input_cents: i64, output_cents: i64) -> Price {
+    Price {
+        input_cents,
+        output_cents,
+        currency: Currency::EUR,
+    }
+}
 
 /// How much a model thinks before it answers. What it thinks is paid for and takes room from its answer, and the
 /// large one thinks as much as it can when it is told nothing.
@@ -60,10 +79,8 @@ impl Mistral {
     }
 
     async fn once(&self, key: &Secret, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
-        // A key that cannot stand there is not one of theirs, and nobody was asked.
-        let bearer = Zeroizing::new(format!("Bearer {}", key.read()));
-        let mut bearer = HeaderValue::from_str(&bearer).map_err(|_| Silence::Free)?;
-        bearer.set_sensitive(true);
+        // Nobody was asked with a key that cannot be one.
+        let bearer = bearer(key).ok_or(Silence::Free)?;
         let mut question = json!({
             "model": name,
             "messages": [
@@ -109,6 +126,14 @@ impl Mistral {
     }
 }
 
+/// Nothing when the key cannot stand there, because then it is not one of theirs.
+fn bearer(key: &Secret) -> Option<HeaderValue> {
+    let bearer = Zeroizing::new(format!("Bearer {}", key.read()));
+    let mut bearer = HeaderValue::from_str(&bearer).ok()?;
+    bearer.set_sensitive(true);
+    Some(bearer)
+}
+
 /// Reads to the end, and stops where it is too long.
 async fn read(mut answer: Response) -> Option<Value> {
     let mut bytes = Vec::new();
@@ -150,6 +175,39 @@ fn text(content: &Value) -> Option<String> {
                 .collect(),
         ),
         _ => None,
+    }
+}
+
+impl Connects for Mistral {
+    fn known(&self) -> Known {
+        Known {
+            name: NAME,
+            // It also runs in EFTA. Until the owner says that this counts, its models see no personal data (F24).
+            hosted_in_eu: false,
+            also_in_efta: true,
+            models: MODELS,
+        }
+    }
+
+    fn try_key<'a>(
+        &'a self,
+        key: &'a Secret,
+    ) -> Pin<Box<dyn Future<Output = Result<(), NotTaken>> + Send + 'a>> {
+        Box::pin(async move {
+            let asked = self
+                .client
+                .get(format!("{}/v1/models", self.address))
+                .header(AUTHORIZATION, bearer(key).ok_or(NotTaken::Refused)?)
+                .timeout(PATIENCE);
+            let answer = asked.send().await.map_err(|_| NotTaken::NoAnswer)?;
+            match answer.status() {
+                StatusCode::OK => Ok(()),
+                StatusCode::UNAUTHORIZED => Err(NotTaken::Refused),
+                StatusCode::PAYMENT_REQUIRED => Err(NotTaken::NoMoney),
+                StatusCode::FORBIDDEN => Err(NotTaken::NotAllowed),
+                _ => Err(NotTaken::NoAnswer),
+            }
+        })
     }
 }
 

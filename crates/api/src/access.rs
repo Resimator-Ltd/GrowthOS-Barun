@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use axum::{Extension, Json};
 use growthos_connect::models as providers;
+use growthos_connect::providers::{Known, connect as connect_with};
+use growthos_connect::vault::Secret;
 use growthos_domain::models::{Offer, Provider};
 use growthos_domain::{AgentId, Currency, ModelId, Money, ProviderId, WorkspaceId};
 use growthos_gate as gate;
@@ -13,7 +15,8 @@ use growthos_runtime::costs::{self, Finished};
 use growthos_runtime::limit::{self, OfProvider};
 use growthos_runtime::records::{self, Agent};
 use growthos_store::Work;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -34,6 +37,8 @@ const HIGHEST: i64 = 1_000_000_000;
 pub(crate) struct Access {
     /// By name.
     providers: Vec<ModelProvider>,
+    /// Those that the owner can connect now, by name. One of them can be among the others too, without a key.
+    can_connect: Vec<CanConnect>,
     /// What the AI cost this month. Each currency stands by itself, because nobody can add them.
     spent: Vec<AiSpent>,
     /// What one finished task cost this month. Null when none was finished.
@@ -44,12 +49,36 @@ pub(crate) struct Access {
     per_task_before: Option<Vec<Spent>>,
 }
 
+/// What Growth OS knows of a provider that has no key yet. None of it can be chosen (F72).
+#[derive(Serialize, ToSchema)]
+pub(crate) struct CanConnect {
+    name: String,
+    hosted: Hosted,
+    /// In which its limit is counted.
+    currency: String,
+}
+
+/// Connects a provider with a key of the owner.
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NewProvider {
+    name: String,
+    /// It goes in once and is in no answer.
+    #[serde(deserialize_with = "pasted")]
+    #[schema(value_type = String, format = Password, write_only)]
+    key: Secret,
+    /// What it may cost in a month.
+    limit_cents: i64,
+}
+
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ModelProvider {
     #[schema(value_type = String)]
     id: Uuid,
     name: String,
+    /// Whether it has a key. Without one it is never asked.
+    connected: bool,
     hosted: Hosted,
     /// How many of its models do work or are a backup.
     in_use: usize,
@@ -108,6 +137,8 @@ pub(crate) struct NewLimit {
 pub(crate) enum Hosted {
     InEu,
     OutsideEu,
+    /// In the EU, and in Norway, Iceland, Liechtenstein or Switzerland too. Its models see no personal data yet (F24).
+    EuAndEfta,
     /// Some here and some there.
     Both,
 }
@@ -150,6 +181,71 @@ pub(crate) async fn access(Extension(shared): Extension<Shared>) -> Result<Json<
     page(&shared).await.map(Json)
 }
 
+/// Tries a key at its provider, and connects the provider when the key is right. This is the yes itself (F74). Nothing is
+/// kept of a key that was not taken.
+#[utoipa::path(post, path = "/access/providers", request_body = NewProvider, responses((status = 200, body = Access)))]
+pub(crate) async fn connect(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Body(NewProvider {
+        name,
+        key,
+        limit_cents,
+    }): Body<NewProvider>,
+) -> Result<Json<Access>, Problem> {
+    if !is_limit(limit_cents) {
+        return Err(Problem::unreadable());
+    }
+    let adapter = shared.connects.iter().find(|one| one.known().name == name);
+    let adapter = adapter.ok_or_else(Problem::not_found)?;
+    // Nothing of the database is held meanwhile, because this can take a while.
+    adapter
+        .try_key(&key)
+        .await
+        .map_err(Problem::key_not_taken)?;
+    let known = adapter.known();
+    let limit = Money {
+        cents: limit_cents,
+        currency: currency_known(known),
+    };
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    let who = (owner.member.into(), shared.clock.now());
+    let made = connect_with(&mut work, &shared.vault, known, (&key, limit), who).await;
+    made.map_err(|error| {
+        tracing::error!(%error, "a provider was not connected");
+        Problem::server_error()
+    })?
+    .ok_or_else(Problem::provider_connected)?;
+    work.commit().await?;
+    page(&shared).await.map(Json)
+}
+
+/// What is wrong with it is never said in detail, because that could repeat it.
+fn pasted<'de, D: Deserializer<'de>>(from: D) -> Result<Secret, D::Error> {
+    let typed = String::deserialize(from).map_err(|_| D::Error::custom("no key"))?;
+    Secret::pasted(typed).ok_or_else(|| D::Error::custom("no key"))
+}
+
+/// A whole amount above 0, as the page asks for it.
+fn is_limit(cents: i64) -> bool {
+    (100..=HIGHEST).contains(&cents) && cents % 100 == 0
+}
+
+const fn hosted(known: Known) -> Hosted {
+    if known.hosted_in_eu {
+        Hosted::InEu
+    } else if known.also_in_efta {
+        Hosted::EuAndEfta
+    } else {
+        Hosted::OutsideEu
+    }
+}
+
+fn currency_known(known: Known) -> Currency {
+    let first = known.models.first();
+    first.map_or(Currency::EUR, |(_, price)| price.currency)
+}
+
 /// Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74).
 #[utoipa::path(put, path = "/access/providers/{id}/limit", params(("id" = String, Path)), request_body = NewLimit, responses((status = 200, body = Access)))]
 pub(crate) async fn set_limit(
@@ -158,8 +254,7 @@ pub(crate) async fn set_limit(
     Id(id): Id,
     Body(NewLimit { limit_cents }): Body<NewLimit>,
 ) -> Result<Json<Access>, Problem> {
-    // A whole amount above 0, as the page asks for it.
-    if !(100..=HIGHEST).contains(&limit_cents) || limit_cents % 100 != 0 {
+    if !is_limit(limit_cents) {
         return Err(Problem::unreadable());
     }
     let (id, now) = (ProviderId::from(id), shared.clock.now());
@@ -212,6 +307,10 @@ async fn page(shared: &Shared) -> Result<Access, Problem> {
         .collect();
     let here = |agent: &Agent| agent.business.is_none_or(|id| !dropped.contains(&id));
     let [this_month, last_month] = costs::finished_tasks(&mut work, now).await?;
+    let with_key: HashSet<_> = providers::with_a_key(&mut work)
+        .await?
+        .into_iter()
+        .collect();
     let mut stand = HashMap::new();
     for offer in &offers {
         let provider = &offer.model.provider;
@@ -219,19 +318,43 @@ async fn page(shared: &Shared) -> Result<Access, Problem> {
             place.insert(stands(&mut work, provider, &used, now).await?);
         }
     }
-    let providers = by_provider(&offers, &chosen);
+    let known = || shared.connects.iter().map(|one| one.known());
+    let mut providers: Vec<_> = by_provider(&offers, &chosen)
+        .into_iter()
+        .map(|(name, in_use)| {
+            provider(
+                name,
+                in_use.len(),
+                (&offers, &chosen, &used, &answered),
+                (&stand, &with_key),
+            )
+        })
+        .collect();
+    for one in providers
+        .iter_mut()
+        .filter(|one| one.hosted == Hosted::OutsideEu)
+    {
+        if let Some(known) = known().find(|known| known.name == one.name && known.also_in_efta) {
+            one.hosted = hosted(known);
+        }
+    }
+    let has_key = |name: &str| {
+        providers
+            .iter()
+            .any(|one| one.connected && one.name == name)
+    };
+    let mut can_connect: Vec<_> = known()
+        .filter(|known| !has_key(known.name))
+        .map(|known| CanConnect {
+            name: known.name.to_owned(),
+            hosted: hosted(known),
+            currency: currency_known(known).to_string(),
+        })
+        .collect();
+    can_connect.sort_by(|one, other| one.name.cmp(&other.name));
     Ok(Access {
-        providers: providers
-            .into_iter()
-            .map(|(name, in_use)| {
-                provider(
-                    name,
-                    in_use.len(),
-                    (&offers, &chosen, &used, &answered),
-                    &stand,
-                )
-            })
-            .collect(),
+        providers,
+        can_connect,
         spent: spent(&agents, here, &used),
         per_task: each(&this_month),
         per_task_before: each(&last_month),
@@ -291,7 +414,10 @@ fn provider(
         &[Used],
         &HashMap<ModelId, OffsetDateTime>,
     ),
-    stand: &HashMap<ProviderId, Option<ProviderLimit>>,
+    (stand, with_key): (
+        &HashMap<ProviderId, Option<ProviderLimit>>,
+        &HashSet<ProviderId>,
+    ),
 ) -> ModelProvider {
     let own = || {
         let own = offers.iter().filter(|one| one.model.provider.name == name);
@@ -309,6 +435,7 @@ fn provider(
     ModelProvider {
         id: id.map_or(Uuid::nil(), Uuid::from),
         name: name.to_owned(),
+        connected: id.is_some_and(|id| with_key.contains(&id)),
         hosted: match (
             own().any(|one| one.hosted_in_eu),
             own().all(|one| one.hosted_in_eu),

@@ -114,6 +114,19 @@ pub async fn give_key(
     Ok(true)
 }
 
+/// The providers that have a key.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn with_a_key(work: &mut Work) -> Result<Vec<ProviderId>, Error> {
+    let all: Vec<Uuid> =
+        sqlx::query_scalar("select id from app.providers where secret_id is not null")
+            .fetch_all(work.connection())
+            .await?;
+    Ok(all.into_iter().map(ProviderId::from).collect())
+}
+
 /// The owner sets what a provider may cost in a month. That is the yes itself (F74), so it goes into the log,
 /// and no agent has a way to this. Says whether there is such a provider.
 ///

@@ -238,10 +238,14 @@ async fn server() -> Result<Prepared, Box<dyn Error>> {
         .map_err(|error| format!("{error}. See {PUBLIC_URL}, {OWNER_EMAIL} and {PROXIES}"))?;
     let mailer = Smtp::new(&setting(SMTP_URL)?, &setting(MAIL_FROM)?)
         .map_err(|error| format!("{SMTP_URL} or {MAIL_FROM} makes no sense: {error}"))?;
+    let connects = growthos_connect::providers::all()?;
     let vault = vault()?;
     let store = database(&database_url).await?;
+    // Whether it is the right one is asked when there is a workspace for sure, before anything is served.
     let prepared = Server {
         models: Arc::new(worker::models(store.clone())),
+        connects,
+        vault,
         store: store.clone(),
         clock: Arc::new(SystemClock),
         mailer: Arc::new(mailer),
@@ -249,8 +253,7 @@ async fn server() -> Result<Prepared, Box<dyn Error>> {
     }
     .into_prepared()
     .await?;
-    // Only now is there a workspace for sure.
-    check(&vault, &store).await?;
+    check(prepared.vault(), &store).await?;
     Ok(prepared)
 }
 

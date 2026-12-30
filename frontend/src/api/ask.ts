@@ -21,6 +21,11 @@ const known = {
   'focus-changed': true,
   'model-refused': true,
   'paused-again': true,
+  'key-refused': true,
+  'key-without-money': true,
+  'key-not-allowed': true,
+  'provider-silent': true,
+  'provider-connected': true,
   'not-an-email-address': true,
   'not-found': true,
   'not-signed-in': true,
@@ -66,6 +71,11 @@ const refusals: Failure[] = [
   'models-changed',
   'model-refused',
   'paused-again',
+  'key-refused',
+  'key-without-money',
+  'key-not-allowed',
+  'provider-silent',
+  'provider-connected',
 ];
 
 function reasonOf(failure: Failure, error: unknown): string | null {

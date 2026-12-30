@@ -32,6 +32,43 @@
         }
       }
     },
+    "/api/v1/access/providers": {
+      "post": {
+        "summary": "Tries a key at its provider, and connects the provider when the key is right. This is the yes itself (F74). Nothing is\nkept of a key that was not taken.",
+        "operationId": "connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProvider"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/access/providers/{id}/limit": {
       "put": {
         "summary": "Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74).",
@@ -1939,11 +1976,19 @@
         "description": "Everything on the page. A month is one in Helsinki, as for the limits of the agents.",
         "required": [
           "providers",
+          "canConnect",
           "spent",
           "perTask",
           "perTaskBefore"
         ],
         "properties": {
+          "canConnect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CanConnect"
+            },
+            "description": "Those that the owner can connect now, by name. One of them can be among the others too, without a key."
+          },
           "perTask": {
             "type": [
               "array",
@@ -2666,6 +2711,27 @@
           }
         }
       },
+      "CanConnect": {
+        "type": "object",
+        "description": "What Growth OS knows of a provider that has no key yet. None of it can be chosen (F72).",
+        "required": [
+          "name",
+          "hosted",
+          "currency"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "In which its limit is counted."
+          },
+          "hosted": {
+            "$ref": "#/components/schemas/Hosted"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Changed": {
         "type": "object",
         "description": "What an event carries: which one changed, and nothing about it.",
@@ -3131,6 +3197,7 @@
         "enum": [
           "in-eu",
           "outside-eu",
+          "eu-and-efta",
           "both"
         ]
       },
@@ -3679,6 +3746,7 @@
         "required": [
           "id",
           "name",
+          "connected",
           "hosted",
           "inUse",
           "cost",
@@ -3692,6 +3760,10 @@
             "type": "integer",
             "description": "How many agents have one of its models, also as a backup.",
             "minimum": 0
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "Whether it has a key. Without one it is never asked."
           },
           "cost": {
             "type": "array",
@@ -3760,6 +3832,31 @@
             "type": "integer",
             "format": "int64",
             "description": "In the currency of the provider."
+          }
+        }
+      },
+      "NewProvider": {
+        "type": "object",
+        "description": "Connects a provider with a key of the owner.",
+        "required": [
+          "name",
+          "key",
+          "limitCents"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "format": "password",
+            "description": "It goes in once and is in no answer.",
+            "writeOnly": true
+          },
+          "limitCents": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What it may cost in a month."
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -4491,7 +4588,12 @@
           "models-changed",
           "focus-changed",
           "model-refused",
-          "paused-again"
+          "paused-again",
+          "key-refused",
+          "key-without-money",
+          "key-not-allowed",
+          "provider-silent",
+          "provider-connected"
         ]
       },
       "ProofLink": {

@@ -108,13 +108,17 @@ test('R7-Models-Backup: a provider that does not answer stands on top, and its m
 });
 
 test('R7-Models-Empty: without a provider it says what that means', async () => {
-  await open(noModels);
+  const { location } = await open(noModels);
   screen.getByText('No model provider is connected');
   screen.getByText(
-    'Agents need a model to do any work. Connecting one here comes in a later phase.',
+    'Agents need a model to do any work. Connect a provider, then choose which model does which work.',
   );
   expect(screen.queryByRole('table')).toBeNull();
   screen.getByText('Which model does which work, and what it costs.');
+  fireEvent.click(screen.getByRole('button', { name: 'Add a provider' }));
+  await vi.waitFor(() => {
+    expect(location()).toBe('/access');
+  });
 });
 
 test('R7-Models-Loading: the parts are on their way', async () => {

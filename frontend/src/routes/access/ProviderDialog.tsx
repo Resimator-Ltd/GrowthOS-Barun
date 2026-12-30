@@ -2,21 +2,13 @@ import { type ChangeEvent, useState } from 'react';
 
 import type { ModelProvider } from '../../api/access';
 import { en } from '../../messages/en';
-import { wholeNumber } from '../../shell/number';
 import { useCarefulClose } from '../../shell/page-parts';
 import { Button, Dialog, Field } from '../../ui';
 import { amountsOf, limitOf } from '../models/words';
+import { readLimit, signOf } from './limit';
 
-/** The server takes no larger one, in whole euros. */
-const LARGEST = 10_000_000;
-
-const signOf = (currency: string) =>
-  new Intl.NumberFormat('en-GB', { style: 'currency', currency })
-    .formatToParts(0)
-    .find(({ type }) => type === 'currency')?.value ?? currency;
-
-/** Where a provider runs, who uses it, and what it may cost (R7-Access-Provider-Manage). Its key comes with
- * the vault. */
+/** Where a provider runs, who uses it, and what it may cost (R7-Access-Provider-Manage). Its key is
+ * never shown. */
 export function ProviderDialog(props: {
   provider: ModelProvider;
   busy: boolean;
@@ -34,13 +26,12 @@ export function ProviderDialog(props: {
   const close = useCarefulClose(busy, onClose);
 
   async function save() {
-    const whole = wholeNumber(written);
-    if (whole === null) setWrong(en.access.wholeLimit);
-    else if (whole > LARGEST) setWrong(en.access.limitTooLarge(limitOf(LARGEST * 100, currency)));
+    const limit = readLimit(written, currency);
+    if (typeof limit === 'string') setWrong(limit);
     else if (is !== null && is !== seen) {
       setSeen(is);
       setWrong(en.access.limitMeanwhile(limitOf(is, currency)));
-    } else setWrong(await onSave(whole * 100));
+    } else setWrong(await onSave(limit));
   }
 
   return (

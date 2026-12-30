@@ -17,6 +17,8 @@ use sqlx::postgres::PgRow;
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
+/// Far above the length of any key of a service, in bytes.
+const LONGEST: usize = 1_000;
 /// How long a key is, in bytes.
 const KEY: usize = 32;
 /// A master key begins like this in its file, so that another file is not taken for one.
@@ -35,6 +37,18 @@ impl Secret {
     #[must_use]
     pub fn new(typed: String) -> Self {
         Self(Zeroizing::new(typed))
+    }
+
+    /// From a field where the owner pasted it. Whoever copies a key often takes a space or the end of the line along.
+    /// Nothing when it is empty, or longer than any key.
+    #[must_use]
+    pub fn pasted(typed: String) -> Option<Self> {
+        let mut typed = Zeroizing::new(typed);
+        let end = typed.trim_end().len();
+        typed.truncate(end);
+        let start = typed.len() - typed.trim_start().len();
+        typed.drain(..start);
+        (1..=LONGEST).contains(&typed.len()).then_some(Self(typed))
     }
 
     pub(crate) fn read(&self) -> &str {
@@ -1251,6 +1265,22 @@ mod tests {
         let refused = change_key(desk.store(), desk.workspace, &nothing).await;
         assert!(matches!(refused, Err(NotChanged::File(_))));
         assert!(!next_to(&nothing).exists());
+    }
+
+    #[test]
+    fn r19_a_pasted_key_loses_only_what_came_along_with_it() {
+        let pasted =
+            |typed: &str| Secret::pasted(typed.to_owned()).map(|one| one.read().to_owned());
+        for typed in ["a key", " a key", "a key\n", "\t a key \r\n"] {
+            assert_eq!(pasted(typed).as_deref(), Some("a key"), "{typed:?}");
+        }
+        assert_eq!(
+            pasted(&"x".repeat(LONGEST)).map(|key| key.len()),
+            Some(LONGEST)
+        );
+        for typed in [String::new(), " \n".to_owned(), "x".repeat(LONGEST + 1)] {
+            assert_eq!(pasted(&typed), None);
+        }
     }
 
     #[test]

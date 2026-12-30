@@ -328,6 +328,7 @@ export const en = {
     hosted: {
       'in-eu': 'Hosted in the EU.',
       'outside-eu': 'Hosted outside the EU, so no personal data.',
+      'eu-and-efta': 'Hosted in the EU and EFTA. No personal data yet.',
       both: 'Hosted in the EU and outside it. What runs outside never sees personal data.',
     },
     provider: (inUse: number, ...rest: string[]) =>
@@ -337,6 +338,27 @@ export const en = {
       `${cost} of ${article(limit)} ${limit} limit${others === null ? '' : `, and ${others}`}.`,
     onBackups: (agents: number) =>
       agents === 1 ? '1 agent is on its backup.' : `${agentCount(agents)} are on their backups.`,
+    state: { connected: 'Connected', off: 'Not connected' },
+    byKey: 'Not connected. By key.',
+    noKey: 'Not connected, so none of its models is asked.',
+    connect: 'Connect',
+    connectOne: (name: string) => `Connect ${name}`,
+    add: 'Add a model provider',
+    which: 'Provider',
+    key: 'Key',
+    pasteKey: 'Paste the key from the provider',
+    keyHint: 'Typed once and stored encrypted. It is never shown again, to you or to any agent.',
+    connectAndTest: 'Connect and test',
+    noKeyYet: 'Paste the key first.',
+    keyRefused: (name: string) =>
+      `${name} refused this key. Check that it was copied whole, then paste it again.`,
+    notConnected: (name: string, what: string) => `${name} was not connected. ${what}`,
+    maybeNotConnected: (name: string, what: string) => `${name} may not be connected. ${what}`,
+    isConnected: (name: string) => `${name} is connected`,
+    nobodyUsesIt: 'No agent uses its models yet. Choose them in Models.',
+    alreadyUsed: 'Its models that agents use are asked from now on.',
+    connectedMeanwhile: (name: string) =>
+      `${name} was connected in another window meanwhile. This key and this limit were not kept.`,
     manage: 'Manage',
     manageOne: (name: string) => `Manage ${name}`,
     atLimit: (name: string) => `${name} is at its limit`,
@@ -369,6 +391,8 @@ export const en = {
     runs: {
       'in-eu': 'In the EU',
       'outside-eu': 'Outside the EU. Its models never see personal data.',
+      'eu-and-efta':
+        'In the EU, Norway, Iceland, Liechtenstein and Switzerland. Its models see no personal data yet.',
       both: 'In the EU and outside it. What runs outside never sees personal data.',
     },
     usedBy: 'Used by',
@@ -388,7 +412,7 @@ export const en = {
     lastUsed: (when: string) => `Last used ${when}.`,
     lastDay: (day: string, time: string) => `${day} ${time}`,
     notUsed: 'Not used yet.',
-    emptyText: 'Agents need a model to do any work. Connecting one here comes later.',
+    emptyText: 'Agents need a model to do any work.',
     spend: 'AI spend this month',
     all: 'All agents',
     of: (spent: string, limit: string) => `${spent} of ${limit}`,
@@ -468,7 +492,9 @@ export const en = {
     provider: (inUse: number, cost: string) =>
       `${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use. ${cost} this month.`,
     empty: 'No model provider is connected',
-    emptyText: 'Agents need a model to do any work. Connecting one here comes in a later phase.',
+    emptyText:
+      'Agents need a model to do any work. Connect a provider, then choose which model does which work.',
+    addProvider: 'Add a provider',
     notLoaded: 'The models could not be loaded',
     notLoadedText: 'The agents keep working with the models they have. Only this page is missing.',
     oneForEach: 'One for each kind of work.',

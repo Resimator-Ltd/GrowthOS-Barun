@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use time::Duration;
 use time::format_description::well_known::Rfc3339;
 
-use super::{Of, Router};
+use super::{Answered, Of, Router};
 use crate::asking;
 use crate::focus::{self, Focus};
 use crate::memory::{self, Memory};
@@ -272,7 +272,8 @@ impl Router {
         read(
             &self
                 .prompt(Of::Task(task), who, what, &document, silent)
-                .await?,
+                .await?
+                .text,
         )
     }
 
@@ -301,7 +302,7 @@ impl Router {
         what: &str,
         document: &Value,
         silent: &mut Vec<ModelId>,
-    ) -> Result<String, NoAnswer> {
+    ) -> Result<Answered, NoAnswer> {
         let mut document = document.clone();
         // An answer has it already, with the number under which it can be named.
         if document.get("focus").is_none()
@@ -309,12 +310,20 @@ impl Router {
         {
             document["focus"] = focus.text.into();
         }
-        let prompt = Prompt {
-            instructions: &format!("{ABOUT}\n\n{what}"),
-            content: &document.to_string(),
+        let instructions = format!("{ABOUT}\n\n{what}");
+        let with_memory = document.to_string();
+        // Nobody says yet which memories hold personal data. So a model that may not see any gets none of them (R-20).
+        if let Some(memory) = document.get_mut("memory") {
+            *memory = json!([]);
+        }
+        let without = document.to_string();
+        let prompt = |content| Prompt {
+            instructions: &instructions,
+            content,
             max_output: LONGEST_ANSWER,
         };
-        self.ask(of, who, prompt, silent).await
+        self.ask(of, who, [prompt(&with_memory), prompt(&without)], silent)
+            .await
     }
 }
 

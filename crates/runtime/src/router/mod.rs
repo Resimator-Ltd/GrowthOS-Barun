@@ -93,6 +93,13 @@ pub struct Router {
     pub patience: std::time::Duration,
 }
 
+/// What a model said.
+struct Answered {
+    text: String,
+    /// Whether it was given what the agent remembers.
+    saw_memory: bool,
+}
+
 impl Router {
     /// Asks the model of `who` for this work, or its backup, and gives the words that came. A model in
     /// `silent` did not answer a moment ago. It is not waited for again, and one that is silent now is added.
@@ -100,9 +107,9 @@ impl Router {
         &self,
         of: Of<'_>,
         who: AgentId,
-        prompt: Prompt<'_>,
+        [with_memory, without]: [Prompt<'_>; 2],
         silent: &mut Vec<ModelId>,
-    ) -> Result<String, NoAnswer> {
+    ) -> Result<Answered, NoAnswer> {
         let now = self.clock.now();
         let mut work = self.store.begin(self.workspace).await?;
         // As it is now. The work may have seen personal data since it was read.
@@ -157,14 +164,19 @@ impl Router {
                     refused = NoAnswer::NotForPersonalData;
                 }
                 Some(model) if model.price.currency == currency && model.counts() => {
+                    let saw_memory = model.may_see_personal_data();
+                    // What it says can repeat a memory. So from then on the work counts as personal, and whoever
+                    // goes on with it is a model that may see it.
+                    let has_memory = with_memory.content != without.content;
                     let call = Call {
                         of,
                         who,
                         instead_of,
-                        personal_data,
+                        personal_data: personal_data || saw_memory && has_memory,
                     };
+                    let prompt = if saw_memory { with_memory } else { without };
                     match self.call(call, &model, prompt).await? {
-                        Called::Answered(text) => return Ok(text),
+                        Called::Answered(text) => return Ok(Answered { text, saw_memory }),
                         Called::Silent => {
                             asked = true;
                             silent.push(id);
