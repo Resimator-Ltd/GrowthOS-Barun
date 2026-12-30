@@ -71,7 +71,7 @@ function Loaded({ map, businesses }: { map: CityMap; businesses: MapBusiness[] }
   const isHere = (id: string | null | undefined) => businesses.some((one) => one.id === id);
   const now = map.now.filter(({ business }) => isHere(business?.id));
   return (
-    <div className="go-withside">
+    <div className="go-withside map-industry">
       <div>
         <Section title={en.map.itsBusinesses}>
           <ul className="map-cards map-wide">
