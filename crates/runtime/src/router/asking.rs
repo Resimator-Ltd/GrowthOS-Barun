@@ -714,58 +714,64 @@ fn has_a_number(text: &str) -> bool {
 
 /// Each number, as it is written: "1,200" or "12.50". "Four" is 4, and "1,200.00" is 1,200.
 fn numbers(text: &str) -> impl Iterator<Item = String> {
+    let text = joined(text).to_lowercase();
+    let is_part = |one: char| one.is_alphanumeric() || matches!(one, '.' | ',');
+    let words: Vec<_> = text
+        .split(|one| !is_part(one))
+        .filter(|word| !word.is_empty())
+        .collect();
+    let numbers: Vec<_> = (0..words.len())
+        .filter(|at| words.get(*at).is_some_and(|word| is_number(word)))
+        .filter_map(|at| in_digits(&words, at))
+        .collect();
+    numbers.into_iter()
+}
+
+fn is_number(word: &str) -> bool {
+    word.chars().any(char::is_numeric) || word.split(['.', ',']).any(is_number_word)
+}
+
+fn is_number_word(word: &str) -> bool {
     const WORDS: &str = "zero two three four five six seven eight nine ten eleven twelve thirteen fourteen \
         fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
         hundred hundreds thousand thousands million millions billion billions dozen dozens half twice \
         double triple none";
-    let text = joined(text).to_lowercase();
-    let is_part = |one: char| one.is_alphanumeric() || matches!(one, '.' | ',');
-    let mut before = "";
-    let words: Vec<_> = text
-        .split(|one| !is_part(one))
-        .map(|word| word.trim_matches(['.', ',']))
-        .map(|word| (std::mem::replace(&mut before, word), word))
-        .filter(|(_, word)| {
-            word.chars().any(char::is_numeric)
-                || word
-                    .split(['.', ','])
-                    .any(|word| WORDS.split_whitespace().any(|number| number == word))
-        })
-        .map(|(before, word)| in_digits(before, word))
-        .collect();
-    words.into_iter()
+    WORDS.split_whitespace().any(|number| number == word)
 }
 
-/// One way to write a number, so that two can be compared.
-fn in_digits(before: &str, word: &str) -> String {
-    const TENS: [&str; 8] = [
-        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
-    ];
+/// One way to write the number at this place, so that two can be compared.
+fn in_digits(words: &[&str], at: usize) -> Option<String> {
     const SMALL: [&str; 13] = [
         "zero", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
         "twelve", "none",
     ];
-    // "Twenty-four" is not 4. It stays as it is.
-    if TENS.contains(&before) {
-        return word.to_owned();
+    let ends = |word: &&str| word.ends_with(['.', ',']);
+    let is_between = |word: &&&str| matches!(**word, "and" | "a" | "an");
+    let word = words.get(at)?.trim_matches(['.', ',']);
+    // "Twenty-four", "four hundred" and "a hundred and four" are not 4. Such a word stays as it is.
+    let mut before = words.get(..at)?.iter().rev().skip_while(is_between);
+    let mut after = words.get(at + 1..)?.iter().skip_while(is_between);
+    let has_more = before
+        .next()
+        .is_some_and(|one| !ends(one) && is_number_word(one))
+        || !ends(words.get(at)?)
+            && after
+                .next()
+                .is_some_and(|one| is_number_word(one.trim_matches(['.', ','])));
+    let small = SMALL.iter().position(|small| *small == word);
+    if let Some(small) = small.filter(|_| !has_more) {
+        let digits = if matches!(small, 0 | 12) {
+            0
+        } else {
+            small + 1
+        };
+        return Some(digits.to_string());
     }
-    let digits = match SMALL.iter().position(|small| *small == word) {
-        Some(0 | 12) => Some(0),
-        Some(at) => Some(at + 1),
-        None => None,
-    };
-    let whole = || {
-        let whole = word
-            .strip_suffix(".00")
-            .or_else(|| word.strip_suffix(",00"))?;
-        whole
-            .ends_with(|one: char| one.is_ascii_digit())
-            .then_some(whole)
-    };
-    digits.map_or_else(
-        || whole().unwrap_or(word).to_owned(),
-        |digits| digits.to_string(),
-    )
+    let whole = word
+        .strip_suffix(".00")
+        .or_else(|| word.strip_suffix(",00"));
+    let whole = whole.filter(|whole| whole.ends_with(|one: char| one.is_ascii_digit()));
+    Some(whole.unwrap_or(word).to_owned())
 }
 
 #[cfg(test)]
@@ -816,6 +822,8 @@ mod tests {
         for (one, other) in [
             ("4 customers", "Four customers"),
             ("In the city 4", "In the city four"),
+            ("4 of twenty paid.", "Of twenty, four paid."),
+            ("Four, 5 or six", "4, five or 6"),
             ("2 or 12", "Two or twelve"),
             ("€1,600", "€1 600.00"),
             ("€20", "20,00 €"),
@@ -827,6 +835,13 @@ mod tests {
         for (one, other) in [
             ("4 of them", "Twenty-four of them"),
             ("20 of them", "Twenty-four of them"),
+            ("4 came", "Four hundred came"),
+            ("3 came", "Three thousand came"),
+            ("2 came", "Two dozen came"),
+            ("4 came", "A hundred and four came"),
+            ("4 came", "Twenty - four came"),
+            ("4 hours", "Four and a half hours"),
+            ("4 hours", "It took four million."),
             ("€16", "€1,600.00"),
             ("1 of them", "Two of them"),
             ("10", "1.000"),
