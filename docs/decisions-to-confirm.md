@@ -350,6 +350,26 @@ the step. The owner makes the account, sets a monthly limit there, and puts the 
 server's settings. The key moves to the vault in phase 3 and is never sent in a message. If the
 spike (step 2.0) runs before there is a server, the owner puts a separate key with a small limit
 in the secret settings of the machine that runs it, and deletes that key afterwards.
+
+Read on 30 December 2026 in Mistral's documentation
+([places](https://docs.mistral.ai/inference/regional-inference),
+[limits](https://docs.mistral.ai/admin/billing-usage/limits),
+[prices](https://docs.mistral.ai/inference/pricing)), and not tried yet:
+
+- The address `https://api.eu.mistral.ai` works in data centers of the EU **and of EFTA**, which is
+  Switzerland, Norway, Iceland and Liechtenstein, and costs 10% more. The account, its keys, the
+  bills and the usage numbers may be kept elsewhere. The usual address promises no place at all, so
+  Growth OS uses only this one. R-20 speaks of the EU, so the yes to this provider has to include
+  EFTA.
+- This address serves only the models that run there. The only kind of tool is an agent's own ones,
+  which is all that step 2.4 needs.
+- A limit can be set for one key. When it is reached, the provider refuses every further call.
+  Whoever sets the limit chooses who gets an email at 90% and at 100%.
+- A million tokens in and out cost 0.15 and 0.60 dollars with Mistral Small 4, and 0.70 and 2.10
+  dollars with Mistral Large 4, before the 10%.
+- Whether Mistral trains on what is sent through a paid key is not on these pages. It is checked
+  before an agent may send personal data there (R-20).
+
 **Answer: open.**
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
