@@ -392,12 +392,12 @@ pub async fn quiet(work: &mut Work, groups: &[Vec<ModelId>]) -> Result<Vec<Optio
         "with member as (select * from unnest($1::int[], $2::uuid[]) as m (place, model_id)),
               answered as (
                 select m.place, max((select max(c.at) from app.model_calls c
-                                      where c.model_id = m.model_id and c.state = 'answered')) as at
+                                      where c.model_id = m.model_id and (c.state = 'answered' or c.refused))) as at
                   from member m group by m.place),
               silent as (
                 select m.place, min(c.at) as since
                   from member m
-                  join app.model_calls c on c.model_id = m.model_id and c.state in ('silent', 'unsure')
+                  join app.model_calls c on c.model_id = m.model_id and c.state in ('silent', 'unsure') and not c.refused
                   left join answered a on a.place = m.place
                  where a.at is null or c.at > a.at
                  group by m.place)

@@ -1550,8 +1550,9 @@ update your browser, or open the page in another one."
    says it. A rate that is looked up every day would need another service.
 4. **Two models:** GPT-6.2 Sol for everyday work and GPT-6 Luna for simple, frequent work. The largest one costs four times as much as Sol and is left out until the owner wants it.
 5. **When a provider is connected, work that waited for its limit goes on,** as it does after a new limit.
-6. **When a model does not want to do something, the backup is asked,** whichever provider it is from. When that gives no answer either, the task ends at once with "The agent gave an answer that
-   cannot be used." Asking again would cost the same again.
+6. **When a model does not want to do something, the backup is asked,** whichever provider it is from, and does the rest of this try. The one that refused is not asked again in it, because
+   that would cost the same again. When the backup is silent or at a limit, the work waits for it as always. When it refuses too, the task ends with "The agent gave an answer that
+   cannot be used."
 7. **New words:** "OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days."
 
 The picture is `docs/evidence/step-3.4b-openai.jpg`.
