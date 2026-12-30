@@ -55,7 +55,7 @@
    "x": 0,
    "y": 300,
    "w": 1440,
-   "h": 3337,
+   "h": 3411,
    "title": "Start · Design spec"
   },
   "System-Additions.dc.html": {
@@ -451,6 +451,24 @@
    "page": "r2",
    "is_interactive": true
   },
+  "R2-Industry-Plain.dc.html": {
+   "x": 3080,
+   "y": 3651,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner · Step in · One industry · Two businesses, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Industry-One-Plain.dc.html": {
+   "x": 4620,
+   "y": 3651,
+   "w": 1440,
+   "h": 900,
+   "title": "Owner · Step in · One industry · One business only, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
   "R2-Biz-Now.dc.html": {
    "x": 0,
    "y": 5358,
@@ -511,6 +529,69 @@
    "w": 1440,
    "h": 1091,
    "title": "Owner · Step in · Business, Now · Paused",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Biz-Now-Plain.dc.html": {
+   "x": 4620,
+   "y": 5358,
+   "w": 1440,
+   "h": 1030,
+   "title": "Owner · Step in · Business, Now · Good, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Biz-Watch-Plain.dc.html": {
+   "x": 4620,
+   "y": 6528,
+   "w": 1440,
+   "h": 970,
+   "title": "Owner · Step in · Business, Now · Watch, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Biz-Act-Plain.dc.html": {
+   "x": 4620,
+   "y": 7638,
+   "w": 1440,
+   "h": 910,
+   "title": "Owner · Step in · Business, Now · Act, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Biz-Focus-Plain.dc.html": {
+   "x": 6160,
+   "y": 5358,
+   "w": 1440,
+   "h": 986,
+   "title": "Owner · Step in · Business, Now · Setting a new focus, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Biz-FocusSet-Plain.dc.html": {
+   "x": 6160,
+   "y": 6484,
+   "w": 1440,
+   "h": 1030,
+   "title": "Owner · Step in · Business, Now · Focus set, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Biz-PauseConfirm-Plain.dc.html": {
+   "x": 7700,
+   "y": 5358,
+   "w": 1440,
+   "h": 1030,
+   "title": "Owner · Step in · Business, Now · Pause, confirm, without the 3D scene",
+   "page": "r2",
+   "is_interactive": true
+  },
+  "R2-Biz-Paused-Plain.dc.html": {
+   "x": 7700,
+   "y": 6528,
+   "w": 1440,
+   "h": 1030,
+   "title": "Owner · Step in · Business, Now · Paused, without the 3D scene",
    "page": "r2",
    "is_interactive": true
   },
@@ -4557,6 +4638,8 @@
   "R2-Map-NoCity.dc.html",
   "R2-Industry.dc.html",
   "R2-Industry-One.dc.html",
+  "R2-Industry-Plain.dc.html",
+  "R2-Industry-One-Plain.dc.html",
   "R2-Biz-Now.dc.html",
   "R2-Biz-Watch.dc.html",
   "R2-Biz-Act.dc.html",
@@ -4564,6 +4647,13 @@
   "R2-Biz-FocusSet.dc.html",
   "R2-Biz-PauseConfirm.dc.html",
   "R2-Biz-Paused.dc.html",
+  "R2-Biz-Now-Plain.dc.html",
+  "R2-Biz-Watch-Plain.dc.html",
+  "R2-Biz-Act-Plain.dc.html",
+  "R2-Biz-Focus-Plain.dc.html",
+  "R2-Biz-FocusSet-Plain.dc.html",
+  "R2-Biz-PauseConfirm-Plain.dc.html",
+  "R2-Biz-Paused-Plain.dc.html",
   "R2-Biz-Plan.dc.html",
   "R2-Biz-Goal.dc.html",
   "R2-Biz-NoPlan.dc.html",
@@ -5210,7 +5300,7 @@
    "y": 3351,
    "text": "Owner · Step in · One industry",
    "kind": "title1",
-   "maxW": 2980,
+   "maxW": 6060,
    "page": "r2"
   },
   "n25": {
@@ -5232,14 +5322,23 @@
    "page": "r2"
   },
   "n27": {
+   "x": -780,
+   "y": 4171,
+   "w": 680,
+   "text": "Handoff notes, without the 3D scene\nFrames: R2-Industry-Plain, R2-Industry-One-Plain. Build these until the 3D city exists.\nRoute: /industry/:id. The same route and data as the 3D frames. No scene and no BusinessTag.\nLayout: one panel. On top the BackLink, the icon with the name, and the note. Under it two columns: the page, and a side column of var(--side).\nPage: FigureStrip, then Businesses (BusinessCard, two to a row), then Together (RankList) or the Banner \"One business so far\".\nSide column: In this industry (what waits for you), then Happening now (Activity).\nActions: Whole city → /map?view=list. A card → /business/:id. A row under In this industry → /inbox/:id. See them → /ideas.\nLeft out at first: the FigureStrip and Together go as whole sections, and BusinessCard is given no figure, figureNote or goal. Nothing else moves.\nStates: Two businesses, One business only. The same two as with the scene.\nKeyboard: Tab goes BackLink, the cards from left to right, then the side column. Enter opens. Each card is one button.",
+   "fill": "gray",
+   "size": "s",
+   "page": "r2"
+  },
+  "n28": {
    "x": 0,
    "y": 5058,
    "text": "Owner · Step in · One business, Now",
    "kind": "title1",
-   "maxW": 4520,
+   "maxW": 9140,
    "page": "r2"
   },
-  "n28": {
+  "n29": {
    "x": -780,
    "y": 5358,
    "w": 680,
@@ -5248,7 +5347,7 @@
    "size": "s",
    "page": "r2"
   },
-  "n29": {
+  "n30": {
    "x": -780,
    "y": 5570,
    "w": 680,
@@ -5257,7 +5356,16 @@
    "size": "s",
    "page": "r2"
   },
-  "n30": {
+  "n31": {
+   "x": -780,
+   "y": 6094,
+   "w": 680,
+   "text": "Handoff notes, without the 3D scene\nFrames: the seven that end in -Plain. Build these until the 3D office exists.\nRoute: /business/:id?tab=now. The same route, data and live updates as the 3D frames. No room, no NameTag, no speech bubble: what agents say is in Talk.\nLayout: the header and the tabs bar are the ones of Plan and results (PageHeader, then Tabs, Health and StageBar), so changing the tab moves nothing. Under them two columns: the page, and a side column of var(--side).\nSide column, first block: what needs you. One of: the Question, For you to do (TodoList), the answered Question with Undo, or the Banner of a paused business. Then Talk.\nPink is only on the yes of the Question, on an agent who waits for you, and on the counts in the menu.\nPage, top to bottom: summary beside the last decision, FigureStrip, the team (count, then AgentRow two to a row), AskBar, the buttons.\nActions: yes, no or later on the Question → POST /questions/:id/answer. Open → the launch checks. An AgentRow → /agent/:id. Ask → POST /businesses/:id/ask. Set the focus → POST /businesses/:id/focus {text}, then the answered Question and a Toast, both with Undo for 10 minutes. Pause this business → Dialog. Pause it → POST /businesses/:id/pause. Start again → POST /businesses/:id/start. BackLink → /industry/:id, or /map?view=list when the industry has no page.\nLeft out at first: the FigureStrip, the line with the team index and Performance, the call button of each AgentRow (give no onCall), and Call the whole team. Each is a block or a row of its own, so nothing else moves.\nStates: Good, Watch, Act, Typing a focus, Focus set, Pause (Dialog), Paused.\nKeyboard: Tab goes BackLink, the tabs, the page from top to bottom, then the side column. The tabs use the arrow keys. Enter in the AskBar sends. The Dialog takes the focus, Escape closes it and pauses nothing, and the focus returns to Pause this business.",
+   "fill": "gray",
+   "size": "s",
+   "page": "r2"
+  },
+  "n32": {
    "x": 0,
    "y": 9147,
    "text": "Owner · Step in · One business, the other tabs",
@@ -5265,7 +5373,7 @@
    "maxW": 6060,
    "page": "r2"
   },
-  "n31": {
+  "n33": {
    "x": -780,
    "y": 9447,
    "w": 680,
@@ -5274,7 +5382,7 @@
    "size": "s",
    "page": "r2"
   },
-  "n32": {
+  "n34": {
    "x": -780,
    "y": 9659,
    "w": 680,
@@ -5283,7 +5391,7 @@
    "size": "s",
    "page": "r2"
   },
-  "n33": {
+  "n35": {
    "x": 0,
    "y": 13727,
    "text": "Owner · Step in · One agent",
@@ -5291,7 +5399,7 @@
    "maxW": 9140,
    "page": "r2"
   },
-  "n34": {
+  "n36": {
    "x": -780,
    "y": 14027,
    "w": 680,
@@ -5300,7 +5408,7 @@
    "size": "s",
    "page": "r2"
   },
-  "n35": {
+  "n37": {
    "x": -780,
    "y": 14335,
    "w": 680,
@@ -5309,7 +5417,7 @@
    "size": "s",
    "page": "r2"
   },
-  "n36": {
+  "n38": {
    "x": 0,
    "y": 18098,
    "text": "Owner · Step in · One task",
@@ -5317,7 +5425,7 @@
    "maxW": 6060,
    "page": "r2"
   },
-  "n37": {
+  "n39": {
    "x": -780,
    "y": 18398,
    "w": 680,
@@ -5326,7 +5434,7 @@
    "size": "s",
    "page": "r2"
   },
-  "n38": {
+  "n40": {
    "x": -780,
    "y": 18634,
    "w": 680,
@@ -5335,7 +5443,7 @@
    "size": "s",
    "page": "r2"
   },
-  "n39": {
+  "n41": {
    "x": 0,
    "y": 0,
    "text": "Owner · Step in · Ask an agent or the Chief",
@@ -5343,7 +5451,7 @@
    "maxW": 6060,
    "page": "r3"
   },
-  "n40": {
+  "n42": {
    "x": -780,
    "y": 300,
    "w": 680,
@@ -5352,7 +5460,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n41": {
+  "n43": {
    "x": -780,
    "y": 536,
    "w": 680,
@@ -5361,7 +5469,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n42": {
+  "n44": {
    "x": 0,
    "y": 3540,
    "text": "Owner · Step in · Video call with one agent",
@@ -5369,7 +5477,7 @@
    "maxW": 4520,
    "page": "r3"
   },
-  "n43": {
+  "n45": {
    "x": -780,
    "y": 3840,
    "w": 680,
@@ -5378,7 +5486,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n44": {
+  "n46": {
    "x": -780,
    "y": 4076,
    "w": 680,
@@ -5387,7 +5495,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n45": {
+  "n47": {
    "x": 0,
    "y": 7080,
    "text": "Owner · Morning · Morning call with all managers",
@@ -5395,7 +5503,7 @@
    "maxW": 12220,
    "page": "r3"
   },
-  "n46": {
+  "n48": {
    "x": -780,
    "y": 7380,
    "w": 680,
@@ -5404,7 +5512,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n47": {
+  "n49": {
    "x": -780,
    "y": 7640,
    "w": 680,
@@ -5413,7 +5521,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n48": {
+  "n50": {
    "x": 0,
    "y": 10620,
    "text": "Owner · Morning · Calendar",
@@ -5421,7 +5529,7 @@
    "maxW": 7600,
    "page": "r3"
   },
-  "n49": {
+  "n51": {
    "x": -780,
    "y": 10920,
    "w": 680,
@@ -5430,7 +5538,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n50": {
+  "n52": {
    "x": -780,
    "y": 11156,
    "w": 680,
@@ -5439,7 +5547,7 @@
    "size": "s",
    "page": "r3"
   },
-  "n51": {
+  "n53": {
    "x": 0,
    "y": 0,
    "text": "Owner · Idea to business · Idea factory and one idea",
@@ -5447,7 +5555,7 @@
    "maxW": 7600,
    "page": "r4"
   },
-  "n52": {
+  "n54": {
    "x": -780,
    "y": 300,
    "w": 680,
@@ -5456,7 +5564,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n53": {
+  "n55": {
    "x": -780,
    "y": 536,
    "w": 680,
@@ -5465,7 +5573,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n54": {
+  "n56": {
    "x": 0,
    "y": 3540,
    "text": "Owner · Idea to business · Start and validate",
@@ -5473,7 +5581,7 @@
    "maxW": 6060,
    "page": "r4"
   },
-  "n55": {
+  "n57": {
    "x": -780,
    "y": 3840,
    "w": 680,
@@ -5482,7 +5590,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n56": {
+  "n58": {
    "x": -780,
    "y": 4076,
    "w": 680,
@@ -5491,7 +5599,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n57": {
+  "n59": {
    "x": 0,
    "y": 7110,
    "text": "Owner · Idea to business · Design, build and the app stores",
@@ -5499,7 +5607,7 @@
    "maxW": 6060,
    "page": "r4"
   },
-  "n58": {
+  "n60": {
    "x": -780,
    "y": 7410,
    "w": 680,
@@ -5508,7 +5616,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n59": {
+  "n61": {
    "x": -780,
    "y": 7646,
    "w": 680,
@@ -5517,7 +5625,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n60": {
+  "n62": {
    "x": 0,
    "y": 11477,
    "text": "Owner · Idea to business · R&D lab",
@@ -5525,7 +5633,7 @@
    "maxW": 2980,
    "page": "r4"
   },
-  "n61": {
+  "n63": {
    "x": -780,
    "y": 11777,
    "w": 680,
@@ -5534,7 +5642,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n62": {
+  "n64": {
    "x": -780,
    "y": 12013,
    "w": 680,
@@ -5543,7 +5651,7 @@
    "size": "s",
    "page": "r4"
   },
-  "n63": {
+  "n65": {
    "x": 0,
    "y": 0,
    "text": "Owner · Growth · This week, three layouts to choose from",
@@ -5551,7 +5659,7 @@
    "maxW": 4520,
    "page": "r5"
   },
-  "n64": {
+  "n66": {
    "x": -780,
    "y": 300,
    "w": 680,
@@ -5560,7 +5668,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n65": {
+  "n67": {
    "x": -780,
    "y": 512,
    "w": 680,
@@ -5569,7 +5677,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n66": {
+  "n68": {
    "x": 0,
    "y": 2024,
    "text": "Owner · Growth · This week",
@@ -5577,7 +5685,7 @@
    "maxW": 6060,
    "page": "r5"
   },
-  "n67": {
+  "n69": {
    "x": -780,
    "y": 2324,
    "w": 680,
@@ -5586,7 +5694,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n68": {
+  "n70": {
    "x": -780,
    "y": 2560,
    "w": 680,
@@ -5595,7 +5703,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n69": {
+  "n71": {
    "x": 0,
    "y": 5652,
    "text": "Owner · Growth · Contacts",
@@ -5603,7 +5711,7 @@
    "maxW": 4520,
    "page": "r5"
   },
-  "n70": {
+  "n72": {
    "x": -780,
    "y": 5952,
    "w": 680,
@@ -5612,7 +5720,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n71": {
+  "n73": {
    "x": -780,
    "y": 6188,
    "w": 680,
@@ -5621,7 +5729,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n72": {
+  "n74": {
    "x": 0,
    "y": 9298,
    "text": "Owner · Growth · Messages to send",
@@ -5629,7 +5737,7 @@
    "maxW": 4520,
    "page": "r5"
   },
-  "n73": {
+  "n75": {
    "x": -780,
    "y": 9598,
    "w": 680,
@@ -5638,7 +5746,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n74": {
+  "n76": {
    "x": -780,
    "y": 9834,
    "w": 680,
@@ -5647,7 +5755,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n75": {
+  "n77": {
    "x": 0,
    "y": 13973,
    "text": "Owner · Growth · Content and creators",
@@ -5655,7 +5763,7 @@
    "maxW": 4520,
    "page": "r5"
   },
-  "n76": {
+  "n78": {
    "x": -780,
    "y": 14273,
    "w": 680,
@@ -5664,7 +5772,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n77": {
+  "n79": {
    "x": -780,
    "y": 14509,
    "w": 680,
@@ -5673,7 +5781,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n78": {
+  "n80": {
    "x": 0,
    "y": 18191,
    "text": "Owner · Growth · The plan to win customers",
@@ -5681,7 +5789,7 @@
    "maxW": 2980,
    "page": "r5"
   },
-  "n79": {
+  "n81": {
    "x": -780,
    "y": 18491,
    "w": 680,
@@ -5690,7 +5798,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n80": {
+  "n82": {
    "x": -780,
    "y": 18727,
    "w": 680,
@@ -5699,7 +5807,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n81": {
+  "n83": {
    "x": 0,
    "y": 24324,
    "text": "Owner · Growth · Channels",
@@ -5707,7 +5815,7 @@
    "maxW": 2980,
    "page": "r5"
   },
-  "n82": {
+  "n84": {
    "x": -780,
    "y": 24624,
    "w": 680,
@@ -5716,7 +5824,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n83": {
+  "n85": {
    "x": -780,
    "y": 24860,
    "w": 680,
@@ -5725,7 +5833,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n84": {
+  "n86": {
    "x": 0,
    "y": 32734,
    "text": "Owner · Growth · Social posts on every network",
@@ -5733,7 +5841,7 @@
    "maxW": 6060,
    "page": "r5"
   },
-  "n85": {
+  "n87": {
    "x": -780,
    "y": 33034,
    "w": 680,
@@ -5742,7 +5850,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n86": {
+  "n88": {
    "x": -780,
    "y": 33294,
    "w": 680,
@@ -5751,7 +5859,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n87": {
+  "n89": {
    "x": 0,
    "y": 40113,
    "text": "Owner · Growth · Paid ads",
@@ -5759,7 +5867,7 @@
    "maxW": 4520,
    "page": "r5"
   },
-  "n88": {
+  "n90": {
    "x": -780,
    "y": 40413,
    "w": 680,
@@ -5768,7 +5876,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n89": {
+  "n91": {
    "x": -780,
    "y": 40673,
    "w": 680,
@@ -5777,7 +5885,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n90": {
+  "n92": {
    "x": 0,
    "y": 45983,
    "text": "Owner · Growth · Cold outreach",
@@ -5785,7 +5893,7 @@
    "maxW": 4520,
    "page": "r5"
   },
-  "n91": {
+  "n93": {
    "x": -780,
    "y": 46283,
    "w": 680,
@@ -5794,7 +5902,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n92": {
+  "n94": {
    "x": -780,
    "y": 46519,
    "w": 680,
@@ -5803,7 +5911,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n93": {
+  "n95": {
    "x": 0,
    "y": 50757,
    "text": "Owner · Growth · The YouTube channel of the business",
@@ -5811,7 +5919,7 @@
    "maxW": 2980,
    "page": "r5"
   },
-  "n94": {
+  "n96": {
    "x": -780,
    "y": 51057,
    "w": 680,
@@ -5820,7 +5928,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n95": {
+  "n97": {
    "x": -780,
    "y": 51293,
    "w": 680,
@@ -5829,7 +5937,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n96": {
+  "n98": {
    "x": 0,
    "y": 57210,
    "text": "Owner · Growth · Signals",
@@ -5837,7 +5945,7 @@
    "maxW": 2980,
    "page": "r5"
   },
-  "n97": {
+  "n99": {
    "x": -780,
    "y": 57510,
    "w": 680,
@@ -5846,7 +5954,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n98": {
+  "n100": {
    "x": -780,
    "y": 57746,
    "w": 680,
@@ -5855,7 +5963,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n99": {
+  "n101": {
    "x": 0,
    "y": 63807,
    "text": "Owner · Growth · The growth lab of this business",
@@ -5863,7 +5971,7 @@
    "maxW": 2980,
    "page": "r5"
   },
-  "n100": {
+  "n102": {
    "x": -780,
    "y": 64107,
    "w": 680,
@@ -5872,7 +5980,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n101": {
+  "n103": {
    "x": -780,
    "y": 64319,
    "w": 680,
@@ -5881,7 +5989,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n102": {
+  "n104": {
    "x": 0,
    "y": 71116,
    "text": "Owner · Growth · Results",
@@ -5889,7 +5997,7 @@
    "maxW": 1440,
    "page": "r5"
   },
-  "n103": {
+  "n105": {
    "x": -780,
    "y": 71416,
    "w": 680,
@@ -5898,7 +6006,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n104": {
+  "n106": {
    "x": -780,
    "y": 71628,
    "w": 680,
@@ -5907,7 +6015,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n105": {
+  "n107": {
    "x": 0,
    "y": 74305,
    "text": "Owner · Growth · Growth tools and connections",
@@ -5915,7 +6023,7 @@
    "maxW": 1440,
    "page": "r5"
   },
-  "n106": {
+  "n108": {
    "x": -780,
    "y": 74605,
    "w": 680,
@@ -5924,7 +6032,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n107": {
+  "n109": {
    "x": -780,
    "y": 74841,
    "w": 680,
@@ -5933,7 +6041,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n108": {
+  "n110": {
    "x": 0,
    "y": 83437,
    "text": "Owner · Growth · Communities, reviews and a launch",
@@ -5941,7 +6049,7 @@
    "maxW": 6060,
    "page": "r5"
   },
-  "n109": {
+  "n111": {
    "x": -780,
    "y": 83737,
    "w": 680,
@@ -5950,7 +6058,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n110": {
+  "n112": {
    "x": -780,
    "y": 84021,
    "w": 680,
@@ -5959,7 +6067,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n111": {
+  "n113": {
    "x": 0,
    "y": 92849,
    "text": "Owner · Growth · Articles on your site, Medium and others",
@@ -5967,7 +6075,7 @@
    "maxW": 2980,
    "page": "r5"
   },
-  "n112": {
+  "n114": {
    "x": -780,
    "y": 93149,
    "w": 680,
@@ -5976,7 +6084,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n113": {
+  "n115": {
    "x": -780,
    "y": 93385,
    "w": 680,
@@ -5985,7 +6093,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n114": {
+  "n116": {
    "x": 0,
    "y": 96138,
    "text": "Owner · Growth · Found in search and in AI answers",
@@ -5993,7 +6101,7 @@
    "maxW": 4520,
    "page": "r5"
   },
-  "n115": {
+  "n117": {
    "x": -780,
    "y": 96438,
    "w": 680,
@@ -6002,7 +6110,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n116": {
+  "n118": {
    "x": -780,
    "y": 96698,
    "w": 680,
@@ -6011,7 +6119,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n117": {
+  "n119": {
    "x": 0,
    "y": 100883,
    "text": "Owner · Growth · Product-market fit",
@@ -6019,7 +6127,7 @@
    "maxW": 7600,
    "page": "r5"
   },
-  "n118": {
+  "n120": {
    "x": -780,
    "y": 101183,
    "w": 680,
@@ -6028,7 +6136,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n119": {
+  "n121": {
    "x": -780,
    "y": 101491,
    "w": 680,
@@ -6037,7 +6145,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n120": {
+  "n122": {
    "x": -780,
    "y": 102447,
    "w": 680,
@@ -6046,7 +6154,7 @@
    "size": "s",
    "page": "r5"
   },
-  "n121": {
+  "n123": {
    "x": 0,
    "y": 0,
    "text": "Owner · Money · Finances",
@@ -6054,7 +6162,7 @@
    "maxW": 2980,
    "page": "r6"
   },
-  "n122": {
+  "n124": {
    "x": -780,
    "y": 300,
    "w": 680,
@@ -6063,7 +6171,7 @@
    "size": "s",
    "page": "r6"
   },
-  "n123": {
+  "n125": {
    "x": -780,
    "y": 536,
    "w": 680,
@@ -6072,7 +6180,7 @@
    "size": "s",
    "page": "r6"
   },
-  "n124": {
+  "n126": {
    "x": 0,
    "y": 5806,
    "text": "Owner · Money · Budgets",
@@ -6080,7 +6188,7 @@
    "maxW": 4520,
    "page": "r6"
   },
-  "n125": {
+  "n127": {
    "x": -780,
    "y": 6106,
    "w": 680,
@@ -6089,7 +6197,7 @@
    "size": "s",
    "page": "r6"
   },
-  "n126": {
+  "n128": {
    "x": -780,
    "y": 6342,
    "w": 680,
@@ -6098,7 +6206,7 @@
    "size": "s",
    "page": "r6"
   },
-  "n127": {
+  "n129": {
    "x": 0,
    "y": 11091,
    "text": "Owner · Money · Trading, paper and live",
@@ -6106,7 +6214,7 @@
    "maxW": 7600,
    "page": "r6"
   },
-  "n128": {
+  "n130": {
    "x": -780,
    "y": 11391,
    "w": 680,
@@ -6115,7 +6223,7 @@
    "size": "s",
    "page": "r6"
   },
-  "n129": {
+  "n131": {
    "x": -780,
    "y": 11699,
    "w": 680,
@@ -6124,7 +6232,7 @@
    "size": "s",
    "page": "r6"
   },
-  "n130": {
+  "n132": {
    "x": 0,
    "y": 0,
    "text": "Owner · Agents · Company chart",
@@ -6132,7 +6240,7 @@
    "maxW": 4520,
    "page": "r7"
   },
-  "n131": {
+  "n133": {
    "x": -780,
    "y": 300,
    "w": 680,
@@ -6141,7 +6249,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n132": {
+  "n134": {
    "x": -780,
    "y": 512,
    "w": 680,
@@ -6150,7 +6258,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n133": {
+  "n135": {
    "x": 0,
    "y": 3953,
    "text": "Owner · Agents · Performance",
@@ -6158,7 +6266,7 @@
    "maxW": 7600,
    "page": "r7"
   },
-  "n134": {
+  "n136": {
    "x": -780,
    "y": 4253,
    "w": 680,
@@ -6167,7 +6275,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n135": {
+  "n137": {
    "x": -780,
    "y": 4489,
    "w": 680,
@@ -6176,7 +6284,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n136": {
+  "n138": {
    "x": -780,
    "y": 5205,
    "w": 680,
@@ -6185,7 +6293,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n137": {
+  "n139": {
    "x": -780,
    "y": 5537,
    "w": 680,
@@ -6194,7 +6302,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n138": {
+  "n140": {
    "x": 0,
    "y": 9127,
    "text": "Owner · Agents · Hire an agent, test, trial and review",
@@ -6202,7 +6310,7 @@
    "maxW": 15300,
    "page": "r7"
   },
-  "n139": {
+  "n141": {
    "x": -780,
    "y": 9427,
    "w": 680,
@@ -6211,7 +6319,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n140": {
+  "n142": {
    "x": -780,
    "y": 9783,
    "w": 680,
@@ -6220,7 +6328,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n141": {
+  "n143": {
    "x": 0,
    "y": 17127,
    "text": "Owner · Agents · Models",
@@ -6228,7 +6336,7 @@
    "maxW": 10680,
    "page": "r7"
   },
-  "n142": {
+  "n144": {
    "x": -780,
    "y": 17427,
    "w": 680,
@@ -6237,7 +6345,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n143": {
+  "n145": {
    "x": -780,
    "y": 17711,
    "w": 680,
@@ -6246,7 +6354,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n144": {
+  "n146": {
    "x": -780,
    "y": 18677,
    "w": 680,
@@ -6255,7 +6363,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n145": {
+  "n147": {
    "x": -780,
    "y": 19033,
    "w": 680,
@@ -6264,7 +6372,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n146": {
+  "n148": {
    "x": 0,
    "y": 25408,
    "text": "Owner · Agents · Costs and access",
@@ -6272,7 +6380,7 @@
    "maxW": 10680,
    "page": "r7"
   },
-  "n147": {
+  "n149": {
    "x": -780,
    "y": 25708,
    "w": 680,
@@ -6281,7 +6389,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n148": {
+  "n150": {
    "x": -780,
    "y": 26088,
    "w": 680,
@@ -6290,7 +6398,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n149": {
+  "n151": {
    "x": -780,
    "y": 26900,
    "w": 680,
@@ -6299,7 +6407,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n150": {
+  "n152": {
    "x": -780,
    "y": 27256,
    "w": 680,
@@ -6308,7 +6416,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n151": {
+  "n153": {
    "x": 0,
    "y": 34527,
    "text": "Owner · Agents · New services",
@@ -6316,7 +6424,7 @@
    "maxW": 19920,
    "page": "r7"
   },
-  "n152": {
+  "n154": {
    "x": -780,
    "y": 34827,
    "w": 680,
@@ -6325,7 +6433,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n153": {
+  "n155": {
    "x": -780,
    "y": 35207,
    "w": 680,
@@ -6334,7 +6442,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n154": {
+  "n156": {
    "x": -780,
    "y": 36019,
    "w": 680,
@@ -6343,7 +6451,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n155": {
+  "n157": {
    "x": -780,
    "y": 36327,
    "w": 680,
@@ -6352,7 +6460,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n156": {
+  "n158": {
    "x": 0,
    "y": 40356,
    "text": "Owner · Agents · Memory and lessons",
@@ -6360,7 +6468,7 @@
    "maxW": 6060,
    "page": "r7"
   },
-  "n157": {
+  "n159": {
    "x": -780,
    "y": 40656,
    "w": 680,
@@ -6369,7 +6477,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n158": {
+  "n160": {
    "x": -780,
    "y": 40868,
    "w": 680,
@@ -6378,7 +6486,7 @@
    "size": "s",
    "page": "r7"
   },
-  "n159": {
+  "n161": {
    "x": 0,
    "y": 0,
    "text": "Owner · First day · Sign in and first steps",
@@ -6386,7 +6494,7 @@
    "maxW": 6060,
    "page": "r8"
   },
-  "n160": {
+  "n162": {
    "x": -780,
    "y": 300,
    "w": 680,
@@ -6395,7 +6503,7 @@
    "size": "s",
    "page": "r8"
   },
-  "n161": {
+  "n163": {
    "x": -780,
    "y": 536,
    "w": 680,
@@ -6404,7 +6512,7 @@
    "size": "s",
    "page": "r8"
   },
-  "n162": {
+  "n164": {
    "x": 0,
    "y": 2510,
    "text": "Owner · The frame · World map",
@@ -6412,7 +6520,7 @@
    "maxW": 2980,
    "page": "r8"
   },
-  "n163": {
+  "n165": {
    "x": -780,
    "y": 2810,
    "w": 680,
@@ -6421,7 +6529,7 @@
    "size": "s",
    "page": "r8"
   },
-  "n164": {
+  "n166": {
    "x": -780,
    "y": 3022,
    "w": 680,
@@ -6430,7 +6538,7 @@
    "size": "s",
    "page": "r8"
   },
-  "n165": {
+  "n167": {
    "x": 0,
    "y": 5010,
    "text": "Owner · The frame · Settings and the emergency stop",
@@ -6438,7 +6546,7 @@
    "maxW": 9140,
    "page": "r8"
   },
-  "n166": {
+  "n168": {
    "x": -780,
    "y": 5310,
    "w": 680,
@@ -6447,7 +6555,7 @@
    "size": "s",
    "page": "r8"
   },
-  "n167": {
+  "n169": {
    "x": -780,
    "y": 5546,
    "w": 680,
@@ -6456,7 +6564,7 @@
    "size": "s",
    "page": "r8"
   },
-  "n168": {
+  "n170": {
    "x": 0,
    "y": 0,
    "text": "Owner · Private · Home",
@@ -6464,7 +6572,7 @@
    "maxW": 2980,
    "page": "r9"
   },
-  "n169": {
+  "n171": {
    "x": -780,
    "y": 300,
    "w": 680,
@@ -6473,7 +6581,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n170": {
+  "n172": {
    "x": -780,
    "y": 536,
    "w": 680,
@@ -6482,7 +6590,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n171": {
+  "n173": {
    "x": 0,
    "y": 5257,
    "text": "Owner · Private · News brief",
@@ -6490,7 +6598,7 @@
    "maxW": 4520,
    "page": "r9"
   },
-  "n172": {
+  "n174": {
    "x": -780,
    "y": 5557,
    "w": 680,
@@ -6499,7 +6607,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n173": {
+  "n175": {
    "x": -780,
    "y": 5769,
    "w": 680,
@@ -6508,7 +6616,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n174": {
+  "n176": {
    "x": 0,
    "y": 8055,
    "text": "Owner · Private · Email",
@@ -6516,7 +6624,7 @@
    "maxW": 2980,
    "page": "r9"
   },
-  "n175": {
+  "n177": {
    "x": -780,
    "y": 8355,
    "w": 680,
@@ -6525,7 +6633,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n176": {
+  "n178": {
    "x": -780,
    "y": 8591,
    "w": 680,
@@ -6534,7 +6642,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n177": {
+  "n179": {
    "x": 0,
    "y": 11595,
    "text": "Owner · Private · Content studio",
@@ -6542,7 +6650,7 @@
    "maxW": 4520,
    "page": "r9"
   },
-  "n178": {
+  "n180": {
    "x": -780,
    "y": 11895,
    "w": 680,
@@ -6551,7 +6659,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n179": {
+  "n181": {
    "x": -780,
    "y": 12179,
    "w": 680,
@@ -6560,7 +6668,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n180": {
+  "n182": {
    "x": 0,
    "y": 16175,
    "text": "Owner · Private · Final check of a video, channels and results",
@@ -6568,7 +6676,7 @@
    "maxW": 12220,
    "page": "r9"
   },
-  "n181": {
+  "n183": {
    "x": -780,
    "y": 16475,
    "w": 680,
@@ -6577,7 +6685,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n182": {
+  "n184": {
    "x": -780,
    "y": 16855,
    "w": 680,
@@ -6586,7 +6694,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n183": {
+  "n185": {
    "x": 0,
    "y": 25560,
    "text": "Owner · Private · Your team and private settings",
@@ -6594,7 +6702,7 @@
    "maxW": 9140,
    "page": "r9"
   },
-  "n184": {
+  "n186": {
    "x": -780,
    "y": 25860,
    "w": 680,
@@ -6603,7 +6711,7 @@
    "size": "s",
    "page": "r9"
   },
-  "n185": {
+  "n187": {
    "x": -780,
    "y": 26072,
    "w": 680,
