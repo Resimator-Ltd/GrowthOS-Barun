@@ -18,7 +18,7 @@ use crate::vault::Secret;
 /// What it is called in Growth OS.
 pub const NAME: &str = "OpenAI";
 /// The usual address. It promises no place, so personal data never goes there (R-20).
-const ADDRESS: &str = "https://api.openai.com";
+const ADDRESS: &str = "https://api.openai.com/v1";
 /// Read on 30 December 2026: $2 and $10, and $0.10 and $0.50. The agents have limits in euros, so a dollar counts as
 /// €0.95. The European Central Bank had it at €0.9437 on that day. In whole cents for a million tokens, rounded up.
 const MODELS: &[(&str, Price)] = &[
@@ -70,8 +70,8 @@ impl OpenAi {
     ///
     /// This machine has no list of trusted authorities.
     #[cfg(feature = "testing")]
-    pub fn for_test(address: String) -> Result<Self, NoAuthorities> {
-        Chat::at(address).map(Self)
+    pub fn for_test(address: &str) -> Result<Self, NoAuthorities> {
+        Chat::at(format!("{address}/v1")).map(Self)
     }
 
     async fn once(&self, key: &Secret, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn r20_the_provider_openai_counts_as_outside_the_eu() {
         let openai = OpenAi::new().ok().unwrap_or_else(|| unreachable!());
-        assert_eq!(openai.0.address, "https://api.openai.com");
+        assert_eq!(openai.0.address, "https://api.openai.com/v1");
         assert!(!openai.known().hosted_in_eu);
     }
 }

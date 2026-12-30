@@ -19,7 +19,7 @@ use crate::vault::Secret;
 /// What it is called in Growth OS.
 pub const NAME: &str = "Anthropic";
 /// Its models run in any place that it has, or only in the USA. None of that is the EU (R-20).
-const ADDRESS: &str = "https://api.anthropic.com";
+const ADDRESS: &str = "https://api.anthropic.com/v1";
 /// What a question and an answer look like.
 const VERSION: &str = "2026-10-21";
 /// Read on 30 December 2026: $4 and $20, $2 and $10, and $0.10 and $0.50. The agents have limits in euros, so a dollar
@@ -79,8 +79,8 @@ impl Anthropic {
     ///
     /// This machine has no list of trusted authorities.
     #[cfg(feature = "testing")]
-    pub fn for_test(address: String) -> Result<Self, NoAuthorities> {
-        Self::at(address)
+    pub fn for_test(address: &str) -> Result<Self, NoAuthorities> {
+        Self::at(format!("{address}/v1"))
     }
 
     fn at(address: String) -> Result<Self, NoAuthorities> {
@@ -109,7 +109,7 @@ impl Anthropic {
         }
         let answer = self
             .0
-            .post("/v1/messages", key, &question, (FREE, &[]))
+            .post("/messages", key, &question, (FREE, &[]))
             .await?;
         reply(&answer).ok_or(Silence::Unsure)
     }
@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn r20_the_provider_anthropic_counts_as_outside_the_eu() {
         let anthropic = Anthropic::new().ok().unwrap_or_else(|| unreachable!());
-        assert_eq!(anthropic.0.address, "https://api.anthropic.com");
+        assert_eq!(anthropic.0.address, "https://api.anthropic.com/v1");
         assert!(!anthropic.known().hosted_in_eu);
     }
 }

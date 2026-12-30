@@ -33,9 +33,9 @@ async function open(shown: Access = nothingYet) {
   await pass(600);
   return page;
 }
-async function openDialog(shown?: Access) {
+async function openDialog(shown?: Access, name = 'Mistral') {
   const page = await open(shown);
-  press('Connect Mistral');
+  press(`Connect ${name}`);
   const dialog = within(await screen.findByRole('dialog', { name: 'Add a model provider' }));
   await pass(600);
   return { ...page, dialog };
@@ -239,6 +239,13 @@ test('a key never goes to another provider than the one it was pasted for', asyn
   // What the owner should know before the key goes in, and what is only true of Mistral is gone.
   dialog.getByText(/^OpenAI bills in dollars\. Growth OS counts a dollar as €0\.95/);
   expect(dialog.queryByText(/^First turn off training/)).toBeNull();
+});
+
+test('before a key goes to DeepSeek the owner reads what happens with the data', async () => {
+  const known = { name: 'DeepSeek', hosted: 'outside-eu' as const, currency: 'EUR' };
+  const { dialog } = await openDialog({ ...nothingYet, canConnect: [known] }, 'DeepSeek');
+  dialog.getByText('Outside the EU. Its models never see personal data.');
+  dialog.getByText(/^DeepSeek stores data in China and may train its models with it\./);
 });
 
 test('lists say which models Anthropic has, and sentences only name it', async () => {

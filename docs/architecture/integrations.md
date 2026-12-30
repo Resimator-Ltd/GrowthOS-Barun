@@ -101,6 +101,24 @@ key** until step 2.0. Anthropic has a package for Rust. We do not use it, becaus
   ([data](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)).
 - **Which name.** None of the three is retired before October 2027 ([list](https://platform.claude.com/docs/en/about-claude/model-deprecations)).
 
+### DeepSeek, by key
+
+Read in [DeepSeek's documentation](https://api-docs.deepseek.com) on 30 December 2026. **Built from it and not tried with a real key** until step 2.0.
+
+- **Where it runs.** `https://api.deepseek.com`. The company is in China and stores data there, so its models see no personal data and no memories (R-20).
+- **What DeepSeek does with data.** Its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) lets it train its models with what it collects.
+  We found no word that takes the API out of that. The dialog says it before the key goes in. Plans and ideas of a business are no personal data, so they can go there when the owner chooses
+  such a model.
+- **Trying a key and asking.** `GET /models` and `POST /chat/completions`, without a version in the address
+  ([reference](https://api-docs.deepseek.com/api/create-chat-completion)). Its answers have the shape of OpenAI's.
+- **What it costs.** For a million tokens in and out ([prices](https://api-docs.deepseek.com/quick_start/pricing)): DeepSeek V4 Pro (`deepseek-v4-pro`) $1.32 and $3.96, DeepSeek
+  V4.1 Flash (`deepseek-flash`) $0.30 and $1.20. That is at its peak hours, 01:00 to 04:00 and 06:00 to 10:00 UTC from Monday to Friday. At all other hours it takes half. We always count the higher price,
+  so a cost is shown too high and never too low. A dollar counts as €0.95, as with OpenAI.
+- **Which name.** `deepseek-flash` always leads to the newest small model, and DeepSeek gives no other name for it. Its price can change with it.
+- **How much a model thinks.** Flash not at all, Pro a little. Told nothing, both think a lot.
+- **What a refusal means** ([errors](https://api-docs.deepseek.com/quick_start/error_codes)): 400 and 422 are a wrong request, 401 a wrong key, 402 no money, 429 too many requests. These count as
+  free. After any other we count the most that the call can cost (R-26). An answer that was interrupted counts the same, and one that a filter took away counts as a refusal.
+
 ## Growth
 
 | Service | What the design assumes | What was found | Risk |

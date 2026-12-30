@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use growthos_connect::models::Connected;
 use growthos_connect::providers::anthropic::Anthropic;
+use growthos_connect::providers::deepseek::DeepSeek;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::providers::{self, Connects, Known, NotTaken};
@@ -66,7 +67,7 @@ fn answer(status: &str, body: &str) -> String {
 #[tokio::test]
 async fn connect_provider_tries_a_key_without_asking_a_model() {
     let (address, asked) = server(answer("200 OK", r#"{"object": "list", "data": []}"#)).await;
-    let mistral = Mistral::for_test(address).unwrap();
+    let mistral = Mistral::for_test(&address).unwrap();
     assert_eq!(mistral.try_key(&key()).await, Ok(()));
     let asked = asked.lock().unwrap().clone();
     let [request] = &asked[..] else {
@@ -85,12 +86,18 @@ async fn connect_provider_tries_a_key_of_the_others_in_the_same_way() {
         ("429 Too Many Requests", Err(NotTaken::NoAnswer)),
     ] {
         let (address, asked) = server(answer(status, "{}")).await;
-        let openai = OpenAi::for_test(address.clone()).unwrap();
+        let openai = OpenAi::for_test(&address).unwrap();
         assert_eq!(openai.try_key(&key()).await, tried, "{status}");
-        let anthropic = Anthropic::for_test(address).unwrap();
+        let anthropic = Anthropic::for_test(&address).unwrap();
         assert_eq!(anthropic.try_key(&key()).await, tried, "{status}");
-        let asked = asked.lock().unwrap().clone();
-        assert_eq!(asked.len(), 2);
+        let deepseek = DeepSeek::for_test(&address).unwrap();
+        assert_eq!(deepseek.try_key(&key()).await, tried, "{status}");
+        let mut asked = asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 3);
+        // It has no version in its address.
+        let last = asked.pop().unwrap();
+        assert!(last.starts_with("GET /models HTTP/1.1\r\n"));
+        assert!(last.contains("authorization: Bearer an invented key\r\n"));
         for (request, key) in asked.iter().zip(["authorization: Bearer", "x-api-key:"]) {
             assert!(request.starts_with("GET /v1/models HTTP/1.1\r\n"));
             assert!(request.contains(&format!("{key} an invented key\r\n")));
@@ -103,10 +110,10 @@ async fn connect_provider_tries_a_key_of_the_others_in_the_same_way() {
 #[tokio::test]
 async fn connect_provider_tells_a_key_for_a_whole_organization_apart() {
     let (address, _) = server(answer("400 Bad Request", "{}")).await;
-    let anthropic = Anthropic::for_test(address.clone()).unwrap();
+    let anthropic = Anthropic::for_test(&address).unwrap();
     let why = NotTaken::ForManyWorkspaces;
     assert_eq!(anthropic.try_key(&key()).await, Err(why));
-    let openai = OpenAi::for_test(address).unwrap();
+    let openai = OpenAi::for_test(&address).unwrap();
     assert_eq!(openai.try_key(&key()).await, Err(NotTaken::NoAnswer));
 }
 
@@ -118,7 +125,12 @@ fn connect_provider_knows_the_place_and_the_prices_of_each_one() {
     let places: Vec<_> = all.iter().map(|one| (one.name, one.hosted_in_eu)).collect();
     assert_eq!(
         places,
-        [("Mistral", true), ("OpenAI", false), ("Anthropic", false)]
+        [
+            ("Mistral", true),
+            ("OpenAI", false),
+            ("Anthropic", false),
+            ("DeepSeek", false)
+        ]
     );
     // What a limit counts with, in cents for a million tokens in and out. The documentation of each provider says it, and
     // `integrations.md` how it was rounded. A dollar counts as €0.95 (R-26).
@@ -137,6 +149,8 @@ fn connect_provider_knows_the_place_and_the_prices_of_each_one() {
             ("claude-opus-5-6", 380, 1_900),
             ("claude-sonnet-5-6", 190, 950),
             ("claude-haiku-5-5", 10, 48),
+            ("deepseek-v4-pro", 126, 377),
+            ("deepseek-flash", 29, 114),
         ]
     );
     // The agents have limits in euros, so a model that is paid in anything else could never be chosen (R-26).
@@ -168,13 +182,13 @@ async fn connect_provider_says_why_a_key_was_not_taken() {
         (String::new(), NotTaken::NoAnswer),
     ] {
         let (address, _) = server(says).await;
-        let mistral = Mistral::for_test(address).unwrap();
+        let mistral = Mistral::for_test(&address).unwrap();
         assert_eq!(mistral.try_key(&key()).await, Err(why));
     }
     assert!(never.lock().unwrap().is_empty(), "the key went on");
     // Nobody is asked with what cannot be a key.
     let (address, asked) = server(answer("200 OK", "{}")).await;
-    let mistral = Mistral::for_test(address).unwrap();
+    let mistral = Mistral::for_test(&address).unwrap();
     let lines = Secret::new("two\nlines".to_owned());
     assert_eq!(mistral.try_key(&lines).await, Err(NotTaken::Refused));
     assert!(asked.lock().unwrap().is_empty());
@@ -185,7 +199,7 @@ async fn connect_provider_says_why_a_key_was_not_taken() {
 async fn connect_provider_gives_up_on_a_silent_one_before_the_page_does() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
-    let mistral = Mistral::for_test(address).unwrap();
+    let mistral = Mistral::for_test(&address).unwrap();
     let key = key();
     let tried = tokio::time::timeout(Duration::from_secs(9), mistral.try_key(&key)).await;
     assert_eq!(tried, Ok(Err(NotTaken::NoAnswer)));
@@ -317,6 +331,7 @@ async fn connect_provider_r20_keeps_personal_data_from_the_others() {
     assert!(desk.connect().await);
     assert!(desk.connect_as(OpenAi::new().unwrap().known()).await);
     assert!(desk.connect_as(Anthropic::new().unwrap().known()).await);
+    assert!(desk.connect_as(DeepSeek::new().unwrap().known()).await);
     let connected = Connected {
         store: desk.database.store().clone(),
         workspace: desk.workspace,
@@ -334,6 +349,8 @@ async fn connect_provider_r20_keeps_personal_data_from_the_others() {
             ("claude-haiku-5-5", false),
             ("claude-opus-5-6", false),
             ("claude-sonnet-5-6", false),
+            ("deepseek-flash", false),
+            ("deepseek-v4-pro", false),
             ("gpt-6-luna", false),
             ("gpt-6.2-sol", false),
             ("mistral-large-4-0", true),

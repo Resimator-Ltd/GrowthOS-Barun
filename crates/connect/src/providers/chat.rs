@@ -21,7 +21,7 @@ const LONGEST: usize = 2 * 1024 * 1024;
 /// theirs.
 type Shows = fn(&Secret) -> Option<HeaderMap>;
 
-/// One address, and nothing that an answer points to.
+/// One address, with the version when there is one, and nothing that an answer points to.
 pub(super) struct Chat {
     client: Client,
     pub(super) address: String,
@@ -49,15 +49,14 @@ impl Chat {
         })
     }
 
-    /// Asks a model in the shape that Mistral and `OpenAI` share.
+    /// Asks a model in the shape that all but Anthropic share.
     pub(super) async fn ask(
         &self,
         key: &Secret,
         question: &Value,
         ends: (&[StatusCode], &[StatusCode]),
     ) -> Result<Reply, Silence> {
-        let path = "/v1/chat/completions";
-        let answer = self.post(path, key, question, ends).await?;
+        let answer = self.post("/chat/completions", key, question, ends).await?;
         reply(&answer).ok_or(Silence::Unsure)
     }
 
@@ -99,7 +98,7 @@ impl Chat {
     pub(super) async fn try_key(&self, key: &Secret) -> Result<(), NotTaken> {
         let asked = self
             .client
-            .get(format!("{}/v1/models", self.address))
+            .get(format!("{}/models", self.address))
             .headers((self.shows)(key).ok_or(NotTaken::Refused)?)
             .timeout(PATIENCE);
         let answer = asked.send().await.map_err(|_| NotTaken::NoAnswer)?;
@@ -141,12 +140,22 @@ async fn read(mut answer: Response) -> Option<Value> {
 /// What the model said, and what is paid for. Nothing when a part of that is missing.
 fn reply(answer: &Value) -> Option<Reply> {
     let choice = &answer["choices"][0];
-    if choice["finish_reason"] == "error" {
+    // It was interrupted, so another try can go better.
+    let ends = choice["finish_reason"].as_str();
+    if matches!(
+        ends,
+        Some("error" | "insufficient_system_resource" | "aborted")
+    ) {
         return None;
     }
     let tokens = |which: &str| u32::try_from(answer["usage"][which].as_u64()?).ok();
     let reply = Reply {
-        text: text(&choice["message"]["content"])?,
+        // What a filter left of an answer is none.
+        text: if ends == Some("content_filter") {
+            String::new()
+        } else {
+            text(&choice["message"]["content"])?
+        },
         input_tokens: tokens("prompt_tokens")?,
         output_tokens: tokens("completion_tokens")?,
     };

@@ -18,7 +18,7 @@ use crate::vault::Secret;
 /// What it is called in Growth OS.
 pub const NAME: &str = "Mistral";
 /// The only address that Growth OS uses. The usual one promises no place at all (R-20, F24).
-const ADDRESS: &str = "https://api.eu.mistral.ai";
+const ADDRESS: &str = "https://api.eu.mistral.ai/v1";
 /// Read on 30 December 2026. In whole cents for a million tokens, with the 10% for this address and rounded up, so that a
 /// cost is never shown too low: €0.1275 and €0.51, and €0.595 and €1.785.
 const MODELS: &[(&str, Price)] = &[
@@ -71,8 +71,8 @@ impl Mistral {
     ///
     /// This machine has no list of trusted authorities.
     #[cfg(feature = "testing")]
-    pub fn for_test(address: String) -> Result<Self, NoAuthorities> {
-        Chat::at(address).map(Self)
+    pub fn for_test(address: &str) -> Result<Self, NoAuthorities> {
+        Chat::at(format!("{address}/v1")).map(Self)
     }
 
     async fn once(&self, key: &Secret, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
@@ -137,6 +137,6 @@ mod tests {
     #[test]
     fn r20_the_provider_mistral_is_asked_in_the_eu_and_only_with_encryption() {
         let mistral = Mistral::new().ok().map(|one| one.0.address);
-        assert_eq!(mistral.as_deref(), Some("https://api.eu.mistral.ai"));
+        assert_eq!(mistral.as_deref(), Some("https://api.eu.mistral.ai/v1"));
     }
 }
