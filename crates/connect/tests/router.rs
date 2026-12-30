@@ -3113,6 +3113,41 @@ mod router {
         assert_eq!(answer.state, asking::State::Answered);
     }
 
+    /// What a model says can repeat a memory that it was given. So the talk stays with models that may see personal data,
+    /// and so does a task.
+    #[tokio::test]
+    async fn r20_what_was_said_with_a_memory_goes_to_no_model_abroad() {
+        let world = World::new(false, PLENTY).await;
+        world.remembers("In December 4 customers came.").await;
+        let pair = [world.known.abroad, world.known.large];
+        for kind in [KIND, ASKING] {
+            world.choose(world.clara, kind, pair, false).await.unwrap();
+        }
+        let answer = r#"{"answer": "4 customers came.", "sources": [1]}"#;
+        world.say("abroad", [Say::Nothing(Silence::Free)]);
+        world.say("large", [Say::Text(answer)]);
+        let first = world.looked(Some(world.clara), None).await;
+        assert_eq!(first.state, asking::State::Answered);
+        world.asked();
+        world.say("large", [Say::Text(answer)]);
+        world.looked(Some(world.clara), Some(first.id)).await;
+        let models: Vec<_> = world.asked().into_iter().map(|one| one.model).collect();
+        assert_eq!(models, ["large"]);
+        // The same for a task, and for whoever checks it.
+        let abroad = [world.known.abroad, world.known.small];
+        world
+            .choose(world.maya, CHECKING, abroad, false)
+            .await
+            .unwrap();
+        world.say("abroad", [Say::Nothing(Silence::Free)]);
+        world.say("large", [Say::Text(FOUND)]);
+        world.say("small", [Say::Text(GOOD)]);
+        world.step().await.unwrap();
+        world.router().check(&world.task().await, &[]).await.unwrap();
+        let models: Vec<_> = world.asked().into_iter().map(|one| one.model).collect();
+        assert_eq!(models, ["abroad", "large", "small"]);
+    }
+
     /// What was read in one answer is personal for the next one in the same talk.
     #[tokio::test]
     async fn r20_a_talk_that_saw_personal_data_stays_in_the_eu() {

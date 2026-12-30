@@ -1487,7 +1487,8 @@ The picture is `docs/evidence/step-2.15-focus.jpg`.
 4. **For Mistral it says** "In the EU, Norway, Iceland, Liechtenstein and Switzerland. Its models see no personal data yet." It stays so until the owner
    answers the open question in F24.
 5. **A model that may see no personal data gets no memories,** because nothing says yet which of them hold any (F60, point 9). It cannot
-   name one as a source either. When its backup may see personal data, the backup gets them.
+   name one as a source either. When its backup may see personal data, the backup gets them. What was said with a memory can repeat it, so from
+   then on the task or the talk counts as personal and goes only to models that may see that.
 6. **The list has only providers that Growth OS can connect to.** Today that is Mistral. The others follow in step 3.4b.
 7. **The limit is empty at first.** The €300 in the frame is an example, and an amount of money is the owner's to choose.
 8. **Another provider chosen in the dialog empties the key,** so that a key never goes to a provider that it is not from. The key is also gone when the

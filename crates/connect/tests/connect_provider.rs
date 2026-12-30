@@ -234,7 +234,8 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
         "insert into app.providers (id, name, hosted_in_eu) values ($1, 'Mistral', true)",
         "insert into app.models (id, provider_id, name, kind, hosted_in_eu, allowed_for_personal_data,
                                  input_cents, output_cents, currency)
-         values (gen_random_uuid(), $1, 'Older', 'language', true, true, 1, 1, 'EUR')",
+         values (gen_random_uuid(), $1, 'Older', 'language', true, true, 1, 1, 'EUR'),
+                (gen_random_uuid(), $1, 'mistral-large-4-0', 'language', true, true, 0, 0, 'USD')",
     ] {
         sqlx::query(insert)
             .bind(id)
@@ -261,5 +262,11 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
     assert_eq!(offers.len(), 3);
     for offer in offers {
         assert!(!offer.model.may_see_personal_data(), "{}", offer.name);
+        // The price is what the program knows too, or its limit would never stop it (R-26).
+        if offer.name == "mistral-large-4-0" {
+            let price = offer.model.price;
+            let is = (price.input_cents, price.output_cents, price.currency);
+            assert_eq!(is, (66, 197, Currency::EUR));
+        }
     }
 }

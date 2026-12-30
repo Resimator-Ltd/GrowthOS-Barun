@@ -102,14 +102,19 @@ pub async fn connect(
         None => add_provider(work, known.name, known.hosted_in_eu).await?,
     };
     for (name, price) in known.models {
-        let is_there: bool = sqlx::query_scalar(
-            "select exists (select from app.models where provider_id = $1 and name = $2)",
+        // One that was written down before gets the price that is known here, or its limit would count wrong.
+        let corrected = sqlx::query(
+            "update app.models set input_cents = $3, output_cents = $4, currency = $5
+              where provider_id = $1 and name = $2",
         )
         .bind(Uuid::from(provider))
         .bind(name)
-        .fetch_one(work.connection())
+        .bind(price.input_cents)
+        .bind(price.output_cents)
+        .bind(price.currency.to_string())
+        .execute(work.connection())
         .await?;
-        if !is_there {
+        if corrected.rows_affected() == 0 {
             let model = NewModel {
                 provider,
                 name,

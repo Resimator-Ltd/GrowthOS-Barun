@@ -164,13 +164,16 @@ impl Router {
                     refused = NoAnswer::NotForPersonalData;
                 }
                 Some(model) if model.price.currency == currency && model.counts() => {
+                    let saw_memory = model.may_see_personal_data();
+                    // What it says can repeat a memory. So from then on the work counts as personal, and whoever
+                    // goes on with it is a model that may see it.
+                    let has_memory = with_memory.content != without.content;
                     let call = Call {
                         of,
                         who,
                         instead_of,
-                        personal_data,
+                        personal_data: personal_data || saw_memory && has_memory,
                     };
-                    let saw_memory = model.may_see_personal_data();
                     let prompt = if saw_memory { with_memory } else { without };
                     match self.call(call, &model, prompt).await? {
                         Called::Answered(text) => return Ok(Answered { text, saw_memory }),
