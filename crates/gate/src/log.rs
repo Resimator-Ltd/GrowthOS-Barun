@@ -1,7 +1,7 @@
 //! The audit log. It only grows: the database refuses anything else.
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, BusinessId, ChoiceId, MemberId, Money, ProviderId};
+use growthos_domain::{AgentId, BusinessId, ChoiceId, FocusId, MemberId, Money, ProviderId};
 use growthos_store::Work;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -101,7 +101,17 @@ pub async fn note(
     write(work, now, owner, event, None, &detail).await
 }
 
-/// Writes into the log that the owner paused a business, or let it go on. Saved together with it.
+/// Something that the owner does with a whole business, which goes into the log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotedBusiness {
+    Paused,
+    Resumed,
+    /// Whoever works for it reads what comes first.
+    FocusSet(FocusId),
+    FocusUndone(FocusId),
+}
+
+/// Writes into the log what the owner did with a business. Saved together with it.
 ///
 /// # Errors
 ///
@@ -110,15 +120,17 @@ pub async fn note_business(
     work: &mut Work,
     member: MemberId,
     business: BusinessId,
-    is_paused: bool,
+    what: NotedBusiness,
     now: OffsetDateTime,
 ) -> Result<(), Error> {
-    let event = if is_paused {
-        "business_paused"
-    } else {
-        "business_resumed"
+    let business = Uuid::from(business);
+    let of_focus = |id: FocusId| json!({ "business": business, "focus": Uuid::from(id) });
+    let (event, detail) = match what {
+        NotedBusiness::Paused => ("business_paused", json!({ "business": business })),
+        NotedBusiness::Resumed => ("business_resumed", json!({ "business": business })),
+        NotedBusiness::FocusSet(id) => ("focus_set", of_focus(id)),
+        NotedBusiness::FocusUndone(id) => ("focus_undone", of_focus(id)),
     };
-    let detail = json!({ "business": Uuid::from(business) });
     let owner = Actor::Owner(member.into());
     write(work, now, owner, event, None, &detail).await
 }

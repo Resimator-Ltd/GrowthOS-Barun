@@ -21,6 +21,7 @@ mod router {
     use growthos_gate::{self as gate, Answer, Approved, End, Ended, RaiseProviderLimit, Reversal};
     use growthos_runtime::asking;
     use growthos_runtime::choices::{self, Choice, Chosen, Quiet, Refused, Used, choose};
+    use growthos_runtime::focus;
     use growthos_runtime::limit::{self, RaiseLimit};
     use growthos_runtime::memory::{self, NewMemory, Scope, Side, Source};
     use growthos_runtime::records::{self, NewAgent, NewBusiness, NewTeam, Running, Stage};
@@ -3071,6 +3072,198 @@ mod router {
             self.looked(Some(self.clara), Some(answer.id)).await;
             self.contents().remove(0)
         }
+    }
+
+    /// Whoever works for a business, checks its work or answers about it reads what the owner puts first.
+    #[tokio::test]
+    async fn the_focus_of_a_business_goes_with_every_step_until_it_is_taken_back() {
+        let world = World::new(false, PLENTY).await;
+        let business = world.business;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        let focus = focus::set(&mut work, business, "Win the café chain.", now).await;
+        let focus = focus.unwrap().unwrap();
+        work.commit().await.unwrap();
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        world.may_answer(world.clara, false).await;
+        world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        world.looked(Some(world.clara), None).await;
+        let [step, answer] = &world.asked()[..] else {
+            panic!("two calls")
+        };
+        for (asked, at) in [(step, "/focus"), (answer, "/focus/text")] {
+            let content: serde_json::Value = serde_json::from_str(&asked.content).unwrap();
+            assert_eq!(*content.pointer(at).unwrap(), "Win the café chain.");
+            // Its words are never among our own.
+            assert!(!asked.instructions.contains("café"));
+        }
+        let mut work = world.work().await;
+        focus::undo(&mut work, business, focus, now).await.unwrap();
+        work.commit().await.unwrap();
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert_eq!(world.contents().last().unwrap().get("focus"), None);
+    }
+
+    /// Clara works for no business of her own here, and each time for the one that the task is for.
+    #[tokio::test]
+    async fn a_shared_team_reads_the_focus_of_the_business_that_the_work_is_for() {
+        let world = World::new(false, PLENTY).await;
+        let shared = "update app.teams set business_id = null
+            where id = (select team_id from app.agents where id = $1)";
+        world.write(shared, world.clara.into()).await;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        focus::set(&mut work, world.business, "Win the café chain.", now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert_eq!(world.contents()[0].get("focus"), None);
+        let mut work = world.work().await;
+        let new = NewTask {
+            business: Some(world.business),
+            ..new_task(world.clara)
+        };
+        let task = run::start(&mut work, new, now).await.unwrap();
+        work.commit().await.unwrap();
+        let task = world.read(task).await;
+        world.say("large", [Say::Text(FOUND)]);
+        world.router().step(&task, 1, &[]).await.unwrap();
+        assert_eq!(world.contents()[0]["focus"], "Win the café chain.");
+    }
+
+    /// The owner asks about something that an agent of a shared team asked for a business.
+    #[tokio::test]
+    async fn an_agent_that_is_asked_back_reads_the_focus_of_that_business() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        focus::set(&mut work, world.business, "Win the café chain.", now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let (question, id) = asked_back(&world).await;
+        let shared = "update app.teams set business_id = null
+            where id = (select team_id from app.agents where id = $1)";
+        world.write(shared, world.clara.into()).await;
+        world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        delivered(&world, id).await;
+        assert_eq!(world.contents().pop().unwrap().get("focus"), None);
+        let mut work = world.work().await;
+        let new = NewTask {
+            business: Some(world.business),
+            ..new_task(world.clara)
+        };
+        let task = tasks::start(&mut work, new, now).await.unwrap();
+        sqlx::query(
+            "update app.task_steps set action_id = (select action_id from app.questions where id = $2)
+              where task_id = $1 and position = 1",
+        )
+        .bind(Uuid::from(task))
+        .bind(Uuid::from(question))
+        .execute(work.connection())
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        world.say("large", [Say::Text(r#"{"answer": "Yes."}"#)]);
+        let id = ask_back(&world, question, world.clara).await;
+        delivered(&world, id).await;
+        let content = world.contents().pop().unwrap();
+        assert_eq!(content["focus"]["text"], "Win the café chain.");
+    }
+
+    /// R-16: a number that stands in the focus has a source, and the owner reads which.
+    #[tokio::test]
+    async fn r16_a_number_of_the_focus_names_the_focus() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        focus::set(&mut work, world.business, "Win 20 cafés.", now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        world.say(
+            "large",
+            [Say::Text(
+                r#"{"answer": "First we win 20 cafés.", "sources": [1]}"#,
+            )],
+        );
+        let answer = world.looked(Some(world.clara), None).await;
+        let focus = &world.contents()[0]["focus"];
+        assert_eq!(
+            *focus,
+            serde_json::json!({ "number": 1, "text": "Win 20 cafés." })
+        );
+        assert_eq!(answer.state, asking::State::Answered);
+        assert_eq!(
+            answer.sources,
+            [asking::Source {
+                label: "The focus that you set".to_owned(),
+                url: None,
+                at: now,
+            }]
+        );
+    }
+
+    /// R-16: the focus is no proof for a number that the owner did not write into it.
+    #[tokio::test]
+    async fn r16_the_focus_proves_only_its_own_numbers() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.remembers("In December 4 customers came.").await;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        focus::set(&mut work, world.business, "Win 20 cafés.", now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let made_up = r#"{"answer": "It brought €447.", "sources": [2]}"#;
+        world.say("large", [Say::Text(made_up), Say::Text(made_up)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Failed);
+        assert!(answer.text.unwrap().starts_with("The agent gave a number"));
+        let told = &world.contents().pop().unwrap()["thrown_away"]["why"];
+        assert!(told.as_str().unwrap().contains("does not stand in"));
+        // A memory says it, and the focus does not stand beside a number that is not in it.
+        for (said, count) in [
+            (r#"{"answer": "4 came.", "sources": [1, 2]}"#, 1),
+            (r#"{"answer": "We go for 20 cafés.", "sources": [1, 2]}"#, 2),
+        ] {
+            world.say("large", [Say::Text(said)]);
+            let answer = world.looked(Some(world.clara), None).await;
+            assert_eq!(answer.state, asking::State::Answered, "{said}");
+            assert_eq!(answer.sources.len(), count, "{said}");
+            assert_ne!(answer.sources[0].label, "The focus that you set");
+        }
+    }
+
+    /// A task written from an answer may name a number that the owner wrote into the focus.
+    #[tokio::test]
+    async fn r16_a_written_task_repeats_a_number_of_the_focus() {
+        let world = World::new(false, PLENTY).await;
+        let from = world.answered().await;
+        let task: &'static str =
+            Box::leak(ORDINARY.replace("Compare the 4", "Visit the 20").into());
+        assert_ne!(task, ORDINARY);
+        let refused = world.written(from, &[task, task]).await;
+        assert_eq!(refused.state, asking::State::Failed);
+        let mut work = world.work().await;
+        focus::set(
+            &mut work,
+            world.business,
+            "Win 20 cafés.",
+            world.clock.now(),
+        )
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        let written = world.written(from, &[task]).await;
+        assert_eq!(written.state, asking::State::Answered);
     }
 
     /// R-26: what an answer costs is in the month of the agent, as work of its own kind, and the next question

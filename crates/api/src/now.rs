@@ -2,10 +2,12 @@
 
 use axum::{Extension, Json};
 use growthos_domain::{BusinessId, WorkspaceId};
-use growthos_gate as gate;
+use growthos_gate::{self as gate, NotedBusiness};
+use growthos_runtime::focus::{self, Undone};
 use growthos_runtime::records::{self, Agent, Business};
+use growthos_runtime::tasks;
 use growthos_store::Work;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -32,6 +34,9 @@ pub(crate) struct BusinessNow {
     /// What the owner decided last, of what still holds.
     #[schema(required)]
     decision: Option<LastDecision>,
+    /// What the owner wants it to put first. Null until the owner set one.
+    #[schema(required)]
+    focus: Option<FocusNow>,
     /// Whoever leads the business stands first.
     team: Vec<TeamMember>,
 }
@@ -45,6 +50,34 @@ pub(crate) struct LastDecision {
     #[schema(value_type = String, format = DateTime)]
     decided_at: OffsetDateTime,
 }
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FocusNow {
+    #[schema(value_type = String)]
+    id: Uuid,
+    text: String,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    undo_until: OffsetDateTime,
+}
+
+/// What the owner wants a business to put first.
+#[derive(Deserialize, ToSchema)]
+pub(crate) struct FocusToSet {
+    text: String,
+}
+
+/// Which focus is to be taken back.
+#[derive(Deserialize, ToSchema)]
+pub(crate) struct ThisFocus {
+    /// The one that the owner looked at. So an undo that comes late takes back no newer one.
+    #[schema(value_type = String)]
+    focus: Uuid,
+}
+
+/// The longest focus, in letters. It goes with every step of every agent of the business.
+const LONGEST: usize = 500;
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct TeamMember {
@@ -68,6 +101,7 @@ pub(crate) async fn read(
     now: OffsetDateTime,
 ) -> Result<BusinessNow, Problem> {
     let decision = gate::last_decision(work, business.id, now).await?;
+    let focus = focus::current(work, business.id).await?;
     let mut in_order = own.to_vec();
     // Whoever reports to nobody in it leads it.
     in_order.sort_by_key(|one| {
@@ -97,6 +131,11 @@ pub(crate) async fn read(
             text: answer.short,
             decided_at: answer.at,
         }),
+        focus: focus.map(|focus| FocusNow {
+            id: focus.id.into(),
+            text: focus.text,
+            undo_until: focus.set_at + focus::UNDO,
+        }),
         team,
     })
 }
@@ -112,7 +151,14 @@ pub(crate) async fn pause_business(
     let (id, now) = (BusinessId::from(id), shared.clock.now());
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     if records::pause_business(&mut work, id, now).await? {
-        gate::note_business(&mut work, owner.member.into(), id, true, now).await?;
+        gate::note_business(
+            &mut work,
+            owner.member.into(),
+            id,
+            NotedBusiness::Paused,
+            now,
+        )
+        .await?;
     }
     let page = plan::show(&mut work, id, now).await?;
     work.commit().await?;
@@ -131,12 +177,66 @@ pub(crate) async fn resume_business(
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let is_new = records::resume_business(&mut work, id, paused_at).await?;
     if is_new {
-        gate::note_business(&mut work, owner.member.into(), id, false, now).await?;
+        gate::note_business(
+            &mut work,
+            owner.member.into(),
+            id,
+            NotedBusiness::Resumed,
+            now,
+        )
+        .await?;
     }
     let page = plan::show(&mut work, id, now).await?;
     if !is_new && page.is_paused() {
         return Err(Problem::paused_again());
     }
+    work.commit().await?;
+    Ok(Json(page))
+}
+
+/// Sets what a business puts first. Each of its agents reads it with the next step. The one before is kept.
+#[utoipa::path(put, path = "/businesses/{id}/focus", params(("id" = String, Path)), request_body = FocusToSet, responses((status = 200, body = BusinessPlan)))]
+pub(crate) async fn set_focus(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Id(id): Id,
+    Body(FocusToSet { text }): Body<FocusToSet>,
+) -> Result<Json<BusinessPlan>, Problem> {
+    let (id, now, text) = (BusinessId::from(id), shared.clock.now(), text.trim());
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    if text.chars().count() > LONGEST || !tasks::says_something(&mut work, text).await? {
+        return Err(Problem::unreadable());
+    }
+    // A business that is gone takes none.
+    plan::show(&mut work, id, now).await?;
+    if let Some(focus) = focus::set(&mut work, id, text, now).await? {
+        let what = NotedBusiness::FocusSet(focus);
+        gate::note_business(&mut work, owner.member.into(), id, what, now).await?;
+    }
+    let page = plan::show(&mut work, id, now).await?;
+    work.commit().await?;
+    Ok(Json(page))
+}
+
+/// Takes a focus back within 10 minutes. The one before counts again.
+#[utoipa::path(post, path = "/businesses/{id}/focus/undo", params(("id" = String, Path)), request_body = ThisFocus, responses((status = 200, body = BusinessPlan)))]
+pub(crate) async fn undo_focus(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Id(id): Id,
+    Body(ThisFocus { focus }): Body<ThisFocus>,
+) -> Result<Json<BusinessPlan>, Problem> {
+    let (id, focus, now) = (BusinessId::from(id), focus.into(), shared.clock.now());
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    plan::show(&mut work, id, now).await?;
+    match focus::undo(&mut work, id, focus, now).await? {
+        Undone::Back => {}
+        Undone::Changed => return Err(Problem::focus_changed()),
+        Undone::TooLate => return Err(Problem::focus_stays()),
+    }
+    let what = NotedBusiness::FocusUndone(focus);
+    gate::note_business(&mut work, owner.member.into(), id, what, now).await?;
+    let page = plan::show(&mut work, id, now).await?;
     work.commit().await?;
     Ok(Json(page))
 }

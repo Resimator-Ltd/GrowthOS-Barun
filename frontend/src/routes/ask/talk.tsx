@@ -16,11 +16,11 @@ export interface NotSent {
 
 /** The field of the design system takes no limit, and the server refuses what is longer. One question goes at
  * a time, and nothing that is typed meanwhile is lost. A page can get a new field at any time. */
-export function useField(bar: RefObject<HTMLElement>, isBusy: boolean) {
+export function useField(bar: RefObject<HTMLElement | null>, isBusy: boolean, longest = LONGEST) {
   useEffect(() => {
     const field = bar.current?.querySelector('input');
     if (!field) return;
-    field.maxLength = LONGEST;
+    field.maxLength = longest;
     field.readOnly = isBusy;
   });
 }
@@ -35,12 +35,18 @@ export function withQuestion(talk: Talked | null, text: string, now: Date): Talk
 }
 
 /** A question that was not sent stands here, so that it is not lost. */
-export function Lost({ notSent, onAgain }: { notSent: NotSent; onAgain: () => void }) {
+export function Lost(props: {
+  notSent: NotSent;
+  onAgain: () => void;
+  /** What was not sent, when it is no question: the title when that is certain, and when nobody knows. */
+  titles?: readonly [string, string];
+}) {
+  const { notSent, onAgain, titles = [en.asking.notSent, en.asking.maybeNotSent] } = props;
   const { text, certain } = notSent;
   return (
     <Section>
       <Banner
-        title={certain ? en.asking.notSent : en.asking.maybeNotSent}
+        title={titles[certain ? 0 : 1]}
         tone="act"
         action={en.errors.tryAgain}
         onAction={onAgain}

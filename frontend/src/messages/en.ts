@@ -522,6 +522,15 @@ export const en = {
     inProduction: 'In production',
     // R2-Biz-Now-Plain and the frames after it, without what waits for later steps (F81)
     lastDecision: 'Last decision',
+    // R2-Biz-Focus-Plain and R2-Biz-FocusSet-Plain (F82)
+    focus: 'Focus',
+    newFocus: (text: string) =>
+      `New focus: ${stopped(text)} Each agent reads it with its next step.`,
+    focusSet: (business: string) => `Focus set for ${business}.`,
+    focusNotSet: 'The focus was not set',
+    focusMaybeNotSet: 'The focus may not be set',
+    focusNotUndone: 'The focus still counts',
+    focusMaybeNotUndone: 'The focus may still count',
     team: 'Team',
     needsYou: 'What needs you',
     agents: (agents: number) => (agents === 1 ? 'agent' : 'agents'),

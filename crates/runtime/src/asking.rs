@@ -1,6 +1,6 @@
 //! What the owner asked an agent, what it did to find out, and what came of it.
 
-use growthos_domain::{ActionId, AgentId, AnswerId, QuestionId};
+use growthos_domain::{ActionId, AgentId, AnswerId, BusinessId, QuestionId};
 use growthos_store::events::{self, Event};
 use growthos_store::{Error, Work, jobs};
 use serde::{Deserialize, Serialize};
@@ -143,6 +143,29 @@ pub async fn ask(work: &mut Work, new: New<'_>, now: OffsetDateTime) -> Result<A
     .await?;
     jobs::add(work, ANSWER, &format!("{ANSWER}:{id}"), id, now).await?;
     Ok(id.into())
+}
+
+/// The business of the task for which an agent asked what this answer is about. Nothing when it is about no
+/// question, or that came from no task for a business.
+///
+/// # Errors
+///
+/// The database cannot answer.
+pub async fn business_asked_about(
+    work: &mut Work,
+    id: AnswerId,
+) -> Result<Option<BusinessId>, Error> {
+    let business: Option<Option<Uuid>> = sqlx::query_scalar(
+        "select t.business_id from app.answers a
+           join app.questions q on q.id = a.question_id
+           join app.task_steps s on s.action_id = q.action_id
+           join app.tasks t on t.id = s.task_id
+          where a.id = $1",
+    )
+    .bind(Uuid::from(id))
+    .fetch_optional(work.connection())
+    .await?;
+    Ok(business.flatten().map(BusinessId::from))
 }
 
 /// The words that stand for the question when the owner wants a task.

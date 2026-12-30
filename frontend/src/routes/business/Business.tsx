@@ -35,6 +35,7 @@ import {
 import '../inbox/inbox.css';
 import './business.css';
 import { ChangeGoal, type Wrong } from './ChangeGoal';
+import { useFocus } from './Focus';
 import { Now, useAskLead } from './Now';
 import { type Tab, tabs } from './tabs';
 
@@ -51,6 +52,7 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
   // The questions stand on "Now", and are as old as they are.
   const inbox = useQuery({ ...inboxQuery, enabled: tab === 'now' });
   const asking = useAskLead();
+  const setting = useFocus(id);
   const navigate = useNavigate();
   useFocusAfterFailure(failed);
 
@@ -108,7 +110,7 @@ export function Business({ id, tab }: { id: string; tab: Tab }) {
           </EmptyState>
         </Section>
       )}
-      {tab === 'now' && data && <Now plan={data} asking={asking} />}
+      {tab === 'now' && data && <Now plan={data} asking={asking} setting={setting} />}
       {tab === 'now' && !data && !failed && (
         <Section>
           <Skeleton rows={5} faces />

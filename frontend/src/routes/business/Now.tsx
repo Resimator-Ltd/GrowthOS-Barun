@@ -16,7 +16,11 @@ import { AgentRow, AskBar, Banner, Button, Section, Skeleton } from '../../ui';
 import { Lost, type NotSent, useField } from '../ask/talk';
 import { NotUndone } from '../inbox/NotUndone';
 import { AnswerHere, Done, Refused, useAnswering } from '../question/AnswerHere';
+import { FocusLost, NewFocus, type useFocus } from './Focus';
 import { PauseBusiness } from './PauseBusiness';
+
+/** It goes with every step of every agent of the business. The server refuses what is longer. */
+const LONGEST_FOCUS = 500;
 
 type Member = BusinessPlan['now']['team'][number];
 
@@ -31,11 +35,15 @@ function titleOf({ what, certain }: Failed, name: string): string {
   return certain ? en.agent.notStarted(name) : en.agent.mayWorkAgain(name);
 }
 
+interface Fields {
+  asking: ReturnType<typeof useAskLead>;
+  setting: ReturnType<typeof useFocus>;
+}
+
 /** The tab "Now" of a business (R2-Biz-Now-Plain). */
-export function Now(props: { plan: BusinessPlan; asking: ReturnType<typeof useAskLead> }) {
-  const { plan, asking: toAsk } = props;
+export function Now({ plan, ...fields }: Fields & { plan: BusinessPlan }) {
   const { id, name, agents, now } = plan;
-  const { line, decision, team, pausedAt } = now;
+  const { line, decision, focus, team, pausedAt } = now;
   const { busy, tell } = useTell<BusinessPlan>(planQuery(id).queryKey);
   const side = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
@@ -64,10 +72,16 @@ export function Now(props: { plan: BusinessPlan; asking: ReturnType<typeof useAs
   return (
     <div className="go-withside business-now">
       <div>
-        {(line !== null || decision) && (
+        {[line, decision, focus].some((one) => one !== null) && (
           <Section>
             <div className="business-says">
               {line !== null && <p className="ty-ui">{line}</p>}
+              {focus && (
+                <div>
+                  <p className="ty-small inbox-soft">{en.business.focus}</p>
+                  <p className="ty-ui">{focus.text}</p>
+                </div>
+              )}
               {decision && (
                 <div>
                   <p className="ty-small inbox-soft">{en.business.lastDecision}</p>
@@ -78,7 +92,7 @@ export function Now(props: { plan: BusinessPlan; asking: ReturnType<typeof useAs
           </Section>
         )}
         <Team plan={plan} />
-        {lead && <Ask to={lead.id} asking={toAsk} />}
+        {lead && <Ask to={lead.id} focus={focus?.text ?? null} {...fields} />}
         {!plan.paused && (
           <Section>
             <Button
@@ -108,6 +122,7 @@ export function Now(props: { plan: BusinessPlan; asking: ReturnType<typeof useAs
             </Banner>
           </Section>
         )}
+        <NewFocus plan={plan} setting={fields.setting} side={side} />
         {pausedAt !== null && (
           <Paused
             since={pausedAt}
@@ -239,10 +254,11 @@ export function useAskLead() {
   };
 }
 
-/** A question to whoever leads the business. The focus comes next. */
-function Ask({ to, asking }: { to: string; asking: ReturnType<typeof useAskLead> }) {
+/** A question to whoever leads the business, or what all of it puts first. */
+function Ask({ to, focus, asking, setting }: Fields & { to: string; focus: string | null }) {
   const { bar, busy, lost, send, again } = asking;
-  useField(bar, busy);
+  const [mode, setMode] = useState('ask');
+  useField(bar, busy || setting.busy, mode === 'focus' ? LONGEST_FOCUS : undefined);
   return (
     <>
       {lost.map((one, place) => (
@@ -254,11 +270,14 @@ function Ask({ to, asking }: { to: string; asking: ReturnType<typeof useAskLead>
           }}
         />
       ))}
+      <FocusLost setting={setting} field={bar} focus={focus} />
       <Section>
         <div ref={bar} className="business-ask">
           <AskBar
-            onSend={(_, text) => {
-              send(to, text);
+            onMode={setMode}
+            onSend={(what, text) => {
+              if (what === 'focus') setting.put(text);
+              else send(to, text);
             }}
           />
         </div>
