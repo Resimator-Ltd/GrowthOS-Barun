@@ -328,7 +328,7 @@ export const en = {
     hosted: {
       'in-eu': 'Hosted in the EU.',
       'outside-eu': 'Hosted outside the EU, so no personal data.',
-      'eu-and-efta': 'Hosted in the EU and EFTA. No personal data yet.',
+      'eu-and-efta': 'Hosted in the EU and EFTA.',
       both: 'Hosted in the EU and outside it. What runs outside never sees personal data.',
     },
     provider: (inUse: number, ...rest: string[]) =>
@@ -348,6 +348,11 @@ export const en = {
     key: 'Key',
     pasteKey: 'Paste the key from the provider',
     keyHint: 'Typed once and stored encrypted. It is never shown again, to you or to any agent.',
+    /** What the owner sets at the provider itself, by the name of the provider. */
+    first: {
+      Mistral:
+        'First turn off in your Mistral account that your data may be used for training. Growth OS cannot see or change that.',
+    } as Partial<Record<string, string>>,
     connectAndTest: 'Connect and test',
     noKeyYet: 'Paste the key first.',
     keyRefused: (name: string) =>
@@ -401,8 +406,7 @@ export const en = {
     runs: {
       'in-eu': 'In the EU',
       'outside-eu': 'Outside the EU. Its models never see personal data.',
-      'eu-and-efta':
-        'In the EU, Norway, Iceland, Liechtenstein and Switzerland. Its models see no personal data yet.',
+      'eu-and-efta': 'In the EU, Norway, Iceland, Liechtenstein and Switzerland.',
       both: 'In the EU and outside it. What runs outside never sees personal data.',
     },
     usedBy: 'Used by',

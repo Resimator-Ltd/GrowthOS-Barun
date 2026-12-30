@@ -81,7 +81,6 @@ mod connect_provider {
             ),
             (&json!("Mistral"), &json!(true), &json!(30_000))
         );
-        // Until the owner says that EFTA counts, its models see no personal data (F24).
         assert_eq!(provider["hosted"], "eu-and-efta");
         assert_eq!(answer.body["canConnect"], json!([]));
         assert_eq!(kept(&app).await, [1, 2, 1, 1]);

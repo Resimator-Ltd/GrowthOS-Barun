@@ -182,8 +182,7 @@ impl Connects for Mistral {
     fn known(&self) -> Known {
         Known {
             name: NAME,
-            // It also runs in EFTA. Until the owner says that this counts, its models see no personal data (F24).
-            hosted_in_eu: false,
+            hosted_in_eu: true,
             also_in_efta: true,
             models: MODELS,
         }

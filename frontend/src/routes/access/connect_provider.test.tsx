@@ -85,6 +85,9 @@ test('a provider that is not connected says so and leads to the dialog', async (
   // Where it runs is told and cannot be chosen (F72).
   dialog.getByText(/^In the EU, Norway, Iceland, Liechtenstein and Switzerland\./);
   expect(dialog.queryByLabelText('Where it runs')).toBeNull();
+  dialog.getByText(
+    /^First turn off in your Mistral account that your data may be used for training\./,
+  );
 });
 
 test('a right key connects the provider, and is nowhere afterwards', async () => {
@@ -101,9 +104,7 @@ test('a right key connects the provider, and is nowhere afterwards', async () =>
   });
   screen.getByText('Connected');
   screen.getByRole('button', { name: 'Manage Mistral' });
-  screen.getByText(
-    /^0 models in use\. Hosted in the EU and EFTA\. No personal data yet\. €0 of a €300 limit/,
-  );
+  screen.getByText(/^0 models in use\. Hosted in the EU and EFTA\. €0 of a €300 limit/);
   const everywhere = [
     document.documentElement.outerHTML,
     JSON.stringify(Object.entries(localStorage)),

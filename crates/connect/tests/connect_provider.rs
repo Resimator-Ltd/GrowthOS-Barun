@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use growthos_connect::models::Connected;
 use growthos_connect::providers::mistral::Mistral;
-use growthos_connect::providers::{self, Connects, NotTaken};
+use growthos_connect::providers::{self, Connects, Known, NotTaken};
 use growthos_connect::vault::{Of, Secret, Vault};
-use growthos_domain::models::Models;
+use growthos_domain::models::{Models, Offer};
 use growthos_domain::{Currency, MemberId, Money, SecretId, WorkspaceId};
 use growthos_store::Work;
 use growthos_store::testing::TestDatabase;
@@ -154,7 +154,10 @@ impl Desk {
 
     /// Whether this call connected it.
     async fn connect(&self) -> bool {
-        let known = Mistral::new().unwrap().known();
+        self.connect_as(Mistral::new().unwrap().known()).await
+    }
+
+    async fn connect_as(&self, known: Known) -> bool {
         let (secret, mut work) = (key(), self.work().await);
         let who = (self.owner, NOW);
         let made = providers::connect(&mut work, &self.vault, known, (&secret, LIMIT), who).await;
@@ -174,8 +177,8 @@ async fn connect_provider_makes_its_models_ready_and_writes_who_did_it() {
     .fetch_one(work.connection())
     .await
     .unwrap();
-    // R-20: it also runs in EFTA, and the owner has not said that this counts.
-    assert_eq!((in_eu, cents), (false, 30_000));
+    // R-20: it also runs in EFTA, which the owner counts as in the EU (F24).
+    assert_eq!((in_eu, cents), (true, 30_000));
     let of = Of::Provider(id.into());
     let opened = desk.vault.open(&mut work, SecretId::from(secret), of).await;
     assert!(opened.unwrap().is_some());
@@ -188,7 +191,7 @@ async fn connect_provider_makes_its_models_ready_and_writes_who_did_it() {
     .await
     .unwrap();
     let euros =
-        |name: &str, input, output| (name.to_owned(), false, input, output, "EUR".to_owned());
+        |name: &str, input, output| (name.to_owned(), true, input, output, "EUR".to_owned());
     assert_eq!(
         models,
         [
@@ -256,7 +259,11 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
             .unwrap();
     }
     work.commit().await.unwrap();
-    assert!(desk.connect().await);
+    let abroad = Known {
+        hosted_in_eu: false,
+        ..Mistral::new().unwrap().known()
+    };
+    assert!(desk.connect_as(abroad).await);
     let mut work = desk.work().await;
     let all: Vec<(Uuid, bool)> =
         sqlx::query_as("select id, secret_id is not null from app.providers")
@@ -272,7 +279,7 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
     };
     let offers = connected.all().await.unwrap();
     assert_eq!(offers.len(), 3);
-    for offer in offers {
+    for offer in &offers {
         assert!(!offer.model.may_see_personal_data(), "{}", offer.name);
         // The price is what the program knows too, or its limit would never stop it (R-26).
         if offer.name == "mistral-large-4-0" {
@@ -281,6 +288,19 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
             assert_eq!(is, (66, 197, Currency::EUR));
         }
     }
+    // The program knows better later. Another key is the moment at which that is written down.
+    let mut work = desk.work().await;
+    let known = Mistral::new().unwrap().known();
+    let who = (desk.owner, NOW);
+    let replaced =
+        providers::replace_key(&mut work, &desk.vault, (id.into(), known), &key(), who).await;
+    assert!(replaced.unwrap());
+    work.commit().await.unwrap();
+    let may = |offers: Vec<Offer>| -> Vec<bool> {
+        let may = offers.iter().map(|one| one.model.may_see_personal_data());
+        may.collect()
+    };
+    assert_eq!(may(connected.all().await.unwrap()), [true; 3]);
 }
 
 /// A provider can lose its key in another window while a new one is tried. Then nothing is stored.
@@ -295,9 +315,16 @@ async fn connect_provider_replaces_no_key_where_there_is_none() {
         .await
         .unwrap();
     let who = (desk.owner, NOW);
+    let known = Mistral::new().unwrap().known();
     for provider in [id, Uuid::now_v7()] {
-        let replaced =
-            providers::replace_key(&mut work, &desk.vault, provider.into(), &key(), who).await;
+        let replaced = providers::replace_key(
+            &mut work,
+            &desk.vault,
+            (provider.into(), known),
+            &key(),
+            who,
+        )
+        .await;
         assert!(!replaced.unwrap());
     }
     let kept: i64 = sqlx::query_scalar(
