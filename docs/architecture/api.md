@@ -117,7 +117,7 @@ Built in step 2.7, from the notes of `R2-Agent`. Models, lessons and costs come 
   nothing came after it), `working`, `idle`.
 - `task` is what it does or checks at this moment, or else the last one that it has not finished. It is there
   also while the agent is paused or waits. What a shared team began for a business that is paused now is not that task.
-- One of the latest `tasks` is `still` when nobody goes on with it, because its agent or its business is stopped or paused.
+- One of the latest `tasks` is `still` when nobody goes on with it, because its agent or its business is stopped or paused, or before a check its checker.
 - `pausedAt` is there when this agent was paused alone, and `businessPaused` is true when its business is paused.
 - `tasksWithProof` counts the tasks done since the month began in Helsinki.
 
