@@ -1520,7 +1520,9 @@ The picture is `docs/evidence/step-3.4-provider.jpg`. It was built from Mistral'
 4. **The frame leads to the dialog for a new provider.** That one also asks for the provider and the limit, which stay as they are, so this one leaves them out.
 5. **"Remove" comes with the second provider** (step 3.4b). The last connected one cannot be removed, so today there is none to remove. For the same reason
    "Manage" does not offer it yet.
-6. **New words:** "Replace the key of Mistral", "The old key works until the new one was tried, and is deleted then. At Mistral it stays valid until you end it
+6. **Only the server says that a new key counts.** Without its answer the page says "The key may not be replaced", also when the day beside the key is a new one,
+   because another window can have replaced it. Trying the same key again does no harm.
+7. **New words:** "Replace the key of Mistral", "The old key works until the new one was tried, and is deleted then. At Mistral it stays valid until you end it
    there.", "Test and replace", "Keep the old key", "Mistral works with the new key.", "The key was not replaced.", "The key may not be replaced."
 
 The picture is `docs/evidence/step-3.5-key.jpg`.

@@ -15,8 +15,6 @@ export function KeyDialog(props: {
 }) {
   const { provider, onReplaced, onClose } = props;
   const { id, name } = provider;
-  // The one that is replaced. Without an answer another day or minute says that it was.
-  const [before] = useState(provider.keySavedAt);
   const { busy, tell } = useTell<Access>(accessQuery.queryKey);
   const [key, setKey] = useState('');
   const [wrong, setWrong] = useState<string>();
@@ -34,12 +32,15 @@ export function KeyDialog(props: {
       return;
     }
     setWrong(undefined);
-    const why = await tell(replaceKey(id, key), ({ providers }) =>
-      providers.some((one) => one.id === id && one.connected && one.keySavedAt !== before),
-    );
+    // A new day beside the key does not say whose key it is: another window can have replaced it. So only the server
+    // itself says that this one counts.
+    const why = await tell(replaceKey(id, key), () => false);
     if (!why) onReplaced();
     else if (why.failure === 'key-refused') say(en.access.keyRefused(name));
-    else say((why.certain ? en.access.keyStays : en.access.keyMayStay)(why.text));
+    else {
+      const isCertain = why.refused || why.failure === 'not-found';
+      say((isCertain ? en.access.keyStays : en.access.keyMayStay)(why.text));
+    }
   }
 
   return (

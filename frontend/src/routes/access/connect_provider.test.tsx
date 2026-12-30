@@ -319,27 +319,83 @@ test('a key that was not taken leaves the old one, and says so', async () => {
   server.use(http.put(put, () => problem(500, 'server-error')));
   await pass(600);
   paste('another');
-  await dialog.findByText(/^The key was not replaced\./);
+  await dialog.findByText(/^The key may not be replaced\./);
 });
 
-test('without an answer the day of the key tells whether it was replaced', async () => {
+test('only the server says that this key counts, not a new day beside it', async () => {
   const { dialog } = await openReplacing();
-  server.use(
-    http.put(put, () => HttpResponse.error()),
-    http.get('*/api/v1/access', () => HttpResponse.error()),
-  );
-  paste();
-  await dialog.findByText(/^The key may not be replaced\./);
-  server.resetHandlers();
+  // Another window replaces it, and ours gets no answer.
   server.use(
     http.put(put, () => {
       state.access = later();
       return HttpResponse.error();
     }),
   );
+  paste();
+  await dialog.findByText(/^The key may not be replaced\./);
+  // The page knows that day now, and the server fails.
+  server.use(http.put(put, () => problem(500, 'server-error')));
   await pass(600);
   press('Test and replace');
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Test and replace' }).getAttribute('aria-busy')).toBe(
+      null,
+    );
+  });
+  dialog.getByText(/^The key may not be replaced\./);
+  expect(screen.queryByText('Mistral works with the new key.')).toBeNull();
+  // It is no longer connected.
+  server.use(http.put(put, () => problem(404, 'not-found')));
+  await pass(600);
+  press('Test and replace');
+  await dialog.findByText(/^The key was not replaced\./);
+});
+
+test('while a key is tried the dialog stays, and no browser keeps the key', async () => {
+  const { dialog } = await openReplacing();
+  const gate = new EventTarget();
+  const slow = new Promise((done) => {
+    gate.addEventListener('open', done);
+  });
+  server.use(
+    http.put(put, async () => {
+      await slow;
+      state.access = later();
+      return HttpResponse.json(state.access);
+    }),
+  );
+  paste();
+  await pass(600);
+  press('Keep the old key');
+  dialog.getByLabelText('Key');
+  const kept = [...Object.entries(localStorage), ...Object.entries(sessionStorage)];
+  expect(JSON.stringify(kept)).not.toContain(KEY);
+  gate.dispatchEvent(new Event('open'));
   await screen.findByText('Mistral works with the new key.');
+});
+
+test('the newest word stands, also right after a limit was saved', async () => {
+  await openReplacing();
+  press('Keep the old key');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  server.use(
+    http.put('*/api/v1/access/providers/:id/limit', () => HttpResponse.json(state.access)),
+    http.put(put, () => HttpResponse.json(state.access)),
+  );
+  press('Manage Mistral');
+  await pass(600);
+  press('Save the limit');
+  await screen.findByText(/^Mistral may now cost/);
+  await pass(600);
+  press('Manage Mistral');
+  await pass(600);
+  press('Replace the key');
+  await pass(600);
+  paste();
+  await screen.findByText('Mistral works with the new key.');
+  expect(screen.queryByText(/^Mistral may now cost/)).toBeNull();
 });
 
 test('one without a key has none to replace', async () => {

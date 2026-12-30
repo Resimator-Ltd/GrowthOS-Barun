@@ -19,7 +19,6 @@ import {
   type OldNews,
   useFocusAfterFailure,
   useNow,
-  useToast,
 } from '../../shell/page-parts';
 import { dayName, timeOf } from '../../shell/when';
 import {
@@ -106,7 +105,7 @@ function useBack() {
 function Loaded({ all, old }: { all: All; old: OldNews }) {
   const { providers, canConnect, spent, perTask, perTaskBefore } = all;
   const navigate = useNavigate();
-  const { busy, saved, save } = useLimit();
+  const { busy, saved, save, say } = useLimit();
   const [managed, setManaged] = useState<string | null>(null);
   const list = useRef<HTMLElement>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -117,7 +116,6 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
     if (connected !== null) goOnAt(list.current);
   }, [connected]);
   const [replacing, setReplacing] = useState<string | null>(null);
-  const [replaced, setReplaced] = useToast<string>();
   const openModels = () => {
     void navigate({ to: '/agents/models' });
   };
@@ -254,7 +252,7 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
           provider={other}
           onReplaced={() => {
             endReplacing();
-            setReplaced(en.access.keyReplaced(other.name));
+            say(en.access.keyReplaced(other.name));
           }}
           onClose={endReplacing}
         />
@@ -272,9 +270,9 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
           }}
         />
       )}
-      {(saved ?? replaced) !== null && (
+      {saved !== null && (
         <div className="inbox-toast">
-          <Toast>{saved ?? replaced}</Toast>
+          <Toast>{saved}</Toast>
         </div>
       )}
     </Page>
