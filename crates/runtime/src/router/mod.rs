@@ -146,6 +146,8 @@ impl Router {
 
         let mut refused = NoAnswer::NoModel;
         let mut asked = false;
+        // A model does not want to do this. Asked again, it would say the same and cost the same.
+        let mut unwilling = false;
         // Why a provider that is at its limit was not asked.
         let mut full: Option<NoAnswer> = None;
         let mut instead_of = None;
@@ -181,6 +183,10 @@ impl Router {
                             asked = true;
                             silent.push(id);
                         }
+                        Called::Refused => {
+                            unwilling = true;
+                            silent.push(id);
+                        }
                         // The backup can be of another provider.
                         Called::NoRoom(room) => full = first_to_change(full, room),
                     }
@@ -192,6 +198,7 @@ impl Router {
         Err(match full {
             // The owner can let this work go on, also when another model stays silent.
             Some(waits @ NoAnswer::AtProviderLimit(_)) => waits,
+            _ if unwilling => NoAnswer::Unusable,
             _ if asked => NoAnswer::Silent,
             Some(why) => why,
             None => refused,
@@ -280,7 +287,7 @@ impl Router {
                 model.price.of(reply.input_tokens, reply.output_tokens),
             ),
             Err(Silence::Free) => ("silent", None, 0),
-            Err(Silence::Unsure) => ("unsure", None, most),
+            Err(Silence::Unsure | Silence::Refused) => ("unsure", None, most),
         };
         let took = (self.clock.now() - began).whole_milliseconds().max(0);
         let mut work = self.store.begin(self.workspace).await?;
@@ -311,7 +318,13 @@ impl Router {
         .await
         .map_err(Error::from)?;
         work.commit().await?;
-        Ok(answer.map_or(Called::Silent, |reply| Called::Answered(reply.text)))
+        Ok(match answer {
+            // What it cost is known, and it says nothing.
+            Ok(reply) if reply.text.trim().is_empty() => Called::Refused,
+            Ok(reply) => Called::Answered(reply.text),
+            Err(Silence::Refused) => Called::Refused,
+            Err(Silence::Free | Silence::Unsure) => Called::Silent,
+        })
     }
 }
 
@@ -319,6 +332,8 @@ impl Router {
 enum Called {
     Answered(String),
     Silent,
+    /// It does not want to do this.
+    Refused,
     /// It was not asked, because it could pass the limit of its provider.
     NoRoom(NoAnswer),
 }

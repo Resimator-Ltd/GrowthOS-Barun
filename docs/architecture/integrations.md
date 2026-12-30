@@ -74,8 +74,8 @@ real key** until step 2.0.
 - **Which name.** GPT-6.3 Astra costs four times as much as Sol and is left out. Neither of our two is being
   retired ([list](https://developers.openai.com/api/docs/deprecations)).
 - **What a refusal means** ([errors](https://developers.openai.com/api/docs/guides/error-codes)): 401 is a wrong key. 404 is no such model. 429 is too many requests, no
-  credit or a limit in the account. These count as free. 400 and 403 can also come from a check of what was asked, and nobody says that this is free, so we count
-  the most that the call can cost, as after any other answer without a result (R-26).
+  credit or a limit in the account. These count as free. 400 and 403 can also come from a check of what was asked, and nobody says that this is free. So we count
+  the most that the call can cost, as after any other answer without a result (R-26). OpenAI asks not to send the same again, so the backup is asked, and otherwise the task ends.
 - **What OpenAI keeps.** It does not train with what comes through its API unless the owner allows it. It keeps it for up to 30 days to find
   abuse ([data](https://developers.openai.com/api/docs/guides/your-data)). We ask it to keep no answer for later.
 

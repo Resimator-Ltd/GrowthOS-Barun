@@ -92,13 +92,29 @@ async fn connect_provider_tries_a_key_of_openai_in_the_same_way() {
     }
 }
 
-/// R-20: whoever adds a provider has to say here where it runs.
+/// R-20, R-26: whoever adds a provider has to say here where it runs and what it costs.
 #[test]
-fn connect_provider_r20_knows_which_ones_may_see_personal_data() {
+fn connect_provider_knows_the_place_and_the_prices_of_each_one() {
     let all = providers::all().unwrap();
     let all: Vec<_> = all.iter().map(|one| one.known()).collect();
     let places: Vec<_> = all.iter().map(|one| (one.name, one.hosted_in_eu)).collect();
     assert_eq!(places, [("Mistral", true), ("OpenAI", false)]);
+    // What a limit counts with, in cents for a million tokens in and out. The documentation of each provider says it, and
+    // `integrations.md` how it was rounded. A dollar counts as €0.95 (R-26).
+    let prices: Vec<_> = all
+        .iter()
+        .flat_map(|one| one.models)
+        .map(|(name, price)| (*name, price.input_cents, price.output_cents))
+        .collect();
+    assert_eq!(
+        prices,
+        [
+            ("mistral-large-4-0", 66, 197),
+            ("mistral-small-2603", 15, 57),
+            ("gpt-6.2-sol", 190, 950),
+            ("gpt-6-luna", 10, 48),
+        ]
+    );
     // The agents have limits in euros, so a model that is paid in anything else could never be chosen (R-26).
     for (_, price) in all.iter().flat_map(|one| one.models) {
         assert_eq!(price.currency, Currency::EUR);

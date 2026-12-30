@@ -30,13 +30,13 @@ impl Chat {
         Ok(Self { client, address })
     }
 
-    /// Asks once. `free` are the refusals that certainly cost nothing, which each provider says for itself. After any
-    /// other one a model may have worked.
+    /// Asks once. `free` are the answers that certainly cost nothing, and after `refused` ones nobody should ask the same
+    /// again. Each provider says for itself which these are. After any other one a model may have worked.
     pub(super) async fn ask(
         &self,
         key: &Secret,
         question: &Value,
-        free: &[StatusCode],
+        (free, refused): (&[StatusCode], &[StatusCode]),
     ) -> Result<Reply, Silence> {
         // Nobody was asked with a key that cannot be one.
         let bearer = bearer(key).ok_or(Silence::Free)?;
@@ -56,7 +56,8 @@ impl Chat {
         })?;
         match answer.status() {
             StatusCode::OK => {}
-            refused if free.contains(&refused) => return Err(Silence::Free),
+            status if free.contains(&status) => return Err(Silence::Free),
+            status if refused.contains(&status) => return Err(Silence::Refused),
             _ => return Err(Silence::Unsure),
         }
         let answer = read(answer).await.ok_or(Silence::Unsure)?;

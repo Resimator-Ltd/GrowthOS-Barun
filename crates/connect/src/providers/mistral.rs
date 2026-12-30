@@ -89,7 +89,7 @@ impl Mistral {
         if let Some(effort) = effort(name) {
             question["reasoning_effort"] = effort.into();
         }
-        self.0.ask(key, &question, FREE).await
+        self.0.ask(key, &question, (FREE, &[])).await
     }
 }
 

@@ -289,7 +289,7 @@ mod access_costs {
         assert_eq!(
             provider(&page, "Mistral"),
             json!({
-                "id": ids[0], "name": "Mistral", "connected": false, "keySavedAt": null, "hosted": "in-eu", "inUse": 2, "cost": eur(123), "lastUsedAt": when,
+                "id": ids[0], "name": "Mistral", "connected": false, "keySavedAt": null, "hosted": "eu-and-efta", "inUse": 2, "cost": eur(123), "lastUsedAt": when,
                 "agents": 1, "currency": "EUR", "limit": null,
             })
         );
