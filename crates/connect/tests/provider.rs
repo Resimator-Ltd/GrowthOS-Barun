@@ -10,6 +10,7 @@ use growthos_connect::models::{
     Asks, Connected, Kind, NewModel, Provider, add_model, add_provider, give_key,
 };
 use growthos_connect::providers::anthropic::Anthropic;
+use growthos_connect::providers::deepseek::DeepSeek;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::vault::{Secret, Vault};
@@ -32,6 +33,7 @@ const PROMPT: Prompt<'static> = Prompt {
 };
 const IN_JSON: &str = include_str!("documented/mistral-json.json");
 const FROM_CLAUDE: &str = include_str!("documented/claude-message.json");
+const FROM_DEEPSEEK: &str = include_str!("documented/deepseek-chat.json");
 const FROM_OPENAI: &str = include_str!("documented/openai-chat.json");
 const THINKING: &str = include_str!("documented/mistral-thinking.json");
 
@@ -91,19 +93,25 @@ impl Server {
     }
 
     async fn ask(&self) -> Result<Reply, Silence> {
-        let mistral = Mistral::for_test(self.address.clone()).unwrap();
+        let mistral = Mistral::for_test(&self.address).unwrap();
         mistral
             .ask(&Secret::new(KEY.to_owned()), SMALL, PROMPT)
             .await
     }
 
     async fn ask_openai(&self, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
-        let openai = OpenAi::for_test(self.address.clone()).unwrap();
+        let openai = OpenAi::for_test(&self.address).unwrap();
         openai.ask(&Secret::new(KEY.to_owned()), name, prompt).await
     }
 
+    async fn ask_deepseek(&self, name: &str) -> Result<Reply, Silence> {
+        let deepseek = DeepSeek::for_test(&self.address).unwrap();
+        let key = Secret::new(KEY.to_owned());
+        deepseek.ask(&key, name, PROMPT).await
+    }
+
     async fn ask_claude(&self, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
-        let anthropic = Anthropic::for_test(self.address.clone()).unwrap();
+        let anthropic = Anthropic::for_test(&self.address).unwrap();
         let key = Secret::new(KEY.to_owned());
         anthropic.ask(&key, name, prompt).await
     }
@@ -249,7 +257,7 @@ async fn provider_mistral_that_gives_no_answer_costs_nothing_only_when_that_is_c
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     drop(listener);
-    let nobody = Mistral::for_test(address).unwrap();
+    let nobody = Mistral::for_test(&address).unwrap();
     let key = Secret::new(KEY.to_owned());
     assert_eq!(
         nobody.ask(&key, SMALL, PROMPT).await.err(),
@@ -275,7 +283,7 @@ async fn provider_mistral_never_takes_a_key_to_where_an_answer_points() {
 #[tokio::test]
 async fn provider_mistral_is_not_asked_with_a_key_that_cannot_be_one() {
     let server = Server::with("200 OK", IN_JSON).await;
-    let mistral = Mistral::for_test(server.address.clone()).unwrap();
+    let mistral = Mistral::for_test(&server.address).unwrap();
     let key = Secret::new("two\nlines".to_owned());
     assert_eq!(
         mistral.ask(&key, SMALL, PROMPT).await.err(),
@@ -518,6 +526,76 @@ async fn provider_claude_is_not_asked_what_costs_five_times_as_much() {
     }
 }
 
+#[tokio::test]
+async fn provider_deepseek_is_asked_as_its_documentation_says() {
+    let server = Server::with("200 OK", FROM_DEEPSEEK).await;
+    for (name, effort) in [("deepseek-v4-pro", "low"), ("deepseek-flash", "none")] {
+        let reply = server.ask_deepseek(name).await.ok().unwrap();
+        assert_eq!(reply.text, "Hello! 👋 How can I help you today?");
+        assert_eq!((reply.input_tokens, reply.output_tokens), (7, 11));
+        let asked = server.asked();
+        let (head, body) = asked.last().unwrap().split_once("\r\n\r\n").unwrap();
+        // It has no version in its address.
+        assert!(head.starts_with("POST /chat/completions HTTP/1.1\r\n"));
+        assert!(head.contains(&format!("authorization: Bearer {KEY}")));
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(
+            body,
+            json!({
+                "model": name,
+                "messages": [
+                    { "role": "system", "content": "Answer in JSON." },
+                    { "role": "user", "content": "What do we cook?" },
+                ],
+                "max_tokens": 900,
+                "response_format": { "type": "json_object" },
+                "reasoning_effort": effort,
+            })
+        );
+    }
+}
+
+/// R-26: why an answer ended says whether it is one, and whether another try can go better.
+#[tokio::test]
+async fn provider_deepseek_that_was_interrupted_is_silent_and_one_that_was_filtered_refused() {
+    for (why, comes) in [
+        ("insufficient_system_resource", Err(Silence::Unsure)),
+        ("aborted", Err(Silence::Unsure)),
+        ("content_filter", Ok("")),
+        ("length", Ok("Hello! 👋 How can I help you today?")),
+    ] {
+        let answer = FROM_DEEPSEEK.replace("\"stop\"", &format!("\"{why}\""));
+        assert!(answer != FROM_DEEPSEEK);
+        let server = Server::with("200 OK", &answer).await;
+        let reply = server.ask_deepseek("deepseek-flash").await;
+        let reply = reply.map(|reply| (reply.text, reply.input_tokens, reply.output_tokens));
+        let comes = comes.map(|text| (text.to_owned(), 7, 11));
+        assert_eq!(reply, comes, "{why}");
+    }
+}
+
+/// R-26: only what its documentation says is refused before a model begins counts as nothing.
+#[tokio::test]
+async fn provider_deepseek_that_gives_no_answer_costs_nothing_only_when_that_is_certain() {
+    for (status, silence) in [
+        // "Content Exists Risk", and it would come again.
+        ("400 Bad Request", Silence::Refused),
+        ("401 Unauthorized", Silence::Free),
+        ("402 Payment Required", Silence::Free),
+        ("422 Unprocessable Entity", Silence::Free),
+        ("429 Too Many Requests", Silence::Free),
+        ("403 Forbidden", Silence::Unsure),
+        ("500 Internal Server Error", Silence::Unsure),
+        ("503 Service Unavailable", Silence::Unsure),
+        ("504 Gateway Timeout", Silence::Unsure),
+    ] {
+        let server = Server::with(status, "{}").await;
+        let silent = server.ask_deepseek("deepseek-flash").await.err();
+        assert_eq!(silent, Some(silence), "{status}");
+        assert_eq!(server.asked().len(), 1, "it asks once");
+    }
+}
+
 /// R-19: the key comes from the vault for one call, and stands nowhere afterwards. Without one nobody is asked.
 #[tokio::test]
 async fn provider_r19_is_asked_with_the_key_from_the_vault_and_never_without() {
@@ -549,7 +627,7 @@ async fn provider_r19_is_asked_with_the_key_from_the_vault_and_never_without() {
             },
         };
         models.push((provider, add_model(&mut work, model).await.unwrap()));
-        let adapter = Mistral::for_test(address.clone()).unwrap();
+        let adapter = Mistral::for_test(address).unwrap();
         providers.insert(name.to_owned(), Arc::new(adapter));
     }
     work.commit().await.unwrap();

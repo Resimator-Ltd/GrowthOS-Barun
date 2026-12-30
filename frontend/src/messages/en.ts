@@ -358,6 +358,8 @@ export const en = {
         'OpenAI bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. OpenAI keeps what agents send for up to 30 days, or longer when it suspects misuse.',
       Anthropic:
         'The key is from the Claude Console. Anthropic bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. Anthropic keeps what agents send for up to 30 days, or longer when it suspects misuse.',
+      DeepSeek:
+        'DeepSeek stores data in China and may train its models with it, so first turn off "Improve the model for everyone" in your account there. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ.',
     } as Partial<Record<string, string>>,
     connectAndTest: 'Connect and test',
     noKeyYet: 'Paste the key first.',
