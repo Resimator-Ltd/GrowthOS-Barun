@@ -70,7 +70,8 @@ frame `System-Additions` and are not in the component bundle.
   has a third-level heading, so a page with nothing else skips the second level. A screen reader
   still reads it, and the browser tests leave out that one check.
 - **Checked:** every frame was checked for contrast and for links that lead nowhere. The 15
-  listing frames of part 2 were checked in a local render only, not in the canvas viewer.
+  listing frames of part 2 and the nine whose names end in `-Plain` were checked in a local render only, not in the canvas
+  viewer. The nine have no fault in contrast.
 
 ## Not in the export
 
