@@ -2317,6 +2317,7 @@
       "BriefState": {
         "type": "string",
         "enum": [
+          "still",
           "running",
           "done",
           "failed",
@@ -3937,6 +3938,7 @@
           "round",
           "business",
           "isInBusiness",
+          "standsStill",
           "agent",
           "checker",
           "startedAt",
@@ -4020,6 +4022,10 @@
                 "type": "null"
               }
             ]
+          },
+          "standsStill": {
+            "type": "boolean",
+            "description": "Nobody goes on with it: whoever is next, or its business, is stopped or paused (R-09)."
           },
           "startedAt": {
             "type": "string",

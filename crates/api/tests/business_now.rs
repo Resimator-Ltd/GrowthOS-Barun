@@ -158,6 +158,10 @@ mod business_now {
         }
     }
 
+    fn text(value: &Value) -> &str {
+        value.as_str().unwrap()
+    }
+
     fn member<'a>(page: &'a Value, name: &str) -> &'a Value {
         let team = page["now"]["team"].as_array().unwrap();
         team.iter().find(|one| one["name"] == name).unwrap()
@@ -287,6 +291,15 @@ mod business_now {
             (&erik["state"], &erik["pausedAt"], &erik["businessPaused"]),
             (&json!("paused"), &Value::Null, &json!(true))
         );
+        assert_eq!(erik["tasks"][0]["state"], "still");
+        // The step that he was at is not done now, and nothing of it is lost.
+        let task = desk
+            .get(&format!("/tasks/{}", text(&erik["task"]["id"])))
+            .await;
+        assert_eq!(
+            (&task["standsStill"], &task["steps"][0]["state"]),
+            (&json!(true), &json!("next"))
+        );
         // Neither its own agents nor a shared team begin anything for it.
         assert!(desk.stands_still("Erik").await && desk.stands_still("Amina").await);
         // The others go on.
@@ -378,6 +391,14 @@ mod business_now {
         assert_eq!(state(&paused), "still");
         // She is not paused and can do something else.
         let page = desk.get(&amina).await;
+        assert_eq!(page["tasks"][0]["state"], "still");
+        let task = desk
+            .get(&format!("/tasks/{}", text(&page["tasks"][0]["id"])))
+            .await;
+        assert_eq!(
+            (&task["state"], &task["standsStill"]),
+            (&json!("running"), &json!(true))
+        );
         assert_eq!(
             (&page["state"], &page["task"]),
             (&json!("idle"), &Value::Null)

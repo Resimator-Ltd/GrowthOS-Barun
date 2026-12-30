@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::{Extension, Json};
-use growthos_domain::{AgentId, Clock, TeamId, WorkspaceId};
+use growthos_domain::{AgentId, BusinessId, Clock, TeamId, WorkspaceId};
 use growthos_gate as gate;
 use growthos_runtime::records::{self, Agent};
 use growthos_runtime::tasks;
@@ -51,6 +51,7 @@ pub(crate) struct Standing {
     stop: Option<gate::Stop>,
     /// By themselves, or with their business.
     paused: Vec<AgentId>,
+    paused_businesses: Vec<BusinessId>,
     busy: Vec<AgentId>,
 }
 
@@ -59,9 +60,15 @@ impl Standing {
         // The stop first. Once it is settled, whatever still started before it is seen as busy.
         let stop = gate::last_stop(work).await?;
         let paused = records::paused(work).await?;
+        let paused_businesses = records::paused_businesses(work).await?;
         let mut busy = gate::busy(work).await?;
         busy.extend(tasks::busy(work).await?);
-        Ok(Self { stop, paused, busy })
+        Ok(Self {
+            stop,
+            paused,
+            paused_businesses,
+            busy,
+        })
     }
 
     pub(crate) fn holds(&self, team: TeamId) -> bool {
@@ -78,6 +85,19 @@ impl Standing {
         self.stop.as_ref().is_some_and(|stop| stop.settled)
             && self.holds(agent.team)
             && !self.busy.contains(&agent.id)
+    }
+
+    /// Whether nobody goes on with a task that `next` would go on with: that agent stands still, or the business
+    /// that it is for. Whoever is at a step of it still finishes that.
+    pub(crate) fn task_stands_still(
+        &self,
+        next: &Agent,
+        business: Option<BusinessId>,
+        is_at_work: bool,
+    ) -> bool {
+        let is_paused = |id| self.paused_businesses.contains(&id);
+        !is_at_work
+            && (self.is_paused(next) || self.holds(next.team) || business.is_some_and(is_paused))
     }
 
     /// Whether it is stopped or paused, and does nothing any more.

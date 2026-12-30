@@ -865,7 +865,7 @@ export interface components {
         /** @enum {string} */
         AudienceKind: "agent" | "business" | "role" | "all";
         /** @enum {string} */
-        BriefState: "running" | "done" | "failed" | "sentBack";
+        BriefState: "still" | "running" | "done" | "failed" | "sentBack";
         BriefTask: {
             /** Format: date-time */
             finishedAt: string | null;
@@ -1352,6 +1352,8 @@ export interface components {
              */
             round: number;
             sentBack: components["schemas"]["SentBack"] | null;
+            /** @description Nobody goes on with it: whoever is next, or its business, is stopped or paused (R-09). */
+            standsStill: boolean;
             /** Format: date-time */
             startedAt: string;
             state: components["schemas"]["TaskState"];
