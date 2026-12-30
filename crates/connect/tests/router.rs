@@ -2967,7 +2967,7 @@ mod router {
             let told = &world.contents().pop().unwrap()["thrown_away"]["why"];
             assert!(told.as_str().unwrap().contains("does not stand in"));
         }
-        let said = r#"{"answer": "Four customers came, and pay €50.00.", "sources": [1, 2]}"#;
+        let said = r#"{"answer": "4 customers came, and pay €50.00.", "sources": [1, 2]}"#;
         world.say("large", [Say::Text(said)]);
         let answer = world.looked(Some(world.clara), None).await;
         assert_eq!(answer.state, asking::State::Answered);
