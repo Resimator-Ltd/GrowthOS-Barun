@@ -88,9 +88,11 @@ Part A is planned step by step. Part B is an outline with its open questions, an
     A call with a key follows no redirect.
   - Afterwards the provider is connected with its limit, its models can be chosen in Models, and the log says who connected it
     and when. The field for the key is empty again, and nothing on the page or in the browser's storage holds it.
-  - Where the provider runs, its address, its models and their prices come from its adapter. One outside the EU cannot be connected (F72).
+  - Where the provider runs, its address, its models and their prices come from its adapter. One outside the EU cannot be connected
+    before step 3.4b, and gets no work with personal data then (R-20, F72).
   - The owner chooses among the providers that Growth OS has an adapter for (F24, F72). None is chosen in advance.
-  - No provider's key is read from the server's settings, which a test proves. Nothing but a test can send a call to another address, which `scripts/check-release.sh` proves.
+  - No provider's key is read from the server's settings, which a test proves. Nothing but a test can send a call to another
+    address, which `scripts/check-release.sh` proves.
 - Verification command: `just test-one connect_provider`
 - Files likely touched: `crates/connect/src/providers/*`, `crates/gate/src/log.rs`, `crates/api/src/access.rs`, `frontend/src/routes/access/*`.
 - Test seams: HTTP against a real Postgres, with a provider on the same machine.
@@ -104,6 +106,7 @@ Part A is planned step by step. Part B is an outline with its open questions, an
 - Acceptance criteria:
   - The provider can be chosen in "Add a model provider", and everything in 3.4 holds for it. Its adapter is written from its
     current documentation, and `docs/architecture/integrations.md` says where it runs, what it costs and when that was read.
+  - Once the owner has connected it, step 2.0 is done for it. Until then it counts as built and not tried.
   - One outside the EU is never asked about work with personal data, nor about a memory with personal data (R-20, F60).
 - Verification command: `just test-one connect_provider`
 - Files likely touched: `crates/connect/src/providers/*`, `docs/architecture/integrations.md`, `frontend/src/routes/access/*`.

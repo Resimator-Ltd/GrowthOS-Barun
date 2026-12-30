@@ -19,7 +19,7 @@ R-26, and the 7-day undo for a memory in R-08.
   `ProposedAction` through the gate can act.
 - Always: a figure on screen has a source and a time, or it is not shown.
 - Never: an agent that writes, sends, spends or publishes. The first agents only read.
-- Never: a key in the database, a prompt, a log or a test. The secret vault is phase 3.
+- Never: a key in a prompt, a log or a test, or in the database outside the vault (step 3.3).
 - Never: a call button, a decision model, a hiring form or a 3D scene in this phase.
 
 ## Dependencies proposed for this phase
@@ -36,11 +36,12 @@ The owner said yes to them (F31). Each passes the intake checklist in
 ### Step 2.0: Try the real provider (Size: S)
 
 - When: after step 3.4, with the first provider that the owner connects. The key is already in the vault, and
-  nobody but the owner handles it.
+  nobody but the owner handles it. It is done again for each further provider (step 3.4b).
 - Acceptance criteria:
   - One call to that provider answers and uses one tool.
   - Where the real answers differ from the provider's documentation, the adapter of step 2.8 and
-    `docs/architecture/integrations.md` are corrected. Recorded answers, with nothing private in them, are kept as its tests.
+    `docs/architecture/integrations.md` are corrected. Recorded answers, with nothing private in them, take the place of the
+    documentation's examples in its tests. Only then is step 2.8, or 3.4b for that provider, done.
 - Verification command: the call's output, with the key left out, in the pull request.
 - Files likely touched: `docs/architecture/integrations.md`, `crates/connect/tests/recorded/*`.
 - Test seams: none, it is a spike.
@@ -171,9 +172,9 @@ The owner said yes to them (F31). Each passes the intake checklist in
     Region, prices, limits and the date go into `docs/architecture/integrations.md`.
   - The key comes from the vault (step 3.3) and from nowhere else. A known fake key is stored in a test and appears in no
     response, log line, error or saved call (R-19).
-  - The adapter is tested against a server on the same machine that answers as the documentation says, with a
-    refusal, a time-out and a limit among them. Until step 2.0 it counts as not tried with the real provider, and the
-    integrations page says so.
+  - The adapter is tested against a server on the same machine with the examples of the provider's documentation, each with its address
+    and date, a refusal, a time-out and a limit among them. This is an exception to "a spike first" (F24). Until step 2.0 the step
+    counts as built and not tried, and the integrations page says so.
 - Verification command: `just test-one provider`
 - Files likely touched: `crates/connect/src/providers/*`, `docs/architecture/integrations.md`.
 - Test seams: the adapter against a server on the same machine.
@@ -393,12 +394,12 @@ The owner said yes to them (F31). Each passes the intake checklist in
 | 2.0 Try the provider | Not started. Comes after 3.4 and staging | | |
 | 2.1 Tasks and proof | Merged | #37 | `just test-one r15` exits 0: 21 tests against a real Postgres. Sixty faults put in one at a time, among them each check of the tables: 59 caught by these tests, and the last one, an open table, by the guard test of the store. A review found that a late "done" of an agent took back what the owner sent back, and that late proof counted for the next try. Both are refused now. A late "done" that comes when the agent works on it again is for step 2.2. |
 | 2.2 Run loop | Merged | #38 | `just test-one run_loop` exits 0: 42 tests with a real Postgres, an agent that says what the test tells it and a clock that the test moves. `just test-one r15` exits 0 with 28. One hundred and one faults put in one at a time and caught, 14 of them only after tests were added. One is not caught: the second look at the task before it is given up, directly after the same look when saving. Two reviews found that an agent could be told that nothing was done when something was, and that a new try forgot what an earlier one had done. Both are fixed. No task runs in the program yet, because no agent can think before step 2.3. |
-| 2.3 Model router | Merged. Built against a provider that answers from a script, because step 2.0 waits for F24. No model is connected | [47](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/47) | `just test-one router` exits 0: 39 tests with a real Postgres and a scripted provider, one of them the whole way from the question to the higher limit. One hundred and three faults put in one at a time and caught, seven of them only after tests were added. An eighth showed code that did nothing, which is gone. Two reviews found no way around the owner's yes, and that an agent could stand still for the rest of the month after a stop or a crash at the wrong moment, that other work of an agent at its limit said it was running, and that a new try after a silent checker did all work again. All are fixed. The costs on the agent page, the chart and the Overview are still to come |
+| 2.3 Model router | Merged. Built against a provider that answers from a script, because no provider is connected yet. No model is connected | [47](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/47) | `just test-one router` exits 0: 39 tests with a real Postgres and a scripted provider, one of them the whole way from the question to the higher limit. One hundred and three faults put in one at a time and caught, seven of them only after tests were added. An eighth showed code that did nothing, which is gone. Two reviews found no way around the owner's yes, and that an agent could stand still for the rest of the month after a stop or a crash at the wrong moment, that other work of an agent at its limit said it was running, and that a new try after a silent checker did all work again. All are fixed. The costs on the agent page, the chart and the Overview are still to come |
 | 2.4 Tools | Merged. No agent has a tool until step 2.9 | [49](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/49) | `just test-one r22` exits 0. Fifty-three faults put in one at a time: 52 caught, some only after tests were added, and one that only makes the database read more than it needs. Two reviews found that what an auditor wrote about the work of others was read by everybody, that a checker's personal data could reach a model outside the EU, that slow models were blamed on the agent, and that a count of questions said more than it knew. All are fixed |
 | 2.5 Public pages | Merged. No agent has the tool before step 2.9 | [51](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/51), [59](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/59) | `just test-one fetch` exits 0, against a small server on the machine. Forty-seven faults put in one at a time, all caught, some only after tests were added. Two reviews tried to reach a machine or a site that is not allowed and could not. They found that nothing noticed when the limit on what is taken in or the one against proxies was removed, and that some pages were read with wrong letters. All are fixed. A review of the second part found that two numbers beside each other could become one, that signs nobody sees went through, and that the limit of pages is one of a try and not of a task. The first two are fixed and the third is written down (F63). No real page was tried |
 | 2.6 One task | Merged. Built before 2.3, so the cost of the models is 0 until then | [39](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/39) | `just test-one task_screen` exits 0: 11 tests over HTTP with a real Postgres, and 28 of the page, each frame among them. Twenty-two faults put in one at a time, each caught |
 | 2.7 One agent | Merged. Built with F30 as recommended. Models come with 2.18, lessons with 2.13 | [40](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/40) | `just test-one agent_screen` exits 0: 12 tests over HTTP with a real Postgres, and 24 of the page, each frame among them. `just test-one r10` exits 0. Twenty-two faults put in one at a time, each caught |
-| 2.8 First provider | Not started. Mistral, because the frames use it and it runs in the EU | | |
+| 2.8 First provider | Not started. Mistral first, because the frames use it | | |
 | 2.9 First real task | Not started | | |
 | 2.10 Ask | Merged. Whether the Chief may read the records of every business is a question for the owner (F65, point 9) | [52](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/52) | `just test-one r16` and `just test-one ask_screen` exit 0: the tests of the router and those over HTTP with a real Postgres, and 30 of the page, each frame among them. Eighty faults put in one at a time. Ten were missed at first: tests were added for nine, and one showed a check that was not needed. A review found that a question could be paid for without end, and that an auditor's finding could reach the agent it was about. Both are closed |
 | 2.11 From an answer to a task, and asking back | Merged. Asking before an answer (F67), and "Turn this into a task" (F68) | [54](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/54), [56](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/56) | `just test-one ask_back` exits 0: the tests over HTTP and of the router with a real Postgres, those of the numbers, and those of the page. Thirty-seven faults put in one at a time, and all caught in the end. A review found that an invented number could be shown with the proof of the question as its source. That is closed. For the task: `just test-one task_from_answer` and `just test-one r01` exit 0, with one test of the whole way from the answer to the start after the yes. Twenty-six faults put in one at a time. Two were missed at first: a test was added for one, and one showed a check that was not needed. Two reviews found that the page said "it starts soon" after an emergency stop, that "Send again" could turn a yes into a no, and that one answer could become two tasks. All closed, with twelve more faults that are all caught |

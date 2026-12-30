@@ -37,7 +37,8 @@ person, on the narrowest path. Money that can be lost comes after everything tha
   phases without stopping. Phase 1 starts after step 0.7, and staging follows when a host is
   named (F11).
 - A phase that connects a third-party service starts with a spike against the real service,
-  and updates `docs/architecture/integrations.md` with what was found and the date.
+  and updates `docs/architecture/integrations.md` with what was found and the date. The exception for
+  model providers is in F24.
 - A phase ends with: every frame in its scope built or listed as deferred with a reason, every
   rule it touches tested, the journey test green, and a short record moved to `plans/archive/`.
 - Frames from a later phase are never built early because they are nearby.
@@ -56,5 +57,5 @@ person, on the narrowest path. Money that can be lost comes after everything tha
 | 0 Foundation | In progress | `plans/pending/phase-0-foundation.md` | |
 | 1 The owner's yes | Finished, 28 December 2026 | `plans/archive/phase-1-owner-gate.md` | The same file |
 | 2 Agents and work | In progress. The first real model waits for steps 2.8 and 3.4, staging, and a key that the owner enters | `plans/pending/phase-2-agents-and-work.md` | |
-| 3 Access | Planned. Step 3.1 can start, the others wait for F69 to F76 | `plans/pending/phase-3-access.md` | |
+| 3 Access | In progress. Steps 3.1 to 3.3 are merged, 3.4 comes after 2.8 | `plans/pending/phase-3-access.md` | |
 | 4 to 10 | Not planned | | |
