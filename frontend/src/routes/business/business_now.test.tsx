@@ -591,6 +591,14 @@ test('a focus whose word was lost is shown as set once the page knows', async ()
   });
   await screen.findByText(/^New focus/);
   expect(screen.queryByText('The focus may not be set')).toBeNull();
+  const [undo] = screen.getAllByRole('button', { name: 'Undo' });
+  if (!undo) throw new Error('no undo');
+  fireEvent.click(undo);
+  await vi.waitFor(() => {
+    expect(screen.queryByText(/^New focus/)).toBeNull();
+  });
+  await pass(600);
+  expect(screen.queryByText('The focus may not be set')).toBeNull();
 });
 
 test('a focus and an undo that arrived although their word was lost are shown as done', async () => {

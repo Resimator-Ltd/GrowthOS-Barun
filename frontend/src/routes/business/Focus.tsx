@@ -1,4 +1,4 @@
-import { type RefObject, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 
 import { type BusinessPlan, planQuery, setFocus, undoFocus } from '../../api/business';
 import { type NotDone, useTell } from '../../api/tell';
@@ -43,6 +43,9 @@ export function useFocus(id: string) {
     put: (text: string) => {
       void put(text);
     },
+    arrived: () => {
+      setNotSet(null);
+    },
     takeBack: (focus: string) => {
       void takeBack(focus);
     },
@@ -59,8 +62,12 @@ export function FocusLost(props: {
   focus: string | null;
 }) {
   const { setting, field, focus } = props;
-  const { notSet, put } = setting;
-  // It may have arrived all the same, and then it counts.
+  const { notSet, put, arrived } = setting;
+  // It may have arrived all the same, and then it counts. That stays so when it is taken back later.
+  const hasArrived = notSet?.certain === false && focus === notSet.text;
+  useEffect(() => {
+    if (hasArrived) arrived();
+  });
   if (!notSet || focus === notSet.text) return null;
   return (
     <Lost

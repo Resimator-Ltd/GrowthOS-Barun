@@ -3210,6 +3210,62 @@ mod router {
         );
     }
 
+    /// R-16: the focus is no proof for a number that the owner did not write into it.
+    #[tokio::test]
+    async fn r16_the_focus_proves_only_its_own_numbers() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.remembers("In December 4 customers came.").await;
+        let mut work = world.work().await;
+        let now = world.clock.now();
+        focus::set(&mut work, world.business, "Win 20 cafés.", now)
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        let made_up = r#"{"answer": "It brought €447.", "sources": [2]}"#;
+        world.say("large", [Say::Text(made_up), Say::Text(made_up)]);
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.state, asking::State::Failed);
+        assert!(answer.text.unwrap().starts_with("The agent gave a number"));
+        let told = &world.contents().pop().unwrap()["thrown_away"]["why"];
+        assert!(told.as_str().unwrap().contains("does not stand in"));
+        // A memory says it, and the focus does not stand beside a number that is not in it.
+        for (said, count) in [
+            (r#"{"answer": "4 came.", "sources": [1, 2]}"#, 1),
+            (r#"{"answer": "We go for 20 cafés.", "sources": [1, 2]}"#, 2),
+        ] {
+            world.say("large", [Say::Text(said)]);
+            let answer = world.looked(Some(world.clara), None).await;
+            assert_eq!(answer.state, asking::State::Answered, "{said}");
+            assert_eq!(answer.sources.len(), count, "{said}");
+            assert_ne!(answer.sources[0].label, "The focus that you set");
+        }
+    }
+
+    /// A task written from an answer may name a number that the owner wrote into the focus.
+    #[tokio::test]
+    async fn r16_a_written_task_repeats_a_number_of_the_focus() {
+        let world = World::new(false, PLENTY).await;
+        let from = world.answered().await;
+        let task: &'static str =
+            Box::leak(ORDINARY.replace("Compare the 4", "Visit the 20").into());
+        assert_ne!(task, ORDINARY);
+        let refused = world.written(from, &[task, task]).await;
+        assert_eq!(refused.state, asking::State::Failed);
+        let mut work = world.work().await;
+        focus::set(
+            &mut work,
+            world.business,
+            "Win 20 cafés.",
+            world.clock.now(),
+        )
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        let written = world.written(from, &[task]).await;
+        assert_eq!(written.state, asking::State::Answered);
+    }
+
     /// R-26: what an answer costs is in the month of the agent, as work of its own kind, and the next question
     /// takes a new choice.
     #[tokio::test]
