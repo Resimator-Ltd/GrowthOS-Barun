@@ -90,7 +90,15 @@ pub async fn connect(
             .await?;
     let provider = match there {
         Some((_, true)) => return Ok(None),
-        Some((id, false)) => id.into(),
+        Some((id, false)) => {
+            // Whoever wrote it down before may have said something else, and only what is known here counts (R-20).
+            sqlx::query("update app.providers set hosted_in_eu = $2 where id = $1")
+                .bind(id)
+                .bind(known.hosted_in_eu)
+                .execute(work.connection())
+                .await?;
+            id.into()
+        }
         None => add_provider(work, known.name, known.hosted_in_eu).await?,
     };
     for (name, price) in known.models {

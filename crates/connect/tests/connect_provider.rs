@@ -4,9 +4,11 @@
 
 use std::sync::{Arc, Mutex};
 
+use growthos_connect::models::Connected;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::{self, Connects, NotTaken};
 use growthos_connect::vault::{Of, Secret, Vault};
+use growthos_domain::models::Models;
 use growthos_domain::{Currency, MemberId, Money, SecretId, WorkspaceId};
 use growthos_store::Work;
 use growthos_store::testing::TestDatabase;
@@ -221,17 +223,25 @@ async fn connect_provider_from_two_windows_connects_it_once() {
     assert_eq!(keys, 1);
 }
 
-/// One that is known without a key, for example from the example data, keeps its models and what they cost.
+/// One that is known without a key, for example from the example data, keeps its models and what they cost. Where it runs is
+/// what the program knows, whatever was written down before (R-20).
 #[tokio::test]
 async fn connect_provider_takes_over_one_that_had_no_key() {
     let desk = Desk::new().await;
     let id = Uuid::now_v7();
     let mut work = desk.work().await;
-    sqlx::query("insert into app.providers (id, name, hosted_in_eu) values ($1, 'Mistral', false)")
-        .bind(id)
-        .execute(work.connection())
-        .await
-        .unwrap();
+    for insert in [
+        "insert into app.providers (id, name, hosted_in_eu) values ($1, 'Mistral', true)",
+        "insert into app.models (id, provider_id, name, kind, hosted_in_eu, allowed_for_personal_data,
+                                 input_cents, output_cents, currency)
+         values (gen_random_uuid(), $1, 'Older', 'language', true, true, 1, 1, 'EUR')",
+    ] {
+        sqlx::query(insert)
+            .bind(id)
+            .execute(work.connection())
+            .await
+            .unwrap();
+    }
     work.commit().await.unwrap();
     assert!(desk.connect().await);
     let mut work = desk.work().await;
@@ -241,4 +251,15 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
             .await
             .unwrap();
     assert_eq!(all, [(id, true)]);
+    drop(work);
+    let connected = Connected {
+        store: desk.database.store().clone(),
+        workspace: desk.workspace,
+        asks: None,
+    };
+    let offers = connected.all().await.unwrap();
+    assert_eq!(offers.len(), 3);
+    for offer in offers {
+        assert!(!offer.model.may_see_personal_data(), "{}", offer.name);
+    }
 }
