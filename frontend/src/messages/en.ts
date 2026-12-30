@@ -366,7 +366,7 @@ export const en = {
       DeepSeek:
         'DeepSeek stores data in China and may train its models with it, so first turn off "Improve the model for everyone" in your account there. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ.',
       Google:
-        'Google may store what agents send in any country where it has facilities, and does not train its models with it. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ.',
+        'Google may store what agents send in any country where it has facilities, keeps it for 55 days to find misuse, and does not train its models with it. Its prices are in dollars. Growth OS counts a dollar as €0.95, so the bill can differ.',
     } as Partial<Record<string, string>>,
     connectAndTest: 'Connect and test',
     noKeyYet: 'Paste the key first.',

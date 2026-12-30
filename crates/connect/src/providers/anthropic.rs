@@ -85,7 +85,7 @@ impl Anthropic {
 
     fn at(address: String) -> Result<Self, NoAuthorities> {
         // The question for the models is always the same. So when it is wrong, the name of a workspace is missing.
-        Chat::shown(address, shows, NotTaken::ForManyWorkspaces).map(Self)
+        Chat::shown(address, shows, |_| NotTaken::ForManyWorkspaces).map(Self)
     }
 
     async fn once(&self, key: &Secret, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {

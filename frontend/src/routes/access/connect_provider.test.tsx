@@ -255,7 +255,9 @@ test('Google is named by its models in the list, and the owner reads where data 
   const { dialog } = await openDialog({ ...nothingYet, canConnect: [known] }, 'Google');
   dialog.getByRole('button', { name: 'Provider' });
   dialog.getByText('Google, Gemini models');
-  dialog.getByText(/^Google may store what agents send in any country where it has facilities,/);
+  dialog.getByText(
+    /^Google may store what agents send in any country where it has facilities, keeps it for 55 days/,
+  );
 });
 
 test('lists say which models Anthropic has, and sentences only name it', async () => {

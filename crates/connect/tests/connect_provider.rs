@@ -129,6 +129,10 @@ async fn connect_provider_tells_a_key_for_a_whole_organization_apart() {
     // Google says the same of a key that is wrong.
     let google = Google::for_test(&address).unwrap();
     assert_eq!(google.try_key(&key()).await, Err(NotTaken::Refused));
+    let unpaid = r#"{"error": {"code": 400, "status": "FAILED_PRECONDITION", "message": "No."}}"#;
+    let (address, _) = server(answer("400 Bad Request", unpaid)).await;
+    let google = Google::for_test(&address).unwrap();
+    assert_eq!(google.try_key(&key()).await, Err(NotTaken::NoMoney));
 }
 
 /// R-20, R-26: whoever adds a provider has to say here where it runs and what it costs.

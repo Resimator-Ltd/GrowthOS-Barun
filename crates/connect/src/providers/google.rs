@@ -25,18 +25,23 @@ const ADDRESS: &str = "https://generativelanguage.googleapis.com/v1beta";
 const MODELS: &[(&str, Price)] = &[
     (CARBON, euros(380, 1_900)),
     ("gemini-helium", euros(143, 713)),
-    ("gemini-3.5-flash-lite", euros(29, 238)),
+    (LITE, euros(29, 238)),
 ];
 const CARBON: &str = "gemini-4-carbon";
-/// They refuse before a model begins: a wrong key, no money, no permission, no such model, too many requests.
+const LITE: &str = "gemini-3.5-flash-lite";
+/// Google takes nothing for any of these, and its documentation says so.
 const FREE: &[StatusCode] = &[
     StatusCode::UNAUTHORIZED,
     StatusCode::PAYMENT_REQUIRED,
     StatusCode::FORBIDDEN,
     StatusCode::NOT_FOUND,
     StatusCode::TOO_MANY_REQUESTS,
+    StatusCode::INTERNAL_SERVER_ERROR,
+    StatusCode::SERVICE_UNAVAILABLE,
+    StatusCode::GATEWAY_TIMEOUT,
 ];
-/// A check of what was asked or answered can say this, and would say it again. Nobody says that it is free.
+/// A check of what was asked can say this, and would say it again. It is free too, and counts all the same, because a refusal
+/// always does here.
 const REFUSED: &[StatusCode] = &[StatusCode::BAD_REQUEST];
 
 const fn euros(input_cents: i64, output_cents: i64) -> Price {
@@ -56,6 +61,15 @@ fn thinking(name: &str) -> &'static str {
 pub(super) fn shows(key: &Secret) -> Option<HeaderMap> {
     let name = HeaderName::from_static("x-goog-api-key");
     Some(HeaderMap::from_iter([(name, chat::secret(key.read())?)]))
+}
+
+/// The question for the models is always the same. So when it is wrong, the key is, or the account cannot pay.
+fn bad_request(answer: &Value) -> NotTaken {
+    if answer["error"]["status"] == "FAILED_PRECONDITION" {
+        NotTaken::NoMoney
+    } else {
+        NotTaken::Refused
+    }
 }
 
 pub struct Google(Chat);
@@ -79,12 +93,11 @@ impl Google {
     }
 
     fn at(address: String) -> Result<Self, NoAuthorities> {
-        // The question for the models is always the same. So when it is wrong, the key is.
-        Chat::shown(address, shows, NotTaken::Refused).map(Self)
+        Chat::shown(address, shows, bad_request).map(Self)
     }
 
     async fn once(&self, key: &Secret, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
-        let question = json!({
+        let mut question = json!({
             "model": name,
             "system_instruction": prompt.instructions,
             "input": prompt.content,
@@ -99,6 +112,10 @@ impl Google {
             // A faster service costs more.
             "service_tier": "standard",
         });
+        // From 12 January 2027 on, writing into the cache of the newer models costs a quarter more.
+        if name != LITE {
+            question["cache_control"] = json!({ "mode": "off" });
+        }
         let ends = (FREE, REFUSED);
         let answer = self.0.post("/interactions", key, &question, ends).await?;
         reply(&answer)

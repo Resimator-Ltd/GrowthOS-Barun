@@ -128,16 +128,20 @@ Read in [Google's documentation](https://ai.google.dev/gemini-api/docs) on 30 De
 - **Where it runs.** `https://generativelanguage.googleapis.com/v1beta`. The [terms](https://ai.google.dev/gemini-api/terms) let Google store what is sent in any country where it has facilities. So its
   models see no personal data and no memories (R-20). The frame has it in the EU, and that is not what we found.
 - **What Google does with data.** It does not train with what comes through a paid account. For the EEA, Switzerland and the United Kingdom the same holds without payment. It keeps questions and answers
-  for a limited time to find misuse. Growth OS asks it to store nothing else, which it would otherwise keep for 55 days.
-- **Trying a key.** `GET /models`. A wrong key can be told as a wrong request (400), because the question is always the same.
+  for 55 days to find misuse ([policy](https://ai.google.dev/gemini-api/docs/usage-policies)). Growth OS asks it to store nothing else, or they would also stand in the account for 55 days.
+- **Trying a key.** `GET /models`. A wrong key can be told as a wrong request (400), because the question is always the same. With `FAILED_PRECONDITION` the account
+  cannot pay.
 - **Asking.** `POST /interactions` ([reference](https://ai.google.dev/api/interactions-api)). Google recommends it for new programs in place of `generateContent`.
 - **What it costs.** For a million tokens in and out ([prices](https://ai.google.dev/gemini-api/docs/pricing)): Gemini Carbon (`gemini-4-carbon`) $4 and $20, Gemini Helium (`gemini-helium`) $1.50 and
-  $7.50, Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) $0.30 and $2.50. A dollar counts as €0.95, as with OpenAI.
+  $7.50, Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) $0.30 and $2.50. A dollar counts as €0.95, as with OpenAI. An account in the euro zone is billed in
+  euros, at the rate of Google for that month ([currencies](https://docs.cloud.google.com/billing/docs/resources/currency)).
+- **What would cost more, and is turned off.** From 12 January 2027 on, Carbon and Helium take 25% more for what they write into their cache, and they write by
+  themselves ([caching](https://ai.google.dev/gemini-api/docs/caching)). So we ask them not to. We also ask for the usual service, because a faster one costs more.
 - **How much a model thinks.** Carbon a little, the others as little as they can. What it thinks costs the same as its answer and stands in a number of its own, so we add
   both. Together they stay inside the longest answer that we allow ([thinking](https://ai.google.dev/gemini-api/docs/thinking)).
-- **What a refusal means** ([errors](https://ai.google.dev/gemini-api/docs/api-errors)): 401 is a wrong key, 402 no money, 403 no permission, 404 no such model, 429 too many requests. These count as free. 400 can also come from a
-  check of what was asked, and a "failed" answer from a check of what was answered. Nobody says that these are free, so we count the most that the call can cost, ask the backup, and never send the
-  same again (R-26).
+- **What a refusal means** ([errors](https://ai.google.dev/gemini-api/docs/api-errors)): 401 is a wrong key, 402 no money, 403 no permission, 404 no such model, 429 too many requests, 5xx their
+  fault. Google takes nothing for any of them ([billing](https://ai.google.dev/gemini-api/docs/billing)). 400 can also come from a check of what was asked, and a "failed" answer from a check
+  of what was answered, which can cost. We count the most that these two can cost, ask the backup, and never send the same again (R-26).
 
 ## Growth
 

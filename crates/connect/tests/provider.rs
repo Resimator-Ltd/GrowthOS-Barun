@@ -620,18 +620,20 @@ async fn provider_google_is_asked_as_its_documentation_says() {
         assert!(head.starts_with("POST /v1beta/interactions HTTP/1.1\r\n"));
         assert!(head.contains(&format!("x-goog-api-key: {KEY}\r\n")));
         assert!(!head.contains("authorization"));
-        assert_eq!(
-            serde_json::from_str::<Value>(body).unwrap(),
-            json!({
-                "model": name,
-                "system_instruction": "Answer in JSON.",
-                "input": "What do we cook?",
-                "response_format": { "type": "text", "mime_type": "application/json" },
-                "generation_config": { "max_output_tokens": 900, "thinking_level": thinks },
-                "store": false,
-                "service_tier": "standard",
-            })
-        );
+        let mut says = json!({
+            "model": name,
+            "system_instruction": "Answer in JSON.",
+            "input": "What do we cook?",
+            "response_format": { "type": "text", "mime_type": "application/json" },
+            "generation_config": { "max_output_tokens": 900, "thinking_level": thinks },
+            "store": false,
+            "service_tier": "standard",
+        });
+        // Those that will cost more when they write into their cache are told not to.
+        if name.starts_with("gemini-4") || name == "gemini-helium" {
+            says["cache_control"] = json!({ "mode": "off" });
+        }
+        assert_eq!(serde_json::from_str::<Value>(body).unwrap(), says);
     }
 }
 
@@ -678,10 +680,10 @@ async fn provider_google_that_gives_no_answer_costs_nothing_only_when_that_is_ce
         ("403 Forbidden", Silence::Free),
         ("404 Not Found", Silence::Free),
         ("429 Too Many Requests", Silence::Free),
+        ("500 Internal Server Error", Silence::Free),
+        ("503 Service Unavailable", Silence::Free),
+        ("504 Gateway Timeout", Silence::Free),
         ("409 Conflict", Silence::Unsure),
-        ("500 Internal Server Error", Silence::Unsure),
-        ("503 Service Unavailable", Silence::Unsure),
-        ("504 Gateway Timeout", Silence::Unsure),
     ] {
         let server = Server::with(status, "{}").await;
         let silent = server.ask_google("gemini-helium").await.err();
