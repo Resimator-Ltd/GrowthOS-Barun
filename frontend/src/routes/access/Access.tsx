@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 
 import {
   type Access as All,
@@ -22,16 +23,17 @@ import {
   RankList,
   Section,
   Skeleton,
+  Toast,
 } from '../../ui';
 import '../inbox/inbox.css';
-import { amountOf, amountsOf } from '../models/words';
+import { amountOf, amountsOf, CENT, limitOf, WHOLE } from '../models/words';
 import './access.css';
+import { AtLimit } from './AtLimit';
+import { ProviderDialog } from './ProviderDialog';
+import { useLimit } from './limit';
 
-/** So many millionths of a cent are one cent, and one euro. */
-const CENT = 1_000_000;
-const WHOLE = 100 * CENT;
-
-/** Who provides the models, and what the AI costs (R7-Access). Keys, limits and services come later. */
+/** Who provides the models, what they may cost, and what the AI costs (R7-Access). Keys and services come
+ * later. */
 export function Access() {
   const known = useQuery({ ...accessQuery, refetchInterval: ASK_EVERY });
   const { data, errorUpdateCount, refetch } = known;
@@ -93,10 +95,20 @@ function useBack() {
 function Loaded({ all, old }: { all: All; old: OldNews }) {
   const { providers, spent, perTask, perTaskBefore } = all;
   const navigate = useNavigate();
+  const { busy, saved, save } = useLimit();
+  const [managed, setManaged] = useState<string | null>(null);
+  const manage = ({ id }: ModelProvider) => {
+    setManaged(id);
+  };
+  const close = () => {
+    setManaged(null);
+  };
+  const one = providers.find(({ id }) => id === managed);
   return (
     <Page title={en.pages.access} note={en.access.note} back={useBack()} old={old}>
       <div className="go-withside">
         <div>
+          <AtLimit providers={providers} onManage={manage} />
           <section className="go-section" aria-label={en.access.providers}>
             <div className="access-head">
               <div>
@@ -118,7 +130,15 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
                 {en.access.emptyText}
               </EmptyState>
             ) : (
-              providers.map((one) => <Provider key={one.name} one={one} />)
+              providers.map((one) => (
+                <Provider
+                  key={one.id}
+                  one={one}
+                  onManage={() => {
+                    manage(one);
+                  }}
+                />
+              ))
             )}
           </section>
           <section className="go-section" aria-label={en.access.spend}>
@@ -153,6 +173,24 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
           </section>
         </div>
       </div>
+      {one && (
+        <ProviderDialog
+          key={one.id}
+          provider={one}
+          busy={busy}
+          onSave={async (cents) => {
+            const wrong = await save(one, cents);
+            if (wrong === null) close();
+            return wrong;
+          }}
+          onClose={close}
+        />
+      )}
+      {saved !== null && (
+        <div className="inbox-toast">
+          <Toast>{saved}</Toast>
+        </div>
+      )}
     </Page>
   );
 }
@@ -160,17 +198,35 @@ function Loaded({ all, old }: { all: All; old: OldNews }) {
 /** With cents, because one task costs little. */
 const costOf = (cost: Spent[] | null) => (cost === null ? null : amountsOf(cost, 2));
 
-function Provider({ one }: { one: ModelProvider }) {
-  const { name, inUse, hosted, cost, lastUsedAt } = one;
+function Provider({ one, onManage }: { one: ModelProvider; onManage: () => void }) {
+  const { name, inUse, hosted, limit, lastUsedAt } = one;
   const now = useNow();
   const last = lastUsedAt === null ? en.access.notUsed : en.access.lastUsed(when(lastUsedAt, now));
+  // At its limit it matters more where the work goes than where the models run.
+  const away = limit?.stands === 'reached' ? limit.withBackup : 0;
+  const rest = away > 0 ? [en.access.onBackups(away)] : [last];
+  const where = away > 0 ? [] : [en.access.hosted[hosted]];
   return (
     <div className="go-conn">
       <div>
         <b>{name}</b>
-        <span>{en.access.provider(inUse, en.access.hosted[hosted], amountsOf(cost), last)}</span>
+        <span>{en.access.provider(inUse, ...where, costThisMonth(one), ...rest)}</span>
       </div>
+      <Button size="sm" aria-label={en.access.manageOne(name)} onClick={onManage}>
+        {en.access.manage}
+      </Button>
     </div>
+  );
+}
+
+/** Beside the limit when it has one. What another currency cost does not count against it. */
+function costThisMonth({ cost, currency, limit }: ModelProvider): string {
+  if (!limit) return en.access.cost(amountsOf(cost));
+  const others = cost.filter((spent) => spent.currency !== currency);
+  return en.access.costOfLimit(
+    amountOf({ millionths: limit.millionths, currency }),
+    limitOf(limit.cents, currency),
+    others.length === 0 ? null : amountsOf(others),
   );
 }
 
@@ -188,7 +244,7 @@ function Spend({ one }: { one: AiSpent }) {
   const words = (amount: number, decimals = 0) =>
     amountOf({ millionths: amount, currency }, decimals);
   const limit = limitCents === null ? null : limitCents * CENT;
-  const limitWords = words(limit ?? 0, (limitCents ?? 0) % 100 === 0 ? 0 : 2);
+  const limitWords = limitOf(limitCents ?? 0, currency);
   return (
     <div>
       {limit === null ? (

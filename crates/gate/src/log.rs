@@ -1,7 +1,7 @@
 //! The audit log. It only grows: the database refuses anything else.
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, ChoiceId, MemberId};
+use growthos_domain::{AgentId, ChoiceId, MemberId, Money, ProviderId};
 use growthos_store::Work;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -99,4 +99,26 @@ pub async fn note(
     };
     let owner = Actor::Owner(member.into());
     write(work, now, owner, event, None, &detail).await
+}
+
+/// Writes into the log that the owner set the monthly limit of a provider, which is the yes itself (F74).
+/// Nothing for `from` when it had none. Saved together with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn note_provider_limit(
+    work: &mut Work,
+    member: MemberId,
+    provider: ProviderId,
+    (from, to): (Option<Money>, Money),
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    let amount =
+        |money: Money| json!({ "cents": money.cents, "currency": money.currency.to_string() });
+    let detail = json!({
+        "provider": Uuid::from(provider), "from": from.map(amount), "to": amount(to),
+    });
+    let owner = Actor::Owner(member.into());
+    write(work, now, owner, "provider_limit_changed", None, &detail).await
 }

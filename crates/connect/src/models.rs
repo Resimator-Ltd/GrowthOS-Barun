@@ -5,11 +5,15 @@ use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
-use growthos_domain::{Currency, ModelId, ProviderId, WorkspaceId};
+use growthos_domain::models::{
+    Away, Model, Models, Offer, Price, Prompt, Provider as Runs, Reply, Silence,
+};
+use growthos_domain::{Currency, MemberId, ModelId, Money, ProviderId, WorkspaceId};
+use growthos_gate::{self as gate, Approved, RaiseProviderLimit, Reversal};
 use growthos_store::{Error, Store, Work};
 use sqlx::postgres::PgRow;
 use sqlx::{AssertSqlSafe, Row};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 type Later<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -71,6 +75,89 @@ pub async fn add_provider(
     Ok(id.into())
 }
 
+/// The owner sets what a provider may cost in a month. That is the yes itself (F74), so it goes into the log,
+/// and no agent has a way to this. Says whether there is such a provider.
+///
+/// # Errors
+///
+/// The database refuses, for example an amount below zero.
+pub async fn set_limit(
+    work: &mut Work,
+    member: MemberId,
+    provider: ProviderId,
+    limit: Money,
+    now: OffsetDateTime,
+) -> Result<bool, gate::Error> {
+    let row = sqlx::query(
+        "select limit_cents, limit_currency::text as limit_currency from app.providers
+          where id = $1 for update",
+    )
+    .bind(Uuid::from(provider))
+    .fetch_optional(work.connection())
+    .await
+    .map_err(Error::from)?;
+    let Some(row) = row else { return Ok(false) };
+    let before = read_limit(&row)?;
+    if before == Some(limit) {
+        return Ok(true);
+    }
+    sqlx::query("update app.providers set limit_cents = $2, limit_currency = $3 where id = $1")
+        .bind(Uuid::from(provider))
+        .bind(limit.cents)
+        .bind(limit.currency.to_string())
+        .execute(work.connection())
+        .await
+        .map_err(Error::from)?;
+    gate::note_provider_limit(work, member, provider, (before, limit), now).await?;
+    Ok(true)
+}
+
+/// Raises the limit as the owner approved it. Says whether it did: not when the limit was changed meanwhile.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn raise_limit(
+    work: &mut Work,
+    approved: Approved<RaiseProviderLimit>,
+) -> Result<bool, Error> {
+    let raise = approved.into_action();
+    let change = "update app.providers set limit_cents = $3
+                   where id = $1 and limit_cents = $2 and limit_currency = $4";
+    change_limit(work, &raise, change).await
+}
+
+/// Takes that back, as long as the limit is still the one that was approved. What the owner set meanwhile stays,
+/// and so does what was spent.
+///
+/// # Errors
+///
+/// As [`raise_limit`].
+pub async fn take_limit_back(
+    work: &mut Work,
+    approved: Approved<Reversal<RaiseProviderLimit>>,
+) -> Result<bool, Error> {
+    let Reversal(raise) = approved.into_action();
+    let change = "update app.providers set limit_cents = $2
+                   where id = $1 and limit_cents = $3 and limit_currency = $4";
+    change_limit(work, &raise, change).await
+}
+
+async fn change_limit(
+    work: &mut Work,
+    raise: &RaiseProviderLimit,
+    change: &'static str,
+) -> Result<bool, Error> {
+    let changed = sqlx::query(change)
+        .bind(Uuid::from(raise.provider()))
+        .bind(raise.from_cents())
+        .bind(raise.to_cents())
+        .bind(raise.currency().to_string())
+        .execute(work.connection())
+        .await?;
+    Ok(changed.rows_affected() == 1)
+}
+
 /// Adds a model.
 ///
 /// # Errors
@@ -106,26 +193,51 @@ pub struct Connected {
 }
 
 // A model is in the EU only when its provider is too.
-const OFFERS: &str = "select m.id, m.name, m.kind = 'language' as writes, p.name as provider,
+const OFFERS: &str = "select m.id, m.name, m.kind = 'language' as writes,
+        p.id as provider_id, p.name as provider, p.limit_cents,
+        p.limit_currency::text as limit_currency,
+        array(select o.id from app.models o
+               where o.provider_id = p.id and o.currency = p.limit_currency) as counted,
         m.hosted_in_eu and p.hosted_in_eu as hosted_in_eu, m.allowed_for_personal_data,
         m.input_cents, m.output_cents, m.currency::text as currency
    from app.models m join app.providers p on p.id = m.provider_id";
 
-fn read_offer(row: &PgRow) -> Result<Offer, Error> {
+fn read_currency(row: &PgRow, column: &str) -> Result<Currency, Error> {
     let unknown = || sqlx::Error::Decode("currency holds an unknown word".into());
+    Ok(Currency::parse(row.try_get(column)?).ok_or_else(unknown)?)
+}
+
+fn read_limit(row: &PgRow) -> Result<Option<Money>, Error> {
+    let cents: Option<i64> = row.try_get("limit_cents")?;
+    let limit = |cents| {
+        let currency = read_currency(row, "limit_currency")?;
+        Ok(Money { cents, currency })
+    };
+    cents.map(limit).transpose()
+}
+
+fn read_offer(row: &PgRow) -> Result<Offer, Error> {
     Ok(Offer {
         model: Model {
             id: row.try_get::<Uuid, _>("id")?.into(),
+            provider: Runs {
+                id: row.try_get::<Uuid, _>("provider_id")?.into(),
+                name: row.try_get("provider")?,
+                limit: read_limit(row)?,
+                counted: {
+                    let counted: Vec<Uuid> = row.try_get("counted")?;
+                    counted.into_iter().map(ModelId::from).collect()
+                },
+            },
             hosted_in_eu: row.try_get("hosted_in_eu")?,
             allowed_for_personal_data: row.try_get("allowed_for_personal_data")?,
             price: Price {
                 input_cents: row.try_get("input_cents")?,
                 output_cents: row.try_get("output_cents")?,
-                currency: Currency::parse(row.try_get("currency")?).ok_or_else(unknown)?,
+                currency: read_currency(row, "currency")?,
             },
         },
         name: row.try_get("name")?,
-        provider: row.try_get("provider")?,
         writes: row.try_get("writes")?,
     })
 }

@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 axum.workspace = true
 futures-core.workspace = true
+growthos-connect.workspace = true
 growthos-domain.workspace = true
 growthos-gate.workspace = true
 growthos-runtime.workspace = true

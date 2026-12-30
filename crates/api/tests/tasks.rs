@@ -589,6 +589,46 @@ mod task_screen {
         assert_eq!(desk.read().await["state"], "waiting");
     }
 
+    /// R-26. The question is about the provider, and the work that waits for it leads there.
+    #[tokio::test]
+    async fn r26_provider_limit_that_holds_a_task_leads_to_the_question() {
+        let desk = Desk::new().await;
+        let mut work = desk.begin().await;
+        // Somebody else asked first, and one question is enough for all.
+        let who = records::agent(&mut work, desk.maya).await.unwrap().unwrap();
+        let from = Proposer {
+            agent: who.id,
+            team: who.team,
+            role: who.role,
+            business: who.business,
+            permission: Permission::Suggest,
+        };
+        let asks = question(Deadline::None);
+        let outcome = gate::propose(&mut work, &from, &Note, "limit", Some(&asks), NOW);
+        let Outcome::Asked(action, asked) = outcome.await.unwrap() else {
+            panic!("the owner is asked")
+        };
+        work.commit().await.unwrap();
+        desk.change(FIRST, Change::Wait, NOW).await;
+        assert_eq!(desk.read().await["question"], Value::Null);
+        let mut work = desk.begin().await;
+        sqlx::query(
+            "update app.tasks set limit_action_id = $2, limit_waits_until = $3 where id = $1",
+        )
+        .bind(Uuid::from(desk.task))
+        .bind(Uuid::from(action))
+        .bind(NOW)
+        .execute(work.connection())
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        let task = desk.read().await;
+        assert_eq!(
+            (&task["state"], &task["question"]),
+            (&json!("waiting"), &json!(Uuid::from(asked)))
+        );
+    }
+
     /// R-26. The question is about the agent, and the work waits for it all the same.
     #[tokio::test]
     async fn r26_a_task_whose_agent_is_at_its_limit_leads_to_the_question() {

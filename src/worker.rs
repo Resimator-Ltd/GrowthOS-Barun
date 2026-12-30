@@ -6,14 +6,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use growthos_connect::fetch::{Fetch, NoAuthorities};
-use growthos_connect::models::Connected;
+use growthos_connect::models::{self as providers, Connected};
 use growthos_connect::worker::{Permissions, Services, Worker};
 use growthos_connect::{Does, Trouble};
 use growthos_domain::gate::Permission;
 use growthos_domain::models::Models;
 use growthos_domain::pages::Pages;
 use growthos_domain::{AgentId, Clock, WorkspaceId};
-use growthos_gate::{Approved, Error, Reversal};
+use growthos_gate::{Approved, Error, RaiseProviderLimit, Reversal};
 use growthos_runtime::asking::ANSWER;
 use growthos_runtime::limit::{self, RaiseLimit};
 use growthos_runtime::records;
@@ -77,6 +77,47 @@ impl Does<Reversal<RaiseLimit>> for Limits {
 
     async fn run(&self, approved: Approved<Reversal<RaiseLimit>>) -> Result<(), Trouble<()>> {
         changed(limit::take_back(&self.store, self.workspace, approved).await)
+    }
+}
+
+impl Limits {
+    /// Saves a change of the limit of a provider, and lets the work go on that waits for it.
+    async fn save(
+        &self,
+        change: impl AsyncFnOnce(&mut Work) -> Result<bool, growthos_store::Error>,
+    ) -> Result<bool, growthos_store::Error> {
+        let mut work = self.store.begin(self.workspace).await?;
+        let is_changed = change(&mut work).await?;
+        limit::look_again(&mut work).await?;
+        work.commit().await?;
+        Ok(is_changed)
+    }
+}
+
+impl Does<RaiseProviderLimit> for Limits {
+    type Done = ();
+    type Failure = ();
+
+    async fn run(&self, approved: Approved<RaiseProviderLimit>) -> Result<(), Trouble<()>> {
+        changed(
+            self.save(async |work| providers::raise_limit(work, approved).await)
+                .await,
+        )
+    }
+}
+
+impl Does<Reversal<RaiseProviderLimit>> for Limits {
+    type Done = ();
+    type Failure = ();
+
+    async fn run(
+        &self,
+        approved: Approved<Reversal<RaiseProviderLimit>>,
+    ) -> Result<(), Trouble<()>> {
+        changed(
+            self.save(async |work| providers::take_limit_back(work, approved).await)
+                .await,
+        )
     }
 }
 
@@ -151,6 +192,7 @@ async fn hand_out(
         // No service is connected yet. Whatever else was approved is given up, and the inbox says so.
         services: Services::default()
             .does_and_reverses::<RaiseLimit, _>(&limits)
+            .does_and_reverses::<RaiseProviderLimit, _>(&limits)
             .does::<StartTask, _>(&starts),
         permissions: Arc::new(Staff),
     };
@@ -249,12 +291,17 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
+    use growthos_domain::models::{
+        Away, Model, Models, Offer, Price, Prompt, Provider, Reply, Silence,
+    };
     use growthos_domain::pages::{NotRead, Page, Pages, Visit};
     use growthos_domain::{
         AnswerId, Clock, Currency, MemberId, ModelId, Money, QuestionId, WorkspaceId,
     };
-    use growthos_gate::{self as gate, Answer};
+    use growthos_gate::{
+        self as gate, Answer, Deadline, Decided, NewQuestion, NoAnswer, Outcome, Proposer,
+        RaiseProviderLimit,
+    };
     use growthos_runtime::choices::{Choice, choose};
     use growthos_runtime::records::{NewAgent, NewTeam};
     use growthos_runtime::router::ASKING;
@@ -316,6 +363,12 @@ mod tests {
             Box::pin(async move {
                 Ok(Some(Model {
                     id,
+                    provider: Provider {
+                        id: uuid::Uuid::nil().into(),
+                        name: "Slow".to_owned(),
+                        limit: None,
+                        counted: Vec::new(),
+                    },
                     hosted_in_eu: true,
                     allowed_for_personal_data: true,
                     price: Price {
@@ -553,6 +606,131 @@ mod tests {
         let _ = stop.send(());
         let ended = tokio::time::timeout(Duration::from_millis(200), working).await;
         assert!(ended.is_err());
+    }
+
+    /// The same for the limit of a provider, which `connect` keeps.
+    #[tokio::test]
+    async fn r26_the_worker_raises_the_limit_of_a_provider_and_takes_it_back() {
+        let database = TestDatabase::new().await;
+        let store = database.store();
+        let workspace = store.create_workspace("One").await.expect("a workspace");
+        let mut work = store.begin(workspace).await.expect("a database");
+        let owner = Uuid::now_v7();
+        sqlx::query("insert into app.members (id, email, role) values ($1, $2, 'owner')")
+            .bind(owner)
+            .bind("owner@example.com")
+            .execute(work.connection())
+            .await
+            .expect("an owner");
+        let clara = busy_agent(&mut work, "Clara", 5_000, NOW).await;
+        sqlx::query("update app.providers set limit_cents = 100, limit_currency = 'EUR'")
+            .execute(work.connection())
+            .await
+            .expect("a limit");
+        let provider = sqlx::query_scalar::<_, Uuid>("select id from app.providers")
+            .fetch_one(work.connection())
+            .await
+            .expect("a provider");
+        let who = records::agent(&mut work, clara).await.expect("an answer");
+        let who = who.expect("an agent");
+        let from = Proposer {
+            agent: who.id,
+            team: who.team,
+            role: who.role,
+            business: who.business,
+            permission: who.permission,
+        };
+        let limit = Money {
+            cents: 100,
+            currency: Currency::EUR,
+        };
+        let raise = RaiseProviderLimit::new(provider.into(), limit, 500);
+        let decided = Decided {
+            short: "Decided",
+            text: "It is decided.",
+        };
+        let asks = NewQuestion {
+            question: "Raise the monthly limit of Clara to €5?",
+            recommendation: "Raise it.",
+            why: "The next step could pass the limit.",
+            cost: "Up to €4 more a month.",
+            yes: "Raise the limit",
+            no: "Keep €1",
+            after_yes: decided,
+            after_no: decided,
+            last_time: None,
+            no_answer: NoAnswer {
+                text: "the limit stays.",
+                then: None,
+            },
+            deadline: Deadline::None,
+            starts_at: None,
+            filter: None,
+            plan: &[],
+            proof: &[],
+            always: None,
+        };
+        let asked = gate::propose(&mut work, &from, &raise, "raise", Some(&asks), NOW).await;
+        let Ok(Outcome::Asked(action, question)) = asked else {
+            panic!("the owner is asked")
+        };
+        // Clara's task waits for it, much longer than this test.
+        let waits =
+            "update app.tasks set state = 'waiting', limit_action_id = $1, limit_waits_until = $2";
+        sqlx::query(waits)
+            .bind(Uuid::from(action))
+            .bind(NOW + time::Duration::days(1))
+            .execute(work.connection())
+            .await
+            .expect("a task that waits");
+        work.commit().await.expect("saved");
+
+        let clock = Arc::new(Moved(Mutex::new(NOW)));
+        let models = Arc::new(Slow::default());
+        let mut working = std::pin::pin!(hand_out(
+            store.clone(),
+            workspace,
+            clock.clone(),
+            (models.clone(), Arc::new(NoPages)),
+            std::future::pending(),
+        ));
+        let becomes = async |cents: i64| {
+            until("the limit", async || {
+                let mut work = store.begin(workspace).await.ok()?;
+                let is = sqlx::query_scalar::<_, i64>("select limit_cents from app.providers")
+                    .fetch_one(work.connection())
+                    .await
+                    .ok()?;
+                (is == cents).then_some(())
+            })
+            .await;
+        };
+        let story = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            becomes(100).await;
+            let mut work = store.begin(workspace).await.expect("a database");
+            let yes = Answer::Yes { always: false };
+            gate::answer(&mut work, question, owner.into(), yes, NOW)
+                .await
+                .expect("an answer");
+            work.commit().await.expect("saved");
+            becomes(500).await;
+            // Her task goes on.
+            clock.pass(time::Duration::minutes(1));
+            let asked = tokio::time::timeout(Duration::from_secs(20), models.clara.notified());
+            asked.await.expect("her model is asked");
+
+            let mut work = store.begin(workspace).await.expect("a database");
+            gate::undo(&mut work, question, owner.into(), clock.now())
+                .await
+                .expect("an undo");
+            work.commit().await.expect("saved");
+            becomes(100).await;
+        };
+        tokio::select! {
+            () = &mut working => panic!("the worker stopped"),
+            () = story => {}
+        }
     }
 
     /// The whole way of a question: the owner asks, and an agent answers.

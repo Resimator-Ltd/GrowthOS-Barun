@@ -5,15 +5,19 @@ mod common;
 
 /// In a module, so that `just test-one access_costs` finds them.
 mod access_costs {
-    use growthos_domain::{Clock, WorkspaceId};
-    use growthos_runtime::example;
+    use growthos_domain::{Clock, Currency, Money, ProviderId, WorkspaceId};
+    use growthos_gate::{
+        self as gate, Deadline, Decided, NewQuestion, NoAnswer, Outcome, Proposer,
+        RaiseProviderLimit,
+    };
+    use growthos_runtime::{example, records};
     use growthos_store::Work;
     use serde_json::{Value, json};
     use time::macros::datetime;
     use time::{Duration, OffsetDateTime};
     use uuid::Uuid;
 
-    use super::common::Running;
+    use super::common::{Answer, Running};
 
     struct Desk {
         app: Running,
@@ -78,6 +82,64 @@ mod access_costs {
             let answer = self.app.ask("GET", path, &self.cookie, "").await;
             assert_eq!(answer.status, 200, "{}", answer.body);
             answer.body
+        }
+
+        async fn id_of(&self, provider: &str) -> String {
+            let id = &self::provider(&self.page().await, provider)["id"];
+            id.as_str().unwrap().to_owned()
+        }
+
+        async fn set_limit(&self, id: &str, cookie: &str, body: &Value) -> Answer {
+            let path = format!("/api/v1/access/providers/{id}/limit");
+            self.app.ask("PUT", &path, cookie, &body.to_string()).await
+        }
+
+        /// `limit` in cents.
+        async fn limited(&self, provider: &str, limit: i64) -> Value {
+            let id = self.id_of(provider).await;
+            let body = json!({ "limitCents": limit });
+            let answer = self.set_limit(&id, &self.cookie, &body).await;
+            assert_eq!(answer.status, 200, "{}", answer.body);
+            self::provider(&answer.body, provider)
+        }
+
+        /// What an agent does kind by kind, and with which backup.
+        async fn choose(&self, agent: &str, kind: &str, model: &str, backup: &str) {
+            self.run(&format!(
+                "insert into app.agent_models (id, agent_id, task_kind, model_id, backup_model_id, personal_data, chosen_at)
+                 select gen_random_uuid(), a.id, '{kind}', m.id, b.id, false, now()
+                   from app.agents a, app.models m, app.models b
+                  where a.name = '{agent}' and m.name = '{model}' and b.name = '{backup}'"
+            ))
+            .await;
+        }
+
+        /// Clara asks for a higher limit of Mistral this month, as the router does when her step does not fit.
+        async fn asks_for_more(&self, from: i64) -> String {
+            let mistral: Uuid = self.id_of("Mistral").await.parse().unwrap();
+            let mut work = self.begin().await;
+            let agents = records::agents(&mut work).await.unwrap();
+            let who = agents.into_iter().find(|one| one.name == "Clara").unwrap();
+            let from_agent = Proposer {
+                agent: who.id,
+                team: who.team,
+                role: who.role,
+                business: who.business,
+                permission: who.permission,
+            };
+            let limit = Money {
+                cents: from,
+                currency: Currency::EUR,
+            };
+            let raise = RaiseProviderLimit::new(ProviderId::from(mistral), limit, from * 2);
+            let key = format!("provider_limit:{mistral}:2026-12:{from}:first");
+            let now = self.app.clock.now();
+            let asked = gate::propose(&mut work, &from_agent, &raise, &key, Some(&QUESTION), now);
+            let Outcome::Asked(_, question) = asked.await.unwrap() else {
+                panic!("the owner is asked")
+            };
+            work.commit().await.unwrap();
+            Uuid::from(question).to_string()
         }
 
         /// The name of somebody in a shared team.
@@ -147,6 +209,32 @@ mod access_costs {
         }
     }
 
+    const DECIDED: Decided<'static> = Decided {
+        short: "Decided",
+        text: "It is decided.",
+    };
+    const QUESTION: NewQuestion<'static> = NewQuestion {
+        question: "Raise the monthly limit of Mistral?",
+        recommendation: "Raise it.",
+        why: "The next step could pass the limit.",
+        cost: "Up to €10 more a month.",
+        yes: "Raise the limit",
+        no: "Keep €10",
+        after_yes: DECIDED,
+        after_no: DECIDED,
+        last_time: None,
+        no_answer: NoAnswer {
+            text: "the limit stays.",
+            then: None,
+        },
+        deadline: Deadline::None,
+        starts_at: None,
+        filter: None,
+        plan: &[],
+        proof: &[],
+        always: None,
+    };
+
     fn eur(millionths: i64) -> Value {
         json!([{ "millionths": millionths, "currency": "EUR" }])
     }
@@ -189,6 +277,7 @@ mod access_costs {
         desk.call(task, "Small", now - Duration::minutes(1), ("unsure", 3))
             .await;
         let page = desk.page().await;
+        let ids = [desk.id_of("Mistral").await, desk.id_of("DeepSeek").await];
         let when = last
             .replace_nanosecond(0)
             .unwrap()
@@ -196,11 +285,17 @@ mod access_costs {
             .unwrap();
         assert_eq!(
             provider(&page, "Mistral"),
-            json!({ "name": "Mistral", "hosted": "in-eu", "inUse": 2, "cost": eur(123), "lastUsedAt": when })
+            json!({
+                "id": ids[0], "name": "Mistral", "hosted": "in-eu", "inUse": 2, "cost": eur(123), "lastUsedAt": when,
+                "agents": 1, "currency": "EUR", "limit": null,
+            })
         );
         assert_eq!(
             provider(&page, "DeepSeek"),
-            json!({ "name": "DeepSeek", "hosted": "outside-eu", "inUse": 0, "cost": [], "lastUsedAt": null })
+            json!({
+                "id": ids[1], "name": "DeepSeek", "hosted": "outside-eu", "inUse": 0, "cost": [], "lastUsedAt": null,
+                "agents": 0, "currency": "EUR", "limit": null,
+            })
         );
         assert_eq!(provider(&page, "TypeSafe")["hosted"], "both");
     }
@@ -390,5 +485,224 @@ mod access_costs {
         let task = desk.task("Clara").await;
         desk.over(task, "done", desk.app.clock.now()).await;
         assert_eq!(desk.page().await["perTask"], json!([]));
+    }
+
+    /// Millionths of a cent in one cent.
+    const CENT: i64 = 1_000_000;
+
+    /// F74: the owner sets it, and that is the yes itself. The log says who, for whom, and from what to what.
+    #[tokio::test]
+    async fn r26_provider_limit_is_set_by_the_owner_and_written_into_the_log() {
+        let desk = Desk::new().await;
+        let first = desk.limited("Mistral", 80_000).await;
+        assert_eq!(
+            first["limit"],
+            json!({
+                "cents": 80_000, "millionths": 0, "stands": "below", "question": null,
+                "withBackup": 0, "withoutBackup": 0,
+            })
+        );
+        assert_eq!(
+            desk.limited("Mistral", 100).await["limit"]["cents"],
+            json!(100)
+        );
+        assert_eq!(
+            provider(&desk.page().await, "DeepSeek")["limit"],
+            Value::Null
+        );
+        let mut work = desk.begin().await;
+        let log: Vec<(String, bool, Value)> = sqlx::query_as(
+            "select actor::text, actor_id = (select id from app.members), detail from app.audit_log
+              where event = 'provider_limit_changed' order by at, id",
+        )
+        .fetch_all(work.connection())
+        .await
+        .unwrap();
+        let id = desk.id_of("Mistral").await;
+        let euros = |cents: i64| json!({ "cents": cents, "currency": "EUR" });
+        assert_eq!(
+            log,
+            [
+                (
+                    "owner".to_owned(),
+                    true,
+                    json!({ "provider": id, "from": null, "to": euros(80_000) })
+                ),
+                (
+                    "owner".to_owned(),
+                    true,
+                    json!({ "provider": id, "from": euros(80_000), "to": euros(100) })
+                ),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_of_nobody_or_of_nonsense_is_refused() {
+        let desk = Desk::new().await;
+        let id = desk.id_of("Mistral").await;
+        let good = json!({ "limitCents": 100 });
+        assert_eq!(desk.set_limit(&id, "", &good).await.status, 401);
+        let nobody = Uuid::now_v7().to_string();
+        let unknown = desk.set_limit(&nobody, &desk.cookie, &good).await;
+        assert_eq!(unknown.status, 404);
+        for bad in [
+            json!({ "limitCents": -100 }),
+            json!({ "limitCents": 0 }),
+            json!({ "limitCents": 150 }),
+            json!({ "limitCents": 1_000_000_001 }),
+            json!({ "limitCents": 1.5 }),
+            json!({ "limitCents": null }),
+            json!({}),
+        ] {
+            let answer = desk.set_limit(&id, &desk.cookie, &bad).await;
+            assert_eq!(answer.status, 400, "{bad}");
+        }
+        assert_eq!(
+            provider(&desk.page().await, "Mistral")["limit"],
+            Value::Null
+        );
+        desk.limited("Mistral", 1_000_000_000).await;
+    }
+
+    /// R-26: from 80% on the page says so. All agents count, and only this month.
+    #[tokio::test]
+    async fn r26_provider_limit_says_when_it_is_near() {
+        let desk = Desk::new().await;
+        let now = desk.app.clock.now();
+        let (clara, chief) = (desk.task("Clara").await, desk.task("Victoria").await);
+        desk.call(
+            clara,
+            "Large",
+            now - Duration::days(40),
+            ("answered", 900 * CENT),
+        )
+        .await;
+        desk.call(clara, "Flash", now, ("answered", 900 * CENT))
+            .await;
+        desk.call(clara, "Large", now, ("answered", 400 * CENT))
+            .await;
+        desk.call(chief, "Small", now, ("answered", 400 * CENT - 1))
+            .await;
+        let stands = |one: &Value| {
+            let limit = &one["limit"];
+            (
+                limit["millionths"].as_i64().unwrap(),
+                limit["stands"].clone(),
+            )
+        };
+        let below = desk.limited("Mistral", 1000).await;
+        assert_eq!(stands(&below), (800 * CENT - 1, json!("below")));
+        desk.call(chief, "Small", now, ("answered", 1)).await;
+        let near = provider(&desk.page().await, "Mistral");
+        assert_eq!(stands(&near), (800 * CENT, json!("near")));
+        // What was spent is all of it, and nothing more has been asked for.
+        assert_eq!(stands(&desk.limited("Mistral", 800).await).1, json!("near"));
+        // The owner set it below what was already spent.
+        assert_eq!(
+            stands(&desk.limited("Mistral", 700).await).1,
+            json!("reached")
+        );
+        assert_eq!(near["limit"]["question"], Value::Null);
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_that_an_agent_asked_about_leads_to_the_question() {
+        let desk = Desk::new().await;
+        desk.limited("Mistral", 1000).await;
+        // Next month and another limit are other questions.
+        let question = desk.asks_for_more(1000).await;
+        let asked = provider(&desk.page().await, "Mistral")["limit"].clone();
+        assert_eq!(
+            (&asked["stands"], &asked["question"]),
+            (&json!("reached"), &json!(question))
+        );
+        let other = desk.limited("Mistral", 1200).await;
+        assert_eq!(other["limit"]["stands"], "below");
+        desk.limited("Mistral", 1000).await;
+
+        let path = format!("/api/v1/questions/{question}/answer");
+        let no = json!({ "choice": "no" }).to_string();
+        let answer = desk.app.ask("POST", &path, &desk.cookie, &no).await;
+        assert!(answer.status < 300, "{}", answer.body);
+        // Nothing waits for the owner any more, and the limit holds.
+        let kept = provider(&desk.page().await, "Mistral")["limit"].clone();
+        assert_eq!(
+            (&kept["stands"], &kept["question"]),
+            (&json!("reached"), &Value::Null)
+        );
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_that_the_owner_sets_lets_waiting_work_go_on() {
+        let desk = Desk::new().await;
+        desk.limited("Mistral", 1000).await;
+        let question = desk.asks_for_more(1000).await;
+        let task = desk.task("Clara").await;
+        desk.run(&format!(
+            "update app.tasks set state = 'waiting', limit_waits_until = '2027-01-01Z', limit_action_id =
+                    (select action_id from app.questions where id = '{question}') where id = '{task}'"
+        ))
+        .await;
+        desk.limited("Mistral", 2000).await;
+        let mut work = desk.begin().await;
+        let waits: bool =
+            sqlx::query_scalar("select limit_action_id is not null from app.tasks where id = $1")
+                .bind(task)
+                .fetch_one(work.connection())
+                .await
+                .unwrap();
+        assert!(!waits);
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_counts_who_has_a_backup_elsewhere() {
+        let desk = Desk::new().await;
+        desk.choose("Clara", "ad copy", "Large", "Flash").await;
+        desk.choose("Clara", "email", "Small", "Flash").await;
+        desk.choose("Victoria", "plans", "Large", "Small").await;
+        // Its backup is of Mistral, so it does no work there.
+        desk.choose("Otto", "checks", "Flash", "Large").await;
+        let task = desk.task("Otto").await;
+        let now = desk.app.clock.now();
+        desk.call(task, "Large", now, ("answered", 101 * CENT))
+            .await;
+        let mistral = desk.limited("Mistral", 100).await;
+        assert_eq!(mistral["agents"], 3);
+        let counts = |one: &Value| {
+            let limit = &one["limit"];
+            (limit["withBackup"].clone(), limit["withoutBackup"].clone())
+        };
+        assert_eq!(counts(&mistral), (json!(1), json!(1)));
+        // Nobody can go to a provider that is at its limit as well.
+        desk.call(task, "Flash", now, ("answered", 101 * CENT))
+            .await;
+        desk.limited("DeepSeek", 100).await;
+        let mistral = provider(&desk.page().await, "Mistral");
+        assert_eq!(counts(&mistral), (json!(0), json!(2)));
+    }
+
+    /// The limit is in the currency of the models that agents can choose.
+    #[tokio::test]
+    async fn r26_provider_limit_is_in_the_currency_of_its_models() {
+        let desk = Desk::new().await;
+        desk.run("update app.models set currency = 'USD' where name = 'Flash'")
+            .await;
+        let task = desk.task("Clara").await;
+        let now = desk.app.clock.now();
+        desk.call(task, "Flash", now, ("answered", 5)).await;
+        let flash = desk.limited("DeepSeek", 1000).await;
+        assert_eq!(
+            (&flash["currency"], &flash["limit"]["millionths"]),
+            (&json!("USD"), &json!(5))
+        );
+        let mut work = desk.begin().await;
+        let kept: String = sqlx::query_scalar(
+            "select limit_currency::text from app.providers where name = 'DeepSeek'",
+        )
+        .fetch_one(work.connection())
+        .await
+        .unwrap();
+        assert_eq!(kept, "USD");
     }
 }

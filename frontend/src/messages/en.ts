@@ -1,5 +1,10 @@
 const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
 const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
+/** "An" stands before an amount in euros that is read out as eight, eleven or eighteen and so on. */
+const article = (amount: string) => {
+  const [first = ''] = /(?<=^\D)\d+/.exec(amount) ?? [];
+  return first.startsWith('8') || first === '11' || first === '18' ? 'an' : 'a';
+};
 /** A role inside a sentence. One that begins with letters such as R&D or AI stays as it is. */
 const inSentence = (role: string) =>
   /^\p{Lu}(\p{Ll}|$)/u.test(role) ? role.charAt(0).toLowerCase() + role.slice(1) : role;
@@ -325,8 +330,61 @@ export const en = {
       'outside-eu': 'Hosted outside the EU, so no personal data.',
       both: 'Hosted in the EU and outside it. What runs outside never sees personal data.',
     },
-    provider: (inUse: number, hosted: string, cost: string, last: string) =>
-      `${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use. ${hosted} ${cost} this month. ${last}`,
+    provider: (inUse: number, ...rest: string[]) =>
+      [`${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use.`, ...rest].join(' '),
+    cost: (cost: string) => `${cost} this month.`,
+    costOfLimit: (cost: string, limit: string, others: string | null) =>
+      `${cost} of ${article(limit)} ${limit} limit${others === null ? '' : `, and ${others}`}.`,
+    onBackups: (agents: number) =>
+      agents === 1 ? '1 agent is on its backup.' : `${agentCount(agents)} are on their backups.`,
+    manage: 'Manage',
+    manageOne: (name: string) => `Manage ${name}`,
+    atLimit: (name: string) => `${name} is at its limit`,
+    atLimitText: (used: string, onBackups: number, waiting: number, until: string) =>
+      [
+        used,
+        ...(onBackups === 0
+          ? []
+          : [
+              onBackups === 1
+                ? '1 agent works with its backup.'
+                : `${agentCount(onBackups)} work with their backups.`,
+            ]),
+        ...(waiting === 0
+          ? []
+          : [
+              waiting === 1
+                ? '1 agent has work without a backup from another provider, and that work stops.'
+                : `${agentCount(waiting)} have work without a backup from another provider, and that work stops.`,
+            ]),
+        `Raise the limit, or leave it until ${until}.`,
+      ].join(' '),
+    usedOf: (used: string, limit: string) => `${used} of ${limit} this month.`,
+    raise: 'Raise the limit',
+    nearLimit: (name: string) => `${name} is near its limit`,
+    nearLimitText: (used: string) =>
+      `${used} At the limit, agents move to their backups and you are asked.`,
+    changeLimit: 'Change the limit',
+    where: 'Where it runs',
+    runs: {
+      'in-eu': 'In the EU',
+      'outside-eu': 'Outside the EU. Its models never see personal data.',
+      both: 'In the EU and outside it. What runs outside never sees personal data.',
+    },
+    usedBy: 'Used by',
+    nobody: 'No agent yet',
+    agents: (count: number) => agentCount(count),
+    limit: 'Limit a month',
+    limitHint: 'At the limit, agents move to their backups and you are asked.',
+    saveLimit: 'Save the limit',
+    keepLimit: 'Keep the limit',
+    noLimitNow: 'Not now',
+    wholeLimit: 'Write a whole amount above 0.',
+    limitTooLarge: (most: string) => `Use at most ${most}.`,
+    limitMeanwhile: (limit: string) => `Meanwhile the limit is ${limit}. Save again to replace it.`,
+    limitSaved: (name: string, limit: string) => `${name} may now cost ${limit} a month.`,
+    limitNotSaved: (what: string) => `The limit was not saved. ${what}`,
+    limitMaybeNot: (what: string) => `The limit may not be saved. ${what}`,
     lastUsed: (when: string) => `Last used ${when}.`,
     lastDay: (day: string, time: string) => `${day} ${time}`,
     notUsed: 'Not used yet.',

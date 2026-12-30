@@ -18,6 +18,8 @@ The live designs, which open only for the owner:
 
 The canvas GrowthOS-platform had the version `1798455783-dfba` on 29 December 2026. Every frame, the canvas file,
 the components, the styles and the fonts were compared by checksum then, and are the same as here.
+On 30 December 2026 it had the version `1798626207-55cb`. Nine frames were new, all with a name that ends in `-Plain`, and the
+canvas file and `Main` had changed for them. They are not in this export yet. Every other file is the same as here.
 
 The design system is "Growth OS design system", version `1798307564-7fa1`: 81 components and
 74 icons. This version has the new logo, the galaxy. Both canvases use it, and every

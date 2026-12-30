@@ -8,10 +8,12 @@
 mod action;
 mod after;
 mod approved;
+pub mod currency;
 mod inbox;
 mod later;
 mod log;
 mod propose;
+mod provider_limit;
 mod question;
 mod rules;
 mod start;
@@ -19,7 +21,7 @@ mod stop;
 mod undo;
 
 pub use action::{Action, Prepared};
-pub use after::{End, end_of, is_refused, may_begin, open_question};
+pub use after::{End, end_of, is_refused, may_begin, open_question, proposed_as};
 pub use approved::Approved;
 pub use growthos_domain::gate::Scope;
 pub use inbox::{
@@ -27,8 +29,9 @@ pub use inbox::{
     of_business, oldest_question, question, question_about,
 };
 pub use later::{ask_again, asked_by, expire};
-pub use log::{Noted, note};
+pub use log::{Noted, note, note_provider_limit};
 pub use propose::{Outcome, Proposer, propose};
+pub use provider_limit::RaiseProviderLimit;
 pub use question::{
     Always, AlwaysFor, Answer, Deadline, Decided, Filter, NewQuestion, NoAnswer, PlanStep, Proof,
     Step, answer,

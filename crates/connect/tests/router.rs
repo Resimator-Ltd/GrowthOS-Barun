@@ -8,15 +8,17 @@ mod router {
     use std::pin::Pin;
     use std::sync::{Arc, Mutex};
 
-    use growthos_connect::models::{Connected, Kind, NewModel, Provider, add_model, add_provider};
+    use growthos_connect::models::{
+        self as providers, Connected, Kind, NewModel, Provider, add_model, add_provider,
+    };
     use growthos_domain::gate::Permission;
     use growthos_domain::models::{Price, Prompt, Reply, Silence};
     use growthos_domain::pages::{NotRead, Page, Pages, Visit};
     use growthos_domain::{
         ActionId, AgentId, AnswerId, BusinessId, Clock, Currency, MemberId, ModelId, Money,
-        QuestionId, TaskId, WorkspaceId,
+        ProviderId, QuestionId, TaskId, WorkspaceId,
     };
-    use growthos_gate::{self as gate, Answer, Approved, End, Ended};
+    use growthos_gate::{self as gate, Answer, Approved, End, Ended, RaiseProviderLimit, Reversal};
     use growthos_runtime::asking;
     use growthos_runtime::choices::{self, Choice, Chosen, Quiet, Refused, Used, choose};
     use growthos_runtime::limit::{self, RaiseLimit};
@@ -526,7 +528,7 @@ mod router {
         }
 
         /// The owner says yes to the newest question. Hands out the action, as the worker does.
-        async fn yes(&self) -> (QuestionId, ActionId, Approved<RaiseLimit>) {
+        async fn yes<A: gate::Action>(&self) -> (QuestionId, ActionId, Approved<A>) {
             let question = self.questions().await.last().unwrap().0;
             self.answer(question, Answer::Yes { always: false }).await;
             let mut work = self.work().await;
@@ -1276,7 +1278,7 @@ mod router {
         for how in [Ended::Lost, Ended::Failed] {
             let world = World::new(false, 0).await;
             world.turns().await;
-            let (_, action, _) = world.yes().await;
+            let (_, action, _) = world.yes::<RaiseLimit>().await;
             world.pass(Duration::minutes(11));
             world.turns().await;
             assert_eq!(world.questions().await.len(), 1, "it may still work");
@@ -2628,7 +2630,7 @@ mod router {
             .map(|one| {
                 let model = &one.model;
                 (
-                    one.provider.as_str(),
+                    one.model.provider.name.as_str(),
                     one.name.as_str(),
                     one.writes,
                     model.hosted_in_eu,
@@ -4570,5 +4572,480 @@ mod router {
         let (step, ()) = tokio::join!(world.step(), stop);
         assert!(matches!(step, Err(NoAnswer::Gate(gate::Error::Stopped))));
         assert_eq!(*world.web.asked.lock().unwrap(), addresses[..1]);
+    }
+
+    impl World {
+        async fn provider(&self, name: &str) -> ProviderId {
+            let mut work = self.work().await;
+            let id: Uuid = sqlx::query_scalar("select id from app.providers where name = $1")
+                .bind(name)
+                .fetch_one(work.connection())
+                .await
+                .unwrap();
+            id.into()
+        }
+
+        /// The owner sets it on the page.
+        async fn let_cost(&self, name: &str, limit: Money) {
+            let id = self.provider(name).await;
+            let mut work = self.work().await;
+            let now = self.clock.now();
+            assert!(
+                providers::set_limit(&mut work, self.owner, id, limit, now)
+                    .await
+                    .unwrap()
+            );
+            limit::look_again(&mut work).await.unwrap();
+            work.commit().await.unwrap();
+        }
+
+        async fn costs_at_most(&self, name: &str) -> i64 {
+            let mut work = self.work().await;
+            sqlx::query_scalar("select limit_cents from app.providers where name = $1")
+                .bind(name)
+                .fetch_one(work.connection())
+                .await
+                .unwrap()
+        }
+
+        /// Clara's backup is of another provider.
+        async fn has_other_backup(&self) {
+            let pair = [self.known.large, self.known.half];
+            self.choose(self.clara, KIND, pair, false).await.unwrap();
+        }
+
+        /// As the worker does after a yes.
+        async fn raise(&self, action: ActionId, raise: Approved<RaiseProviderLimit>) -> bool {
+            let mut work = self.work().await;
+            let raised = providers::raise_limit(&mut work, raise).await.unwrap();
+            limit::look_again(&mut work).await.unwrap();
+            work.commit().await.unwrap();
+            let how = if raised { Ended::Done } else { Ended::Failed };
+            self.ended(action, how).await;
+            raised
+        }
+
+        /// The owner takes back a yes, and the worker does what follows. Says whether the limit changed.
+        async fn undo_raise(&self, question: QuestionId) -> bool {
+            let now = self.clock.now();
+            let mut work = self.work().await;
+            gate::undo(&mut work, question, self.owner, now)
+                .await
+                .unwrap();
+            let back: Uuid = sqlx::query_scalar(
+                "select id from app.actions where reverses_action_id is not null",
+            )
+            .fetch_one(work.connection())
+            .await
+            .unwrap();
+            work.commit().await.unwrap();
+            let store = self.database.store();
+            let undo: Approved<Reversal<RaiseProviderLimit>> =
+                gate::start_reversal(store, self.workspace, back.into(), now)
+                    .await
+                    .unwrap();
+            let mut work = self.work().await;
+            let is_back = providers::take_limit_back(&mut work, undo).await.unwrap();
+            work.commit().await.unwrap();
+            is_back
+        }
+
+        async fn last_changes(&self) -> Vec<OffsetDateTime> {
+            let mut work = self.work().await;
+            sqlx::query_scalar("select updated_at from app.tasks order by id")
+                .fetch_all(work.connection())
+                .await
+                .unwrap()
+        }
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_sends_the_work_to_a_backup_of_another_provider() {
+        let world = World::new(false, PLENTY).await;
+        world.has_other_backup().await;
+        let pair = [world.known.small, world.known.half];
+        world
+            .choose(world.maya, CHECKING, pair, false)
+            .await
+            .unwrap();
+        world.let_cost("Script", eur(100)).await;
+        world.used(99_999_999, NOW).await;
+        world.say("half", [Say::Text(FOUND), Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        world.step().await.unwrap();
+        assert_eq!(world.asked_models(), ["half", "half"]);
+        let calls = world.calls().await;
+        assert_eq!(calls[1].instead_of, Some(world.known.large));
+
+        // The agent whose step did not fit asks, and only once.
+        let [(question, _)] = world.questions().await[..] else {
+            panic!("one question")
+        };
+        let mut work = world.work().await;
+        let shown = gate::question(&mut work, question, world.clock.now())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(shown.0.question, "Raise the monthly limit of Script to €5?");
+        assert_eq!(
+            shown.0.why,
+            "Script has cost €1 of €1 this month. The next step of Clara could pass the limit."
+        );
+        let asked_by = gate::asked_by(&mut work, question).await.unwrap();
+        assert_eq!(asked_by, world.clara);
+        drop(work);
+
+        // Everybody else moves to a backup too, and asks nothing.
+        world.say("half", [Say::Text(GOOD)]);
+        let task = world.task().await;
+        world.router().check(&task, &[]).await.unwrap();
+        assert_eq!(world.asked_models(), ["half"]);
+        assert_eq!(world.questions().await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_lets_work_without_another_provider_wait() {
+        let world = World::new(false, PLENTY).await;
+        world.let_cost("Script", eur(0)).await;
+        for _ in 0..5 {
+            world.turns().await;
+            world.pass(Duration::minutes(1));
+        }
+        assert_eq!(world.asked_models(), [""; 0]);
+        assert_eq!(world.questions().await.len(), 1);
+        let task = world.task().await;
+        assert_eq!((task.state, task.at_work), (State::Waiting, None));
+        assert!(task.limit_action.is_some());
+        // It does nothing about it, so no page hears of a change every half minute.
+        let before = world.last_changes().await;
+        world.turns().await;
+        assert_eq!(world.last_changes().await, before);
+        // It looks again after a while, in case the limit was changed in the moment that it began to wait.
+        world.pass(Duration::minutes(10));
+        world.turns().await;
+        assert_ne!(world.last_changes().await, before);
+        assert_eq!(world.task().await.state, State::Waiting);
+        assert_eq!(world.questions().await.len(), 1);
+
+        let (_, action, raise) = world.yes::<RaiseProviderLimit>().await;
+        assert!(world.raise(action, raise).await);
+        assert_eq!(world.costs_at_most("Script").await, 500);
+        world.say("large", [Say::Text(FOUND)]);
+        world.turns().await;
+        assert_eq!(world.asked_models(), ["large"]);
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_that_the_owner_changes_lets_the_work_go_on() {
+        let world = World::new(false, PLENTY).await;
+        world.let_cost("Script", eur(0)).await;
+        world.turns().await;
+        assert_eq!(world.task().await.state, State::Waiting);
+        world.let_cost("Script", eur(PLENTY)).await;
+        world.say("large", [Say::Text(FOUND)]);
+        world.pass(Duration::minutes(1));
+        world.turns().await;
+        assert_eq!(world.asked_models(), ["large"]);
+        // The yes to another limit than this one changes nothing.
+        let (_, action, raise) = world.yes::<RaiseProviderLimit>().await;
+        assert!(!world.raise(action, raise).await);
+        assert_eq!(world.costs_at_most("Script").await, PLENTY);
+
+        // The log knows who changed it, from what and when (F74).
+        let mut work = world.work().await;
+        let log: Vec<(String, Option<Uuid>, String, OffsetDateTime)> = sqlx::query_as(
+            "select actor, actor_id, detail::text, at from app.audit_log
+              where event = 'provider_limit_changed' order by id",
+        )
+        .fetch_all(work.connection())
+        .await
+        .unwrap();
+        assert_eq!(log.len(), 2);
+        let last: serde_json::Value = serde_json::from_str(&log[1].2).unwrap();
+        assert_eq!((&*log[1].0, log[1].1), ("owner", Some(world.owner.into())));
+        assert_eq!(last["from"]["cents"], 0);
+        assert_eq!(last["to"]["cents"], PLENTY);
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_that_the_owner_keeps_ends_the_work_until_the_month_is_over() {
+        let world = World::new(false, PLENTY).await;
+        world.let_cost("Script", eur(100)).await;
+        world.used(99_999_999, NOW).await;
+        world.turns().await;
+        let question = world.questions().await[0].0;
+        world.answer(question, Answer::No).await;
+        world.pass(Duration::minutes(5));
+        world.turns().await;
+        // The owner can still undo it.
+        assert_eq!(world.task().await.state, State::Waiting);
+        world.pass(Duration::minutes(7));
+        world.turns().await;
+        let task = world.task().await;
+        assert_eq!(task.state, State::Failed);
+        assert_eq!(
+            task.remark.as_deref(),
+            Some("The monthly limit for AI is reached, and it was not raised.")
+        );
+        world.try_again(1).await;
+        world.turns().await;
+        assert_eq!(world.task().await.state, State::Failed);
+        assert_eq!(world.questions().await.len(), 1);
+        assert_eq!(world.asked_models(), [""; 0]);
+
+        // The month ends in Helsinki.
+        *world.clock.0.lock().unwrap() = datetime!(2026-12-31 22:00 UTC);
+        world.try_again(2).await;
+        world.say("large", [Say::Text(FOUND)]);
+        world.turns().await;
+        assert_eq!(world.asked_models(), ["large"]);
+    }
+
+    /// Two agents at once do not both take what is left for one.
+    #[tokio::test]
+    async fn r26_provider_limit_is_not_passed_by_two_calls_together() {
+        let most = most(&World::new(false, PLENTY).await).await;
+        for other_backup in [false, true] {
+            let world = World::new(false, PLENTY).await;
+            world.let_cost("Script", eur(10)).await;
+            let other = world.another(world.business, "Support", TITLE).await;
+            let backup = if other_backup {
+                world.known.half
+            } else {
+                world.known.small
+            };
+            let erik = world.read(other).await.agent;
+            let pair = [world.known.large, backup];
+            world.choose(erik, KIND, pair, false).await.unwrap();
+            world.used(10_000_000 - most - most / 2, NOW).await;
+            world.say("large", [Say::Hangs, Say::Hangs]);
+            world.say("half", [Say::Text(FOUND)]);
+            let router = Router {
+                patience: PATIENCE,
+                ..world.router()
+            };
+            let (task, other) = (world.task().await, world.read(other).await);
+            let router = &router;
+            // Clara has begun when Erik looks.
+            let erik = async {
+                while world.calls().await.len() < 2 {
+                    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                }
+                router.step(&other, 1, &[]).await
+            };
+            let over = tokio::select! {
+                one = router.step(&task, 1, &[]) => one,
+                other = erik => other,
+            };
+            if other_backup {
+                over.unwrap();
+                assert_eq!(world.asked_models(), ["large", "half"]);
+            } else {
+                assert!(matches!(over, Err(NoAnswer::Busy)));
+            }
+            // What the first really costs is not known yet, so the owner is not asked.
+            assert_eq!(world.questions().await, []);
+        }
+    }
+
+    /// The same without waiting for one to begin, so that both look at the same moment.
+    #[tokio::test]
+    async fn r26_provider_limit_holds_two_agents_apart() {
+        let most = most(&World::new(false, PLENTY).await).await;
+        for _ in 0..5 {
+            let world = World::new(false, PLENTY).await;
+            world.let_cost("Script", eur(10)).await;
+            let other = world.another(world.business, "Support", TITLE).await;
+            world.may_think(world.read(other).await.agent).await;
+            world.used(10_000_000 - most - most / 2, NOW).await;
+            world.say("large", [Say::Hangs, Say::Hangs]);
+            let (task, other) = (world.task().await, world.read(other).await);
+            let router = Router {
+                patience: PATIENCE,
+                ..world.router()
+            };
+            let over = tokio::select! {
+                one = router.step(&task, 1, &[]) => one,
+                other = router.step(&other, 1, &[]) => other,
+            };
+            assert!(matches!(over, Err(NoAnswer::Busy)));
+            assert_eq!(world.calls().await.len(), 2);
+        }
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_counts_all_agents_and_only_its_own_models_of_this_month() {
+        let world = World::new(false, PLENTY).await;
+        world.has_other_backup().await;
+        world.let_cost("Script", eur(100)).await;
+        world.let_cost("Abroad", eur(100)).await;
+        // What an agent used last month, and what another provider did, is not in it.
+        world.used(99_999_999, NOW - Duration::days(30)).await;
+        world.say("large", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        world
+            .called(world.maya, world.task, "unsure", 99_999_999, NOW)
+            .await;
+        world.say("half", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        assert_eq!(world.asked_models(), ["large", "half"]);
+    }
+
+    /// At its own limit an agent stops, whatever its provider may still cost (R-26).
+    #[tokio::test]
+    async fn r26_provider_limit_does_not_lift_that_of_the_agent() {
+        let world = World::new(false, 0).await;
+        world.has_other_backup().await;
+        world.let_cost("Script", eur(0)).await;
+        assert!(matches!(world.step().await, Err(NoAnswer::AtLimit)));
+        let shown = world.questions().await;
+        assert_eq!(shown.len(), 1);
+        assert_eq!(world.asked_models(), [""; 0]);
+    }
+
+    #[tokio::test]
+    async fn r20_provider_limit_sends_no_personal_data_out_of_the_eu() {
+        let world = World::new(false, PLENTY).await;
+        world.has_other_backup().await;
+        world.let_cost("Script", eur(0)).await;
+        let mut work = world.work().await;
+        sqlx::query("update app.tasks set has_personal_data = true")
+            .execute(work.connection())
+            .await
+            .unwrap();
+        work.commit().await.unwrap();
+        assert!(matches!(
+            world.step().await,
+            Err(NoAnswer::AtProviderLimit(_))
+        ));
+        assert_eq!(world.asked_models(), [""; 0]);
+    }
+
+    /// When both are at their limits, one yes is enough.
+    #[tokio::test]
+    async fn r26_provider_limit_of_both_is_asked_for_both() {
+        let world = World::new(false, PLENTY).await;
+        world.has_other_backup().await;
+        world.let_cost("Script", eur(0)).await;
+        world.let_cost("Abroad", eur(0)).await;
+        world.turns().await;
+        assert_eq!(world.questions().await.len(), 2);
+        assert_eq!(world.task().await.state, State::Waiting);
+        // The second question is about the backup.
+        let (_, action, raise) = world.yes::<RaiseProviderLimit>().await;
+        assert!(world.raise(action, raise).await);
+        world.say("half", [Say::Text(FOUND)]);
+        world.turns().await;
+        assert_eq!(world.asked_models(), ["half"]);
+        assert_eq!(world.questions().await.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_that_was_not_raised_after_a_yes_is_asked_for_again() {
+        let world = World::new(false, PLENTY).await;
+        world.let_cost("Script", eur(0)).await;
+        world.turns().await;
+        let (_, action, _) = world.yes::<RaiseProviderLimit>().await;
+        world.ended(action, Ended::Lost).await;
+        world.pass(Duration::minutes(11));
+        world.turns().await;
+        assert_eq!(world.questions().await.len(), 2);
+        assert_eq!(world.task().await.state, State::Waiting);
+
+        // And one that is undone is lower again by as much.
+        let (question, action, raise) = world.yes::<RaiseProviderLimit>().await;
+        assert!(world.raise(action, raise).await);
+        assert!(world.undo_raise(question).await);
+        assert_eq!(world.costs_at_most("Script").await, 0);
+    }
+
+    /// What the owner sets is never replaced by an amount that nobody chose (F74).
+    #[tokio::test]
+    async fn r26_provider_limit_that_the_owner_set_after_a_yes_stays_when_the_yes_is_undone() {
+        for chosen in [300, 2_000] {
+            let world = World::new(false, PLENTY).await;
+            world.let_cost("Script", eur(0)).await;
+            world.turns().await;
+            let (question, action, raise) = world.yes::<RaiseProviderLimit>().await;
+            assert!(world.raise(action, raise).await);
+            world.let_cost("Script", eur(chosen)).await;
+            assert!(!world.undo_raise(question).await);
+            assert_eq!(world.costs_at_most("Script").await, chosen);
+        }
+    }
+
+    /// The question is open, so the work waits for it and does not end because another model is silent.
+    #[tokio::test]
+    async fn r26_provider_limit_is_waited_for_when_the_other_model_is_silent() {
+        for (full, silent) in [("Script", "half"), ("Abroad", "large")] {
+            let world = World::new(false, PLENTY).await;
+            world.has_other_backup().await;
+            world.let_cost(full, eur(0)).await;
+            world.say(silent, [Say::Nothing(Silence::Free)]);
+            let step = world.step().await;
+            assert!(matches!(step, Err(NoAnswer::AtProviderLimit(_))), "{full}");
+            assert_eq!(world.asked_models(), [silent]);
+        }
+    }
+
+    /// The owner said yes to euros, and the same number of dollars is something else.
+    #[tokio::test]
+    async fn r26_provider_limit_in_another_currency_is_not_raised_by_a_yes() {
+        let world = World::new(false, PLENTY).await;
+        world.let_cost("Script", eur(100)).await;
+        world.used(99_999_999, NOW).await;
+        world.turns().await;
+        let (_, action, raise) = world.yes::<RaiseProviderLimit>().await;
+        let dollars = Money {
+            cents: 100,
+            currency: Currency::parse("USD").unwrap(),
+        };
+        world.let_cost("Script", dollars).await;
+        assert!(!world.raise(action, raise).await);
+        assert_eq!(world.costs_at_most("Script").await, 100);
+    }
+
+    /// The owner keeps one of two limits. The other question is open, so the work waits for it.
+    #[tokio::test]
+    async fn r26_provider_limit_that_is_kept_does_not_end_work_that_another_yes_can_help() {
+        for kept in [0, 1] {
+            let world = World::new(false, PLENTY).await;
+            world.has_other_backup().await;
+            world.let_cost("Script", eur(0)).await;
+            world.let_cost("Abroad", eur(0)).await;
+            world.turns().await;
+            let question = world.questions().await[kept].0;
+            world.answer(question, Answer::No).await;
+            world.pass(Duration::minutes(12));
+            let step = world.step().await;
+            assert!(matches!(step, Err(NoAnswer::AtProviderLimit(_))), "{kept}");
+        }
+    }
+
+    /// Nobody could say when a limit in euros is reached by a model that is paid in dollars.
+    #[tokio::test]
+    async fn r26_provider_limit_in_another_currency_stops_the_model() {
+        let world = World::new(false, PLENTY).await;
+        let currency = Currency::parse("USD").unwrap();
+        let limit = Money {
+            cents: PLENTY,
+            currency,
+        };
+        world.let_cost("Script", limit).await;
+        assert!(matches!(world.step().await, Err(NoAnswer::NoModel)));
+        assert_eq!(world.asked_models(), [""; 0]);
+    }
+
+    #[tokio::test]
+    async fn r26_provider_limit_stops_an_answer_and_says_why() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.let_cost("Script", eur(0)).await;
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(
+            answer.text.as_deref(),
+            Some("The monthly limit for AI is reached. The question is in your inbox.")
+        );
+        assert_eq!(world.questions().await.len(), 1);
     }
 }

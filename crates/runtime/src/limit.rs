@@ -2,14 +2,18 @@
 //! for more, through the gate like anything about money.
 
 use growthos_domain::gate::{Act, MoneyAct};
-use growthos_domain::{ActionId, AgentId, BudgetId, Currency, Money, WorkspaceId};
+use growthos_domain::models::Provider;
+use growthos_domain::{
+    ActionId, AgentId, BudgetId, Currency, ModelId, Money, ProviderId, WorkspaceId,
+};
 use growthos_gate::{
     self as gate, Action, Approved, Deadline, Decided, Filter, NewQuestion, NoAnswer, Outcome,
-    Proposer, Reversal,
+    Proposer, RaiseProviderLimit, Reversal,
 };
 use growthos_store::events::{self, Event};
 use growthos_store::{Error, Store, Work};
 use serde::{Deserialize, Serialize};
+use sqlx::AssertSqlSafe;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
@@ -31,7 +35,7 @@ pub struct RaiseLimit {
     /// The limit that the owner was told about. If it is another one by now, nothing happens.
     from_cents: i64,
     to_cents: i64,
-    #[serde(with = "currency")]
+    #[serde(with = "gate::currency")]
     currency: Currency,
 }
 
@@ -51,21 +55,6 @@ impl Action for RaiseLimit {
             cents: self.to_cents - self.from_cents,
             currency: self.currency,
         }
-    }
-}
-
-mod currency {
-    use growthos_domain::Currency;
-    use serde::de::Error;
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub fn serialize<S: Serializer>(currency: &Currency, to: S) -> Result<S::Ok, S::Error> {
-        to.collect_str(currency)
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Currency, D::Error> {
-        let code = String::deserialize(from)?;
-        Currency::parse(&code).ok_or_else(|| D::Error::custom("this is no currency"))
     }
 }
 
@@ -216,7 +205,7 @@ pub(crate) async fn has_room(
     if standing(work, agent, now).await? != Standing::Free {
         return Ok(Room::None);
     }
-    let month = this_month(work, agent, now).await?;
+    let month = this_month(work, Whose::Agent(agent), now).await?;
     let limit = limit_cents.saturating_mul(PARTS);
     let needed = month.spent.saturating_add(parts);
     if needed.saturating_add(month.going_on) <= limit {
@@ -247,7 +236,7 @@ pub(crate) async fn has_room(
     Ok(Room::None)
 }
 
-/// What an agent used in the month of `now`, in Helsinki.
+/// What was used in the month of `now`, in Helsinki.
 struct Used {
     /// In millionths of a cent, with the most that calls can cost whose end nobody saw.
     spent: i64,
@@ -260,8 +249,21 @@ struct Used {
     over: String,
 }
 
-async fn this_month(work: &mut Work, agent: AgentId, now: OffsetDateTime) -> Result<Used, Error> {
-    let (spent, going_on, name, over_at, over) = sqlx::query_as(
+/// Which calls count.
+enum Whose<'a> {
+    Agent(AgentId),
+    Models(&'a [ModelId]),
+}
+
+async fn this_month(work: &mut Work, whose: Whose<'_>, now: OffsetDateTime) -> Result<Used, Error> {
+    let (calls, ids) = match whose {
+        Whose::Agent(agent) => ("agent_id", vec![Uuid::from(agent)]),
+        Whose::Models(models) => (
+            "model_id",
+            models.iter().map(|id| Uuid::from(*id)).collect(),
+        ),
+    };
+    let (spent, going_on, name, over_at, over) = sqlx::query_as(AssertSqlSafe(format!(
         "select c.spent, c.going_on, to_char(m.begins, 'YYYY-MM'), m.ends at time zone 'Europe/Helsinki',
                 to_char(m.ends, 'FMDD FMMonth')
            from (select date_trunc('month', $2 at time zone 'Europe/Helsinki') as begins,
@@ -272,10 +274,10 @@ async fn this_month(work: &mut Work, agent: AgentId, now: OffsetDateTime) -> Res
                        coalesce(sum(cost_millionths) filter (where goes_on), 0)::bigint as going_on
                   from (select cost_millionths, state = 'asked' and at > $3 as goes_on
                           from app.model_calls
-                         where agent_id = $1 and at >= m.begins at time zone 'Europe/Helsinki'
+                         where {calls} = any($1) and at >= m.begins at time zone 'Europe/Helsinki'
                            and at < m.ends at time zone 'Europe/Helsinki') calls) c",
-    )
-    .bind(Uuid::from(agent))
+    )))
+    .bind(ids)
     .bind(now)
     .bind(now - LONGEST_CALL)
     .fetch_one(work.connection())
@@ -384,6 +386,17 @@ async fn ask(
         last_time: None,
         always: None,
     };
+    propose(work, who, &action, key, &question, now).await
+}
+
+async fn propose<A: Action>(
+    work: &mut Work,
+    who: &records::Agent,
+    action: &A,
+    key: &str,
+    question: &NewQuestion<'_>,
+    now: OffsetDateTime,
+) -> Result<ActionId, gate::Error> {
     let from = Proposer {
         agent: who.id,
         team: who.team,
@@ -391,11 +404,199 @@ async fn ask(
         business: who.business,
         permission: who.permission,
     };
-    match gate::propose(work, &from, &action, key, Some(&question), now).await? {
+    match gate::propose(work, &from, action, key, Some(question), now).await? {
         Outcome::Approved(action) | Outcome::Asked(action, _) => Ok(action),
         // Everything was stopped a moment ago. Nothing of this is saved, and it asks when work goes on.
         Outcome::Refused(_) => Err(gate::Error::Stopped),
     }
+}
+
+/// How a provider stands to the limit that the owner set for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OfProvider {
+    /// Its models may be asked, or at least tried.
+    Free,
+    /// An agent asked the owner to raise it, and that is not over.
+    Asked(ActionId),
+    /// The owner said no, or did not answer in time.
+    Kept,
+}
+
+/// What the agents asked the owner about the limit of a provider this month, and the key of the next
+/// question about it. Each has the one before in its key, so that there is only one at a time. Another
+/// limit or month begins anew.
+async fn asked_for(
+    work: &mut Work,
+    provider: ProviderId,
+    limit_cents: i64,
+    month: &str,
+    now: OffsetDateTime,
+) -> Result<(OfProvider, String), gate::Error> {
+    let limit = format!(
+        "provider_limit:{}:{month}:{limit_cents}",
+        Uuid::from(provider)
+    );
+    let mut key = format!("{limit}:first");
+    while let Some(asked) = gate::proposed_as(work, &key).await? {
+        if gate::end_of(work, asked, now).await?.is_none() {
+            return Ok((OfProvider::Asked(asked), key));
+        }
+        if gate::is_refused(work, asked).await? {
+            return Ok((OfProvider::Kept, key));
+        }
+        // The owner said yes, and the limit is still this one: it was not raised, or is lower again.
+        key = format!("{limit}:{}", Uuid::from(asked));
+    }
+    Ok((OfProvider::Free, key))
+}
+
+/// How a provider stands to its limit now. Always free without one.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn of_provider(
+    work: &mut Work,
+    provider: &Provider,
+    now: OffsetDateTime,
+) -> Result<OfProvider, gate::Error> {
+    let Some(limit) = provider.limit else {
+        return Ok(OfProvider::Free);
+    };
+    let month: String =
+        sqlx::query_scalar("select to_char($1 at time zone 'Europe/Helsinki', 'YYYY-MM')")
+            .bind(now)
+            .fetch_one(work.connection())
+            .await
+            .map_err(Error::from)?;
+    Ok(asked_for(work, provider.id, limit.cents, &month, now)
+        .await?
+        .0)
+}
+
+/// Whether a call fits into the limit of the provider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ProviderRoom {
+    Enough,
+    /// As [`Room::MaybeSoon`].
+    MaybeSoon,
+    /// No, and this waits for the owner.
+    Asked(ActionId),
+    /// No, and the owner does not want more.
+    Kept,
+}
+
+/// Holds the provider until `work` ends, so that no two agents take what is left. Says whether `parts` more,
+/// in millionths of a cent, stay inside its limit. If not, `who` asks the owner, once for each limit and
+/// month.
+pub(crate) async fn provider_has_room(
+    work: &mut Work,
+    who: AgentId,
+    provider: &Provider,
+    parts: i64,
+    now: OffsetDateTime,
+) -> Result<ProviderRoom, gate::Error> {
+    let Some(limit) = provider.limit else {
+        return Ok(ProviderRoom::Enough);
+    };
+    sqlx::query(
+        "select pg_advisory_xact_lock(
+                  hashtextextended('provider ' || app.current_workspace() || ' ' || $1::text, 0))",
+    )
+    .bind(Uuid::from(provider.id))
+    .execute(work.connection())
+    .await
+    .map_err(Error::from)?;
+    let month = this_month(work, Whose::Models(&provider.counted), now).await?;
+    let (stands, key) = asked_for(work, provider.id, limit.cents, &month.name, now).await?;
+    match stands {
+        OfProvider::Asked(action) => return Ok(ProviderRoom::Asked(action)),
+        OfProvider::Kept => return Ok(ProviderRoom::Kept),
+        OfProvider::Free => {}
+    }
+    let most = limit.cents.saturating_mul(PARTS);
+    let needed = month.spent.saturating_add(parts);
+    if needed.saturating_add(month.going_on) <= most {
+        return Ok(ProviderRoom::Enough);
+    }
+    if needed <= most {
+        return Ok(ProviderRoom::MaybeSoon);
+    }
+    let who = records::agent(work, who)
+        .await?
+        .ok_or(gate::Error::Unknown)?;
+    let action = ask_for_provider(work, &who, (provider, limit, needed), &month, &key, now).await?;
+    Ok(ProviderRoom::Asked(action))
+}
+
+async fn ask_for_provider(
+    work: &mut Work,
+    who: &records::Agent,
+    (provider, from, needed): (&Provider, Money, i64),
+    month: &Used,
+    key: &str,
+    now: OffsetDateTime,
+) -> Result<ActionId, gate::Error> {
+    let to_cents = higher(from.cents, needed);
+    let action = RaiseProviderLimit::new(provider.id, from, to_cents);
+    let (name, over) = (&provider.name, &month.over);
+    let limit = words(from.cents, from.currency);
+    let higher = words(to_cents, from.currency);
+    let used = words(whole_cents(month.spent), from.currency);
+    let question = NewQuestion {
+        question: &format!("Raise the monthly limit of {name} to {higher}?"),
+        recommendation: &format!("Raise it to {higher}, or leave it until {over}."),
+        why: &format!(
+            "{name} has cost {used} of {limit} this month. The next step of {} could pass the limit.",
+            who.name
+        ),
+        cost: &format!(
+            "Up to {} more a month.",
+            words(action.cost().cents, from.currency)
+        ),
+        yes: "Raise the limit",
+        no: &format!("Keep {limit}"),
+        after_yes: Decided {
+            short: &format!("Limit of {name} raised to {higher}"),
+            text: &format!("The agents go on with the models of {name}."),
+        },
+        after_no: Decided {
+            short: &format!("Limit of {name} stays at {limit}"),
+            text: &format!(
+                "The agents work with their backups until {over}. Work without a backup from another provider stops."
+            ),
+        },
+        no_answer: NoAnswer {
+            text: &format!(
+                "the limit stays at {limit}, and the agents work with their backups until {over}. Work without a backup from another provider waits."
+            ),
+            then: None,
+        },
+        deadline: Deadline::At(month.over_at),
+        starts_at: None,
+        filter: Some(Filter::Money),
+        plan: &[],
+        proof: &[],
+        last_time: None,
+        always: None,
+    };
+    propose(work, who, &action, key, &question, now).await
+}
+
+/// Lets all work go on that waits because a provider is at its limit. Called when a limit was changed. Work
+/// that still does not fit waits again.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn look_again(work: &mut Work) -> Result<(), Error> {
+    sqlx::query(
+        "update app.tasks set limit_action_id = null, limit_waits_until = null
+          where limit_action_id is not null",
+    )
+    .execute(work.connection())
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]

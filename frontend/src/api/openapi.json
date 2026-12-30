@@ -32,6 +32,53 @@
         }
       }
     },
+    "/api/v1/access/providers/{id}/limit": {
+      "put": {
+        "summary": "Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74).",
+        "operationId": "set_limit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents/chart": {
       "get": {
         "summary": "Who reports to whom.",
@@ -3294,13 +3341,22 @@
       "ModelProvider": {
         "type": "object",
         "required": [
+          "id",
           "name",
           "hosted",
           "inUse",
           "cost",
-          "lastUsedAt"
+          "lastUsedAt",
+          "agents",
+          "currency",
+          "limit"
         ],
         "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents have one of its models, also as a backup.",
+            "minimum": 0
+          },
           "cost": {
             "type": "array",
             "items": {
@@ -3308,8 +3364,15 @@
             },
             "description": "Of this month."
           },
+          "currency": {
+            "type": "string",
+            "description": "In which its limit is counted."
+          },
           "hosted": {
             "$ref": "#/components/schemas/Hosted"
+          },
+          "id": {
+            "type": "string"
           },
           "inUse": {
             "type": "integer",
@@ -3323,6 +3386,17 @@
             ],
             "format": "date-time",
             "description": "When one of its models last answered. Null when none ever did."
+          },
+          "limit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProviderLimit",
+                "description": "What all agents together may spend on its models in a month. Null until the owner sets it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string"
@@ -3338,6 +3412,20 @@
           "message",
           "publish"
         ]
+      },
+      "NewLimit": {
+        "type": "object",
+        "description": "What the owner lets a provider cost in a month.",
+        "required": [
+          "limitCents"
+        ],
+        "properties": {
+          "limitCents": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In the currency of the provider."
+          }
+        }
       },
       "NewQuestion": {
         "type": "object",
@@ -4079,6 +4167,48 @@
           }
         }
       },
+      "ProviderLimit": {
+        "type": "object",
+        "required": [
+          "cents",
+          "millionths",
+          "stands",
+          "question",
+          "withBackup",
+          "withoutBackup"
+        ],
+        "properties": {
+          "cents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What counts against it this month, in millionths of a cent."
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The question to raise it that the owner can answer now."
+          },
+          "stands": {
+            "$ref": "#/components/schemas/Stands"
+          },
+          "withBackup": {
+            "type": "integer",
+            "description": "How many agents have a backup from another provider that is not at its limit.",
+            "minimum": 0
+          },
+          "withoutBackup": {
+            "type": "integer",
+            "description": "How many agents have work for which there is no such backup.",
+            "minimum": 0
+          }
+        }
+      },
       "QuestionFilter": {
         "type": "string",
         "enum": [
@@ -4215,6 +4345,14 @@
             "description": "In millionths of a cent."
           }
         }
+      },
+      "Stands": {
+        "type": "string",
+        "enum": [
+          "below",
+          "near",
+          "reached"
+        ]
       },
       "StartTeam": {
         "type": "object",
