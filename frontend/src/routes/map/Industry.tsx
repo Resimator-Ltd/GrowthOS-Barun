@@ -5,7 +5,7 @@ import { type CityMap, type MapBusiness, mapQuery } from '../../api/map';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
-import { oldNews, useFocusAfterFailure } from '../../shell/page-parts';
+import { oldNews } from '../../shell/page-parts';
 import { Banner, Loader, Section } from '../../ui';
 import { BusinessCard, stateOf } from './BusinessCard';
 import { Decisions } from './Decisions';
@@ -19,11 +19,11 @@ export function Industry({ id }: { id: string }) {
   // The library forgets the error while it asks again. The page goes on saying what it said.
   const failed = data === undefined && errorUpdateCount > 0;
   const navigate = useNavigate();
-  useFocusAfterFailure(failed);
   const industry = data?.industries.find((one) => one.id === id);
 
-  // An old link leads where every address without a page leads (F21).
-  if (data && !industry) return <Navigate to="/overview" replace />;
+  // An old link leads where every address without a page leads (F21). One that came since the last look at the
+  // map is on its way.
+  if (data && !industry && !known.isFetching) return <Navigate to="/overview" replace />;
   return (
     <Page
       title={industry?.name ?? en.map.kind.industry}
@@ -35,7 +35,7 @@ export function Industry({ id }: { id: string }) {
           void navigate({ to: '/map' });
         },
       }}
-      busy={!data && !failed}
+      busy={!industry && !failed}
       {...(data ? { old: oldNews(known) } : { ownProblem: true })}
     >
       {data && industry && <Loaded map={data} businesses={industry.businesses} />}
@@ -51,7 +51,7 @@ export function Industry({ id }: { id: string }) {
           />
         </Section>
       )}
-      {!data && !failed && (
+      {!industry && !failed && (
         <Section>
           <div className="map-loader">
             <Loader>{en.overview.opening}</Loader>
@@ -63,7 +63,10 @@ export function Industry({ id }: { id: string }) {
 }
 
 function noteOf(businesses: MapBusiness[]): string {
-  const running = businesses.filter((one) => stateOf(one)[0] === en.map.running.fully);
+  // With somebody who stands still it does not run fully, whatever was once set up.
+  const running = businesses.filter(
+    (one) => stateOf(one)[0] === en.map.running.fully && one.working === one.agents,
+  );
   return en.map.fullyRunning(businesses.length, running.length);
 }
 
