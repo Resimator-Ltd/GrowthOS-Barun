@@ -152,7 +152,7 @@ pub(crate) struct NewLimit {
 pub(crate) enum Hosted {
     InEu,
     OutsideEu,
-    /// In the EU, and in Norway, Iceland, Liechtenstein or Switzerland too. Its models see no personal data yet (F24).
+    /// In the EU, and in Norway, Iceland, Liechtenstein or Switzerland too, which counts as in the EU (F24).
     EuAndEfta,
     /// Some here and some there.
     Both,
@@ -255,7 +255,7 @@ pub(crate) async fn replace_key(
         .map_err(Problem::key_not_taken)?;
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let who = (owner.member.into(), shared.clock.now());
-    let replaced = replace_with(&mut work, &shared.vault, id, &key, who).await;
+    let replaced = replace_with(&mut work, &shared.vault, (id, adapter.known()), &key, who).await;
     if !replaced.map_err(not_stored)? {
         return Err(Problem::not_found());
     }
@@ -281,10 +281,10 @@ fn is_limit(cents: i64) -> bool {
 }
 
 const fn hosted(known: Known) -> Hosted {
-    if known.hosted_in_eu {
-        Hosted::InEu
-    } else if known.also_in_efta {
+    if known.hosted_in_eu && known.also_in_efta {
         Hosted::EuAndEfta
+    } else if known.hosted_in_eu {
+        Hosted::InEu
     } else {
         Hosted::OutsideEu
     }
@@ -381,7 +381,7 @@ async fn page(shared: &Shared) -> Result<Access, Problem> {
         .collect();
     for one in providers
         .iter_mut()
-        .filter(|one| one.hosted == Hosted::OutsideEu)
+        .filter(|one| one.connected && one.hosted == Hosted::InEu)
     {
         if let Some(known) = known().find(|known| known.name == one.name && known.also_in_efta) {
             one.hosted = hosted(known);

@@ -105,6 +105,9 @@ export function ConnectDialog(props: {
           <dt>{en.access.where}</dt>
           <dd>{en.access.runs[hosted]}</dd>
         </dl>
+        {en.access.first[one.name] !== undefined && (
+          <p className="ty-ui">{en.access.first[one.name]}</p>
+        )}
         <div ref={limitField}>
           <Field
             label={en.access.limit}

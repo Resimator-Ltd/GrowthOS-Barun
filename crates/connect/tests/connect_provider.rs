@@ -7,12 +7,13 @@ use std::time::Duration;
 
 use growthos_connect::models::Connected;
 use growthos_connect::providers::mistral::Mistral;
-use growthos_connect::providers::{self, Connects, NotTaken};
+use growthos_connect::providers::{self, Connects, Known, NotTaken};
 use growthos_connect::vault::{Of, Secret, Vault};
 use growthos_domain::models::Models;
 use growthos_domain::{Currency, MemberId, Money, SecretId, WorkspaceId};
 use growthos_store::Work;
 use growthos_store::testing::TestDatabase;
+use sqlx::{Connection, PgConnection};
 use time::OffsetDateTime;
 use time::macros::datetime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -154,7 +155,10 @@ impl Desk {
 
     /// Whether this call connected it.
     async fn connect(&self) -> bool {
-        let known = Mistral::new().unwrap().known();
+        self.connect_as(Mistral::new().unwrap().known()).await
+    }
+
+    async fn connect_as(&self, known: Known) -> bool {
         let (secret, mut work) = (key(), self.work().await);
         let who = (self.owner, NOW);
         let made = providers::connect(&mut work, &self.vault, known, (&secret, LIMIT), who).await;
@@ -174,8 +178,8 @@ async fn connect_provider_makes_its_models_ready_and_writes_who_did_it() {
     .fetch_one(work.connection())
     .await
     .unwrap();
-    // R-20: it also runs in EFTA, and the owner has not said that this counts.
-    assert_eq!((in_eu, cents), (false, 30_000));
+    // R-20: it also runs in EFTA, which the owner counts as in the EU (F24).
+    assert_eq!((in_eu, cents), (true, 30_000));
     let of = Of::Provider(id.into());
     let opened = desk.vault.open(&mut work, SecretId::from(secret), of).await;
     assert!(opened.unwrap().is_some());
@@ -188,7 +192,7 @@ async fn connect_provider_makes_its_models_ready_and_writes_who_did_it() {
     .await
     .unwrap();
     let euros =
-        |name: &str, input, output| (name.to_owned(), false, input, output, "EUR".to_owned());
+        |name: &str, input, output| (name.to_owned(), true, input, output, "EUR".to_owned());
     assert_eq!(
         models,
         [
@@ -256,7 +260,11 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
             .unwrap();
     }
     work.commit().await.unwrap();
-    assert!(desk.connect().await);
+    let abroad = Known {
+        hosted_in_eu: false,
+        ..Mistral::new().unwrap().known()
+    };
+    assert!(desk.connect_as(abroad).await);
     let mut work = desk.work().await;
     let all: Vec<(Uuid, bool)> =
         sqlx::query_as("select id, secret_id is not null from app.providers")
@@ -272,7 +280,7 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
     };
     let offers = connected.all().await.unwrap();
     assert_eq!(offers.len(), 3);
-    for offer in offers {
+    for offer in &offers {
         assert!(!offer.model.may_see_personal_data(), "{}", offer.name);
         // The price is what the program knows too, or its limit would never stop it (R-26).
         if offer.name == "mistral-large-4-0" {
@@ -281,6 +289,68 @@ async fn connect_provider_takes_over_one_that_had_no_key() {
             assert_eq!(is, (66, 197, Currency::EUR));
         }
     }
+    // The program knows better later. Another key is the moment at which that is written down.
+    let mut work = desk.work().await;
+    let known = Mistral::new().unwrap().known();
+    let who = (desk.owner, NOW);
+    let replaced =
+        providers::replace_key(&mut work, &desk.vault, (id.into(), known), &key(), who).await;
+    assert!(replaced.unwrap());
+    work.commit().await.unwrap();
+    // Only the ones that the program knows may see personal data now, whatever was written down for another one (R-20).
+    let offers = connected.all().await.unwrap();
+    for offer in &offers {
+        assert_eq!(
+            offer.model.may_see_personal_data(),
+            offer.name != "Older",
+            "{}",
+            offer.name
+        );
+    }
+}
+
+/// R-20: a Mistral that was there before the owner's answer says the right place now. Its models see personal data only
+/// from its next key on, because that is where the owner reads what to turn off first (F24).
+#[tokio::test]
+async fn connect_provider_r20_corrects_the_place_and_opens_nothing() {
+    let desk = Desk::new().await;
+    let abroad = Known {
+        hosted_in_eu: false,
+        ..Mistral::new().unwrap().known()
+    };
+    assert!(desk.connect_as(abroad).await);
+    let mut work = desk.work().await;
+    sqlx::query(
+        "insert into app.models (id, provider_id, name, kind, hosted_in_eu, allowed_for_personal_data,
+                                 input_cents, output_cents, currency)
+         select gen_random_uuid(), id, 'Older', 'language', true, true, 1, 1, 'EUR'
+           from app.providers where name = 'Mistral'",
+    )
+    .execute(work.connection())
+    .await
+    .unwrap();
+    work.commit().await.unwrap();
+    let mut owner = PgConnection::connect(&desk.database.url()).await.unwrap();
+    sqlx::raw_sql(include_str!("../../../migrations/0025_mistral_place.sql"))
+        .execute(&mut owner)
+        .await
+        .unwrap();
+    let places: Vec<(String, bool, bool, bool)> = sqlx::query_as(
+        "select m.name, p.hosted_in_eu, m.hosted_in_eu, m.allowed_for_personal_data
+           from app.models m join app.providers p on p.id = m.provider_id order by m.name collate \"C\"",
+    )
+    .fetch_all(&mut owner)
+    .await
+    .unwrap();
+    let is = |name: &str, in_eu| (name.to_owned(), in_eu, in_eu, false);
+    assert_eq!(
+        places,
+        [
+            is("Older", true),
+            is("mistral-large-4-0", true),
+            is("mistral-small-2603", true),
+        ]
+    );
 }
 
 /// A provider can lose its key in another window while a new one is tried. Then nothing is stored.
@@ -295,9 +365,16 @@ async fn connect_provider_replaces_no_key_where_there_is_none() {
         .await
         .unwrap();
     let who = (desk.owner, NOW);
+    let known = Mistral::new().unwrap().known();
     for provider in [id, Uuid::now_v7()] {
-        let replaced =
-            providers::replace_key(&mut work, &desk.vault, provider.into(), &key(), who).await;
+        let replaced = providers::replace_key(
+            &mut work,
+            &desk.vault,
+            (provider.into(), known),
+            &key(),
+            who,
+        )
+        .await;
         assert!(!replaced.unwrap());
     }
     let kept: i64 = sqlx::query_scalar(

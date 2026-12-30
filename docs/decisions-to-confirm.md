@@ -367,8 +367,8 @@ Read on 30 December 2026 in Mistral's documentation
   Whoever sets the limit chooses who gets an email at 90% and at 100%.
 - A million tokens in and out cost 0.15 and 0.60 dollars with Mistral Small 4, and 0.70 and 2.10
   dollars with Mistral Large 4, before the 10%.
-- Whether Mistral trains on what is sent through a paid key is not on these pages. It is checked
-  before an agent may send personal data there (R-20).
+- Whether Mistral trains on what is sent through a paid key is not on these pages. It is a
+  setting in the account, which Growth OS cannot see. The dialogs for a key of Mistral ask the owner to turn it off first (F83, point 4).
 
 **Answer: none is chosen in advance,** by the owner on 30 December 2026, asked whether to go with Mistral: "No, I think this
 should be the selection choice for me in settings or somewhere. I can choose Mistral or any other."
@@ -388,9 +388,9 @@ The GDPR also applies in Norway, Iceland and Liechtenstein
 ([EFTA](https://www.efta.int/media-resources/news/general-data-protection-regulation-gdpr-entered-force-eea)), and the EU
 recognises the protection in Switzerland as adequate
 ([European Commission](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en)).
-Both were looked up on 30 December 2026. This is no legal advice (Q12). A yes changes the words of R-20 to "the EU, or Norway, Iceland,
-Liechtenstein and Switzerland". Until then Mistral can be connected, but its models count as ones that may not see personal data: they get
-no work with it, and no memories at all, because nothing says yet which memories hold it (F60, point 9).
+Both were looked up on 30 December 2026. This is no legal advice (Q12).
+**Answer: "Yes, EU jurisdiction",** by the owner on 30 December 2026, asked whether Norway, Iceland, Liechtenstein and Switzerland may count as in the
+EU for personal data. R-20 says it now. A provider that runs anywhere else, or that promises no place, still counts as outside.
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
 Businesses start in the idea factory (phase 5), and agents through the hiring form, which the
@@ -984,6 +984,8 @@ and with F30 as recommended.
    outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
    then only given to models that may see it. A task that began with personal data keeps
    that, also when its kind of work is marked otherwise later (step 2.4).
+   **Answer: yes,** by the owner on 30 December 2026: memories with personal data are kept away from providers outside the EU. Until memories can be marked,
+   such a model gets none of them (F83, point 5).
 10. **A stop that lasts past the end of a month** brings back a question about the month before, beside a new one with
    the same title. A yes to both raises the limit once, and the other says that it was not done. This is rare and does
    no harm, so it is left.
@@ -1298,7 +1300,7 @@ small step of its own when the owner wants it, and one outside the EU first need
 Mistral or any other." How we read it, not confirmed by the owner: "only the provider of F24" no longer holds, and each provider in the frame
 that runs language models gets its small step, Mistral first, then OpenAI, Claude models, Gemini models and DeepSeek. We chose the
 order. We keep the rest: the place and the address are fixed in the program, no provider by its address, and one outside the EU
-waits for the answer to F60, point 9.
+waits for the answer to F60, point 9. That came on the same day, and with it: "Just build everything."
 
 **F73. Do we ask OpenAI to let Growth OS use a ChatGPT plan?** Needed before those frames are built.
 Recommendation: not now. Only the owner can ask OpenAI, and a key does the same.
@@ -1484,8 +1486,10 @@ The picture is `docs/evidence/step-2.15-focus.jpg`.
    use the models, or the provider did not answer. The last one says nothing about the key, so it is not told as a refusal. The
    notes of the design want the provider's reason. Its words can repeat the key, so they are never shown (R-19).
 3. **"Where it runs" is told and not chosen,** and there is no provider by its address (F72).
-4. **For Mistral it says** "In the EU, Norway, Iceland, Liechtenstein and Switzerland. Its models see no personal data yet." It stays so until the owner
-   answers the open question in F24.
+4. **For Mistral it says** "In the EU, Norway, Iceland, Liechtenstein and Switzerland.", which counts as in the EU since the owner's answer to F24. The dialog asks
+   the owner to turn off training with API data at Mistral first, because Growth OS cannot see or change that, and so does the one that replaces the key.
+   A Mistral that was connected before that answer shows the right place, and its models see personal data only after its key was replaced.
+   A model that the program does not know never sees any.
 5. **A model that may see no personal data gets no memories,** because nothing says yet which of them hold any (F60, point 9). It cannot
    name one as a source either. When its backup may see personal data, the backup gets them. What was said with a memory can repeat it, so from
    then on the task or the talk counts as personal and goes only to models that may see that.
@@ -1499,7 +1503,7 @@ The picture is `docs/evidence/step-2.15-focus.jpg`.
 11. **The row of a new provider** does not say "Connected today", because the page does not know the day, and says "0 models in use" and "Not used yet" in place of
     "No agent uses it yet". When two windows connect the same one, the second reads that its key and limit were not kept.
 12. **New words:** "Not connected, so none of its models is asked.", "Paste the key first.", "Mistral was not connected.", "Mistral may not be connected.",
-    "Hosted in the EU and EFTA. No personal data yet.", the sentence in point 4, "No agent uses its models yet. Choose them in Models.", "Its models that agents use are asked from now on.", "Mistral was
+    "Hosted in the EU and EFTA.", both sentences in point 4, "No agent uses its models yet. Choose them in Models.", "Its models that agents use are asked from now on.", "Mistral was
     connected in another window meanwhile. This key and this limit were not kept.", "Agents need a model to
     do any work. Connect a provider, then choose which model does which work.", "The key is right, but the account cannot pay. Look at the credit and the limits of
     your account at the provider, then try again.", "The key is right, but may not use the models. Allow it at the provider, or paste another

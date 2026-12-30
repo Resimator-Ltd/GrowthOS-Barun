@@ -22,10 +22,9 @@ use mistral::Mistral;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Known {
     pub name: &'static str,
-    /// Whether that counts for personal data (R-20).
+    /// Whether personal data may go there (R-20).
     pub hosted_in_eu: bool,
-    /// It runs in the EU, and in Norway, Iceland, Liechtenstein or Switzerland too. The owner has not said yet whether
-    /// that counts (F24).
+    /// It runs in Norway, Iceland, Liechtenstein or Switzerland too, which counts as in the EU (F24).
     pub also_in_efta: bool,
     /// What the provider calls each one, and what it costs.
     pub models: &'static [(&'static str, Price)],
@@ -90,21 +89,28 @@ pub async fn connect(
             .await?;
     let provider = match there {
         Some((_, true)) => return Ok(None),
-        Some((id, false)) => {
-            // Whoever wrote it down before may have said something else, and only what is known here counts (R-20).
-            sqlx::query("update app.providers set hosted_in_eu = $2 where id = $1")
-                .bind(id)
-                .bind(known.hosted_in_eu)
-                .execute(work.connection())
-                .await?;
-            id.into()
-        }
+        Some((id, false)) => id.into(),
         None => add_provider(work, known.name, known.hosted_in_eu).await?,
     };
+    write_down(work, provider, known).await?;
+    give_key(work, vault, provider, key).await?;
+    gate::note_provider_connected(work, member, provider, now).await?;
+    set_limit(work, member, provider, limit, now).await?;
+    Ok(Some(provider))
+}
+
+/// Writes down what is known of a provider. Whoever wrote it down before may have said something else, or knew less, and
+/// only what the program knows counts: where it runs (R-20), and its prices, or its limit would count wrong (R-26).
+async fn write_down(work: &mut Work, provider: ProviderId, known: Known) -> Result<(), Error> {
+    sqlx::query("update app.providers set hosted_in_eu = $2 where id = $1")
+        .bind(Uuid::from(provider))
+        .bind(known.hosted_in_eu)
+        .execute(work.connection())
+        .await?;
     for (name, price) in known.models {
-        // One that was written down before gets the price that is known here, or its limit would count wrong.
         let corrected = sqlx::query(
-            "update app.models set input_cents = $3, output_cents = $4, currency = $5
+            "update app.models
+                set input_cents = $3, output_cents = $4, currency = $5, hosted_in_eu = $6, allowed_for_personal_data = $6
               where provider_id = $1 and name = $2",
         )
         .bind(Uuid::from(provider))
@@ -112,6 +118,7 @@ pub async fn connect(
         .bind(price.input_cents)
         .bind(price.output_cents)
         .bind(price.currency.to_string())
+        .bind(known.hosted_in_eu)
         .execute(work.connection())
         .await?;
         if corrected.rows_affected() == 0 {
@@ -126,14 +133,21 @@ pub async fn connect(
             add_model(work, model).await?;
         }
     }
-    give_key(work, vault, provider, key).await?;
-    gate::note_provider_connected(work, member, provider, now).await?;
-    set_limit(work, member, provider, limit, now).await?;
-    Ok(Some(provider))
+    // Nobody can say anything about one that the program does not know, so it sees no personal data (R-20).
+    let names: Vec<_> = known.models.iter().map(|(name, _)| *name).collect();
+    sqlx::query(
+        "update app.models set allowed_for_personal_data = false
+          where provider_id = $1 and name <> all($2)",
+    )
+    .bind(Uuid::from(provider))
+    .bind(names)
+    .execute(work.connection())
+    .await?;
+    Ok(())
 }
 
 /// Puts a key that was tried in the place of the one that a connected provider has, which is deleted. The log says who
-/// did it. That is the yes itself (F74). Says whether it is still connected.
+/// did it. That is the yes itself (F74). What is known of the provider is written down anew. Says whether it is still connected.
 ///
 /// # Errors
 ///
@@ -141,7 +155,7 @@ pub async fn connect(
 pub async fn replace_key(
     work: &mut Work,
     vault: &Vault,
-    provider: ProviderId,
+    (provider, known): (ProviderId, Known),
     key: &Secret,
     (member, now): (MemberId, OffsetDateTime),
 ) -> Result<bool, Error> {
@@ -155,6 +169,7 @@ pub async fn replace_key(
     if is_connected != Some(true) {
         return Ok(false);
     }
+    write_down(work, provider, known).await?;
     give_key(work, vault, provider, key).await?;
     gate::note_provider_key_replaced(work, member, provider, now).await?;
     Ok(true)

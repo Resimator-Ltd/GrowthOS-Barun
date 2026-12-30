@@ -85,6 +85,7 @@ test('a provider that is not connected says so and leads to the dialog', async (
   // Where it runs is told and cannot be chosen (F72).
   dialog.getByText(/^In the EU, Norway, Iceland, Liechtenstein and Switzerland\./);
   expect(dialog.queryByLabelText('Where it runs')).toBeNull();
+  dialog.getByText(/^First turn off training with your API data in the admin panel of Mistral\./);
 });
 
 test('a right key connects the provider, and is nowhere afterwards', async () => {
@@ -101,9 +102,7 @@ test('a right key connects the provider, and is nowhere afterwards', async () =>
   });
   screen.getByText('Connected');
   screen.getByRole('button', { name: 'Manage Mistral' });
-  screen.getByText(
-    /^0 models in use\. Hosted in the EU and EFTA\. No personal data yet\. €0 of a €300 limit/,
-  );
+  screen.getByText(/^0 models in use\. Hosted in the EU and EFTA\. €0 of a €300 limit/);
   const everywhere = [
     document.documentElement.outerHTML,
     JSON.stringify(Object.entries(localStorage)),
@@ -310,6 +309,8 @@ test('another key takes the place of the old one', async () => {
 
 test('a key that was not taken leaves the old one, and says so', async () => {
   const { dialog } = await openReplacing();
+  // A new key can be the moment from which its models see personal data.
+  dialog.getByText(/^First turn off training with your API data in the admin panel of Mistral\./);
   press('Test and replace');
   dialog.getByText('Paste the key first.');
   server.use(http.put(put, () => problem(422, 'key-refused')));
