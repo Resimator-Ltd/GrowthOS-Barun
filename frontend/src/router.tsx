@@ -25,8 +25,9 @@ import { Business } from './routes/business/Business';
 import { type Tab, tabOf } from './routes/business/tabs';
 import { CityMap } from './routes/map/CityMap';
 import { Memory } from './routes/memory/Memory';
+import { Access } from './routes/access/Access';
 import { Models } from './routes/models/Models';
-import { NotBuiltIndustry } from './routes/map/NotBuiltIndustry';
+import { Industry } from './routes/map/Industry';
 import { OneAgent } from './routes/agent/OneAgent';
 import { OneTask } from './routes/task/OneTask';
 import { Card, City } from './routes/sign-in/Card';
@@ -250,7 +251,7 @@ const industry = createRoute({
   component: function IndustryPage() {
     const { industryId } = industry.useParams();
     // Another one is another page, so that the keyboard begins there.
-    return <NotBuiltIndustry key={industryId} id={industryId} />;
+    return <Industry key={industryId} id={industryId} />;
   },
 });
 
@@ -259,7 +260,7 @@ const business = createRoute({
   path: '/business/$businessId',
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => {
     const tab = tabOf(search.tab);
-    return tab === 'plan' ? {} : { tab };
+    return tab === 'now' ? {} : { tab };
   },
   component: function BusinessPage() {
     const { businessId } = business.useParams();
@@ -286,7 +287,14 @@ const models = createRoute({
   },
 });
 
+const access = createRoute({
+  getParentRoute: () => owner,
+  path: '/access',
+  component: Access,
+});
+
 const built: string[] = [
+  '/access',
   '/agents/models',
   '/overview',
   '/map',
@@ -326,6 +334,7 @@ export function makeRouter(history?: RouterHistory) {
           industry,
           business,
           models,
+          access,
           settings,
           ...ownerPages,
         ]),

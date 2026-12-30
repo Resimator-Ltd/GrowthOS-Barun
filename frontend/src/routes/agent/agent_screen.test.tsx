@@ -413,6 +413,31 @@ test.each([
   });
 });
 
+test('an agent of a paused business says so, and the business starts it again', async () => {
+  const { location } = await open({
+    ...agents.waiting,
+    state: 'paused',
+    businessPaused: true,
+  });
+  // Its question waits in the inbox.
+  expect(screen.queryByRole('button', { name: 'Open the question' })).toBeNull();
+  screen.getByText('Invoice check is paused');
+  screen.getByText('Clara starts nothing new. What you already approved still happens.');
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull();
+  press('Open Invoice check');
+  await vi.waitFor(() => {
+    expect(location()).toBe('/business/invoice-check');
+  });
+});
+
+test('R-09: a task that stands still is not called running', async () => {
+  const [first, ...others] = agents.working.tasks;
+  if (!first) throw new Error('no task');
+  await open({ ...agents.working, tasks: [{ ...first, state: 'still' }, ...others] });
+  part('Latest tasks').getByText(/^Stopped or paused, started /);
+  expect(part('Latest tasks').queryByText(/^Running since/)).toBeNull();
+});
+
 test('Back leads to the business', async () => {
   const { location } = await open(agents.working);
   fireEvent.click(screen.getByRole('button', { name: 'Invoice check' }));

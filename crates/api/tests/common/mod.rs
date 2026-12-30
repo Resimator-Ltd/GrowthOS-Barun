@@ -9,8 +9,14 @@ use std::sync::{Arc, Mutex};
 
 use growthos_api::auth::mail::{Mail, MailError, Mailer};
 use growthos_api::{Server, Settings};
-use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
-use growthos_domain::{Clock, Currency, ModelId, WorkspaceId};
+use growthos_connect::models::Provider as AsksWithKey;
+use growthos_connect::providers::mistral::Mistral;
+use growthos_connect::providers::{Connects, Known, NotTaken};
+use growthos_connect::vault::{Secret, Vault};
+use growthos_domain::models::{
+    Away, Model, Models, Offer, Price, Prompt, Provider, Reply, Silence,
+};
+use growthos_domain::{Clock, Currency, ModelId, Money, WorkspaceId};
 use growthos_store::Store;
 use growthos_store::testing::TestDatabase;
 use serde_json::{Value, json};
@@ -36,7 +42,9 @@ impl Models for Offered {
         Box::pin(async move {
             let mut work = self.0.begin(WorkspaceId::FIRST).await.map_err(|_| Away)?;
             let rows = sqlx::query(
-                "select m.*, p.name as provider from app.models m join app.providers p on p.id = m.provider_id
+                "select m.*, p.name as provider, p.limit_cents, p.limit_currency::text as limit_currency,
+                        array(select o.id from app.models o where o.provider_id = p.id
+                               and o.currency = p.limit_currency) as counted from app.models m join app.providers p on p.id = m.provider_id
                   order by p.name, m.name",
             )
             .fetch_all(work.connection())
@@ -45,6 +53,18 @@ impl Models for Offered {
             let offers = rows.iter().map(|row| Offer {
                 model: Model {
                     id: row.get::<Uuid, _>("id").into(),
+                    provider: Provider {
+                        id: row.get::<Uuid, _>("provider_id").into(),
+                        name: row.get("provider"),
+                        limit: row.get::<Option<i64>, _>("limit_cents").map(|cents| Money {
+                            cents,
+                            currency: Currency::parse(row.get("limit_currency")).unwrap(),
+                        }),
+                        counted: {
+                            let counted: Vec<Uuid> = row.get("counted");
+                            counted.into_iter().map(ModelId::from).collect()
+                        },
+                    },
                     hosted_in_eu: row.get("hosted_in_eu"),
                     allowed_for_personal_data: row.get("allowed_for_personal_data"),
                     price: Price {
@@ -54,7 +74,6 @@ impl Models for Offered {
                     },
                 },
                 name: row.get("name"),
-                provider: row.get("provider"),
                 writes: row.get::<&str, _>("kind") == "language",
             });
             Ok(offers.collect())
@@ -117,6 +136,36 @@ impl Mailer for Outbox {
     }
 }
 
+/// A provider of models that takes a key or not, as the test says.
+#[derive(Default)]
+pub struct TestProvider {
+    pub not_taken: Mutex<Option<NotTaken>>,
+    pub tried: AtomicUsize,
+}
+
+impl AsksWithKey for TestProvider {
+    fn ask<'a>(
+        &'a self,
+        _: &'a Secret,
+        _: &'a str,
+        _: Prompt<'a>,
+    ) -> Later<'a, Result<Reply, Silence>> {
+        panic!("the api asks no model")
+    }
+}
+
+impl Connects for TestProvider {
+    fn known(&self) -> Known {
+        Mistral::new().unwrap().known()
+    }
+
+    fn try_key<'a>(&'a self, _: &'a Secret) -> Later<'a, Result<(), NotTaken>> {
+        self.tried.fetch_add(1, Ordering::SeqCst);
+        let says = self.not_taken.lock().unwrap().map_or(Ok(()), Err);
+        Box::pin(async move { says })
+    }
+}
+
 pub struct Answer {
     pub status: u16,
     pub headers: Vec<(String, String)>,
@@ -140,6 +189,7 @@ pub struct Running {
     pub address: std::net::SocketAddr,
     pub clock: Arc<TestClock>,
     pub outbox: Arc<Outbox>,
+    pub provider: Arc<TestProvider>,
     pub database: TestDatabase,
     stop: Mutex<Option<oneshot::Sender<()>>>,
     stopped: JoinHandle<()>,
@@ -155,7 +205,9 @@ impl Running {
         let clock = Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC))));
         let outbox = Arc::new(outbox);
         let (stop, asked) = oneshot::channel();
-        let (address, stopped) = run(&database, &clock, &outbox, OWNER, async {
+        let provider = Arc::new(TestProvider::default());
+        let with = (&outbox, vec![provider.clone() as _]);
+        let (address, stopped) = run(&database, &clock, with, OWNER, async {
             let _ = asked.await;
         })
         .await;
@@ -163,6 +215,7 @@ impl Running {
             address,
             clock,
             outbox,
+            provider,
             database,
             stop: Mutex::new(Some(stop)),
             stopped,
@@ -244,13 +297,14 @@ pub async fn start(
     outbox: &Arc<Outbox>,
     owner: &str,
 ) -> std::net::SocketAddr {
-    run(database, clock, outbox, owner, pending()).await.0
+    let with = (outbox, Vec::new());
+    run(database, clock, with, owner, pending()).await.0
 }
 
 async fn run(
     database: &TestDatabase,
     clock: &Arc<TestClock>,
-    outbox: &Arc<Outbox>,
+    (outbox, connects): (&Arc<Outbox>, Vec<Arc<dyn Connects>>),
     owner: &str,
     stop: impl Future<Output = ()> + Send + 'static,
 ) -> (std::net::SocketAddr, JoinHandle<()>) {
@@ -261,6 +315,8 @@ async fn run(
         clock: clock.clone(),
         mailer: outbox.clone(),
         models: Arc::new(Offered(database.store().clone())),
+        connects,
+        vault: Vault::for_test().unwrap(),
         settings: settings(owner),
     };
     let server = server.into_prepared().await.expect("the owner is known");
@@ -275,6 +331,8 @@ pub fn server(database: &TestDatabase, owner: &str) -> Server {
         clock: Arc::new(TestClock(Mutex::new(datetime!(2026-12-25 10:15 UTC)))),
         mailer: Arc::new(Outbox::default()),
         models: Arc::new(Offered(database.store().clone())),
+        connects: Vec::new(),
+        vault: Vault::for_test().unwrap(),
         settings: settings(owner),
     }
 }

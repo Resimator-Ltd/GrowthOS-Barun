@@ -7,6 +7,7 @@ use axum::{Extension, Json};
 use growthos_domain::{AgentId, Clock, TeamId, WorkspaceId};
 use growthos_gate as gate;
 use growthos_runtime::records::{self, Agent};
+use growthos_runtime::still::{Still, Upcoming};
 use growthos_runtime::tasks;
 use growthos_store::{Store, Work};
 use serde::{Deserialize, Serialize};
@@ -49,6 +50,9 @@ pub(crate) struct TeamState {
 /// The stop that lasts, and who still does something. Every page that says who stands still asks this.
 pub(crate) struct Standing {
     stop: Option<gate::Stop>,
+    /// By themselves, or with their business.
+    paused: Vec<AgentId>,
+    still: Still,
     busy: Vec<AgentId>,
 }
 
@@ -56,13 +60,25 @@ impl Standing {
     pub(crate) async fn read(work: &mut Work) -> Result<Self, Problem> {
         // The stop first. Once it is settled, whatever still started before it is seen as busy.
         let stop = gate::last_stop(work).await?;
+        let paused = records::paused(work).await?;
+        let still = Still::read(work).await?;
         let mut busy = gate::busy(work).await?;
         busy.extend(tasks::busy(work).await?);
-        Ok(Self { stop, busy })
+        Ok(Self {
+            stop,
+            paused,
+            still,
+            busy,
+        })
     }
 
-    fn holds(&self, team: TeamId) -> bool {
+    pub(crate) fn holds(&self, team: TeamId) -> bool {
         self.stop.as_ref().is_some_and(|stop| stop.holds(team))
+    }
+
+    /// By itself, or with its business.
+    pub(crate) fn is_paused(&self, agent: &Agent) -> bool {
+        self.paused.contains(&agent.id)
     }
 
     /// Whether the stop holds it for certain. One that finishes a step is not stopped yet.
@@ -72,9 +88,15 @@ impl Standing {
             && !self.busy.contains(&agent.id)
     }
 
+    /// Whether nobody goes on with a task. Whoever is at a step of it still finishes that.
+    pub(crate) fn task_stands_still(&self, next: &Upcoming) -> bool {
+        self.still.task(next)
+    }
+
     /// Whether it is stopped or paused, and does nothing any more.
     pub(crate) fn stands_still(&self, agent: &Agent) -> bool {
-        self.is_stopped(agent) || (agent.paused_at.is_some() && !self.busy.contains(&agent.id))
+        self.is_stopped(agent)
+            || (self.paused.contains(&agent.id) && !self.busy.contains(&agent.id))
     }
 }
 

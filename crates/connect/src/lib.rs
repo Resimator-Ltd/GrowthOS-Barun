@@ -1,9 +1,12 @@
 //! The secret vault, connections and one adapter per outside service.
+#![warn(clippy::print_stdout, clippy::print_stderr)]
 
 #[cfg(feature = "testing")]
 pub mod fake;
 pub mod fetch;
 pub mod models;
+pub mod providers;
+pub mod vault;
 pub mod worker;
 
 use growthos_gate::Approved;

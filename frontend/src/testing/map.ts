@@ -9,6 +9,7 @@ const business = (name: string, more: Partial<MapBusiness>): MapBusiness => ({
   health: 'Good',
   stage: 'Growing',
   running: 'none',
+  paused: false,
   agents: 1,
   teams: 1,
   questions: 0,
@@ -57,20 +58,31 @@ export const city: CityMap = {
   others: [business('Quote maker', { health: null, running: 'partly', questions: 1 })],
   headquarters: { agents: 5, questions: 1, chief: { name: 'Victoria', role: 'Chief' } },
   decisions: [
-    { id: 'price-data', question: 'Sign in to the price data again?', about: 'Trading, on paper' },
+    {
+      id: 'price-data',
+      question: 'Sign in to the price data again?',
+      about: 'Trading, on paper',
+      business: null,
+    },
     {
       id: 'ad-budget',
       question: 'Raise the ad budget from €450 to €600?',
       about: 'Invoice check',
+      business: 'invoice-check',
     },
-    { id: 'late-orders', question: 'Start with "Late supplier orders"?', about: 'Idea factory' },
+    {
+      id: 'late-orders',
+      question: 'Start with "Late supplier orders"?',
+      about: 'Idea factory',
+      business: null,
+    },
   ],
   now: [
     {
       name: 'Mei',
       role: 'Tester',
       title: 'Check old phones',
-      business: 'Job photos',
+      business: { id: 'job-photos', name: 'Job photos' },
       since: '2026-12-25T10:14:00+02:00',
     },
     {
@@ -79,6 +91,35 @@ export const city: CityMap = {
       title: 'Read the forums',
       business: null,
       since: '2026-12-25T10:12:00+02:00',
+    },
+  ],
+};
+
+/** R2-Industry-Plain: Clara and Oliver work in Finance tech, and Mei somewhere else. */
+export const busyCity: CityMap = {
+  ...city,
+  now: [
+    ...city.now,
+    {
+      name: 'Clara',
+      role: 'Ads manager',
+      title: 'Test a new headline',
+      business: { id: 'invoice-check', name: 'Invoice check' },
+      since: '2026-12-25T10:14:00+02:00',
+    },
+    {
+      name: 'Oliver',
+      role: 'Manager',
+      title: 'Read the weekly numbers',
+      business: { id: 'late-payments', name: 'Late payments' },
+      since: '2026-12-25T10:12:00+02:00',
+    },
+    {
+      name: 'Erik',
+      role: 'Developer',
+      title: 'Fix the PDF import',
+      business: { id: 'invoice-check', name: 'Invoice check' },
+      since: '2026-12-25T09:20:00+02:00',
     },
   ],
 };

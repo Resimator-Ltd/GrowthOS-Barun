@@ -16,6 +16,14 @@
 .shell .ask-looking {
   margin-top: 12px;
 }
+/* As in R3-Ask-Answer and R3-Ask-Task. */
+.ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+}
 .ask-row + .ask-row {
   border-top: 1px solid var(--seam);
 }
@@ -26,7 +34,8 @@
 /* R-39: the parts of the design system are lower than 44 px here. */
 .shell .ask .go-askbar button,
 .shell .ask .go-askrow input,
-.shell .ask-row .go-btn {
+.shell .ask-row .go-btn,
+.shell .ask-actions .go-btn {
   height: auto;
   min-height: 44px;
 }

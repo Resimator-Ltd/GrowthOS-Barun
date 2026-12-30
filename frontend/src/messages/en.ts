@@ -1,5 +1,10 @@
 const questions = (count: number) => (count === 1 ? '1 question' : `${String(count)} questions`);
 const agentCount = (count: number) => (count === 1 ? '1 agent' : `${String(count)} agents`);
+/** "An" stands before an amount in euros that is read out as eight, eleven or eighteen and so on. */
+const article = (amount: string) => {
+  const [first = ''] = /(?<=^\D)\d+/.exec(amount) ?? [];
+  return first.startsWith('8') || first === '11' || first === '18' ? 'an' : 'a';
+};
 /** A role inside a sentence. One that begins with letters such as R&D or AI stays as it is. */
 const inSentence = (role: string) =>
   /^\p{Lu}(\p{Ll}|$)/u.test(role) ? role.charAt(0).toLowerCase() + role.slice(1) : role;
@@ -315,6 +320,123 @@ export const en = {
     missing: 'Not all businesses and agents are here. Check your connection.',
   },
   // R7-Models, R2-Agent-Model and R2-Agent-Model-Switched
+  access: {
+    note: 'Where the models of the agents come from, and what the AI costs.',
+    providers: 'Model providers',
+    providersText: "Where the agents' models come from. Each agent's model is chosen in Models.",
+    openModels: 'Open Models',
+    hosted: {
+      'in-eu': 'Hosted in the EU.',
+      'outside-eu': 'Hosted outside the EU, so no personal data.',
+      'eu-and-efta': 'Hosted in the EU and EFTA. No personal data yet.',
+      both: 'Hosted in the EU and outside it. What runs outside never sees personal data.',
+    },
+    provider: (inUse: number, ...rest: string[]) =>
+      [`${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use.`, ...rest].join(' '),
+    cost: (cost: string) => `${cost} this month.`,
+    costOfLimit: (cost: string, limit: string, others: string | null) =>
+      `${cost} of ${article(limit)} ${limit} limit${others === null ? '' : `, and ${others}`}.`,
+    onBackups: (agents: number) =>
+      agents === 1 ? '1 agent is on its backup.' : `${agentCount(agents)} are on their backups.`,
+    state: { connected: 'Connected', off: 'Not connected' },
+    byKey: 'Not connected. By key.',
+    noKey: 'Not connected, so none of its models is asked.',
+    connect: 'Connect',
+    connectOne: (name: string) => `Connect ${name}`,
+    add: 'Add a model provider',
+    which: 'Provider',
+    key: 'Key',
+    pasteKey: 'Paste the key from the provider',
+    keyHint: 'Typed once and stored encrypted. It is never shown again, to you or to any agent.',
+    connectAndTest: 'Connect and test',
+    noKeyYet: 'Paste the key first.',
+    keyRefused: (name: string) =>
+      `${name} refused this key. Check that it was copied whole, then paste it again.`,
+    notConnected: (name: string, what: string) => `${name} was not connected. ${what}`,
+    maybeNotConnected: (name: string, what: string) => `${name} may not be connected. ${what}`,
+    isConnected: (name: string) => `${name} is connected`,
+    nobodyUsesIt: 'No agent uses its models yet. Choose them in Models.',
+    alreadyUsed: 'Its models that agents use are asked from now on.',
+    connectedMeanwhile: (name: string) =>
+      `${name} was connected in another window meanwhile. This key and this limit were not kept.`,
+    manage: 'Manage',
+    manageOne: (name: string) => `Manage ${name}`,
+    atLimit: (name: string) => `${name} is at its limit`,
+    atLimitText: (used: string, onBackups: number, waiting: number, until: string) =>
+      [
+        used,
+        ...(onBackups === 0
+          ? []
+          : [
+              onBackups === 1
+                ? '1 agent works with its backup.'
+                : `${agentCount(onBackups)} work with their backups.`,
+            ]),
+        ...(waiting === 0
+          ? []
+          : [
+              waiting === 1
+                ? '1 agent has work without a backup from another provider, and that work stops.'
+                : `${agentCount(waiting)} have work without a backup from another provider, and that work stops.`,
+            ]),
+        `Raise the limit, or leave it until ${until}.`,
+      ].join(' '),
+    usedOf: (used: string, limit: string) => `${used} of ${limit} this month.`,
+    raise: 'Raise the limit',
+    nearLimit: (name: string) => `${name} is near its limit`,
+    nearLimitText: (used: string) =>
+      `${used} At the limit, agents move to their backups and you are asked.`,
+    changeLimit: 'Change the limit',
+    where: 'Where it runs',
+    runs: {
+      'in-eu': 'In the EU',
+      'outside-eu': 'Outside the EU. Its models never see personal data.',
+      'eu-and-efta':
+        'In the EU, Norway, Iceland, Liechtenstein and Switzerland. Its models see no personal data yet.',
+      both: 'In the EU and outside it. What runs outside never sees personal data.',
+    },
+    usedBy: 'Used by',
+    nobody: 'No agent yet',
+    agents: (count: number) => agentCount(count),
+    limit: 'Limit a month',
+    limitHint: 'At the limit, agents move to their backups and you are asked.',
+    saveLimit: 'Save the limit',
+    keepLimit: 'Keep the limit',
+    noLimitNow: 'Not now',
+    wholeLimit: 'Write a whole amount above 0.',
+    limitTooLarge: (most: string) => `Use at most ${most}.`,
+    limitMeanwhile: (limit: string) => `Meanwhile the limit is ${limit}. Save again to replace it.`,
+    limitSaved: (name: string, limit: string) => `${name} may now cost ${limit} a month.`,
+    limitNotSaved: (what: string) => `The limit was not saved. ${what}`,
+    limitMaybeNot: (what: string) => `The limit may not be saved. ${what}`,
+    lastUsed: (when: string) => `Last used ${when}.`,
+    lastDay: (day: string, time: string) => `${day} ${time}`,
+    notUsed: 'Not used yet.',
+    emptyText: 'Agents need a model to do any work.',
+    spend: 'AI spend this month',
+    all: 'All agents',
+    of: (spent: string, limit: string) => `${spent} of ${limit}`,
+    spentOf: (spent: string, limit: string) => `All agents spent ${spent} of ${limit}`,
+    spendText: 'The limit is that of all agents together. Each one has its own.',
+    left: (rest: string) => `${rest} left this month`,
+    allUsed: 'Nothing left this month',
+    groups: {
+      businesses: 'Businesses',
+      'shared-teams': 'Shared teams',
+      headquarters: 'Headquarters and auditors',
+    },
+    group: (name: string, agents: number) =>
+      agents === 0 ? name : `${name}, ${agentCount(agents)}`,
+    who: 'Who may use what',
+    whoText: 'Each agent only reaches the tools named for it.',
+    perTask: 'Cost per finished task',
+    thisMonth: 'This month',
+    lastMonth: 'Last month',
+    noTask: 'No task yet',
+    noTaskBefore: 'No task',
+    notLoaded: 'Costs and access could not be loaded',
+    notLoadedText: 'The agents keep working inside their limits. Only this page is missing.',
+  },
   models: {
     note: 'Which model does which work, and what it costs.',
     counts: (writing: number, deciding: number, providers: number) =>
@@ -370,7 +492,9 @@ export const en = {
     provider: (inUse: number, cost: string) =>
       `${inUse === 1 ? '1 model' : `${String(inUse)} models`} in use. ${cost} this month.`,
     empty: 'No model provider is connected',
-    emptyText: 'Agents need a model to do any work. Connecting one here comes in a later phase.',
+    emptyText:
+      'Agents need a model to do any work. Connect a provider, then choose which model does which work.',
+    addProvider: 'Add a provider',
     notLoaded: 'The models could not be loaded',
     notLoadedText: 'The agents keep working with the models they have. Only this page is missing.',
     oneForEach: 'One for each kind of work.',
@@ -422,6 +546,62 @@ export const en = {
       finance: 'Finance',
     },
     inProduction: 'In production',
+    // R2-Biz-Now-Plain and the frames after it, without what waits for later steps (F81)
+    lastDecision: 'Last decision',
+    // R2-Biz-Focus-Plain and R2-Biz-FocusSet-Plain (F82)
+    focus: 'Focus',
+    newFocus: (text: string) =>
+      `New focus: ${stopped(text)} Each agent reads it with its next step.`,
+    focusSet: (business: string) => `Focus set for ${business}.`,
+    focusNotSet: 'The focus was not set',
+    focusMaybeNotSet: 'The focus may not be set',
+    focusNotUndone: 'The focus still counts',
+    focusMaybeNotUndone: 'The focus may still count',
+    team: 'Team',
+    needsYou: 'What needs you',
+    agents: (agents: number) => (agents === 1 ? 'agent' : 'agents'),
+    allPaused: (finishing: number) =>
+      finishing === 0
+        ? 'Paused. Nobody starts anything new.'
+        : `Paused. ${agentCount(finishing)} still ${finishing === 1 ? 'finishes' : 'finish'} a step.`,
+    standing: (of: {
+      working: number;
+      waiting: number;
+      stuck: number;
+      paused: number;
+      stopped: number;
+      idle: number;
+    }) => {
+      const parts = [
+        [of.working, 'at a task'],
+        [of.waiting, of.waiting === 1 ? 'waits for you' : 'wait for you'],
+        [of.stuck, 'stuck'],
+        [of.paused, 'paused'],
+        [of.stopped, 'stopped'],
+        [of.idle, 'free'],
+      ] as const;
+      const said = parts.filter(([count]) => count > 0);
+      if (said.length === 0) return 'Nobody works here yet.';
+      return `${said.map(([count, does]) => `${String(count)} ${does}`).join(', ')}.`;
+    },
+    stands: (stand: string, task: string | null) => (task === null ? stand : `${stand}. ${task}`),
+    pause: 'Pause this business',
+    pauseIt: 'Pause it',
+    keepRunning: 'Keep it running',
+    /** Everybody stops, also whoever answers customers. The gate still does what has a yes already (F50). */
+    pauseText: (agents: number) => {
+      const start = 'start nothing new. Nothing is deleted.';
+      if (agents === 0) return `Its agents ${start}`;
+      if (agents === 1)
+        return 'Its agent finishes the step in progress and starts nothing new. Nothing is deleted.';
+      return `${agents === 2 ? 'Both' : `All ${String(agents)}`} agents finish the step in progress and ${start}`;
+    },
+    pausing: {
+      keeps: ['Still happens', 'What you already approved'],
+      stops: ['Stops', 'New steps and new tasks, also of shared teams'],
+      startAgain: ['Start again', 'Any time, from this page'],
+    },
+    startsNothing: 'Agents start nothing new. What you already approved still happens.',
     about: (place: string | null, does: string, still: number) =>
       `${place === null ? does : `${place}, ${inSentence(does)}`}${
         still === 0 ? '' : `, ${agentCount(still)} stopped or paused`
@@ -517,6 +697,7 @@ export const en = {
     },
     running: { partly: 'Partly running', fully: 'Fully running' },
     allStill: 'Stopped or paused',
+    paused: 'Paused',
     agentsHere: (agents: number, still: number) =>
       `${agentCount(agents)}${someStill(agents, still)}`,
     teams: (count: number, still: number) => {
@@ -540,6 +721,18 @@ export const en = {
     nothingFoundText: 'Check the spelling, or look for another word.',
     clear: 'Clear the search',
     kind: { industry: 'Industry', business: 'Business' },
+    // R2-Industry-Plain and R2-Industry-One-Plain
+    wholeCity: 'Whole city',
+    itsBusinesses: 'Businesses',
+    inIndustry: 'In this industry',
+    fullyRunning: (count: number, running: number) => {
+      const all = businessCount(count);
+      if (count === 1) return running === 1 ? `${all}, fully running` : all;
+      if (running === 0) return `${all}, none fully running`;
+      if (running < count) return `${all}, ${String(running)} fully running`;
+      return `${all}, ${count === 2 ? 'both' : 'all'} fully running`;
+    },
+    alsoStage: (stage: string) => `, ${stage.toLowerCase()}`,
   },
   // R7-Chart and the frames after it, without cost and hiring
   chart: {
@@ -591,6 +784,7 @@ export const en = {
     latest: 'Latest tasks',
     noTasks: 'No tasks yet.',
     running: (moment: string) => `Running since ${moment}`,
+    still: (moment: string) => `Stopped or paused, started ${moment}`,
     done: (day: string) => `Done ${day}`,
     failed: (day: string) => `Failed ${day}`,
     sentBack: 'Sent back',
@@ -598,6 +792,8 @@ export const en = {
     openQuestion: 'Open the question',
     stuck: (name: string) => `${name} is stuck`,
     allStopped: 'You stopped all agents',
+    businessPaused: (business: string) => `${business} is paused`,
+    openBusiness: (business: string) => `Open ${business}`,
     startsWithTeam: (name: string) => `${name} goes on when you start the team again.`,
     openSettings: 'Open Settings',
     // What an agent may do
@@ -672,6 +868,31 @@ export const en = {
     noAnswer: 'There is no answer',
     notSent: 'Your question was not sent',
     maybeNotSent: 'Your question may not be sent',
+    makeTask: 'Turn this into a task',
+    askMore: 'Ask more',
+    leaveIt: 'Leave it',
+    writing: 'Writing the task',
+    noTask: 'There is no task',
+    maybeNoTask: 'There may be no task yet',
+    task: (name: string | null, title: string) =>
+      `Task${name === null ? '' : ` for ${name}`}: ${inSentence(title)}.`,
+    /** Goes on after the task. */
+    needsYes: (does: string) => `It needs your yes because it ${does}.`,
+    andLast: (others: string, last: string) => `${others} and ${last}`,
+    /** What a task does that needs the yes. */
+    does: {
+      money: 'moves money',
+      liveTrade: 'trades with real money',
+      message: 'writes to real people',
+      publish: 'publishes something',
+    },
+    startsSoon: 'You said yes, so it starts soon.',
+    wasStopped:
+      'Everything was stopped before it started. You are asked again when the team starts.',
+    hasStarted: 'It has started.',
+    doesNotStart: 'It does not start.',
+    taskWaits: (name: string | null) =>
+      `Task written${name === null ? '' : ` for ${name}`}. It waits for your yes.`,
   },
   // R2-Task and the frames after it
   task: {
@@ -693,6 +914,7 @@ export const en = {
       `${name} (${role})${about === null ? '' : `, ${about}`}. ${where}`,
     moment: (day: string | null, time: string) => (day === null ? time : `${day}, ${time}`),
     runningSince: (moment: string) => `Running since ${moment}.`,
+    standsStill: (moment: string) => `Stopped or paused. Started ${moment}.`,
     doneAt: (day: string, time: string) => `Done ${day} at ${time}.`,
     failedAt: (day: string, time: string) => `Failed ${day} at ${time}.`,
     sentBackBy: (who: string, moment: string) => `Sent back by ${who} at ${moment}.`,

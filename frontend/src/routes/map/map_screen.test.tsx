@@ -106,6 +106,18 @@ test('after a stop nothing is called running, and a stage stays what it is', asy
   screen.getByText('46 agents in 6 businesses, all stopped or paused');
 });
 
+test('a paused business is called paused, also while somebody finishes a step', async () => {
+  const [finance, ...others] = city.industries;
+  const [invoices, ...rest] = finance?.businesses ?? [];
+  if (!finance || !invoices) throw new Error('no business');
+  const paused = { ...invoices, paused: true, working: 1, agents: 5 };
+  await open({
+    ...city,
+    industries: [{ ...finance, businesses: [paused, ...rest] }, ...others],
+  });
+  screen.getByRole('button', { name: /Invoice check.*Paused in 4 teams$/ });
+});
+
 test('some who stand still are counted', async () => {
   const [route] = city.production;
   const [quotes] = city.others;
@@ -162,7 +174,6 @@ test.each([
   ['Open Idea factory', '/ideas', 'Idea factory'],
   ['Open R&D lab', '/lab', 'R&D lab'],
   ['Open Production', '/production', 'Production'],
-  ['Open Finance tech', '/industry/finance', 'Finance tech'],
   ['Open Private home', '/private', 'Private'],
 ])('%s opens a page that says that it is not built yet', async (name, path, title) => {
   const { location } = await open();
@@ -175,14 +186,14 @@ test.each([
 test.each([
   [/Invoice check1/, '/business/invoice-check', 'Invoice check'],
   [/^Quote maker/, '/business/quote-maker', 'Quote maker'],
-])('the card %s opens the plan of the business', async (name, path, title) => {
+])('the card %s opens the business', async (name, path, title) => {
   const { location } = await open();
   const card = screen.getAllByRole('button').find(({ textContent }) => name.test(textContent));
   if (!card) throw new Error('no such card');
   fireEvent.click(card);
   await screen.findByRole('heading', { level: 1, name: title });
   expect(location()).toBe(path);
-  await screen.findByText('No plan for today yet');
+  await screen.findByRole('region', { name: 'Team' });
 });
 
 test('Headquarters opens the company chart', async () => {

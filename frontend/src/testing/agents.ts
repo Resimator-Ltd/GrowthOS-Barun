@@ -16,6 +16,7 @@ const working: OneAgent = {
   since: '2026-10-02T09:00:00+03:00',
   state: 'working',
   pausedAt: null,
+  businessPaused: false,
   question: null,
   task: {
     id: 'headline',

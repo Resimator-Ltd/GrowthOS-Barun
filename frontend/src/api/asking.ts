@@ -14,6 +14,7 @@ export type CanAnswer = Schemas['CanAnswer'];
 export type Talk = Schemas['Talk'];
 export type TalkLine = Schemas['TalkLine'];
 export type AnswerSource = Schemas['AnswerSource'];
+export type WrittenTask = Schemas['WrittenTask'];
 export type NewQuestion = Schemas['NewQuestion'];
 
 /** Whom the owner can ask, and what was asked lately. */
@@ -38,6 +39,11 @@ export const talkQuery = (id: string) =>
 
 export async function askAgent(question: NewQuestion): Promise<Talk> {
   return use(await ask(api.POST('/api/v1/ask', { body: question })));
+}
+
+/** The agent that answered writes a task of its answer. Asked again, it goes on with the one there is. */
+export async function makeTask(answer: string): Promise<Talk> {
+  return use(await ask(api.POST('/api/v1/ask/{id}/task', { params: { path: { id: answer } } })));
 }
 
 /** What was said about a question of an agent before it is answered. Nothing when nothing was asked. */

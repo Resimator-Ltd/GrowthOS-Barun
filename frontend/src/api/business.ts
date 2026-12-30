@@ -27,6 +27,39 @@ export const planQuery = (id: string) =>
     networkMode: 'always',
   });
 
+/** Its agents begin nothing new. */
+export async function pauseBusiness(id: string): Promise<BusinessPlan> {
+  const request = api.POST('/api/v1/businesses/{id}/pause', { params: { path: { id } } });
+  return use(await ask(request));
+}
+
+/** Ends the pause that began then, and no newer one. */
+export async function resumeBusiness(id: string, pausedAt: string): Promise<BusinessPlan> {
+  const request = api.POST('/api/v1/businesses/{id}/resume', {
+    params: { path: { id } },
+    body: { pausedAt },
+  });
+  return use(await ask(request));
+}
+
+/** Each of its agents reads it with the next step. */
+export async function setFocus(id: string, text: string): Promise<BusinessPlan> {
+  const request = api.PUT('/api/v1/businesses/{id}/focus', {
+    params: { path: { id } },
+    body: { text },
+  });
+  return use(await ask(request));
+}
+
+/** Takes back this focus, and no newer one. */
+export async function undoFocus(id: string, focus: string): Promise<BusinessPlan> {
+  const request = api.POST('/api/v1/businesses/{id}/focus/undo', {
+    params: { path: { id } },
+    body: { focus },
+  });
+  return use(await ask(request));
+}
+
 export async function setGoal(id: string, text: string, target: number): Promise<BusinessPlan> {
   const request = api.PUT('/api/v1/businesses/{id}/goal', {
     params: { path: { id } },

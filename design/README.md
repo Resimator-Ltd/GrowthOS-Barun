@@ -5,19 +5,21 @@ access to the canvases.
 
 | Canvas | Frames | Journeys | Version exported |
 | --- | --- | --- | --- |
-| GrowthOS-platform | 496 | 59 | `1798309838-d13e` |
-| GrowthOS-platform, part 2 (trials and listings) | 35 | 5 | `1798309666-fb0a` |
+| GrowthOS-platform | 505 | 59 | `1798626207-55cb` |
+| GrowthOS-platform, part 2 (trials and listings) | 35 | 5 | `1798625511-196d` |
 
 The live designs, which open only for the owner:
 
 | Design | What it holds | Version |
 | --- | --- | --- |
 | [Growth OS design system](https://claude.ai/artifact/HnRa1KanGsdZUtJdzak5J9) | Components, tokens, fonts, the logo | `1798307564-7fa1` |
-| [GrowthOS-platform](https://claude.ai/artifact/2iiwJmSD7G5CZUvNXFjmGg) | 496 frames, 59 journeys | `1798309838-d13e` |
-| [GrowthOS-platform, part 2](https://claude.ai/artifact/BgwATda1GuyE9BbYb5thMa) | 35 frames, trials and listings | `1798309666-fb0a` |
+| [GrowthOS-platform](https://claude.ai/artifact/2iiwJmSD7G5CZUvNXFjmGg) | 505 frames, 59 journeys | `1798626207-55cb` |
+| [GrowthOS-platform, part 2](https://claude.ai/artifact/BgwATda1GuyE9BbYb5thMa) | 35 frames, trials and listings | `1798625511-196d` |
 
-The canvas GrowthOS-platform had the version `1798455783-dfba` on 29 December 2026. Every frame, the canvas file,
-the components, the styles and the fonts were compared by checksum then, and are the same as here.
+On 30 December 2026 nine frames were added, whose names end in `-Plain`: one industry and one business, tab "Now", without
+the 3D scene (F27). They were taken over from version `1798626207-55cb`, with their notes and the overview. Every other frame is as
+it was exported, compared by checksum, and so is part 2, version `1798625511-196d`. The pictures of the nine were made with the
+design system in this folder and not in the canvas viewer.
 
 The design system is "Growth OS design system", version `1798307564-7fa1`: 81 components and
 74 icons. This version has the new logo, the galaxy. Both canvases use it, and every
@@ -68,7 +70,8 @@ frame `System-Additions` and are not in the component bundle.
   has a third-level heading, so a page with nothing else skips the second level. A screen reader
   still reads it, and the browser tests leave out that one check.
 - **Checked:** every frame was checked for contrast and for links that lead nowhere. The 15
-  listing frames of part 2 were checked in a local render only, not in the canvas viewer.
+  listing frames of part 2 and the nine whose names end in `-Plain` were checked in a local render only, not in the canvas
+  viewer. The nine have no fault in contrast.
 
 ## Not in the export
 

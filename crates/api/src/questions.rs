@@ -50,6 +50,9 @@ pub(crate) enum BusinessHealth {
 /// What a question is about: a business, or a team without one, such as the idea factory.
 #[derive(Clone, Serialize, ToSchema)]
 pub(crate) struct About {
+    /// Null when it is about none.
+    #[schema(value_type = Option<String>, required)]
+    business: Option<Uuid>,
     name: String,
     /// Its industry or how far it is, in words. Empty when nothing is known.
     note: String,
@@ -235,6 +238,7 @@ impl Names {
         let agents = agents.collect();
         let teams = records::teams(work).await?.into_iter().map(|team| {
             let about = About {
+                business: None,
                 name: team.name,
                 note: team.note.unwrap_or_default(),
                 health: team.health.map(health),
@@ -244,6 +248,7 @@ impl Names {
         let teams = teams.collect();
         let businesses = records::businesses(work).await?.into_iter().map(|one| {
             let about = About {
+                business: Some(one.id.into()),
                 name: one.name,
                 note: one
                     .industry_name

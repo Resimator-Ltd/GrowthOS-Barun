@@ -4,10 +4,12 @@
 
 mod asking;
 mod mind;
+mod writing;
 
 use std::sync::Arc;
 
 use growthos_domain::models::{Away, Model, Models, Prompt, Silence};
+use growthos_domain::pages::Pages;
 use growthos_domain::{
     AgentId, AnswerId, BusinessId, Clock, Currency, ModelId, TaskId, WorkspaceId,
 };
@@ -17,7 +19,7 @@ use uuid::Uuid;
 
 use crate::asking as answers;
 use crate::choices;
-use crate::limit::{self, Room};
+use crate::limit::{self, ProviderRoom, Room};
 use crate::records;
 use crate::run::NoAnswer;
 use crate::tasks::{self, State, Task};
@@ -85,8 +87,17 @@ pub struct Router {
     pub workspace: WorkspaceId,
     pub clock: Arc<dyn Clock>,
     pub models: Arc<dyn Models>,
+    /// Reads public pages for the agents that may.
+    pub pages: Arc<dyn Pages>,
     /// See [`PATIENCE`].
     pub patience: std::time::Duration,
+}
+
+/// What a model said.
+struct Answered {
+    text: String,
+    /// Whether it was given what the agent remembers.
+    saw_memory: bool,
 }
 
 impl Router {
@@ -96,9 +107,9 @@ impl Router {
         &self,
         of: Of<'_>,
         who: AgentId,
-        prompt: Prompt<'_>,
+        [with_memory, without]: [Prompt<'_>; 2],
         silent: &mut Vec<ModelId>,
-    ) -> Result<String, NoAnswer> {
+    ) -> Result<Answered, NoAnswer> {
         let now = self.clock.now();
         let mut work = self.store.begin(self.workspace).await?;
         // As it is now. The work may have seen personal data since it was read.
@@ -135,6 +146,8 @@ impl Router {
 
         let mut refused = NoAnswer::NoModel;
         let mut asked = false;
+        // Why a provider that is at its limit was not asked.
+        let mut full: Option<NoAnswer> = None;
         let mut instead_of = None;
         for id in models {
             if silent.contains(&id) {
@@ -150,33 +163,48 @@ impl Router {
                 Some(model) if personal_data && !model.may_see_personal_data() => {
                     refused = NoAnswer::NotForPersonalData;
                 }
-                Some(model) if model.price.currency == currency => {
-                    asked = true;
+                Some(model) if model.price.currency == currency && model.counts() => {
+                    let saw_memory = model.may_see_personal_data();
+                    // What it says can repeat a memory. So from then on the work counts as personal, and whoever
+                    // goes on with it is a model that may see it.
+                    let has_memory = with_memory.content != without.content;
                     let call = Call {
                         of,
                         who,
                         instead_of,
-                        personal_data,
+                        personal_data: personal_data || saw_memory && has_memory,
                     };
-                    if let Some(text) = self.call(call, &model, prompt).await? {
-                        return Ok(text);
+                    let prompt = if saw_memory { with_memory } else { without };
+                    match self.call(call, &model, prompt).await? {
+                        Called::Answered(text) => return Ok(Answered { text, saw_memory }),
+                        Called::Silent => {
+                            asked = true;
+                            silent.push(id);
+                        }
+                        // The backup can be of another provider.
+                        Called::NoRoom(room) => full = first_to_change(full, room),
                     }
-                    silent.push(id);
                 }
                 Some(_) | None => {}
             }
             instead_of = Some(id);
         }
-        Err(if asked { NoAnswer::Silent } else { refused })
+        Err(match full {
+            // The owner can let this work go on, also when another model stays silent.
+            Some(waits @ NoAnswer::AtProviderLimit(_)) => waits,
+            _ if asked => NoAnswer::Silent,
+            Some(why) => why,
+            None => refused,
+        })
     }
 
-    /// Asks one model once. Nothing when no answer came.
+    /// Asks one model once, if that stays inside the limit of its provider.
     async fn call(
         &self,
         call: Call<'_>,
         model: &Model,
         prompt: Prompt<'_>,
-    ) -> Result<Option<String>, NoAnswer> {
+    ) -> Result<Called, NoAnswer> {
         let began = self.clock.now();
         // No token is shorter than a byte.
         let bytes = prompt
@@ -196,6 +224,19 @@ impl Router {
                 work.commit().await?;
                 return Err(NoAnswer::AtLimit);
             }
+        }
+        let room =
+            limit::provider_has_room(&mut work, call.who, &model.provider, most, began).await?;
+        let no_room = match room {
+            ProviderRoom::Enough => None,
+            ProviderRoom::MaybeSoon => Some(NoAnswer::Busy),
+            ProviderRoom::Asked(asked) => Some(NoAnswer::AtProviderLimit(asked)),
+            ProviderRoom::Kept => Some(NoAnswer::LimitKept),
+        };
+        if let Some(why) = no_room {
+            // With the question to the owner, when this is the first that did not fit.
+            work.commit().await?;
+            return Ok(Called::NoRoom(why));
         }
         if call.personal_data {
             // What comes back may hold some, also from a checker. So it stays personal for whoever goes on
@@ -270,8 +311,29 @@ impl Router {
         .await
         .map_err(Error::from)?;
         work.commit().await?;
-        Ok(answer.ok().map(|reply| reply.text))
+        Ok(answer.map_or(Called::Silent, |reply| Called::Answered(reply.text)))
     }
+}
+
+/// What came of asking one model.
+enum Called {
+    Answered(String),
+    Silent,
+    /// It was not asked, because it could pass the limit of its provider.
+    NoRoom(NoAnswer),
+}
+
+/// Of two providers at their limits, the one that may have room first says how the work goes on.
+fn first_to_change(before: Option<NoAnswer>, now: NoAnswer) -> Option<NoAnswer> {
+    let order = |why: &NoAnswer| match why {
+        NoAnswer::Busy => 0,
+        NoAnswer::AtProviderLimit(_) => 1,
+        _ => 2,
+    };
+    Some(match before {
+        Some(before) if order(&before) <= order(&now) => before,
+        _ => now,
+    })
 }
 
 /// What a model thinks about.

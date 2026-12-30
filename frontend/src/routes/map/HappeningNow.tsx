@@ -14,18 +14,21 @@ export function HappeningNow({ map, action }: { map: CityMap; action?: ReactNode
       note={en.map.agents(agents, businesses, agents - working)}
       action={action}
     >
-      {now.length === 0 ? (
-        <p className="ty-small inbox-soft">{en.map.nobodyNow}</p>
-      ) : (
-        <Activity
-          items={now.map(({ name, role, title, business, since }) => ({
-            name,
-            role,
-            doing: business === null ? title : en.map.doing(title, business),
-            time: timeOf(since),
-          }))}
-        />
-      )}
+      <AtWork now={now} />
     </Section>
+  );
+}
+
+export function AtWork({ now }: Pick<CityMap, 'now'>) {
+  if (now.length === 0) return <p className="ty-small inbox-soft">{en.map.nobodyNow}</p>;
+  return (
+    <Activity
+      items={now.map(({ name, role, title, business, since }) => ({
+        name,
+        role,
+        doing: business === null ? title : en.map.doing(title, business.name),
+        time: timeOf(since),
+      }))}
+    />
   );
 }

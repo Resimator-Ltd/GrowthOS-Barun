@@ -10,7 +10,8 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::records::optional_id;
-use crate::tasks::State;
+use crate::still::Upcoming;
+use crate::tasks::{State, read_upcoming};
 
 /// So many of what went well are shown for a team, and as many of what went wrong.
 const SHOWN: i64 = 3;
@@ -76,8 +77,7 @@ pub struct Planned {
     pub id: TaskId,
     pub title: String,
     pub state: State,
-    /// Somebody does or checks it at this moment.
-    pub at_work: bool,
+    pub upcoming: Upcoming,
     pub agent: AgentId,
     pub team: TeamId,
 }
@@ -296,7 +296,10 @@ pub async fn today(
     now: OffsetDateTime,
 ) -> Result<Vec<Planned>, Error> {
     let rows = sqlx::query(
-        "select t.id, t.title, t.state, t.at_work is not null as at_work, t.agent_id, a.team_id
+        "select t.id, t.title, t.state, t.at_work is not null as is_at_work, t.agent_id, a.team_id,
+                t.checker_id, t.business_id,
+                t.state in ('running', 'waiting') and not exists (
+                  select from app.task_steps s where s.task_id = t.id and s.state <> 'done') as is_checked_next
            from app.tasks t join app.agents a on a.id = t.agent_id
           where t.business_id = $1
             and (t.state in ('running', 'waiting', 'sent_back')
@@ -314,7 +317,7 @@ pub async fn today(
                 id: row.try_get::<Uuid, _>("id")?.into(),
                 title: row.try_get("title")?,
                 state: State::read(row)?,
-                at_work: row.try_get("at_work")?,
+                upcoming: read_upcoming(row)?,
                 agent: row.try_get::<Uuid, _>("agent_id")?.into(),
                 team: row.try_get::<Uuid, _>("team_id")?.into(),
             })

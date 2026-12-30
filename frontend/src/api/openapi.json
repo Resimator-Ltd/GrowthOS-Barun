@@ -5,6 +5,117 @@
     "version": "1"
   },
   "paths": {
+    "/api/v1/access": {
+      "get": {
+        "summary": "Who provides the models, and what the AI costs.",
+        "operationId": "access",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/access/providers": {
+      "post": {
+        "summary": "Tries a key at its provider, and connects the provider when the key is right. This is the yes itself (F74). Nothing is\nkept of a key that was not taken.",
+        "operationId": "connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProvider"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/access/providers/{id}/limit": {
+      "put": {
+        "summary": "Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74).",
+        "operationId": "set_limit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Access"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents/chart": {
       "get": {
         "summary": "Who reports to whom.",
@@ -426,6 +537,43 @@
         }
       }
     },
+    "/api/v1/ask/{id}/task": {
+      "post": {
+        "summary": "Turns an answer into a task for whoever gave it. The agent writes it, and `talk.line` tells when that is over.\nA task that moves money, publishes, writes to a real person or trades becomes a question first (R-01).\nPressed twice, it is one task.",
+        "operationId": "make_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Talk"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/link": {
       "post": {
         "summary": "Sends a sign-in link, if the address may sign in. The answer is the same for every address and\ntakes the same time, so it tells nobody which one is right (Q10).",
@@ -501,6 +649,100 @@
         }
       }
     },
+    "/api/v1/businesses/{id}/focus": {
+      "put": {
+        "summary": "Sets what a business puts first. Each of its agents reads it with the next step. The one before is kept.",
+        "operationId": "set_focus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusToSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{id}/focus/undo": {
+      "post": {
+        "summary": "Takes a focus back within 10 minutes. The one before counts again.",
+        "operationId": "undo_focus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisFocus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/businesses/{id}/goal": {
       "put": {
         "summary": "Sets the goal of the whole business. The one before is kept.",
@@ -548,6 +790,43 @@
         }
       }
     },
+    "/api/v1/businesses/{id}/pause": {
+      "post": {
+        "summary": "Pauses a business. Its agents finish the step that they are at and begin no other, and no shared team works\nfor it. What the owner approved already still happens.",
+        "operationId": "pause_business",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/businesses/{id}/plan": {
       "get": {
         "summary": "One business, with its plan and its results. A business that was dropped has none.",
@@ -562,6 +841,53 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessPlan"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "What went wrong, and what to do about it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/businesses/{id}/resume": {
+      "post": {
+        "summary": "Lets a paused business go on where it was. An agent that is paused by itself stays so.",
+        "operationId": "resume_business",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThisPause"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -1593,10 +1919,18 @@
         "type": "object",
         "description": "What a question is about: a business, or a team without one, such as the idea factory.",
         "required": [
+          "business",
           "name",
           "note"
         ],
         "properties": {
+          "business": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when it is about none."
+          },
           "health": {
             "oneOf": [
               {
@@ -1634,6 +1968,60 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "Access": {
+        "type": "object",
+        "description": "Everything on the page. A month is one in Helsinki, as for the limits of the agents.",
+        "required": [
+          "providers",
+          "canConnect",
+          "spent",
+          "perTask",
+          "perTaskBefore"
+        ],
+        "properties": {
+          "canConnect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CanConnect"
+            },
+            "description": "Those that the owner can connect now, by name. One of them can be among the others too, without a key."
+          },
+          "perTask": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "What one finished task cost this month. Null when none was finished."
+          },
+          "perTaskBefore": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "The same for last month."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelProvider"
+            },
+            "description": "By name."
+          },
+          "spent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiSpent"
+            },
+            "description": "What the AI cost this month. Each currency stands by itself, because nobody can add them."
           }
         }
       },
@@ -1750,6 +2138,40 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "AiSpent": {
+        "type": "object",
+        "required": [
+          "currency",
+          "millionths",
+          "limitCents",
+          "groups"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpentBy"
+            },
+            "description": "They add up to all of it. One without agents and without costs is left out."
+          },
+          "limitCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "What all agents together may spend in a month. Null when no agent has a limit in this currency."
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In millionths of a cent."
           }
         }
       },
@@ -1978,9 +2400,13 @@
         ],
         "properties": {
           "business": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkPlace"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "name": {
@@ -2030,6 +2456,7 @@
       "BriefState": {
         "type": "string",
         "enum": [
+          "still",
           "running",
           "done",
           "failed",
@@ -2084,9 +2511,66 @@
           "Act"
         ]
       },
+      "BusinessNow": {
+        "type": "object",
+        "description": "What the tab \"Now\" shows.",
+        "required": [
+          "line",
+          "pausedAt",
+          "decision",
+          "focus",
+          "team"
+        ],
+        "properties": {
+          "decision": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LastDecision",
+                "description": "What the owner decided last, of what still holds."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "focus": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FocusNow",
+                "description": "What the owner wants it to put first. Null until the owner set one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the business does. Null until somebody wrote it."
+          },
+          "pausedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when it is paused. Null while it is not."
+          },
+          "team": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMember"
+            },
+            "description": "Whoever leads the business stands first."
+          }
+        }
+      },
       "BusinessPlan": {
         "type": "object",
-        "description": "Everything on the page of a business, on its tab \"Plan and results\".",
+        "description": "Everything on the page of a business, on its tabs \"Now\" and \"Plan and results\".",
         "required": [
           "id",
           "name",
@@ -2095,6 +2579,8 @@
           "health",
           "stage",
           "running",
+          "paused",
+          "now",
           "agents",
           "working",
           "goal",
@@ -2132,11 +2618,15 @@
             "type": "string"
           },
           "industry": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Null while it is in no industry."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InIndustry",
+                "description": "Null while it is in no industry."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "launched": {
             "type": "boolean",
@@ -2144,6 +2634,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "now": {
+            "$ref": "#/components/schemas/BusinessNow"
+          },
+          "paused": {
+            "type": "boolean"
           },
           "running": {
             "$ref": "#/components/schemas/BusinessRunning"
@@ -2211,6 +2707,27 @@
             "type": "string"
           },
           "role": {
+            "type": "string"
+          }
+        }
+      },
+      "CanConnect": {
+        "type": "object",
+        "description": "What Growth OS knows of a provider that has no key yet. None of it can be chosen (F72).",
+        "required": [
+          "name",
+          "hosted",
+          "currency"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "In which its limit is counted."
+          },
+          "hosted": {
+            "$ref": "#/components/schemas/Hosted"
+          },
+          "name": {
             "type": "string"
           }
         }
@@ -2450,12 +2967,19 @@
         "required": [
           "id",
           "question",
-          "about"
+          "about",
+          "business"
         ],
         "properties": {
           "about": {
             "type": "string",
             "description": "The business, or the team when it is about none."
+          },
+          "business": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string"
@@ -2534,6 +3058,38 @@
           }
         }
       },
+      "FocusNow": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "undoUntil"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "undoUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FocusToSet": {
+        "type": "object",
+        "description": "What the owner wants a business to put first.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "Follower": {
         "type": "string",
         "enum": [
@@ -2581,6 +3137,14 @@
           }
         }
       },
+      "Group": {
+        "type": "string",
+        "enum": [
+          "businesses",
+          "shared-teams",
+          "headquarters"
+        ]
+      },
       "Headquarters": {
         "type": "object",
         "description": "The team of the Chief, with the auditors.",
@@ -2626,6 +3190,32 @@
         "enum": [
           "ok"
         ]
+      },
+      "Hosted": {
+        "type": "string",
+        "description": "Where the models of a provider run.",
+        "enum": [
+          "in-eu",
+          "outside-eu",
+          "eu-and-efta",
+          "both"
+        ]
+      },
+      "InIndustry": {
+        "type": "object",
+        "description": "With what leads to its page.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "Inbox": {
         "type": "object",
@@ -2746,6 +3336,23 @@
           "en"
         ]
       },
+      "LastDecision": {
+        "type": "object",
+        "required": [
+          "text",
+          "decidedAt"
+        ],
+        "properties": {
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string",
+            "description": "In a few words, without a full stop."
+          }
+        }
+      },
       "Lead": {
         "type": "object",
         "required": [
@@ -2816,7 +3423,8 @@
           "question",
           "step",
           "answer",
-          "failure"
+          "failure",
+          "task"
         ]
       },
       "LinkRequest": {
@@ -2919,6 +3527,7 @@
           "health",
           "stage",
           "running",
+          "paused",
           "agents",
           "working",
           "teams",
@@ -2952,6 +3561,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
           },
           "questions": {
             "type": "integer",
@@ -3129,6 +3741,125 @@
           }
         }
       },
+      "ModelProvider": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "connected",
+          "hosted",
+          "inUse",
+          "cost",
+          "lastUsedAt",
+          "agents",
+          "currency",
+          "limit"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many agents have one of its models, also as a backup.",
+            "minimum": 0
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "Whether it has a key. Without one it is never asked."
+          },
+          "cost": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Spent"
+            },
+            "description": "Of this month."
+          },
+          "currency": {
+            "type": "string",
+            "description": "In which its limit is counted."
+          },
+          "hosted": {
+            "$ref": "#/components/schemas/Hosted"
+          },
+          "id": {
+            "type": "string"
+          },
+          "inUse": {
+            "type": "integer",
+            "description": "How many of its models do work or are a backup.",
+            "minimum": 0
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When one of its models last answered. Null when none ever did."
+          },
+          "limit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProviderLimit",
+                "description": "What all agents together may spend on its models in a month. Null until the owner sets it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "NeedsYes": {
+        "type": "string",
+        "description": "Something in a task that always waits for the owner (R-01).",
+        "enum": [
+          "money",
+          "liveTrade",
+          "message",
+          "publish"
+        ]
+      },
+      "NewLimit": {
+        "type": "object",
+        "description": "What the owner lets a provider cost in a month.",
+        "required": [
+          "limitCents"
+        ],
+        "properties": {
+          "limitCents": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In the currency of the provider."
+          }
+        }
+      },
+      "NewProvider": {
+        "type": "object",
+        "description": "Connects a provider with a key of the owner.",
+        "required": [
+          "name",
+          "key",
+          "limitCents"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "format": "password",
+            "description": "It goes in once and is in no answer.",
+            "writeOnly": true
+          },
+          "limitCents": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What it may cost in a month."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "NewQuestion": {
         "type": "object",
         "description": "A question, and whoever is to answer it.",
@@ -3170,6 +3901,7 @@
           "since",
           "state",
           "pausedAt",
+          "businessPaused",
           "question",
           "task",
           "stuck",
@@ -3190,6 +3922,10 @@
                 "type": "null"
               }
             ]
+          },
+          "businessPaused": {
+            "type": "boolean",
+            "description": "Then it stands still too, and goes on with its business."
           },
           "checker": {
             "oneOf": [
@@ -3437,6 +4173,7 @@
           "round",
           "business",
           "isInBusiness",
+          "standsStill",
           "agent",
           "checker",
           "startedAt",
@@ -3520,6 +4257,10 @@
                 "type": "null"
               }
             ]
+          },
+          "standsStill": {
+            "type": "boolean",
+            "description": "Nobody goes on with it: whoever is next, or its business, is stopped or paused (R-09)."
           },
           "startedAt": {
             "type": "string",
@@ -3845,8 +4586,14 @@
           "task-changed",
           "memory-changed",
           "models-changed",
+          "focus-changed",
           "model-refused",
-          "paused-again"
+          "paused-again",
+          "key-refused",
+          "key-without-money",
+          "key-not-allowed",
+          "provider-silent",
+          "provider-connected"
         ]
       },
       "ProofLink": {
@@ -3866,6 +4613,48 @@
           },
           "url": {
             "type": "string"
+          }
+        }
+      },
+      "ProviderLimit": {
+        "type": "object",
+        "required": [
+          "cents",
+          "millionths",
+          "stands",
+          "question",
+          "withBackup",
+          "withoutBackup"
+        ],
+        "properties": {
+          "cents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What counts against it this month, in millionths of a cent."
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The question to raise it that the owner can answer now."
+          },
+          "stands": {
+            "$ref": "#/components/schemas/Stands"
+          },
+          "withBackup": {
+            "type": "integer",
+            "description": "How many agents have a backup from another provider that is not at its limit.",
+            "minimum": 0
+          },
+          "withoutBackup": {
+            "type": "integer",
+            "description": "How many agents have work for which there is no such backup.",
+            "minimum": 0
           }
         }
       },
@@ -3983,6 +4772,37 @@
           }
         }
       },
+      "SpentBy": {
+        "type": "object",
+        "required": [
+          "group",
+          "agents",
+          "millionths"
+        ],
+        "properties": {
+          "agents": {
+            "type": "integer",
+            "description": "How many of its agents have a limit in this currency, without those of a business that was dropped.\nNone can be left, although it cost something.",
+            "minimum": 0
+          },
+          "group": {
+            "$ref": "#/components/schemas/Group"
+          },
+          "millionths": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In millionths of a cent."
+          }
+        }
+      },
+      "Stands": {
+        "type": "string",
+        "enum": [
+          "below",
+          "near",
+          "reached"
+        ]
+      },
       "StartTeam": {
         "type": "object",
         "required": [
@@ -4069,6 +4889,7 @@
           "state",
           "to",
           "lines",
+          "task",
           "sources"
         ],
         "properties": {
@@ -4092,6 +4913,17 @@
           "state": {
             "$ref": "#/components/schemas/AnswerState",
             "description": "Where the last question stands."
+          },
+          "task": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WrittenTask",
+                "description": "The task that the owner wants made of the answer before it. Null when the last thing was a question."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "to": {
             "type": [
@@ -4257,6 +5089,44 @@
           "next"
         ]
       },
+      "TeamMember": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "face",
+          "state",
+          "task"
+        ],
+        "properties": {
+          "face": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AgentStands"
+          },
+          "task": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The task that it is at, also while it stands still."
+          }
+        }
+      },
       "TeamPlan": {
         "type": "object",
         "required": [
@@ -4355,6 +5225,19 @@
           }
         }
       },
+      "ThisFocus": {
+        "type": "object",
+        "description": "Which focus is to be taken back.",
+        "required": [
+          "focus"
+        ],
+        "properties": {
+          "focus": {
+            "type": "string",
+            "description": "The one that the owner looked at. So an undo that comes late takes back no newer one."
+          }
+        }
+      },
       "ThisPause": {
         "type": "object",
         "description": "Which pause is to end.",
@@ -4365,7 +5248,7 @@
           "pausedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "The one of the agent that the owner looked at. So a start that comes late ends no newer pause."
+            "description": "The one of the agent or business that the owner looked at. So a start that comes late ends no newer pause."
           }
         }
       },
@@ -4629,6 +5512,79 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "WrittenState": {
+        "type": "string",
+        "enum": [
+          "writing",
+          "failed",
+          "asked",
+          "agreed",
+          "stopped",
+          "started",
+          "over"
+        ]
+      },
+      "WrittenTask": {
+        "type": "object",
+        "description": "A task that an agent makes of an answer.",
+        "required": [
+          "from",
+          "who",
+          "state",
+          "title",
+          "needs",
+          "question",
+          "task"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The answer that it comes from."
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYes"
+            },
+            "description": "Why it needs the owner's yes. Empty when it does not."
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The question that waits for the owner."
+          },
+          "state": {
+            "$ref": "#/components/schemas/WrittenState"
+          },
+          "task": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The task, when it started."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without a full stop. Null while it is written, and when nothing came of it."
+          },
+          "who": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Speaker",
+                "description": "The agent that writes it and does it. Null when that one is gone."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

@@ -3,7 +3,7 @@
 //! What may follow what, and that nothing is done without proof, is kept by the database itself
 //! (`migrations/0007_tasks.sql`). A refusal names the constraint.
 
-use growthos_domain::{ActionId, AgentId, BusinessId, Currency, Money, TaskId};
+use growthos_domain::{ActionId, AgentId, AnswerId, BusinessId, Currency, Money, TaskId};
 use growthos_store::events::{self, Event};
 use growthos_store::jobs::LEASE;
 use growthos_store::{Error, Work};
@@ -13,6 +13,7 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::records::{optional_id, read, unknown};
+use crate::still::Upcoming;
 
 /// Where a task is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,6 +190,8 @@ pub struct Task {
     pub sent_back_by: Option<AgentId>,
     /// How often in a row the checker sent it back.
     pub returned: i32,
+    /// The question about the limit of a provider that it waits for, and until when it does nothing else.
+    pub limit_action: Option<(ActionId, OffsetDateTime)>,
     /// Who works on it at this moment. The checker too, while it checks.
     pub at_work: Option<AgentId>,
     /// Which try this is, counted from 1.
@@ -210,6 +213,20 @@ pub struct Task {
 }
 
 impl Task {
+    /// Who has to be free before somebody goes on with it.
+    #[must_use]
+    pub fn upcoming(&self) -> Upcoming {
+        let is_open = matches!(self.state, State::Running | State::Waiting);
+        let is_done = self.steps.iter().all(|step| step.state == StepState::Done);
+        Upcoming {
+            agent: self.agent,
+            checker: (is_open && is_done).then_some(self.checker),
+            business: self.business,
+            is_at_work: self.at_work.is_some(),
+            is_over: matches!(self.state, State::Done | State::Failed),
+        }
+    }
+
     /// How long the agents worked on it until `now`, in whole minutes.
     #[must_use]
     pub fn minutes(&self, now: OffsetDateTime) -> i64 {
@@ -244,12 +261,31 @@ pub async fn start(
     new: NewTask<'_>,
     now: OffsetDateTime,
 ) -> Result<TaskId, Error> {
+    start_from(work, new, None, now).await
+}
+
+/// The task that an answer was turned into. Nothing when it did not start.
+pub(crate) async fn from_answer(work: &mut Work, id: AnswerId) -> Result<Option<TaskId>, Error> {
+    let found: Option<Uuid> = sqlx::query_scalar("select id from app.tasks where answer_id = $1")
+        .bind(Uuid::from(id))
+        .fetch_optional(work.connection())
+        .await?;
+    Ok(found.map(TaskId::from))
+}
+
+/// As [`start`]. `answer` is what the task was made of. The database takes each only once.
+pub(crate) async fn start_from(
+    work: &mut Work,
+    new: NewTask<'_>,
+    answer: Option<AnswerId>,
+    now: OffsetDateTime,
+) -> Result<TaskId, Error> {
     let id = Uuid::now_v7();
     sqlx::query(
         "insert into app.tasks (id, agent_id, business_id, title, why, checker_id, started_at, kind,
-                                currency)
+                                currency, answer_id)
          values ($1, $2, $3, $4, $5, (select checker_id from app.agents where id = $2), $6, $7,
-                 coalesce((select currency from app.agents where id = $2), 'EUR'))",
+                 coalesce((select currency from app.agents where id = $2), 'EUR'), $8)",
     )
     .bind(id)
     .bind(Uuid::from(new.agent))
@@ -258,6 +294,7 @@ pub async fn start(
     .bind(new.why)
     .bind(now)
     .bind(new.kind)
+    .bind(answer.map(Uuid::from))
     .execute(work.connection())
     .await?;
     for (position, step) in (1_i32..).zip(new.steps) {
@@ -436,6 +473,23 @@ pub async fn at_work(
     Ok(())
 }
 
+/// Says which question about the limit of a provider a task waits for. It counts until the task or that limit
+/// changes, and no longer than `until`, because the limit may have changed in this moment.
+pub(crate) async fn wait_for_limit(
+    work: &mut Work,
+    id: TaskId,
+    question: ActionId,
+    until: OffsetDateTime,
+) -> Result<(), Error> {
+    sqlx::query("update app.tasks set limit_action_id = $2, limit_waits_until = $3 where id = $1")
+        .bind(Uuid::from(id))
+        .bind(Uuid::from(question))
+        .bind(until)
+        .execute(work.connection())
+        .await?;
+    Ok(())
+}
+
 /// The agents that work on a task at this moment. After a stop they finish what they do and nothing
 /// more.
 ///
@@ -606,7 +660,9 @@ pub async fn change(
         turn_is_over!("$4"),
         ",
                 at_work_since = null,
-                at_work = null
+                at_work = null,
+                limit_action_id = null,
+                limit_waits_until = null
           where id = $1 and state = any($5)
             and ($2 <> 'done' or state = 'running' or at_work is null)
           returning id"
@@ -630,6 +686,7 @@ pub struct Brief {
     pub agent: AgentId,
     /// Who checks it, and may have written the remark.
     pub checker: AgentId,
+    pub upcoming: Upcoming,
     pub title: String,
     pub state: State,
     pub remark: Option<String>,
@@ -639,11 +696,27 @@ pub struct Brief {
     pub proof: Option<Proof>,
 }
 
-const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
+const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.business_id, t.at_work is not null as is_at_work,
+        t.state in ('running', 'waiting') and not exists (
+          select from app.task_steps s where s.task_id = t.id and s.state <> 'done') as is_checked_next,
+        t.title, t.state, t.remark, t.started_at, t.finished_at,
         p.kind, p.value, p.label, p.source, p.fetched_at, p.url, p.alt_text
    from app.tasks t
    left join lateral (select * from app.task_proof p
                        where p.task_id = t.id and p.round = t.round order by p.id limit 1) p on true";
+
+/// From the columns that [`BRIEF`] names so.
+pub(crate) fn read_upcoming(row: &PgRow) -> Result<Upcoming, Error> {
+    let checker: Uuid = row.try_get("checker_id")?;
+    let is_checked_next: bool = row.try_get("is_checked_next")?;
+    Ok(Upcoming {
+        agent: row.try_get::<Uuid, _>("agent_id")?.into(),
+        checker: is_checked_next.then(|| checker.into()),
+        business: optional_id(row, "business_id")?,
+        is_at_work: row.try_get("is_at_work")?,
+        is_over: matches!(State::read(row)?, State::Done | State::Failed),
+    })
+}
 
 fn read_brief(row: &PgRow) -> Result<Brief, Error> {
     let kind: Option<&str> = row.try_get("kind")?;
@@ -651,6 +724,7 @@ fn read_brief(row: &PgRow) -> Result<Brief, Error> {
         id: row.try_get::<Uuid, _>("task_id")?.into(),
         agent: row.try_get::<Uuid, _>("agent_id")?.into(),
         checker: row.try_get::<Uuid, _>("checker_id")?.into(),
+        upcoming: read_upcoming(row)?,
         title: row.try_get("title")?,
         state: read(row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,
@@ -708,22 +782,22 @@ pub(crate) async fn seen_personal_data(work: &mut Work, id: TaskId) -> Result<bo
     )
 }
 
-/// The task that an agent is at: the one it does or checks at this moment, or else the last one that it
-/// has not finished.
+/// What an agent is at: first the task that it does or checks at this moment, then those that it has not
+/// finished, the last one first.
 ///
 /// # Errors
 ///
 /// Returns an error if the database cannot answer.
-pub async fn current(work: &mut Work, agent: AgentId) -> Result<Option<Brief>, Error> {
-    let row = sqlx::query(AssertSqlSafe(format!(
+pub async fn unfinished(work: &mut Work, agent: AgentId) -> Result<Vec<Brief>, Error> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "{BRIEF} where t.at_work = $1
                 or (t.agent_id = $1 and t.state in ('running', 'waiting', 'sent_back'))
-          order by t.at_work is not distinct from $1 desc, t.started_at desc, t.id desc limit 1"
+          order by t.at_work is not distinct from $1 desc, t.started_at desc, t.id desc"
     )))
     .bind(Uuid::from(agent))
-    .fetch_optional(work.connection())
+    .fetch_all(work.connection())
     .await?;
-    row.as_ref().map(read_brief).transpose()
+    rows.iter().map(read_brief).collect()
 }
 
 /// The tasks of an agent, the one that began last first.
@@ -789,7 +863,7 @@ pub async fn says_something(work: &mut Work, text: &str) -> Result<bool, Error> 
 pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
     let Some(row) = sqlx::query(
         "select agent_id, business_id, checker_id, kind, title, why, state, round, remark, gave_up, started_at,
-                coalesce(tried_at, started_at) as tried_at, finished_at, sent_back_at, owner_said, sent_back_by, returned, at_work, ai_cost_cents, currency, worked_ms,
+                coalesce(tried_at, started_at) as tried_at, finished_at, sent_back_at, owner_said, sent_back_by, returned, limit_action_id, limit_waits_until, at_work, ai_cost_cents, currency, worked_ms,
                 at_work_since
            from app.tasks where id = $1",
     )
@@ -829,6 +903,8 @@ pub async fn task(work: &mut Work, id: TaskId) -> Result<Option<Task>, Error> {
         owner_said: row.try_get("owner_said")?,
         sent_back_by: optional_id(&row, "sent_back_by")?,
         returned: row.try_get("returned")?,
+        limit_action: optional_id(&row, "limit_action_id")?
+            .zip(row.try_get::<Option<OffsetDateTime>, _>("limit_waits_until")?),
         at_work: optional_id(&row, "at_work")?,
         round,
         started_at: row.try_get("started_at")?,

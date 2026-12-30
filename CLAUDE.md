@@ -26,8 +26,8 @@ standards.
 | Design | What it holds | Version |
 | --- | --- | --- |
 | [Growth OS design system](https://claude.ai/artifact/HnRa1KanGsdZUtJdzak5J9) | Components, tokens, fonts, the logo | `1798307564-7fa1` |
-| [GrowthOS-platform](https://claude.ai/artifact/2iiwJmSD7G5CZUvNXFjmGg) | 496 frames, 59 journeys | `1798309838-d13e` |
-| [GrowthOS-platform, part 2](https://claude.ai/artifact/BgwATda1GuyE9BbYb5thMa) | 35 frames, trials and listings | `1798309666-fb0a` |
+| [GrowthOS-platform](https://claude.ai/artifact/2iiwJmSD7G5CZUvNXFjmGg) | 505 frames, 59 journeys | `1798626207-55cb` |
+| [GrowthOS-platform, part 2](https://claude.ai/artifact/BgwATda1GuyE9BbYb5thMa) | 35 frames, trials and listings | `1798625511-196d` |
 
 Before a step that builds a screen, compare these versions with the live ones. If one has
 changed, stop and ask the owner which to follow.

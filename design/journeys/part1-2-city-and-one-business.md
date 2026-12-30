@@ -49,12 +49,26 @@ A frame marked "state" is another state of the step above it.
 - States: Two businesses, One business only.
 - A11y: BackLink first in the tab order. Tags and cards open the same business.
 
+**Handoff notes, without the 3D scene**
+
+- Frames: R2-Industry-Plain, R2-Industry-One-Plain. Build these until the 3D city exists.
+- Route: /industry/:id. The same route and data as the 3D frames. No scene and no BusinessTag.
+- Layout: one panel. On top the BackLink, the icon with the name, and the note. Under it two columns: the page, and a side column of var(--side).
+- Page: FigureStrip, then Businesses (BusinessCard, two to a row), then Together (RankList) or the Banner "One business so far".
+- Side column: In this industry (what waits for you), then Happening now (Activity).
+- Actions: Whole city → /map?view=list. A card → /business/:id. A row under In this industry → /inbox/:id. See them → /ideas.
+- Left out at first: the FigureStrip and Together go as whole sections, and BusinessCard is given no figure, figureNote or goal. Nothing else moves.
+- States: Two businesses, One business only. The same two as with the scene.
+- Keyboard: Tab goes BackLink, the cards from left to right, then the side column. Enter opens. Each card is one button.
+
 **Frames**
 
 | Frame | Title | Kind | Screenshot |
 | --- | --- | --- | --- |
 | `R2-Industry` | Owner · Step in · One industry · Two businesses | step | [R2-Industry.jpg](../screenshots/part1/R2-Industry.jpg) |
 | `R2-Industry-One` | Owner · Step in · One industry · One business only | step | [R2-Industry-One.jpg](../screenshots/part1/R2-Industry-One.jpg) |
+| `R2-Industry-Plain` | Owner · Step in · One industry · Two businesses, without the 3D scene | step | [R2-Industry-Plain.jpg](../screenshots/part1/R2-Industry-Plain.jpg) |
+| `R2-Industry-One-Plain` | Owner · Step in · One industry · One business only, without the 3D scene | step | [R2-Industry-One-Plain.jpg](../screenshots/part1/R2-Industry-One-Plain.jpg) |
 
 ## Owner · Step in · One business, Now
 
@@ -76,6 +90,19 @@ A frame marked "state" is another state of the step above it.
 - UX: the six tabs float over the room as one boxed Tabs bar, so the left panel keeps its width (picture 05 had two tabs in the panel).
 - A11y: tabs use arrow keys. Each AgentRow is a button plus a call IconButton with its own label.
 
+**Handoff notes, without the 3D scene**
+
+- Frames: the seven that end in -Plain. Build these until the 3D office exists.
+- Route: /business/:id?tab=now. The same route, data and live updates as the 3D frames. No room, no NameTag, no speech bubble: what agents say is in Talk.
+- Layout: the header and the tabs bar are the ones of Plan and results (PageHeader, then Tabs, Health and StageBar), so changing the tab moves nothing. Under them two columns: the page, and a side column of var(--side).
+- Side column, first block: what needs you. One of: the Question, For you to do (TodoList), the answered Question with Undo, or the Banner of a paused business. Then Talk.
+- Pink is only on the yes of the Question, on an agent who waits for you, and on the counts in the menu.
+- Page, top to bottom: summary beside the last decision, FigureStrip, the team (count, then AgentRow two to a row), AskBar, the buttons.
+- Actions: yes, no or later on the Question → POST /questions/:id/answer. Open → the launch checks. An AgentRow → /agent/:id. Ask → POST /businesses/:id/ask. Set the focus → POST /businesses/:id/focus {text}, then the answered Question and a Toast, both with Undo for 10 minutes. Pause this business → Dialog. Pause it → POST /businesses/:id/pause. Start again → POST /businesses/:id/start. BackLink → /industry/:id, or /map?view=list when the industry has no page.
+- Left out at first: the FigureStrip, the line with the team index and Performance, the call button of each AgentRow (give no onCall), and Call the whole team. Each is a block or a row of its own, so nothing else moves.
+- States: Good, Watch, Act, Typing a focus, Focus set, Pause (Dialog), Paused.
+- Keyboard: Tab goes BackLink, the tabs, the page from top to bottom, then the side column. The tabs use the arrow keys. Enter in the AskBar sends. The Dialog takes the focus, Escape closes it and pauses nothing, and the focus returns to Pause this business.
+
 **Frames**
 
 | Frame | Title | Kind | Screenshot |
@@ -87,6 +114,13 @@ A frame marked "state" is another state of the step above it.
 | `R2-Biz-FocusSet` | Owner · Step in · Business, Now · Focus set | state | [R2-Biz-FocusSet.jpg](../screenshots/part1/R2-Biz-FocusSet.jpg) |
 | `R2-Biz-PauseConfirm` | Owner · Step in · Business, Now · Pause, confirm | step | [R2-Biz-PauseConfirm.jpg](../screenshots/part1/R2-Biz-PauseConfirm.jpg) |
 | `R2-Biz-Paused` | Owner · Step in · Business, Now · Paused | state | [R2-Biz-Paused.jpg](../screenshots/part1/R2-Biz-Paused.jpg) |
+| `R2-Biz-Now-Plain` | Owner · Step in · Business, Now · Good, without the 3D scene | step | [R2-Biz-Now-Plain.jpg](../screenshots/part1/R2-Biz-Now-Plain.jpg) |
+| `R2-Biz-Watch-Plain` | Owner · Step in · Business, Now · Watch, without the 3D scene | state | [R2-Biz-Watch-Plain.jpg](../screenshots/part1/R2-Biz-Watch-Plain.jpg) |
+| `R2-Biz-Act-Plain` | Owner · Step in · Business, Now · Act, without the 3D scene | state | [R2-Biz-Act-Plain.jpg](../screenshots/part1/R2-Biz-Act-Plain.jpg) |
+| `R2-Biz-Focus-Plain` | Owner · Step in · Business, Now · Setting a new focus, without the 3D scene | step | [R2-Biz-Focus-Plain.jpg](../screenshots/part1/R2-Biz-Focus-Plain.jpg) |
+| `R2-Biz-FocusSet-Plain` | Owner · Step in · Business, Now · Focus set, without the 3D scene | state | [R2-Biz-FocusSet-Plain.jpg](../screenshots/part1/R2-Biz-FocusSet-Plain.jpg) |
+| `R2-Biz-PauseConfirm-Plain` | Owner · Step in · Business, Now · Pause, confirm, without the 3D scene | step | [R2-Biz-PauseConfirm-Plain.jpg](../screenshots/part1/R2-Biz-PauseConfirm-Plain.jpg) |
+| `R2-Biz-Paused-Plain` | Owner · Step in · Business, Now · Paused, without the 3D scene | state | [R2-Biz-Paused-Plain.jpg](../screenshots/part1/R2-Biz-Paused-Plain.jpg) |
 
 ## Owner · Step in · One business, the other tabs
 

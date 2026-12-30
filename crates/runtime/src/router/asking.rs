@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 
+use growthos_domain::pages::Visit;
 use growthos_domain::{AgentId, AnswerId, ModelId, QuestionId};
 use growthos_gate as gate;
 use growthos_store::jobs::{self, Job};
@@ -15,13 +16,13 @@ use time::{Duration, OffsetDateTime};
 
 use super::mind::{self, MOST_READS, READING};
 use super::{Of, Router};
-use crate::asking::{self, Answer, End, Line, Source};
+use crate::asking::{self, Answer, Before, End, Line, Source};
 use crate::limit::{self, Standing};
 use crate::memory;
 use crate::records::{self, Agent};
 use crate::run::{Error, NoAnswer};
 use crate::tasks::{self, Proof};
-use crate::tools;
+use crate::tools::{self, public_pages};
 
 /// The kind of work of an agent that answers the owner. It has a model for it like for any other.
 pub const ASKING: &str = "answers";
@@ -36,11 +37,11 @@ const AFTER_THAT: Duration = Duration::seconds(1);
 const LONGEST_TEXT: usize = 4_000;
 
 const ANSWER: &str = "The owner asks you something: \"question\". \"before\" is what was said just before it, if \
-anything was. It has no answer when that is not for you.
+anything was. It has no answer when that is not for you. \"task_written\" is the title of a task that was written of it. You are not told whether it started, so do not say so.
 
 If you know the answer, give it in a few plain sentences: {\"answer\": \"...\", \"sources\": [1, 2]}. \"sources\" \
-are the numbers of the rows in \"memory\" and of the proofs in \"read\" that say so. An answer with any number \
-in it is thrown away when it names no source.
+are the numbers of the rows in \"memory\", of the \"focus\" and of the proofs in \"read\" that say so. An answer with any number \
+in it is thrown away when it names no source. A memory and the \"focus\" prove only a number that stands in their text.
 If you do not know, never guess. Say so, and say how to find out, how long that takes and what it costs: \
 {\"unknown\": \"what nobody knows, and why\", \"way\": \"how to find out\"}.";
 
@@ -53,6 +54,8 @@ the whole of it have numbers that you can name as \"sources\", and only for a nu
 
 /// Where a number is from that the agent wrote into its own question.
 const ITSELF: &str = "The question of";
+/// Where a number is from that stands in what the owner wants to come first.
+const FOCUS: &str = "The focus that you set";
 const NOBODY: &str = "Nobody is there to ask.";
 const NO_MODEL: &str = "No AI model is set for this work.";
 const NOT_FOR_PERSONAL_DATA: &str =
@@ -68,8 +71,8 @@ const NO_SOURCE: &str =
     "The agent gave a number and could not say where it is from, so it is not shown.";
 /// What the agent is told about an answer that was thrown away.
 const NAMES_NONE: &str = "it has a number in it and names no source";
-const NOT_IN_QUESTION: &str = "it has a number in it that does not stand in \"about\". Its proof was not read, so it \
-proves no other number";
+const NOT_IN_WORDS: &str = "it has a number in it that does not stand in the \"text\" of the memory, in the \"focus\" or in the \
+\"about\" that it names, written the same way. The proof in \"about\" was not read, so it proves no other number";
 const BROKEN: &str = "Something went wrong on our side. Ask again in a few minutes.";
 
 /// One of four: `answer` with or without `sources`, `unknown` with `way`, `use` with `with`, or `pass_to`.
@@ -95,7 +98,8 @@ enum Came {
 fn why(no: NoAnswer, who: &Agent) -> Result<String, NoAnswer> {
     Ok(match no {
         NoAnswer::Silent | NoAnswer::TooSlow => NO_ANSWER,
-        NoAnswer::AtLimit => AT_LIMIT,
+        NoAnswer::AtLimit | NoAnswer::AtProviderLimit(_) => AT_LIMIT,
+        NoAnswer::LimitKept => LIMIT_KEPT,
         NoAnswer::Busy => BUSY,
         NoAnswer::NoModel => NO_MODEL,
         NoAnswer::NotForPersonalData => NOT_FOR_PERSONAL_DATA,
@@ -104,7 +108,7 @@ fn why(no: NoAnswer, who: &Agent) -> Result<String, NoAnswer> {
         NoAnswer::Unusable => UNUSABLE,
         NoAnswer::Gate(gate::Error::Stopped) => {
             return Ok(format!(
-                "The team of {} is stopped, so nobody looks this up.",
+                "The team of {} is stopped, so nobody works on this.",
                 who.name
             ));
         }
@@ -115,8 +119,8 @@ fn why(no: NoAnswer, who: &Agent) -> Result<String, NoAnswer> {
 
 /// A question that is looked at now.
 #[derive(Clone, Copy)]
-struct Looking<'a> {
-    answer: &'a Answer,
+pub(super) struct Looking<'a> {
+    pub(super) answer: &'a Answer,
     /// Everybody who looks for this answer shares the time from here on, so that all of it ends well
     /// before the worker loses the job.
     began: OffsetDateTime,
@@ -154,9 +158,13 @@ impl Router {
             answer: &answer,
             began: now,
         };
-        let done = match self.look(looking).await {
-            Ok((agent, end)) => self.save(job, id, agent, &end).await,
-            Err(error) => Err(error.into()),
+        let done = if answer.makes_task {
+            self.write(job, looking).await
+        } else {
+            match self.look(looking).await {
+                Ok((agent, end)) => self.save(job, id, agent, &end).await,
+                Err(error) => Err(error.into()),
+            }
         };
         let Err(error) = done else { return Ok(()) };
         if job.attempts >= TRIES {
@@ -173,7 +181,7 @@ impl Router {
     }
 
     /// Saves what came of it, unless another worker has the question by now.
-    async fn save(
+    pub(super) async fn save(
         &self,
         job: &Job,
         id: AnswerId,
@@ -234,35 +242,54 @@ impl Router {
         who: &Agent,
         others: &[Agent],
     ) -> Result<Came, NoAnswer> {
-        let no = match self.try_one(looking, who, others).await {
-            Ok(came) => return Ok(came),
-            Err(no) => no,
-        };
+        match self.try_one(looking, who, others).await {
+            Ok(came) => Ok(came),
+            Err(no) => self.no_answer(who, no).await.map(Came::End),
+        }
+    }
+
+    /// How it ends when an agent gave no answer.
+    pub(super) async fn no_answer(&self, who: &Agent, no: NoAnswer) -> Result<End, NoAnswer> {
         if matches!(no, NoAnswer::AtLimit) {
             let mut work = self.store.begin(self.workspace).await?;
             let standing = limit::standing(&mut work, who.id, self.clock.now()).await?;
             if standing == Standing::Kept {
-                return Ok(Came::End(failed(LIMIT_KEPT)));
+                return Ok(failed(LIMIT_KEPT));
             }
         }
-        why(no, who).map(|why| Came::End(End::Failed { why }))
+        why(no, who).map(|why| End::Failed { why })
     }
 
     /// Why nobody looks any further, if that is so. The owner can pause at any time. A stop needs no look here,
     /// because the gate refuses every call and every read after it.
-    async fn halted(&self, looking: Looking<'_>, who: &Agent) -> Result<Option<String>, NoAnswer> {
+    pub(super) async fn halted(
+        &self,
+        looking: Looking<'_>,
+        who: &Agent,
+    ) -> Result<Option<String>, NoAnswer> {
+        if let Some(why) = self.paused(who).await? {
+            return Ok(Some(why));
+        }
+        let is_late = self.clock.now() - looking.began >= READING;
+        Ok(is_late.then(|| NO_ANSWER.to_owned()))
+    }
+
+    /// Says so when the owner has paused this agent or its business.
+    pub(super) async fn paused(
+        &self,
+        who: &Agent,
+    ) -> Result<Option<String>, growthos_store::Error> {
         let mut work = self.store.begin(self.workspace).await?;
         if records::is_paused(&mut work, who.id, None).await? {
             let agent = records::agent(&mut work, who.id).await?;
             let itself = agent.is_none_or(|agent| agent.paused_at.is_some());
             let what = if itself { "" } else { "The business of " };
             return Ok(Some(format!(
-                "{what}{} is paused, so nobody looks this up.",
+                "{what}{} is paused, so nobody works on this.",
                 who.name
             )));
         }
-        let is_late = self.clock.now() - looking.began >= READING;
-        Ok(is_late.then(|| NO_ANSWER.to_owned()))
+        Ok(None)
     }
 
     async fn try_one(
@@ -276,7 +303,7 @@ impl Router {
         let memories = memory::for_agent(&mut work, who.id).await?;
         let before = match asking::before(&mut work, answer).await? {
             Some(before) => {
-                let by = match before.agent {
+                let by = match before.answer.agent {
                     Some(by) => records::agent(&mut work, by).await?,
                     None => None,
                 };
@@ -294,6 +321,8 @@ impl Router {
         let mut memory = mind::as_much_memory(rows.collect());
         // What the agent can point at, counted from 1. Only what it is shown.
         let mut sources: Vec<Source> = Vec::new();
+        // What it is shown word for word proves only the numbers that stand in it.
+        let mut in_words = Vec::new();
         for row in &mut memory {
             let at = row["number"]
                 .as_u64()
@@ -304,9 +333,24 @@ impl Router {
                     url: memory.source_url.clone(),
                     at: memory.source_date,
                 });
+                in_words.push((sources.len()..=sources.len(), memory.text.clone()));
             }
             row["number"] = sources.len().into();
         }
+        let of_memory = sources.len();
+        let focus = self
+            .focus(Of::Answer(answer.id), who.id)
+            .await?
+            .map(|focus| {
+                sources.push(Source {
+                    label: FOCUS.to_owned(),
+                    url: None,
+                    at: focus.set_at,
+                });
+                let number = sources.len();
+                in_words.push((number..=number, focus.text.clone()));
+                json!({ "number": number, "text": focus.text })
+            });
         // From here on they are the question and its proof. The agent knows only the question itself.
         let first_about = sources.len() + 1;
         let about = match answer.about {
@@ -317,8 +361,12 @@ impl Router {
             }
             None => Value::Null,
         };
-        let of_question = first_about..=sources.len();
-        let its_words = words_in(&about["words"]);
+        in_words.push((first_about..=sources.len(), words_in(&about["words"])));
+        let words_of = |one: usize| {
+            let mut all = in_words.iter();
+            all.find(|(places, _)| places.contains(&one))
+                .map(|(_, words)| words.as_str())
+        };
         let colleagues = others.iter().zip(1..).map(|(other, number)| {
             json!({ "number": number, "name": other.name, "role": other.role,
                     "business": other.business.is_some() })
@@ -331,6 +379,9 @@ impl Router {
             "memory": memory,
             "colleagues": colleagues.collect::<Vec<_>>(),
         });
+        if let Some(focus) = focus {
+            document["focus"] = focus;
+        }
         let mut what = if others.is_empty() {
             ANSWER.to_owned()
         } else {
@@ -343,6 +394,8 @@ impl Router {
             what = mind::with_list(&what, &list);
         }
         let mut read = Vec::new();
+        let mut visit = Visit::new(Vec::new());
+        let mut seen = public_pages::Seen::new();
         let mut silent: Vec<ModelId> = Vec::new();
         let mut was_refused = false;
         loop {
@@ -353,7 +406,7 @@ impl Router {
             let said = self
                 .prompt(Of::Answer(answer.id), who.id, &what, &document, &mut silent)
                 .await?;
-            match mind::read(&said)? {
+            match mind::read(&said.text)? {
                 Said {
                     answer: Some(text),
                     sources: named,
@@ -364,17 +417,22 @@ impl Router {
                     pass_to: None,
                 } => {
                     let numbers = named.unwrap_or_default();
-                    let only_question =
-                        !numbers.is_empty() && numbers.iter().all(|one| of_question.contains(one));
-                    // A number from somewhere else does not get the proof of the question beside it,
-                    // because nobody read there that it is so.
-                    let is_new = answer.about.is_some() && has_other_numbers(&text, &its_words);
+                    if !said.saw_memory && numbers.iter().any(|one| (1..=of_memory).contains(one)) {
+                        // It names what it was not shown.
+                        return Err(NoAnswer::Unusable);
+                    }
+                    let known: Vec<_> = numbers.iter().filter_map(|one| words_of(*one)).collect();
+                    let only_words = !numbers.is_empty() && known.len() == numbers.len();
+                    let is_new = has_other_numbers(&text, &known.join("\n"));
+                    // The question and the focus stand beside a number only when one of theirs is in the answer.
+                    let has_part =
+                        |words: &str| !has_a_number(&text) || shares_a_number(&text, words);
                     let numbers = numbers
                         .into_iter()
-                        .filter(|one| only_question || !is_new || !of_question.contains(one));
+                        .filter(|one| *one <= of_memory || words_of(*one).is_none_or(has_part));
                     let named = named_ones(&sources, numbers.collect())?;
-                    let has_no_source = if only_question {
-                        has_other_numbers(&text, &its_words)
+                    let has_no_source = if only_words {
+                        is_new
                     } else {
                         named.is_empty() && has_a_number(&text)
                     };
@@ -383,11 +441,7 @@ impl Router {
                             return Ok(Came::End(failed(NO_SOURCE)));
                         }
                         was_refused = true;
-                        let why = if only_question {
-                            NOT_IN_QUESTION
-                        } else {
-                            NAMES_NONE
-                        };
+                        let why = if only_words { NOT_IN_WORDS } else { NAMES_NONE };
                         document["thrown_away"] = thrown_away(&text, why);
                         continue;
                     }
@@ -438,7 +492,12 @@ impl Router {
                     let doing = doing.ok_or(NoAnswer::NotOnTheList)?.doing();
                     self.say(answer.id, who.id, doing.to_owned()).await?;
                     let found = self
-                        .read(Of::Answer(answer.id), who.id, (&tool, &with))
+                        .read(
+                            Of::Answer(answer.id),
+                            who.id,
+                            (&tool, &with),
+                            (&mut visit, &mut seen),
+                        )
                         .await?;
                     let first = sources.len() + 1;
                     let counted = found.proof.iter().zip(first..);
@@ -532,7 +591,7 @@ impl Router {
     }
 }
 
-fn failed(why: &str) -> End {
+pub(super) fn failed(why: &str) -> End {
     End::Failed {
         why: why.to_owned(),
     }
@@ -581,14 +640,20 @@ fn from(proof: Proof, now: time::OffsetDateTime) -> Source {
 
 /// What was said before, as far as `who` may know it. What an auditor found is for the owner alone (R-10),
 /// and nobody reads about another business. Whoever can pass the question on hears who answered.
-fn as_told(before: &Answer, by: Option<&Agent>, who: &Agent, can_pass: bool) -> Value {
+fn as_told(
+    Before { answer, task }: &Before,
+    by: Option<&Agent>,
+    who: &Agent,
+    can_pass: bool,
+) -> Value {
     let may_read = by.is_some_and(|by| {
         by.id == who.id || (by.business == who.business && (who.is_auditor() || !by.is_auditor()))
     });
-    let mut told = json!({ "question": before.question });
+    let mut told = json!({ "question": answer.question });
     if may_read {
-        told["answer"] = before.text.clone().into();
-        told["how_to_find_out"] = before.way.clone().into();
+        told["answer"] = answer.text.clone().into();
+        told["how_to_find_out"] = answer.way.clone().into();
+        told["task_written"] = task.clone().into();
     }
     if may_read || can_pass {
         told["answered_by"] = by.map(|by| by.name.clone()).into();
@@ -602,7 +667,7 @@ fn thrown_away(text: &str, why: &str) -> Value {
 }
 
 /// Every text in a value, each on a line of its own.
-fn words_in(value: &Value) -> String {
+pub(super) fn words_in(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Array(all) => all.iter().map(words_in).collect::<Vec<_>>().join("\n"),
@@ -633,8 +698,14 @@ fn joined(text: &str) -> String {
     joined
 }
 
+/// Whether a number stands in both.
+fn shares_a_number(text: &str, known: &str) -> bool {
+    let known: HashSet<_> = numbers(known).collect();
+    numbers(text).any(|one| known.contains(&one))
+}
+
 /// Whether a text has a number in it that `known` does not have.
-fn has_other_numbers(text: &str, known: &str) -> bool {
+pub(super) fn has_other_numbers(text: &str, known: &str) -> bool {
     let known: HashSet<_> = numbers(known).collect();
     numbers(text).any(|one| !known.contains(&one))
 }
@@ -645,7 +716,9 @@ fn has_a_number(text: &str) -> bool {
     numbers(text).next().is_some()
 }
 
-/// Each number, as it is written: "1,200", "12.50" or "four".
+/// Each number, as it is written: "1,200", "12.50" or "four". Only "1,200.00" is the same as "1,200".
+///
+/// "Four" is not taken for 4, although it often is: "four hundred", "four or five million" and "four fifths" are not.
 fn numbers(text: &str) -> impl Iterator<Item = String> {
     const WORDS: &str = "zero two three four five six seven eight nine ten eleven twelve thirteen fourteen \
         fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
@@ -662,7 +735,13 @@ fn numbers(text: &str) -> impl Iterator<Item = String> {
                     .split(['.', ','])
                     .any(|word| WORDS.split_whitespace().any(|number| number == word))
         })
-        .map(ToOwned::to_owned)
+        .map(|word| {
+            let whole = word
+                .strip_suffix(".00")
+                .or_else(|| word.strip_suffix(",00"));
+            let whole = whole.filter(|whole| whole.ends_with(|one: char| one.is_ascii_digit()));
+            whole.unwrap_or(word).to_owned()
+        })
         .collect();
     words.into_iter()
 }
@@ -708,6 +787,27 @@ mod tests {
             assert!(has_other_numbers(text, &known), "{text}");
         }
         assert!(!has_other_numbers("In 2026", "In 2026 600 came"));
+    }
+
+    #[test]
+    fn r16_a_number_is_compared_as_it_is_written() {
+        for (one, other) in [
+            ("€1,600", "€1 600.00"),
+            ("€20", "20,00 €"),
+            ("Four came", "four"),
+        ] {
+            assert!(!has_other_numbers(one, other), "{one}");
+            assert!(!has_other_numbers(other, one), "{other}");
+        }
+        for (one, other) in [
+            ("4 came", "Four came"),
+            ("4 came", "Four or five hundred came"),
+            ("3 stayed", "Three quarters stayed"),
+            ("€16", "€1,600.00"),
+            ("10", "1.000"),
+        ] {
+            assert!(has_other_numbers(one, other), "{one}");
+        }
     }
 
     #[test]

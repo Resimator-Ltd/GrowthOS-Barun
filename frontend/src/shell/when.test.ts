@@ -1,6 +1,18 @@
 import { expect, test } from 'vitest';
 
-import { dayName, deadline, howLong } from './when';
+import { dayName, deadline, howLong, nextMonth } from './when';
+
+test.each([
+  ['2026-12-31T23:59:00+02:00', '1 January'],
+  ['2027-01-01T00:01:00+02:00', '1 February'],
+  ['2027-02-01T00:01:00+02:00', '1 March'],
+  // October has an hour more than its days, and March one less.
+  ['2026-10-01T00:30:00+03:00', '1 November'],
+  ['2027-03-01T00:30:00+02:00', '1 April'],
+  ['2027-03-31T23:30:00+03:00', '1 April'],
+])('after %s the next month begins on %s', (now, first) => {
+  expect(nextMonth(new Date(now))).toBe(first);
+});
 
 test.each([
   // Five minutes to midnight was yesterday, although it is ten minutes ago.

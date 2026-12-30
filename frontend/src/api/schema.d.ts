@@ -4,6 +4,60 @@
  */
 
 export interface paths {
+    "/api/v1/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who provides the models, and what the AI costs. */
+        get: operations["access"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tries a key at its provider, and connects the provider when the key is right. This is the yes itself (F74). Nothing is
+         *     kept of a key that was not taken.
+         */
+        post: operations["connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/providers/{id}/limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74). */
+        put: operations["set_limit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/chart": {
         parameters: {
             query?: never;
@@ -143,6 +197,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ask/{id}/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turns an answer into a task for whoever gave it. The agent writes it, and `talk.line` tells when that is over.
+         *     A task that moves money, publishes, writes to a real person or trades becomes a question first (R-01).
+         *     Pressed twice, it is one task.
+         */
+        post: operations["make_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/link": {
         parameters: {
             query?: never;
@@ -181,6 +256,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{id}/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets what a business puts first. Each of its agents reads it with the next step. The one before is kept. */
+        put: operations["set_focus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{id}/focus/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes a focus back within 10 minutes. The one before counts again. */
+        post: operations["undo_focus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{id}/goal": {
         parameters: {
             query?: never;
@@ -198,6 +307,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/businesses/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pauses a business. Its agents finish the step that they are at and begin no other, and no shared team works
+         *     for it. What the owner approved already still happens.
+         */
+        post: operations["pause_business"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/businesses/{id}/plan": {
         parameters: {
             query?: never;
@@ -209,6 +338,23 @@ export interface paths {
         get: operations["business_plan"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/businesses/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lets a paused business go on where it was. An agent that is paused by itself stays so. */
+        post: operations["resume_business"];
         delete?: never;
         options?: never;
         head?: never;
@@ -629,6 +775,8 @@ export interface components {
     schemas: {
         /** @description What a question is about: a business, or a team without one, such as the idea factory. */
         About: {
+            /** @description Null when it is about none. */
+            business: string | null;
             health?: components["schemas"]["BusinessHealth"] | null;
             name: string;
             /** @description Its industry or how far it is, in words. Empty when nothing is known. */
@@ -637,6 +785,19 @@ export interface components {
         /** @description What was said about a question before it is answered. */
         AboutQuestion: {
             talk: components["schemas"]["Talk"] | null;
+        };
+        /** @description Everything on the page. A month is one in Helsinki, as for the limits of the agents. */
+        Access: {
+            /** @description Those that the owner can connect now, by name. One of them can be among the others too, without a key. */
+            canConnect: components["schemas"]["CanConnect"][];
+            /** @description What one finished task cost this month. Null when none was finished. */
+            perTask: components["schemas"]["Spent"][] | null;
+            /** @description The same for last month. */
+            perTaskBefore: components["schemas"]["Spent"][] | null;
+            /** @description By name. */
+            providers: components["schemas"]["ModelProvider"][];
+            /** @description What the AI cost this month. Each currency stands by itself, because nobody can add them. */
+            spent: components["schemas"]["AiSpent"][];
         };
         AgentChange: {
             permission: components["schemas"]["PermissionLevel"];
@@ -667,6 +828,21 @@ export interface components {
             model: string;
             name: string;
             role: string;
+        };
+        AiSpent: {
+            currency: string;
+            /** @description They add up to all of it. One without agents and without costs is left out. */
+            groups: components["schemas"]["SpentBy"][];
+            /**
+             * Format: int64
+             * @description What all agents together may spend in a month. Null when no agent has a limit in this currency.
+             */
+            limitCents: number | null;
+            /**
+             * Format: int64
+             * @description In millionths of a cent.
+             */
+            millionths: number;
         };
         /** @description Everything on the page of all models. What they cost is of this month. */
         AllModels: {
@@ -729,7 +905,7 @@ export interface components {
             role: string;
         };
         AtWork: {
-            business: string | null;
+            business: components["schemas"]["WorkPlace"] | null;
             name: string;
             role: string;
             /** Format: date-time */
@@ -745,7 +921,7 @@ export interface components {
         /** @enum {string} */
         AudienceKind: "agent" | "business" | "role" | "all";
         /** @enum {string} */
-        BriefState: "running" | "done" | "failed" | "sentBack";
+        BriefState: "still" | "running" | "done" | "failed" | "sentBack";
         BriefTask: {
             /** Format: date-time */
             finishedAt: string | null;
@@ -759,17 +935,32 @@ export interface components {
         };
         /** @enum {string} */
         BusinessHealth: "Good" | "Watch" | "Act";
-        /** @description Everything on the page of a business, on its tab "Plan and results". */
+        /** @description What the tab "Now" shows. */
+        BusinessNow: {
+            decision: components["schemas"]["LastDecision"] | null;
+            focus: components["schemas"]["FocusNow"] | null;
+            /** @description What the business does. Null until somebody wrote it. */
+            line: string | null;
+            /**
+             * Format: date-time
+             * @description Since when it is paused. Null while it is not.
+             */
+            pausedAt: string | null;
+            /** @description Whoever leads the business stands first. */
+            team: components["schemas"]["TeamMember"][];
+        };
+        /** @description Everything on the page of a business, on its tabs "Now" and "Plan and results". */
         BusinessPlan: {
             agents: number;
             goal: components["schemas"]["PlanGoal"] | null;
             health: components["schemas"]["BusinessHealth"] | null;
             id: string;
-            /** @description Null while it is in no industry. */
-            industry: string | null;
+            industry: components["schemas"]["InIndustry"] | null;
             /** @description Whether it was launched. */
             launched: boolean;
             name: string;
+            now: components["schemas"]["BusinessNow"];
+            paused: boolean;
             running: components["schemas"]["BusinessRunning"];
             stage: components["schemas"]["BusinessStage"];
             /** @description Its own teams, and shared ones that work for it today. */
@@ -788,6 +979,13 @@ export interface components {
             id: string;
             name: string;
             role: string;
+        };
+        /** @description What Growth OS knows of a provider that has no key yet. None of it can be chosen (F72). */
+        CanConnect: {
+            /** @description In which its limit is counted. */
+            currency: string;
+            hosted: components["schemas"]["Hosted"];
+            name: string;
         };
         /** @description What an event carries: which one changed, and nothing about it. */
         Changed: {
@@ -859,6 +1057,7 @@ export interface components {
         Decision: {
             /** @description The business, or the team when it is about none. */
             about: string;
+            business: string | null;
             id: string;
             question: string;
         };
@@ -887,6 +1086,16 @@ export interface components {
             at: string;
             text: string;
         };
+        FocusNow: {
+            id: string;
+            text: string;
+            /** Format: date-time */
+            undoUntil: string;
+        };
+        /** @description What the owner wants a business to put first. */
+        FocusToSet: {
+            text: string;
+        };
         /** @enum {string} */
         Follower: "agent" | "business" | "role";
         /** @description How far a goal is, who says so and when that was (R-17). */
@@ -903,6 +1112,8 @@ export interface components {
             target: number;
             text: string;
         };
+        /** @enum {string} */
+        Group: "businesses" | "shared-teams" | "headquarters";
         /** @description The team of the Chief, with the auditors. */
         Headquarters: {
             agents: number;
@@ -914,6 +1125,16 @@ export interface components {
         };
         /** @enum {string} */
         HealthStatus: "ok";
+        /**
+         * @description Where the models of a provider run.
+         * @enum {string}
+         */
+        Hosted: "in-eu" | "outside-eu" | "eu-and-efta" | "both";
+        /** @description With what leads to its page. */
+        InIndustry: {
+            id: string;
+            name: string;
+        };
         /** @description Everything that the inbox shows. */
         Inbox: {
             /** @description Newest first. Also what is older than today and can still be undone. */
@@ -952,6 +1173,12 @@ export interface components {
         };
         /** @enum {string} */
         Language: "en";
+        LastDecision: {
+            /** Format: date-time */
+            decidedAt: string;
+            /** @description In a few words, without a full stop. */
+            text: string;
+        };
         Lead: {
             name: string;
             role: string;
@@ -973,7 +1200,7 @@ export interface components {
             usedBy: components["schemas"]["Audience"];
         };
         /** @enum {string} */
-        LineKind: "question" | "step" | "answer" | "failure";
+        LineKind: "question" | "step" | "answer" | "failure" | "task";
         LinkRequest: {
             email: string;
         };
@@ -1013,6 +1240,7 @@ export interface components {
             /** @description What it does. Null until somebody wrote it. */
             line: string | null;
             name: string;
+            paused: boolean;
             /** @description How many wait for the owner. */
             questions: number;
             running: components["schemas"]["BusinessRunning"];
@@ -1054,6 +1282,54 @@ export interface components {
             refused: components["schemas"]["WhyNot"] | null;
             wouldCost: components["schemas"]["Spent"] | null;
         };
+        ModelProvider: {
+            /** @description How many agents have one of its models, also as a backup. */
+            agents: number;
+            /** @description Whether it has a key. Without one it is never asked. */
+            connected: boolean;
+            /** @description Of this month. */
+            cost: components["schemas"]["Spent"][];
+            /** @description In which its limit is counted. */
+            currency: string;
+            hosted: components["schemas"]["Hosted"];
+            id: string;
+            /** @description How many of its models do work or are a backup. */
+            inUse: number;
+            /**
+             * Format: date-time
+             * @description When one of its models last answered. Null when none ever did.
+             */
+            lastUsedAt: string | null;
+            limit: components["schemas"]["ProviderLimit"] | null;
+            name: string;
+        };
+        /**
+         * @description Something in a task that always waits for the owner (R-01).
+         * @enum {string}
+         */
+        NeedsYes: "money" | "liveTrade" | "message" | "publish";
+        /** @description What the owner lets a provider cost in a month. */
+        NewLimit: {
+            /**
+             * Format: int64
+             * @description In the currency of the provider.
+             */
+            limitCents: number;
+        };
+        /** @description Connects a provider with a key of the owner. */
+        NewProvider: {
+            /**
+             * Format: password
+             * @description It goes in once and is in no answer.
+             */
+            key: string;
+            /**
+             * Format: int64
+             * @description What it may cost in a month.
+             */
+            limitCents: number;
+            name: string;
+        };
         /** @description A question, and whoever is to answer it. */
         NewQuestion: {
             /** @description The answer that the owner asks more about. Null at the beginning of a talk. */
@@ -1065,6 +1341,8 @@ export interface components {
         /** @description An agent as its page shows it. */
         OneAgent: {
             business: components["schemas"]["WorkPlace"] | null;
+            /** @description Then it stands still too, and goes on with its business. */
+            businessPaused: boolean;
             checker: components["schemas"]["Colleague"] | null;
             face: string | null;
             id: string;
@@ -1164,6 +1442,8 @@ export interface components {
              */
             round: number;
             sentBack: components["schemas"]["SentBack"] | null;
+            /** @description Nobody goes on with it: whoever is next, or its business, is stopped or paused (R-09). */
+            standsStill: boolean;
             /** Format: date-time */
             startedAt: string;
             state: components["schemas"]["TaskState"];
@@ -1268,12 +1548,28 @@ export interface components {
          * @description What went wrong, in a word the app can act on.
          * @enum {string}
          */
-        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "model-refused" | "paused-again";
+        ProblemType: "not-signed-in" | "not-found" | "server-error" | "unreadable-request" | "not-an-email-address" | "link-no-longer-works" | "too-many-tries" | "already-answered" | "question-expired" | "question-changed" | "agents-stopped" | "not-answered" | "undo-over" | "cannot-be-taken-back" | "task-changed" | "memory-changed" | "models-changed" | "focus-changed" | "model-refused" | "paused-again" | "key-refused" | "key-without-money" | "key-not-allowed" | "provider-silent" | "provider-connected";
         ProofLink: {
             label: string;
             /** Format: date-time */
             updatedAt: string;
             url: string;
+        };
+        ProviderLimit: {
+            /** Format: int64 */
+            cents: number;
+            /**
+             * Format: int64
+             * @description What counts against it this month, in millionths of a cent.
+             */
+            millionths: number;
+            /** @description The question to raise it that the owner can answer now. */
+            question: string | null;
+            stands: components["schemas"]["Stands"];
+            /** @description How many agents have a backup from another provider that is not at its limit. */
+            withBackup: number;
+            /** @description How many agents have work for which there is no such backup. */
+            withoutBackup: number;
         };
         /** @enum {string} */
         QuestionFilter: "money" | "start" | "access";
@@ -1313,6 +1609,21 @@ export interface components {
              */
             millionths: number;
         };
+        SpentBy: {
+            /**
+             * @description How many of its agents have a limit in this currency, without those of a business that was dropped.
+             *     None can be left, although it cost something.
+             */
+            agents: number;
+            group: components["schemas"]["Group"];
+            /**
+             * Format: int64
+             * @description In millionths of a cent.
+             */
+            millionths: number;
+        };
+        /** @enum {string} */
+        Stands: "below" | "near" | "reached";
         StartTeam: {
             /**
              * Format: date-time
@@ -1353,6 +1664,7 @@ export interface components {
             sources: components["schemas"]["AnswerSource"][];
             /** @description Where the last question stands. */
             state: components["schemas"]["AnswerState"];
+            task: components["schemas"]["WrittenTask"] | null;
             /** @description Who was asked last. Null for whoever knows best. */
             to: string | null;
         };
@@ -1400,6 +1712,15 @@ export interface components {
         };
         /** @enum {string} */
         TaskStepState: "done" | "doing" | "next";
+        TeamMember: {
+            face: string | null;
+            id: string;
+            name: string;
+            role: string;
+            state: components["schemas"]["AgentStands"];
+            /** @description The task that it is at, also while it stands still. */
+            task: string | null;
+        };
         TeamPlan: {
             goal: components["schemas"]["PlanGoal"] | null;
             id: string;
@@ -1425,11 +1746,16 @@ export interface components {
         ThisChoice: {
             choice: string;
         };
+        /** @description Which focus is to be taken back. */
+        ThisFocus: {
+            /** @description The one that the owner looked at. So an undo that comes late takes back no newer one. */
+            focus: string;
+        };
         /** @description Which pause is to end. */
         ThisPause: {
             /**
              * Format: date-time
-             * @description The one of the agent that the owner looked at. So a start that comes late ends no newer pause.
+             * @description The one of the agent or business that the owner looked at. So a start that comes late ends no newer pause.
              */
             pausedAt: string;
         };
@@ -1511,6 +1837,23 @@ export interface components {
             name: string;
             role: string;
         };
+        /** @enum {string} */
+        WrittenState: "writing" | "failed" | "asked" | "agreed" | "stopped" | "started" | "over";
+        /** @description A task that an agent makes of an answer. */
+        WrittenTask: {
+            /** @description The answer that it comes from. */
+            from: string;
+            /** @description Why it needs the owner's yes. Empty when it does not. */
+            needs: components["schemas"]["NeedsYes"][];
+            /** @description The question that waits for the owner. */
+            question: string | null;
+            state: components["schemas"]["WrittenState"];
+            /** @description The task, when it started. */
+            task: string | null;
+            /** @description Without a full stop. Null while it is written, and when nothing came of it. */
+            title: string | null;
+            who: components["schemas"]["Speaker"] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -1520,6 +1863,100 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProvider"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_limit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLimit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Access"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     chart: {
         parameters: {
             query?: never;
@@ -1864,6 +2301,36 @@ export interface operations {
             };
         };
     };
+    make_task: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Talk"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     send_link: {
         parameters: {
             query?: never;
@@ -1950,6 +2417,74 @@ export interface operations {
             };
         };
     };
+    set_focus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusToSet"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_focus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisFocus"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     set_goal: {
         parameters: {
             query?: never;
@@ -1984,6 +2519,36 @@ export interface operations {
             };
         };
     };
+    pause_business: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     business_plan: {
         parameters: {
             query?: never;
@@ -1994,6 +2559,40 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPlan"];
+                };
+            };
+            /** @description What went wrong, and what to do about it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resume_business: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThisPause"];
+            };
+        };
         responses: {
             200: {
                 headers: {

@@ -1,23 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
-import { useChanges } from '../../api/changes';
 import { factsQuery, inboxQuery } from '../../api/inbox';
 import { type CityMap, mapQuery } from '../../api/map';
 import type { Choice, Facts, Inbox, OpenQuestion } from '../../api/questions';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
-import {
-  goOnAt,
-  oldNews,
-  type OldNews,
-  useFocusAfterFailure,
-  useNow,
-  useStoodStill,
-  useToast,
-} from '../../shell/page-parts';
+import { oldNews, type OldNews, useFocusAfterFailure, useNow } from '../../shell/page-parts';
 import { dayName, fullDate, timeOf } from '../../shell/when';
 import {
   AgentName,
@@ -31,14 +22,12 @@ import {
   Question,
   Section,
   Skeleton,
-  Toast,
   TodoList,
 } from '../../ui';
 import '../inbox/inbox.css';
-import { NotSaved } from '../inbox/NotSaved';
 import { NotUndone } from '../inbox/NotUndone';
 import { HappeningNow } from '../map/HappeningNow';
-import '../question/question.css';
+import { AnswerHere, Done, Refused, useAnswering } from '../question/AnswerHere';
 import './overview.css';
 
 /** What waits, who works and what happens now, or what a first day looks like. */
@@ -111,42 +100,12 @@ function Loaded(props: {
   old: OldNews;
 }) {
   const { inbox, facts, city, now, old } = props;
-  const changes = useChanges();
-  const navigate = useNavigate();
-  const [answered, setAnswered] = useToast<string>();
-  const [last, setLast] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
-
-  // What is pressed goes. Not to the next question: a key that is held down would answer it.
-  async function answer(id: string, choice: Choice) {
-    goOnAt(top.current);
-    setAnswered(null);
-    setLast(id);
-    if (await changes.answer(id, choice)) setAnswered(id);
-  }
-  async function undo(id: string) {
-    goOnAt(top.current);
-    setAnswered(null);
-    await changes.undo(id);
-  }
-
+  const { answer, undo, refused, done, next } = useAnswering(inbox, top);
   // Each part says what is true only before there is a business. The others come with their phases.
   const first = facts?.businesses === 0 ? facts : null;
   const quiet = [inbox.open, inbox.answeredToday, inbox.expired].every((one) => one.length === 0);
   const untouched = first !== null && quiet;
-  // A refused answer whose question is gone. The next question stands in its place, so nobody would hear
-  // of it otherwise.
-  const lastChange = last === null ? undefined : changes.of(last);
-  const refused =
-    lastChange?.kind === 'answer' &&
-    lastChange.failed &&
-    !inbox.open.some(({ id }) => id === last) &&
-    // One that arrived although its word was lost is no refusal.
-    (lastChange.failed.reason !== null || !inbox.answeredToday.some(({ id }) => id === last))
-      ? lastChange
-      : null;
-  const done = inbox.answeredToday.find(({ id }) => id === answered);
-  const next = nextOf(inbox, changes);
   const others = first ? [] : inbox.open.filter(({ id }) => id !== next?.id);
   // Before the first business the page says what will be here instead.
   const company = !first && city && city.businesses > 0 ? city : null;
@@ -160,35 +119,14 @@ function Loaded(props: {
         <div>
           {!untouched && (
             <div ref={top} role="group" aria-label={en.overview.waiting} tabIndex={-1}>
-              {refused?.failed && (
-                <Section>
-                  <NotSaved
-                    failed={refused.failed}
-                    always={false}
-                    gone
-                    onOpen={() => {
-                      void navigate({
-                        to: '/inbox/$questionId',
-                        params: { questionId: refused.id },
-                      });
-                    }}
-                  />
-                </Section>
-              )}
-              <NotUndone
-                inbox={inbox}
-                now={now}
-                onUndo={(id) => {
-                  void undo(id);
-                }}
-              />
+              {refused && <Refused change={refused} />}
+              <NotUndone inbox={inbox} now={now} onUndo={undo} />
               <Waiting
                 inbox={inbox}
+                next={next}
                 now={now}
                 planned={facts !== null && first === null}
-                onAnswer={(id, choice) => {
-                  void answer(id, choice);
-                }}
+                onAnswer={answer}
               />
             </div>
           )}
@@ -206,30 +144,9 @@ function Loaded(props: {
           {company && <Now city={company} />}
         </div>
       </div>
-      {done && (
-        <div className="inbox-toast">
-          <Toast
-            action={en.inbox.undo}
-            onAction={() => {
-              void undo(done.id);
-            }}
-          >
-            {en.inbox.sentence(done.short)}
-          </Toast>
-        </div>
-      )}
+      {done && <Done answered={done} onUndo={undo} />}
     </Page>
   );
-}
-
-/** The question that is asked here. One whose answer is under way or did not arrive comes first, or a newer
- * question would hide that. */
-function nextOf(inbox: Inbox, changes: ReturnType<typeof useChanges>): OpenQuestion | undefined {
-  const unfinished = inbox.open.find(({ id }) => {
-    const change = changes.of(id);
-    return change?.kind === 'answer' && (change.under || change.failed);
-  });
-  return unfinished ?? inbox.open[0];
 }
 
 /** Those that have a source. Revenue, the way to a goal and what the models cost come later (F28). */
@@ -305,13 +222,13 @@ function Now({ city }: { city: CityMap }) {
 
 function Waiting(props: {
   inbox: Inbox;
+  next: OpenQuestion | undefined;
   now: Date;
   /** Whether there can be a plan that agents carry on with. */
   planned: boolean;
   onAnswer: (id: string, choice: Choice) => void;
 }) {
-  const { inbox, now, planned, onAnswer } = props;
-  const changes = useChanges();
+  const { inbox, next, now, planned, onAnswer } = props;
   const navigate = useNavigate();
   const openInbox = (label: string) => (
     <Button
@@ -323,7 +240,6 @@ function Waiting(props: {
       {label}
     </Button>
   );
-  const next = nextOf(inbox, changes);
   if (!next) {
     return (
       <Section
@@ -342,71 +258,18 @@ function Waiting(props: {
     );
   }
 
-  const change = changes.of(next.id);
-  const given = change?.kind === 'answer' ? change : null;
   const [oldest = next.askedAt] = inbox.open
     .map(({ askedAt }) => askedAt)
     .sort((one, other) => Date.parse(one) - Date.parse(other));
   const day = dayName(oldest, now);
-  const openNext = () => {
-    void navigate({ to: '/inbox/$questionId', params: { questionId: next.id } });
-  };
   return (
     <Section
       title={en.overview.waiting}
       note={en.overview.decisions(inbox.open.length, day === en.time.today ? timeOf(oldest) : day)}
       action={openInbox(en.overview.openInbox)}
     >
-      {given?.failed && (
-        <div className="inbox-lost">
-          <NotSaved
-            failed={given.failed}
-            always={given.always}
-            onSend={() => {
-              onAnswer(next.id, given.choice);
-            }}
-            onOpen={openNext}
-          />
-        </div>
-      )}
-      {given?.under ? (
-        <Question answered={next[given.choice]} />
-      ) : (
-        <NextQuestion key={next.id} question={next} onAnswer={onAnswer} />
-      )}
+      <AnswerHere question={next} onAnswer={onAnswer} wide />
     </Section>
-  );
-}
-
-/** The question that can be answered here. When another one takes its place, it is a part of its own, so
- * that the keyboard does not slide from one to the other. */
-function NextQuestion(props: {
-  question: OpenQuestion;
-  onAnswer: (id: string, choice: Choice) => void;
-}) {
-  const { question, onAnswer } = props;
-  const { id, agent, why, yes, no } = question;
-  const stoodStill = useStoodStill(id);
-  const answer = (choice: Choice) => {
-    if (stoodStill()) onAnswer(id, choice);
-  };
-  return (
-    <Question
-      wide
-      question={question.question}
-      why={why}
-      name={agent.name}
-      role={agent.role}
-      {...(agent.face && { face: agent.face })}
-      yes={yes}
-      no={no}
-      onYes={() => {
-        answer('yes');
-      }}
-      onNo={() => {
-        answer('no');
-      }}
-    />
   );
 }
 

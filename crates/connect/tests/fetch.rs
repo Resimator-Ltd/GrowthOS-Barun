@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use growthos_connect::fetch::Fetch;
 use growthos_domain::Clock;
-use growthos_domain::pages::{MOST_PAGES, NotRead, Page, Pages, Visit};
+use growthos_domain::pages::{Link, MOST_PAGES, NotRead, Page, Pages, Visit};
 use time::OffsetDateTime;
 use time::macros::datetime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -43,9 +43,21 @@ async fn answer(mut stream: TcpStream, asked: Asked) {
     asked.lock().unwrap().push(request);
     let html = "HTTP/1.1 200 OK\r\nContent-Type: Text/HTML; charset=utf-8\r\n";
     let head = match path.as_str() {
-        "/" => format!("{html}Content-Length: 7\r\n\r\nWelcome"),
+        "/" => {
+            // The script is not over, because this is no XHTML.
+            let page = "<title>Shop</title><a href=prices>Welcome</a><script/>hidden";
+            format!("{html}Content-Length: {}\r\n\r\n{page}", page.len())
+        },
+        "/links" => {
+            let page = "<a href='/linked?a=b#d'>One</a><a href=/moved>Two</a>";
+            format!("{html}Content-Length: {}\r\n\r\n{page}", page.len())
+        }
         "/gone" => {
-            "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 4\r\n\r\ngone"
+            "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 12\r\n\r\n<b>g\u{202e}one\n\u{1}"
+                .to_owned()
+        }
+        "/other-page" => {
+            "HTTP/1.1 200 OK\r\nContent-Type: application/xhtml+xml\r\nContent-Length: 12\r\n\r\n<p>Hello</p>"
                 .to_owned()
         }
         "/moved" => "HTTP/1.1 302 Found\r\nLocation: /secret\r\nContent-Length: 0\r\n\r\n".to_owned(),
@@ -60,7 +72,7 @@ async fn answer(mut stream: TcpStream, asked: Asked) {
             "HTTP/1.1 302 Found\r\nLocation: javascript:pay()\r\nContent-Length: 0\r\n\r\n".to_owned()
         }
         "/moved-to-letters" => {
-            "HTTP/1.1 302 Found\r\nLocation: /café\r\nContent-Length: 0\r\n\r\n".to_owned()
+            "HTTP/1.1 302 Found\r\nLocation: /café#there\r\nContent-Length: 0\r\n\r\n".to_owned()
         }
         // Short enough as it is written, and too long with the name of the site before it.
         "/moved-far" => format!(
@@ -142,7 +154,13 @@ impl Web {
     }
 
     async fn read(&self, address: &str) -> Result<Page, NotRead> {
-        self.fetch.read(&mut visit(), address).await
+        let mut visit = visit();
+        // As if a page had pointed to it.
+        if let Ok(mut address) = reqwest::Url::parse(address) {
+            address.set_fragment(None);
+            visit.found([address.into()]);
+        }
+        self.fetch.read(&mut visit, address).await
     }
 
     fn asked(&self) -> Vec<String> {
@@ -174,12 +192,23 @@ async fn fetch_reads_a_page_of_a_site_on_the_list() {
         status: 200,
         moved_to: None,
         kind: Some("text/html".to_owned()),
+        title: Some("Shop".to_owned()),
         text: Some("Welcome".to_owned()),
+        links: vec![Link {
+            text: "Welcome".to_owned(),
+            address: "http://shop.example/prices".to_owned(),
+        }],
         at: NOW,
     };
     assert_eq!(page, expected);
     let gone = web.read("http://shop.example/gone").await.unwrap();
-    assert_eq!((gone.status, gone.text.as_deref()), (404, Some("gone")));
+    // Only a page of HTML is taken apart.
+    assert_eq!(
+        (gone.status, gone.text.as_deref()),
+        (404, Some("<b>gone\n"))
+    );
+    let page = web.read("http://shop.example/other-page").await.unwrap();
+    assert_eq!(page.text.as_deref(), Some("Hello"));
     let picture = web.read("http://shop.example/picture").await.unwrap();
     assert_eq!(
         (picture.kind.as_deref(), picture.text),
@@ -362,6 +391,33 @@ async fn fetch_does_not_wait_for_long() {
     }
     let nobody = web.read("http://nobody.example/").await;
     assert_eq!(nobody, Err(NotRead::NoAnswer));
+}
+
+/// An agent that read something private, or was told so by a page, could otherwise write words into an address.
+#[tokio::test]
+async fn fetch_opens_no_address_that_no_page_points_to() {
+    let web = web().await;
+    let mut visit = visit();
+    for path in ["linked", "?said=words", "?", "moved"] {
+        let address = format!("http://shop.example/{path}");
+        let page = web.fetch.read(&mut visit, &address).await;
+        assert_eq!(page, Err(NotRead::NotFound), "{path}");
+    }
+    assert!(web.asked().is_empty());
+    // The front page needs nobody to point to it.
+    let page = web.fetch.read(&mut visit, "http://both.example/").await;
+    assert_eq!(page, Err(NotRead::NotPublic));
+    visit.found(["http://shop.example/links".to_owned()]);
+    for path in ["", "links", "linked?a=b#c", "moved", "secret"] {
+        let address = format!("http://shop.example/{path}");
+        web.fetch.read(&mut visit, &address).await.unwrap();
+    }
+    // Another page of the same name is another address.
+    let page = web
+        .fetch
+        .read(&mut visit, "http://shop.example/linked?a=c")
+        .await;
+    assert_eq!(page, Err(NotRead::NotFound));
 }
 
 #[tokio::test]

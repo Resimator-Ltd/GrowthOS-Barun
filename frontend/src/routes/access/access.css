@@ -1,0 +1,36 @@
+/* What R7-Access sets beside the design system. */
+.shell .access-title {
+  margin-bottom: 10px;
+}
+.access-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+/* Two providers can be at their limit. */
+.access-limits {
+  display: grid;
+  gap: 12px;
+}
+.go .access-facts {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  color: var(--ink);
+}
+.access-facts dt {
+  color: var(--ink-soft);
+}
+/* What the owner fills in stands one below the other. */
+.go .access-fields {
+  display: grid;
+  gap: 14px;
+  color: var(--ink);
+}
+.access-fields .access-facts {
+  margin-bottom: 0;
+}

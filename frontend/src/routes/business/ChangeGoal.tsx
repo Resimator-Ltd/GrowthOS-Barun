@@ -2,21 +2,13 @@ import { type ChangeEvent, useState } from 'react';
 
 import type { PlanGoal } from '../../api/business';
 import { en } from '../../messages/en';
+import { wholeNumber } from '../../shell/number';
 import { useCarefulClose } from '../../shell/page-parts';
 import { Button, Dialog, Field } from '../../ui';
 import { LONGEST } from '../task/SendBack';
 
 /** The server takes no larger one. */
 const LARGEST = 1_000_000_000;
-
-/** Reads a whole number above 0. Spaces and commas are taken only between thousands, because anywhere else a
- * comma can be the one of a fraction. */
-function numberOf(written: string): number | null {
-  const digits = written.trim();
-  const isWhole = /^(\d+|\d{1,3}(,\d{3})+|\d{1,3}(\s\d{3})+)$/.test(digits);
-  const number = isWhole ? Number(digits.replace(/[\s,]/g, '')) : 0;
-  return number > 0 ? number : null;
-}
 
 /** What is wrong with the words or with the target. */
 export interface Wrong {
@@ -41,7 +33,7 @@ export function ChangeGoal(props: {
   const close = useCarefulClose(busy, onClose);
 
   async function save() {
-    const number = numberOf(target);
+    const number = wholeNumber(target);
     if (text.trim() === '') setWrong({ text: en.business.sayGoal });
     else if (text.length > LONGEST) setWrong({ text: en.task.tooLong });
     else if (number === null) setWrong({ target: en.business.wholeNumber });

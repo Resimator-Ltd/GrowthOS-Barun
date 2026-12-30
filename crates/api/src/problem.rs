@@ -4,6 +4,7 @@ use axum::Json;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
+use growthos_connect::providers::NotTaken;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -44,10 +45,22 @@ pub enum ProblemType {
     MemoryChanged,
     /// Another choice of models counts since the owner looked at it.
     ModelsChanged,
+    /// Another focus counts since the owner looked at it.
+    FocusChanged,
     /// The model may not do this work (R-20).
     ModelRefused,
     /// The agent was started and paused again since the owner looked at it.
     PausedAgain,
+    /// The provider says that the key is wrong.
+    KeyRefused,
+    /// The key is right, and there is no money in the account at the provider.
+    KeyWithoutMoney,
+    /// The key is right, and may not do this.
+    KeyNotAllowed,
+    /// The provider did not answer, so nobody knows whether the key is right.
+    ProviderSilent,
+    /// The provider has a key already.
+    ProviderConnected,
 }
 
 /// An error, in words for the owner (R-37). It never holds an internal id, a stack trace or a secret.
@@ -256,6 +269,69 @@ impl Problem {
             r#type: ProblemType::ModelRefused,
             title: "This model may not do this work",
             action: "Choose another one.",
+        }
+    }
+
+    /// In our words, because those of the provider can repeat the key (R-19).
+    #[must_use]
+    pub fn key_not_taken(why: NotTaken) -> Self {
+        let (r#type, title, action) = match why {
+            NotTaken::Refused => (
+                ProblemType::KeyRefused,
+                "The provider refused this key",
+                "Check that it was copied whole, then paste it again.",
+            ),
+            NotTaken::NoMoney => (
+                ProblemType::KeyWithoutMoney,
+                "The key is right, but the account cannot pay",
+                "Look at the credit and the limits of your account at the provider, then try again.",
+            ),
+            NotTaken::NotAllowed => (
+                ProblemType::KeyNotAllowed,
+                "The key is right, but may not use the models",
+                "Allow it at the provider, or paste another key.",
+            ),
+            NotTaken::NoAnswer => (
+                ProblemType::ProviderSilent,
+                "The provider did not answer, so the key was not tried",
+                "Try again in a few minutes.",
+            ),
+        };
+        Self {
+            status: StatusCode::UNPROCESSABLE_ENTITY,
+            r#type,
+            title,
+            action,
+        }
+    }
+
+    #[must_use]
+    pub fn provider_connected() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::ProviderConnected,
+            title: "This provider is connected already",
+            action: "Look at it again.",
+        }
+    }
+
+    #[must_use]
+    pub fn focus_changed() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::FocusChanged,
+            title: "Another focus counts now",
+            action: "Look at it again, then decide.",
+        }
+    }
+
+    #[must_use]
+    pub fn focus_stays() -> Self {
+        Self {
+            status: StatusCode::CONFLICT,
+            r#type: ProblemType::UndoOver,
+            title: "This can no longer be undone",
+            action: "Set another focus instead.",
         }
     }
 

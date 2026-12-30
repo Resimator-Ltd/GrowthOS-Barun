@@ -1,5 +1,6 @@
 //! HTTP routes, sign-in, sessions and live events.
 
+mod access;
 mod agents;
 mod asking;
 pub mod auth;
@@ -11,6 +12,7 @@ mod health;
 mod map;
 mod memory;
 mod models;
+mod now;
 mod overview;
 mod plan;
 pub mod problem;
@@ -27,6 +29,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::Uri;
+use growthos_connect::providers::Connects;
+use growthos_connect::vault::Vault;
 use growthos_domain::Clock;
 use growthos_domain::models::Models;
 use growthos_store::Store;
@@ -71,6 +75,13 @@ fn app() -> App {
         .route(Guarded::owner(routes!(map::map)))
         .route(Guarded::owner(routes!(plan::business_plan)))
         .route(Guarded::owner(routes!(plan::set_goal)))
+        .route(Guarded::owner(routes!(now::pause_business)))
+        .route(Guarded::owner(routes!(now::resume_business)))
+        .route(Guarded::owner(routes!(now::set_focus)))
+        .route(Guarded::owner(routes!(now::undo_focus)))
+        .route(Guarded::owner(routes!(access::access)))
+        .route(Guarded::owner(routes!(access::set_limit)))
+        .route(Guarded::owner(routes!(access::connect)))
         .route(Guarded::owner(routes!(models::models)))
         .route(Guarded::owner(routes!(
             models::agent_models,
@@ -88,6 +99,7 @@ fn app() -> App {
         .route(Guarded::owner(routes!(agents::resume)))
         .route(Guarded::owner(routes!(asking::who_answers, asking::ask)))
         .route(Guarded::owner(routes!(asking::talk)))
+        .route(Guarded::owner(routes!(asking::make_task)))
         .route(Guarded::owner(routes!(
             asking::asked_back,
             asking::ask_back
@@ -162,6 +174,10 @@ pub struct Server {
     pub mailer: Arc<dyn Mailer>,
     /// The models that the owner can choose from. No route asks one of them.
     pub models: Arc<dyn Models>,
+    /// The providers of models that the owner can connect. Their keys are tried and put into the vault here, and used
+    /// by the worker alone.
+    pub connects: Vec<Arc<dyn Connects>>,
+    pub vault: Vault,
     /// What differs from one place to another.
     pub settings: Settings,
 }
@@ -173,6 +189,8 @@ struct Inner {
     store: Store,
     clock: Arc<dyn Clock>,
     models: Arc<dyn Models>,
+    connects: Vec<Arc<dyn Connects>>,
+    vault: Vault,
     limit: Limit,
     proxies: Proxies,
     links: mpsc::Sender<String>,
@@ -197,6 +215,12 @@ impl Server {
 pub struct Prepared(Server);
 
 impl Prepared {
+    /// The vault that it was given.
+    #[must_use]
+    pub const fn vault(&self) -> &Vault {
+        &self.0.vault
+    }
+
     /// Answers requests on `listener` until `stop` completes. Open requests then get a few seconds
     /// to finish, and the ones that do not are cut off, so that one slow client cannot keep it
     /// running. Sign-in links that were asked for get a few seconds as well.
@@ -238,6 +262,8 @@ impl Prepared {
             store: server.store,
             clock: server.clock,
             models: server.models,
+            connects: server.connects,
+            vault: server.vault,
             limit: Limit::default(),
             proxies: server.settings.proxies,
             links,

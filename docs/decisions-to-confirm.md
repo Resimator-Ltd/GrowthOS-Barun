@@ -371,7 +371,47 @@ the step. The owner makes the account, sets a monthly limit there, and puts the 
 server's settings. The key moves to the vault in phase 3 and is never sent in a message. If the
 spike (step 2.0) runs before there is a server, the owner puts a separate key with a small limit
 in the secret settings of the machine that runs it, and deletes that key afterwards.
-**Answer: open.**
+
+Read on 30 December 2026 in Mistral's documentation
+([places](https://docs.mistral.ai/inference/regional-inference),
+[limits](https://docs.mistral.ai/admin/billing-usage/limits),
+[prices](https://docs.mistral.ai/inference/pricing)), and not tried yet:
+
+- The address `https://api.eu.mistral.ai` works in data centers of the EU **and of EFTA**, which is
+  Switzerland, Norway, Iceland and Liechtenstein, and costs 10% more. The account, its keys, the
+  bills and the usage numbers may be kept elsewhere. The usual address promises no place at all, so
+  Growth OS uses only this one. R-20 speaks of the EU, so the yes to this provider has to include
+  EFTA.
+- This address serves only the models that run there. The only kind of tool is an agent's own ones,
+  which is all that step 2.4 needs.
+- A limit can be set for one key. When it is reached, the provider refuses every further call.
+  Whoever sets the limit chooses who gets an email at 90% and at 100%.
+- A million tokens in and out cost 0.15 and 0.60 dollars with Mistral Small 4, and 0.70 and 2.10
+  dollars with Mistral Large 4, before the 10%.
+- Whether Mistral trains on what is sent through a paid key is not on these pages. It is checked
+  before an agent may send personal data there (R-20).
+
+**Answer: none is chosen in advance,** by the owner on 30 December 2026, asked whether to go with Mistral: "No, I think this
+should be the selection choice for me in settings or somewhere. I can choose Mistral or any other."
+
+How we read it, not confirmed by the owner:
+
+1. The choice is what `R7-Access-Provider` draws: Settings, "Costs and access", "Add a model provider", with the provider,
+   its key and its limit a month. The key goes straight into the vault and never into the server's settings.
+2. No step waits for a choice any more. The account, its terms and its key stay with the owner.
+3. **An adapter is built before anybody can try it,** because the key is entered on the page that needs the adapter. The rule is the
+   other way round: a spike first, and tests with recorded real answers (the skill `growthos-connector`, `plans/roadmap.md`). Until
+   the owner connects a provider, its tests use the examples in the provider's own documentation, with the address and the date. The step
+   counts as built and not tried, and is not done before step 2.0 has tried it and recorded real answers take their place.
+
+**Still open: does a provider that runs in the EU and in EFTA count as "in the EU" for R-20?** It is about Mistral. Recommendation: yes.
+The GDPR also applies in Norway, Iceland and Liechtenstein
+([EFTA](https://www.efta.int/media-resources/news/general-data-protection-regulation-gdpr-entered-force-eea)), and the EU
+recognises the protection in Switzerland as adequate
+([European Commission](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en)).
+Both were looked up on 30 December 2026. This is no legal advice (Q12). A yes changes the words of R-20 to "the EU, or Norway, Iceland,
+Liechtenstein and Switzerland". Until then Mistral can be connected, but its models count as ones that may not see personal data: they get
+no work with it, and no memories at all, because nothing says yet which memories hold it (F60, point 9).
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
 Businesses start in the idea factory (phase 5), and agents through the hiring form, which the
@@ -392,6 +432,8 @@ for the prototype (Q13). No frame shows them without a scene.
 Recommendation: the owner has the pages drawn without the scene. Until then the map is a list, a
 business opens on "Plan and results", and steps 2.14 (industry) and 2.15 wait.
 **Answer: yes, as recommended**, by the owner on 29 December 2026.
+The owner had nine frames drawn without the scene on 30 December 2026. Their names end in `-Plain`, and both pages are built
+from them. The frames with the scene stay for the 3D city.
 
 **F28. What happens to figures whose source is not connected?** Needed before step 2.19.
 `R1-Overview` shows money in and out, revenue for each agent, best and worst, and keep or drop. The
@@ -847,8 +889,7 @@ F27, F28 and F30 as recommended.
    (F28), the steps of the idea factory (phase 4), the next call (phase 8), and what a business does until
    somebody wrote it.
 2. **The page has its name at the top**, as every other page. The frame begins with the search.
-3. **A business, an industry and Production open "Not built yet"** (F5), with the name from the map and the
-   way back. The page of an industry waits for its drawing without the city (F27).
+3. **Production opens "Not built yet"** (F5), with the way back. A business (F64) and an industry (F80) have their pages.
 4. **What needs you most comes first** in each place: Act, then Watch, then by name. The frame has no rule.
 5. **A business that nobody measured has no health mark.** The card of the design system would call it good.
 6. **A business stands in Production until it launches**, and then in its industry. One without an industry
@@ -856,8 +897,7 @@ F27, F28 and F30 as recommended.
 7. **"Happening now" says who is at a task at this moment**, and since when.
 8. **After a stop, or while its agents are paused, nothing is called running** (R-09): "Stopped or paused in
    1 team", or "2 agents, 1 stopped or paused". Whoever finishes a step still works, as in Settings. A
-   business that is paused as a whole comes with step 2.15. The frame shows a day
-   on which everybody works.
+   business that is paused as a whole is called paused (F81). The frame shows a day on which everybody works.
 9. **Every industry has the same icon.** The frame gives each its own. The table has a place for one, which
    nothing fills yet.
 10. **New words:** those of point 8, "Without an industry", "Victoria (Chief) and 4 others.", "Nobody works here yet.",
@@ -978,7 +1018,7 @@ and with F30 as recommended.
    that was sent back.
 9. **What agents remember goes to their model.** Only the kind of work says whether it holds personal data. So a memory
    with personal data can reach a model outside the EU when the work itself is marked as free of it. The
-   owner chooses the models (F66), and with one provider in the EU (F24) it cannot happen. Before a provider
+   owner chooses the models (F66), and before a provider is connected it cannot happen. Before a provider
    outside the EU is added this needs an answer. Recommendation: a memory can be marked as personal, and is
    then only given to models that may see it. A task that began with personal data keeps
    that, also when its kind of work is marked otherwise later (step 2.4).
@@ -1053,24 +1093,36 @@ a rule.
 2. **Only `https` addresses.** A site that has none cannot be read.
 3. **An agent goes nowhere that a page points to.** It is told where the page is now, and can read that page when its
    site is on the list too. So it cannot tell whether a link to a site that is not listed is dead.
-4. **The limits** are 20 seconds and 2 MB for a page, and 40 pages in one try of a step. Only pages in
+4. **The limits** are 20 seconds and 2 MB for a page, and 40 pages in one try of a step or of an answer to you. A whole
+   task has no total of its own: a step that fails is tried up to 15 times and work can be sent back, so pages are limited there by the time and the
+   monthly limit of the agent. An answer has three tries. Only pages in
    UTF-8 or in western European letters are read as text. Of any other, an agent learns only its status and its kind.
 5. **Sites see "GrowthOS"** as the name of the reader. `robots.txt` is not looked at, because the owner lists the sites.
 6. **The list is a column of the business** and no new table. It is filled with the first business (step 2.9).
-7. **Turning a page into text** waits for the owner's answer about the package. `scraper`, which F31 allows, brings three
-   packages (`cssparser`, `selectors`, `dtoa-short`) under the MPL 2.0, which `deny.toml` does not allow. F31 did not say
-   so. Recommendation: `html5ever`, the reader inside `scraper`, on its own.
-8. **An address can carry words to a site.** An agent writes the address, and the site gets what it writes, for example
-   after a question mark. The next change closes this before any agent has the tool: an agent then opens only the front
-   page of a site and addresses that a page it read points to.
+7. **Turning a page into text** is done with `html5ever`, the reader inside `scraper`, on its own. `scraper`, which F31 allows, brings three
+   packages under the MPL 2.0, which `deny.toml` does not allow. The owner chose `html5ever` on 30 December 2026.
+8. **An agent makes up no address.** In each step it begins at the front page of a site, and then opens only addresses
+   that a page it read points to. Otherwise a stranger's words on a page could make it write what it knows into an
+   address, and the site would get it. So a page that nothing points to cannot be read. Of one page, the first 1,000
+   links count. What is left: the choice between links tells a site a little. A page that has a link for each of a thousand
+   words could get one word with each page, so about 40 in a try of a step, and as many again in the next one. Such a page has to stand on a site that the
+   owner listed.
+9. **New words that the owner reads** as proof: "Pages that were looked at", "Pages that are not there, of 12 looked at",
+   and beside a page "which leads to another page", "which is not there" and "which could not be opened".
+   While an agent looks for an answer to you: "Reading public pages".
+10. **What an agent cannot see.** Nothing on a page is run, so a site that is drawn by a script looks empty to it. It is told
+   so. Words that a page hides are given like the others. A link whose address is written so that nothing can be made of
+   it is left out, so an agent does not find that mistake. Signs that nobody sees are taken out, and two numbers that only
+   their place or a line through them keeps apart, such as "€19" and a small "99", get a space.
+    A comma or a point at such a place stays, so "4," beside "200" reads "4,200". The words that describe a picture are left out.
 
-**Answer: used as recommended, not confirmed by the owner. Point 7 is open.**
+**Answer: used as recommended, not confirmed by the owner. Point 7 is the owner's answer.**
 
 **F64. Where does a business differ from its frames?** Built in step 2.16, filled in by F37 and with F5, F27, F28 and F32
 as recommended.
 
-1. **A business opens on "Plan and results"** (F27). "Now", "Product", "Growth", "Operations" and "Finance" keep their
-   place and say "Not built yet" (F5).
+1. **"Product", "Growth", "Operations" and "Finance" keep their place** and say "Not built yet" (F5). A business opens on
+   "Now" (F81).
 2. **The page shows the teams that a business has.** The frame has four, the example data one for each business. A shared
    team stands there too while it works for the business.
 3. **The plan of a team is its work:** what is not over, and what ended today. The frame knows "doing now", "next" and
@@ -1084,7 +1136,8 @@ as recommended.
 7. **"Maya thinks 20 is reachable, 25 is not."** is left out until agents can be asked (2.10), and so is "Ask Rosa for a
    plan now". The page without a plan says "The work of an agent stands here as soon as it has a task."
 8. **The goal can also be set when there is no plan yet.** That frame has no goal at the side.
-9. **"Back" leads to the map**, until the page of an industry is there (F27). An agent and a task go back to their business (F54).
+9. **"Back" leads to the industry** (F80), and to the map before a launch or without an industry. An agent and a task go back to
+   their business (F54).
 10. **The week begins on Monday in Helsinki.** What you sent back counts also after the work was done again.
 11. **While it loads**, the page has the name and the state that the map already knew. Opened by a link it says "Business"
    until the answer is there. "Good, selling" is made of the health and the step, so the reason in "Act, too few talks" and
@@ -1107,8 +1160,9 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
 2. **A number names its source, or you do not see the answer.** An agent that gives a number without a source is told so and
    has one more try. After that the page says that there is no answer, and why. A source is a memory that the agent was
    shown, or something that Growth OS counted for this answer. "Nobody knows" with a number in it is refused in the same
-   way; only how to find out may have one, such as "ask ten customers". Whether a source fits the number is not checked: that is why
-   it stands there with its time. Numbers written as words, such as "four", are held to the same for the common ones.
+   way; only how to find out may have one, such as "ask ten customers". What an agent was shown word for word, a memory, your focus or its own question, proves only
+   the numbers that stand in it, so an agent that works a number out itself is refused as well. A number is compared as it is written: €50 and €50.00 are the same, "four" and "4" are not, because "four" can be the beginning of "four hundred". Whether a number fits what was counted or read on a page is
+   not checked: that is why the source stands there with its time. Numbers written as words, such as "four", are held to the same for the common ones.
 3. **The steps stay** above the answer. The frame drops them, but its own words promise "the steps they took".
 4. **"Clara knows this best, and looks it up now."** in place of "I am asking her."
 5. **A question costs money** like any work of an agent. It counts against the monthly limit of whoever answers, and of a
@@ -1120,9 +1174,8 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
 7. **Asking more stays in the same talk.** The agent is told the question and the answer before it, and waits until that one is
    over. An answer goes on only to the agent who gave it, or to one of the same business. What an auditor found goes to
    auditors alone (R-10). The others are told only what you asked, and the Chief also who answered. "Ask" above the title leads to a
-   new question, so there is no button "Ask more".
-8. **Left out until their steps:** "Turn this into a task", "Let Sofia ask ten customers" and "Leave it" (2.11), "Set the
-   focus" (2.15), and "Or talk" with "Call Victoria" (phase 8). In the command menu "Ask" is a page, and Enter does not ask
+   new question. "Ask more" under an answer leads to the field (F68).
+8. **Left out until their steps:** "Set the focus" (2.15), and "Or talk" with "Call Victoria" (phase 8). In the command menu "Ask" is a page, and Enter does not ask
    the Chief, because a slip would cost money.
 9. **The suggestions "What needs me today?", "Which business lost money this week?" and "Show it per week" are left out**,
    because nobody could answer them yet: an agent reads only the records of its own business, and there is no money in them.
@@ -1132,9 +1185,9 @@ The picture is `docs/evidence/step-2.10-ask.jpg`.
    ask.", "You can ask as soon as an agent works here.", "Maya (Manager) answers.", "Looking through the records of Growth
    OS", and the reasons why there is no answer:
    - "Nobody is there to ask."
-   - "Clara is paused, so nobody looks this up."
-   - "The business of Clara is paused, so nobody looks this up."
-   - "The team of Clara is stopped, so nobody looks this up."
+   - "Clara is paused, so nobody works on this."
+   - "The business of Clara is paused, so nobody works on this."
+   - "The team of Clara is stopped, so nobody works on this."
    - "No AI model is set for this work."
    - "This work holds personal data, and no AI model that may see it is set for it."
    - "The monthly limit for AI is reached. The question is in your inbox."
@@ -1197,8 +1250,8 @@ The frame is `R1-Question-AskBack`, and the picture is `docs/evidence/step-2.11-
    time is over, the talk can still be read, without a field.
 3. **"Where this comes from"** stands under the talk, as on the page "Ask", because each number names its source (R-16). The frame has
    none. A number that already stands in the question may name "The question of Clara" or a proof of it as its source. No other
-   number may, because Clara is not shown again what the proof says. It needs a memory or something she looks up, and then only
-   that is shown as its source.
+   number may, because Clara is not shown again what the proof says. It needs a memory or something she looks up. The question is
+   shown beside it only when a number of the question is in the answer too.
 4. **What an agent wrote into a question counts as personal data.** Nobody can tell whether it holds a name, so only AI models
    that may see personal data answer here (R-20).
 5. **Left out:** the first line of Clara, who says nothing before she is asked, and the suggestions "What if it stops working?" and
@@ -1210,3 +1263,286 @@ The frame is `R1-Question-AskBack`, and the picture is `docs/evidence/step-2.11-
 8. **New words:** "The question of Clara". All others are those of F65.
 
 **Answer: used as recommended, not confirmed by the owner.**
+
+**F68. How does an answer become a task, and where does that differ from its frames?** Built in step 2.11, filled in by F37.
+The frames are `R3-Ask-Answer`, `R3-Ask-Unknown` and `R3-Ask-Task`, and the picture is `docs/evidence/step-2.11-task.jpg`.
+
+1. **Whoever answered writes the task, for itself.** It names the kind of work, one that it has an AI model for, and one to eight steps.
+   Writing it costs money like an answer (F65, point 5). A task with a number that nobody had said is thrown away (R-16).
+2. **A task that moves money, publishes, writes to real people or trades is a question first** (R-01). It starts only after your yes, once,
+   and when you can no longer undo that yes, which takes 10 minutes. Without an answer it does not start, and the question is over
+   after a week.
+3. **The agent itself says which of these its task does**, and is told to name one when it is not sure. It can be wrong. That
+   opens no second way: each step that acts asks you when it comes, whatever the agent said about the task. A yes to start a task is a yes to nothing else.
+   But its list alone decides which task asks you before it starts, so a task can begin that should have asked.
+4. **Any other task starts at once**, because you asked for it. It has no "Undo", because an agent works on it then. The page says "It has started." and leads to it.
+5. **"Undo" leaves the task**, which is a "no" to its question, and leads back to the answer. From there it can be turned into a task again.
+6. **"Turn this into a task" also stands under "This is a guess-free answer".** The frame has "Let Sofia ask ten customers", but no
+   agent writes the words of a button. The task goes to whoever answered, who may not be Sofia. "Leave it" leads to a new question.
+7. **One answer becomes one task.** A second press goes on with the first. Only when nothing came of it another one is written.
+   When you leave a task, have another one written, and then take back your "no", both can stand in the inbox. Only the
+   first that starts does. Of the other the inbox says "You said yes, and it did not work".
+8. **Added states:** while it is written, after your yes, stopped by the emergency stop before it started, started, left, when there is
+   no task, and when it is not known whether there is one. Pressing what did not arrive again never makes a second task.
+   After your yes "Open the question" leads to where you can still undo it. The line of a task has the same tick in every state, also when the task
+   does not start, because the part of the design system that it is made of always has one.
+9. **What the page "Ask" does not tell:** when you ask more after a task, the talk names the task and no longer how it stands. Whoever you ask knows the answer and the title of the task. "Asked
+   lately" holds your questions and no tasks. A task that waits stands in the inbox, and one that runs with its agent.
+10. **New words on the page:** "Writing the task", "There is no task", "There may be no task yet", "Everything was stopped before it
+   started. You are asked again when the team starts.", "You said yes, so it starts soon.", "It has started.", "It does not
+   start.", and after "It needs your yes because it": "trades with real money", "writes to real people", "publishes something". Those of the
+   question in the inbox: "Start this task for Clara: ...?", "Start it, because you turned an answer into this task.", "Nothing to start it. The
+   AI it uses counts toward the monthly limit of Clara, and anything else that a step costs is asked about when it comes.", "Start
+   the task", "Leave it", "Task for Clara approved", "Clara begins when this can no longer be undone, and each step that matters
+   still goes through you.", "Task for Clara left", "The task does not start." The reasons why there is no task:
+   - "Whoever gave this answer is not there any more."
+   - "The agent has no kind of work that this task could be."
+   - "Nobody checks the work of this agent, so it cannot get a task."
+   - "This answer is a task already."
+   - "The agent wrote a number into the task that nobody had said, so the task was thrown away."
+
+   The other reasons are those of F65.
+
+**Answer: used as recommended, not confirmed by the owner.**
+
+Found on 29 December 2026, when the phase 3 plan was drafted (`plans/pending/phase-3-access.md`). All eight wait for the
+owner. Step 3.1 needs none of them.
+
+**F69. May the vault use `ring` and `zeroize`?** Needed before step 3.3.
+`ring` encrypts the secrets. `zeroize` wipes a key from memory after use. Both are in Growth OS already, because the
+encrypted connections to mail and the database use them. They would now also be named by us, so nothing new comes in.
+Recommendation: yes, with the intake checklist in `docs/quality/security.md`. No encryption is written by us.
+**Answer: as recommended,** by the owner on 30 December 2026.
+
+**F70. Where does the master key live?** Needed before step 3.3. It opens every other key.
+Recommendation: in a file outside the database that only the program may read, named by a server setting. It is made once by a
+command on the server, never shown, and never sent in a message. The owner keeps a copy apart from the copies of the database.
+Without it every connection has to be made again, but nothing else is lost.
+**Answer: as recommended,** by the owner on 30 December 2026.
+
+**F71. May part A add its table?** Needed before steps 3.2 and 3.3.
+The data model has `secrets`, and more columns on `providers`: its secret, its limit and whether it is connected.
+Recommendation: yes, both belong to `connect`. What a provider cost is counted from the calls and not stored, unlike in the data model.
+The tables for services are asked about with part B.
+**Answer: as recommended,** by the owner on 30 December 2026.
+
+**F72. Which model providers can be connected, and who says where they run?** Needed before step 3.4.
+The frame lists five, lets the owner choose "In the EU" or "Outside the EU", and has "Another provider, by its address". A wrong choice
+would let personal data out of the EU (R-20), and a wrong address would give a key away. It is also open what happens to
+memories with personal data before a provider outside the EU works here (F60, point 9).
+Recommendation: only the provider of F24, and only in the EU. The place and the address are fixed in the program and shown. Every other provider is a
+small step of its own when the owner wants it, and one outside the EU first needs the answer to F60. No provider by its address.
+**Answer: as recommended,** by the owner on 30 December 2026. Later that day the owner said about F24: "I can choose
+Mistral or any other." How we read it, not confirmed by the owner: "only the provider of F24" no longer holds, and each provider in the frame
+that runs language models gets its small step, Mistral first, then OpenAI, Claude models, Gemini models and DeepSeek. We chose the
+order. We keep the rest: the place and the address are fixed in the program, no provider by its address, and one outside the EU
+waits for the answer to F60, point 9.
+
+**F73. Do we ask OpenAI to let Growth OS use a ChatGPT plan?** Needed before those frames are built.
+Recommendation: not now. Only the owner can ask OpenAI, and a key does the same.
+**Answer: as recommended,** by the owner on 30 December 2026.
+
+**F74. Is what the owner changes in "Costs and access" the yes itself?** Needed before step 3.2.
+The gate asks about every change of a key or a limit that an agent wants. The frames let the owner set a limit and add, replace and
+remove a key in a dialog, without a question in the inbox.
+Recommendation: as in the frames. The log keeps who changed what and when, and never the key. An agent has no way to it.
+**Answer: as recommended,** by the owner on 30 December 2026.
+
+**F75. How does Growth OS warn before the limit of a provider?** Needed before step 3.2.
+R-26 warns at 80% and stops at 100%. The frames of a provider show only 100%, where "agents move to their backups and you are asked".
+Recommendation: from 80% on a message stands on "Costs and access" that says how much is left. At 100% the agent whose step
+did not fit asks to raise the limit, once a month for a provider, like for its own limit. Without another provider the work waits.
+**Answer: as recommended,** by the owner on 30 December 2026.
+
+**F76. Is there one limit for the AI of the whole company before Budgets?** The frames show "€2,310 of €3,000" for all agents. Budgets come in
+phase 6.
+Recommendation: no. Until then each agent has its limit, each provider gets one, and the page shows the sum of the agents' limits.
+**Answer: as recommended,** by the owner on 30 December 2026.
+
+**F77. Where does "Costs and access" differ from its frame?** Built in step 3.1, filled in by F37.
+
+1. **Left out until they work:** the connections, "Suggest a service", the limit and the state of a provider with "Manage" and "Connect"
+   (steps 3.2 to 3.5 and part B), "Change", which leads to Budgets (phase 6), and "See the last check". No provider stands there that
+   Growth OS does not know.
+2. **The limit under "AI spend this month"** is the sum of the limits of all agents. Each agent stops at its own (R-26). Agents of a
+   business that you dropped no longer count, and what they cost this month stays in the sum.
+3. **"Headquarters and auditors"** are those of the company chart. An auditor in the team of a business counts here. A group that
+   cost nothing this month is left out.
+4. **"Cost per finished task"** is what all calls of the tasks cost that were finished in that month, shared by their number and rounded up. It
+   counts the checker and earlier tries, also when they were in the month before. A task that failed or was sent back is not
+   finished. The answers to your questions are in the spend and not in here.
+5. **"Last used"** is when a model of the provider last answered.
+6. **Less than one euro is "Under €1"**, and what is left is rounded down, so it never says more than there is. Two currencies stand by themselves.
+   The minus sign stands only before a full amount.
+7. **Added states:** loading, no provider, no finished task, nothing left, no agent with a limit, when the bar and what is
+   left are not there, a group of which no agent has a limit, when nobody is counted, and the page that could not be loaded.
+8. **New words:** "Where the models of the agents come from, and what the AI costs.", "Hosted in the EU and outside it. What runs outside
+   never sees personal data.", "Not used yet.", "The limit is that of all agents together. Each one has its own.", "Nothing left
+   this month", "Each agent only reaches the tools named for it.", "No task yet", "No task", "Agents need a model to do any work. Connecting one
+   here comes later.", "Costs and access could not be loaded" and "The agents keep working inside their limits. Only this page is
+   missing.", "this month" after the cost of a provider instead of "of a €2,200 limit", and "All agents spent … of …", which is only
+   read out.
+9. **A provider that decides** says "1 model in use" like any other, and not "1 decision model in use, Jev 1.13". The providers stand in the
+   order of their names.
+
+The picture is `docs/evidence/step-3.1-access.jpg`.
+
+**Answer: used**, by F37.
+
+**F78. How does the limit of a provider work, and where does it differ from its frames?** Built in step 3.2, filled in by F37.
+
+1. **No provider has a limit until you set one.** Its row then says "€1,740 of a €2,200 limit" and else "€1,740 this month". The
+   limit is a whole amount above 0, in the currency of the provider's models. A model that is paid in another currency than the limit is not
+   asked, because nobody could say when the limit is reached.
+2. **At the limit** the agent whose step did not fit asks you once for that limit and month. "Raise the limit" on the page leads to that question
+   in the inbox, so that there is one place to answer. When you kept the limit, or no agent has asked yet, the same button opens the dialog, and
+   nothing on the page is pink.
+3. **Work without a backup from another provider** waits for your answer. It looks again after ten minutes at the latest, and at once when you
+   change the limit. When you keep the limit, it fails and says why, as at an agent's own limit. It waits also when the only other model does
+   not answer.
+4. **What you set in the dialog** is the yes itself (F74) and is written into the log. A step that is being checked in that moment still counts
+   with the limit before. A question about the old limit stays in the inbox. A yes to it
+   then changes nothing, because it names the limit that it was asked about. Undoing an earlier yes does not change it either. When you stopped
+   the team whose agent asked, the question waits until you start that team again, and until then only the dialog changes the limit.
+5. **Left out:** what the backups cost compared with it ("about twice as much"), because no price is compared yet, "Connected", the key,
+   "Replace the key" and "Remove" (steps 3.4 and 3.5).
+6. **Other words than the frame:** "Save the limit" and "Keep the limit" instead of "Save" and "Cancel" (R-38), and "Not now" when there is
+   no limit yet.
+7. **Added states:** near the limit, from 80% on (F75), the limit that you kept, work that stops, a provider without a limit, a limit
+   that changed while you were writing, a wrong amount, saved, and not saved.
+8. **New words:** "… is near its limit", "At the limit, agents move to their backups and you are asked." in that notice, "Change the limit",
+   "… agents work with their backups.", "… agents have work without a backup from another provider, and that work stops.", "In the EU and outside it.
+   What runs outside never sees personal data.", "No agent yet", "Write a whole amount above 0.", "Use at most …", "Meanwhile the
+   limit is …. Save again to replace it.", "… may now cost … a month.", "The limit was not saved." and "The limit may not be saved."
+   In the inbox: "Raise the monthly limit of … to …?", "Raise it to …, or leave it until ….", "… has cost … of … this month. The next step of … could pass
+   the limit.", "Up to … more a month.", "Keep …", "Limit of … raised to …", "The agents go on with the models of ….", "Limit of … stays at …",
+   "The agents work with their backups until …. Work without a backup from another provider stops." and "the limit stays at …, and the agents work
+   with their backups until …. Work without a backup from another provider waits."
+
+The picture is `docs/evidence/step-3.2-provider-limit.jpg`.
+
+**Answer: used**, by F37.
+
+**F79. How is the master key kept, and what do you do with it?** Built in step 3.3, after F70. Nothing is needed from you before there is a
+host.
+
+1. **It is made once on the server** with `growthos new-master-key FILE`. The command never shows it and never replaces a file. The program does
+   not make one by itself, because a new key beside old secrets would look like a loss.
+2. **You keep a copy** of that file, apart from the database and its backups. Whoever has both can read every key.
+3. **The program does not start** without the file, with another key, or when others on the server may read the file. It names the setting
+   `GROWTHOS_MASTER_KEY_FILE` and never what is in the file.
+4. **Changing it** is a command as well, `growthos change-master-key`. Nothing that is connected has to be connected
+   again, and when it is interrupted, the same command finishes it. The api and the worker are started again after it.
+   Keep the copy of the old key as long as you keep backups of the database from before.
+5. **On a machine for development** `just dev` makes one in the home folder, for the database of that machine.
+
+No screen shows any of this, and no word on a page is new.
+
+**Answer: used**, because it follows F70.
+
+**F80. Where does the page of an industry differ from its frames?** Built in step 2.14 from `R2-Industry-Plain` and
+`R2-Industry-One-Plain`, filled in by F37 and with F28 as recommended.
+
+1. **Left out until they work:** money, customers and "Together" (F28), as the notes of the frames say, and "One business so
+   far" with "See them", because no agent collects ideas yet (phase 4).
+2. **It shows the businesses that were launched**, in the order of the map. Before that a business stands in Production.
+3. **The icon is the same for each industry**, as on the map (F55).
+4. **Whoever began a task last stands on the card**, with the name of the task: "Clara Test a new headline". The frame has
+   words of its own for it.
+5. **An industry without a business is no page.** A link to it opens Overview (F21).
+6. **New words:** "1 business", "2 businesses, 1 fully running", "2 businesses, none fully running" and "3 businesses, all fully
+   running". What is stopped or paused is not counted as running (R-09).
+
+The picture is `docs/evidence/step-2.14-industry.jpg`.
+
+**Answer: used**, by F37.
+
+**F81. Where does a business, "Now", differ from its frames?** Built in the first part of step 2.15 from `R2-Biz-Now-Plain`,
+`R2-Biz-PauseConfirm-Plain` and `R2-Biz-Paused-Plain`, filled in by F37 and with F28, F30 and F50.
+
+1. **A business opens on "Now"**, as the design says. Until this step it opened on "Plan and results" (F27, F64).
+2. **Left out until they work**, as the notes of the frames say: money and customers (F28), the team index with "Performance"
+   (phase 3) and calling the team (phase 8). Also "Talking about", because agents do not talk to each other yet, "For you
+   to do" with the launch checks (phase 4), and the suggestions beside the field, because nobody could answer them yet (F65).
+   "Set the focus" is in F82.
+3. **The line on top says what the business does**, when somebody wrote it. The frame has a report of the week, which no agent
+   writes yet.
+4. **"Last decision" is your last answer about this business that still holds.** A yes that was not done, or that you took
+   back, does not stand there.
+5. **Pausing stops everybody**, also whoever answers customers. The frame says that customers still get answers from Sofia.
+   That is not true yet: no agent is an exception. So the page says what really happens: everybody finishes the step in progress and starts
+   nothing new, shared teams start nothing for this business either, and what you already approved still happens (F50).
+6. **"Start again" starts nobody whom you paused alone.** A start that comes late ends no newer pause.
+7. **The big number is how many agents there are**, and the line under it says what they do: "3 at a task, 1 waits for you, 1 free."
+   The frame says "5 agents working" also when the business is paused, and nothing that stands still is called working (R-09).
+8. **A paused business is called paused** on the map, in its industry and in its header, and each of its agents says "Invoice check is
+   paused" with the way there. While it is paused its question waits in the inbox and not here, as on the page of a
+   paused agent. An answer or an "Undo" that failed is said all the same. A task that
+   nobody goes on with says "Stopped or paused. Started 09:20." on its page and "Stopped or paused, started 09:20" on the page of its
+   agent, also after one agent was paused or everything was stopped. Before, both said "Running since".
+9. **"Ask" goes to whoever leads the business**, and opens the talk. A question that was not sent stays, and can be sent again.
+10. **New words:** those of points 5, 7 and 8, "Paused. Nobody starts anything new.", "Paused. 1 agent still finishes a step.", "Still
+   happens", "What you already approved", "New steps and new tasks, also of shared teams", "Agents start nothing new. What you already
+   approved still happens.", "Invoice check may still be working", "Invoice check did not start again", "Invoice check may be
+   working again", "Open Invoice check" and "Nobody works here yet."
+
+The picture is `docs/evidence/step-2.15-now.jpg`.
+
+**Answer: used**, by F37. **Open: should support go on while a business is paused?** The frame wants that. Recommendation: yes, once
+an agent answers customers (phase 5), as a choice in the dialog.
+
+**F82. What does "Set the focus" do?** Built in the second part of step 2.15 from `R2-Biz-Focus-Plain` and `R2-Biz-FocusSet-Plain`,
+filled in by F37 and with F32.
+
+1. **Each agent reads the focus with its next step** for the business, also whoever checks work, answers you or writes a task,
+   and a shared team while it works for this business. It says what comes first. It allows nothing: what needs your yes still needs it.
+   A number in it can stand in an answer, with "The focus that you set" as its source (R-16). A business without agents of its own has
+   no field for a focus, as it has none for a question.
+2. **The page does not say "Maya changed today's plan"**, because no agent writes plans yet. It says "Each agent reads it with its
+   next step." Once a manager writes the plan, that agent reads the focus too, and the sentence of the frame can come back.
+3. **"Undo" works for ten minutes**, like an answer (R-08), and brings the focus before it back. After that you set another one.
+4. **The focus that counts stands beside the last decision**, under "Focus". The frame shows it only right after it was set.
+5. **What waits for you still stands there** after a focus was set. The frame has the focus in its place.
+6. **At most 500 letters**, because it goes with every step of every agent of the business and costs money each time.
+7. Both are in the log. The words stay as you wrote them.
+8. **New words:** "The focus that you set", "New focus: ... Each agent reads it with its next step.", "The focus was not set", "The focus may not be set", "The
+   focus still counts", "The focus may still count", "Another focus counts now. Look at it again, then decide." and "This can no longer be
+   undone. Set another focus instead."
+
+The picture is `docs/evidence/step-2.15-focus.jpg`.
+
+**Answer: used**, by F37.
+
+**F83. How does the owner connect a provider of models, and where does it differ from its frames?** Built in step 3.4 from
+`R7-Access-Provider`, `R7-Access-Provider-Error` and `R7-Access-Provider-Added`, after F24, F72 and F74.
+
+1. **"Connect and test" tries the key first.** It asks the provider which models the key may use, which costs nothing. Only a key that was
+   taken goes into the vault. Then its models can be chosen, its limit is set, and the log says who connected it and when.
+2. **Why a key was not taken** is said at the field, in our words: the provider refused it, the account cannot pay, the key may not
+   use the models, or the provider did not answer. The last one says nothing about the key, so it is not told as a refusal. The
+   notes of the design want the provider's reason. Its words can repeat the key, so they are never shown (R-19).
+3. **"Where it runs" is told and not chosen,** and there is no provider by its address (F72).
+4. **For Mistral it says** "In the EU, Norway, Iceland, Liechtenstein and Switzerland. Its models see no personal data yet." It stays so until the owner
+   answers the open question in F24.
+5. **A model that may see no personal data gets no memories,** because nothing says yet which of them hold any (F60, point 9). It cannot
+   name one as a source either. When its backup may see personal data, the backup gets them. What was said with a memory can repeat it, so from
+   then on the task or the talk counts as personal and goes only to models that may see that.
+6. **The list has only providers that Growth OS can connect to.** Today that is Mistral. The others follow in step 3.4b.
+7. **The limit is empty at first.** The €300 in the frame is an example, and an amount of money is the owner's to choose.
+8. **Another provider chosen in the dialog empties the key,** so that a key never goes to a provider that it is not from. The key is also gone when the
+   dialog closes.
+9. **A provider that is known without a key** says so in its row and has "Connect". Another key for one that is connected comes in step 3.5.
+10. **Left out:** "Elias (R&D lead) tries them on past work before he suggests any", because no agent does that yet. In its place stands "Choose them in
+    Models." "Models" without a provider leads here with "Add a provider".
+11. **The row of a new provider** does not say "Connected today", because the page does not know the day, and says "0 models in use" and "Not used yet" in place of
+    "No agent uses it yet". When two windows connect the same one, the second reads that its key and limit were not kept.
+12. **New words:** "Not connected, so none of its models is asked.", "Paste the key first.", "Mistral was not connected.", "Mistral may not be connected.",
+    "Hosted in the EU and EFTA. No personal data yet.", the sentence in point 4, "No agent uses its models yet. Choose them in Models.", "Its models that agents use are asked from now on.", "Mistral was
+    connected in another window meanwhile. This key and this limit were not kept.", "Agents need a model to
+    do any work. Connect a provider, then choose which model does which work.", "The key is right, but the account cannot pay. Look at the credit and the limits of
+    your account at the provider, then try again.", "The key is right, but may not use the models. Allow it at the provider, or paste another
+    key.", "The provider did not answer, so the key was not tried. Try again in a few minutes.", "This provider is connected already. Look at it again."
+
+The picture is `docs/evidence/step-3.4-provider.jpg`. It was built from Mistral's documentation, and nobody has tried it with a real key.
+
+**Answer: used**, by F37.

@@ -11,6 +11,7 @@ use time::{Duration, OffsetDateTime};
 
 use super::{Found, Refused};
 use crate::records::{self, Agent};
+use crate::still::Still;
 use crate::tasks::{self, Proof, State};
 use crate::{limit, router};
 
@@ -260,6 +261,7 @@ async fn finished(
     when: &str,
 ) -> Result<Table, Refused> {
     let mut all = tasks::of_business(work, business, from).await?;
+    let still = Still::read(work).await?;
     all.retain(|one| staff.may_see(one.agent));
     let count = |state: fn(State) -> bool| {
         all.iter()
@@ -286,6 +288,7 @@ async fn finished(
             "task": one.title,
             "agent": staff.name(one.agent),
             "state": match one.state {
+                State::Running | State::Waiting if still.task(&one.upcoming) => "stopped or paused",
                 State::Running => "running",
                 State::Waiting => "waiting",
                 State::Done => "done",

@@ -106,6 +106,8 @@ pub struct Business {
     pub stage: Stage,
     pub running: Running,
     pub health: Option<Health>,
+    /// Since when its agents begin nothing new. Nothing while it is not paused.
+    pub paused_at: Option<OffsetDateTime>,
     /// What it does, in one line. Nothing until somebody wrote it.
     pub summary: Option<String>,
     /// The owner ended it.
@@ -376,7 +378,7 @@ fn read_agent(row: &PgRow) -> Result<Agent, Error> {
 pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
     let rows = sqlx::query(
         "select b.id, b.industry_id, i.name as industry_name, b.name, b.stage, b.running, b.health,
-                nullif(b.summary, '') as summary, b.dropped_at is not null as dropped
+                nullif(b.summary, '') as summary, b.paused_at, b.dropped_at is not null as dropped
            from app.businesses b left join app.industries i on i.id = b.industry_id order by b.id",
     )
     .fetch_all(work.connection())
@@ -396,6 +398,7 @@ pub async fn businesses(work: &mut Work) -> Result<Vec<Business>, Error> {
                 running: read(row, "running", Running::ALL, Running::stored)?,
                 health: health(row)?,
                 summary: row.try_get("summary")?,
+                paused_at: row.try_get("paused_at")?,
                 dropped: row.try_get("dropped")?,
             })
         })
@@ -504,7 +507,7 @@ pub async fn facts(work: &mut Work, working: Working<'_>) -> Result<Facts, Error
                    from app.agents a
                    join app.teams t on t.id = a.team_id
                    left join app.businesses b on b.id = t.business_id
-                  where a.state <> 'paused' and b.dropped_at is null
+                  where a.state <> 'paused' and b.dropped_at is null and b.paused_at is null
                     and ($1::uuid[] is null or a.team_id = any($1)))",
     )
     .bind(teams)
@@ -613,6 +616,57 @@ pub async fn resume(
     .execute(work.connection())
     .await?;
     told(work, id, resumed.rows_affected()).await
+}
+
+/// Lets nobody begin another step for a business: not its own agents, and no shared team. Says whether that is
+/// new. An agent that is paused by itself stays so when the business goes on.
+///
+/// # Errors
+///
+/// Returns an error if the database refuses or cannot be reached.
+pub async fn pause_business(
+    work: &mut Work,
+    id: BusinessId,
+    now: OffsetDateTime,
+) -> Result<bool, Error> {
+    let paused =
+        sqlx::query("update app.businesses set paused_at = $2 where id = $1 and paused_at is null")
+            .bind(Uuid::from(id))
+            .bind(now)
+            .execute(work.connection())
+            .await?;
+    told_all(work, id, paused.rows_affected()).await
+}
+
+/// Ends the pause that began at `paused_at`, and no later one. Says whether that is new.
+///
+/// # Errors
+///
+/// Returns an error if the database refuses or cannot be reached.
+pub async fn resume_business(
+    work: &mut Work,
+    id: BusinessId,
+    paused_at: OffsetDateTime,
+) -> Result<bool, Error> {
+    let resumed =
+        sqlx::query("update app.businesses set paused_at = null where id = $1 and paused_at = $2")
+            .bind(Uuid::from(id))
+            .bind(paused_at)
+            .execute(work.connection())
+            .await?;
+    told_all(work, id, resumed.rows_affected()).await
+}
+
+/// Each of its agents stands somewhere else now.
+async fn told_all(work: &mut Work, id: BusinessId, changed: u64) -> Result<bool, Error> {
+    if changed == 0 {
+        return Ok(false);
+    }
+    let own = agents(work).await?.into_iter();
+    for agent in own.filter(|agent| agent.business == Some(id)) {
+        events::tell(work, Event::AgentState(agent.id)).await?;
+    }
+    Ok(true)
 }
 
 async fn told(work: &mut Work, id: AgentId, changed: u64) -> Result<bool, Error> {

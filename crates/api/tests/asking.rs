@@ -184,6 +184,7 @@ mod ask_screen {
                     "who": null, "kind": "question", "text": "Why is Table notes late?",
                     "at": "2026-12-25T10:15:00Z",
                 }],
+                "task": null,
                 "sources": [],
             })
         );
@@ -392,5 +393,168 @@ mod ask_screen {
             assert_eq!(answer.status, 401, "{method} {path}");
         }
         assert_eq!(desk.page().await["lately"].as_array().unwrap().len(), 1);
+    }
+
+    impl Desk {
+        async fn make_task(&self, from: &str) -> Answer {
+            self.send("POST", &format!("/ask/{from}/task"), "").await
+        }
+
+        async fn an_answer(&self) -> String {
+            let id = self.asked("Which ads work?", Value::Null).await;
+            let words = [Some("Search ads."), None];
+            self.found(&id, "Clara", "answered", words, json!([])).await;
+            id
+        }
+
+        /// Writes the end of the writing, as the worker would when nothing needs a yes.
+        async fn wrote(&self, id: &str, state: &str, text: &str) {
+            let mut work = self.begin().await;
+            sqlx::query("update app.answers set agent_id = asked_agent_id, state = $2, text = $3, over_at = asked_at where id = $1")
+                .bind(id.parse::<Uuid>().unwrap())
+                .bind(state)
+                .bind(text)
+                .execute(work.connection())
+                .await
+                .unwrap();
+            work.commit().await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_turned_into_one_task() {
+        let desk = Desk::new().await;
+        let from = desk.an_answer().await;
+        let talk = desk.make_task(&from).await;
+        assert_eq!(talk.status, 200, "{}", talk.body);
+        let clara = json!({ "name": "Clara", "role": "Ads manager", "face": talk.body["task"]["who"]["face"] });
+        assert_eq!(talk.body["state"], "looking");
+        // Nobody was chosen, and the owner asks whoever knows best again.
+        assert_eq!(talk.body["to"], Value::Null);
+        assert_eq!(
+            talk.body["task"],
+            json!({ "from": from, "who": clara, "state": "writing", "title": null, "needs": [], "question": null, "task": null })
+        );
+        let texts = |talk: &Value| -> Vec<String> {
+            let lines = talk["lines"].as_array().unwrap();
+            lines
+                .iter()
+                .map(|line| line["kind"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        assert_eq!(texts(&talk.body), ["question", "step", "answer"]);
+
+        // A second press is the same task. It has one job, and is not among what was asked.
+        let id = talk.body["id"].as_str().unwrap().to_owned();
+        assert_eq!(desk.make_task(&from).await.body["id"], json!(id));
+        let mut work = desk.begin().await;
+        let jobs: i64 =
+            sqlx::query_scalar("select count(*) from app.jobs where kind = $1 and subject_id = $2")
+                .bind(ANSWER)
+                .bind(id.parse::<Uuid>().unwrap())
+                .fetch_one(work.connection())
+                .await
+                .unwrap();
+        assert_eq!(jobs, 1);
+        drop(work);
+        assert_eq!(desk.page().await["lately"].as_array().unwrap().len(), 1);
+
+        // Nothing came of it, so the next press is another try.
+        desk.wrote(&id, "failed", "The AI models gave no answer.")
+            .await;
+        let talk = desk.talk(&id).await;
+        assert_eq!(
+            (&talk["state"], &talk["task"]["state"]),
+            (&json!("failed"), &json!("failed"))
+        );
+        assert_eq!(texts(&talk), ["question", "step", "answer", "failure"]);
+        let again = desk.make_task(&from).await.body;
+        assert_ne!(again["id"], json!(id));
+
+        let id = again["id"].as_str().unwrap();
+        desk.wrote(id, "answered", "Stop the ads.").await;
+        let talk = desk.talk(id).await;
+        assert_eq!(texts(&talk), ["question", "step", "answer", "task"]);
+        assert_eq!(talk["task"]["title"], "Stop the ads");
+        // It did not start, so the same answer can be turned into another one.
+        assert_eq!(talk["task"]["state"], "over");
+        let other = desk.make_task(&from).await.body;
+        assert_ne!(other["id"], talk["id"]);
+        assert_eq!(other["task"]["state"], "writing");
+        // The talk goes on, and what was said about the task stays in it.
+        let more = desk.asked("Why?", json!(id)).await;
+        let talk = desk.talk(&more).await;
+        assert_eq!(
+            texts(&talk),
+            ["question", "step", "answer", "task", "question"]
+        );
+        assert_eq!(talk["task"], Value::Null);
+
+        // The one that was left starts after all, because the owner took the "no" back. The next press leads to
+        // it, although nothing came of the last one.
+        desk.wrote(other["id"].as_str().unwrap(), "failed", "Nobody could.")
+            .await;
+        let mut work = desk.begin().await;
+        sqlx::query(
+            "insert into app.tasks (id, agent_id, title, why, started_at, kind, currency, checker_id, answer_id)
+             select $1, asked_agent_id, 'Stop the ads', 'They bring nobody', asked_at, 'ads', 'EUR',
+                    (select id from app.agents where id <> asked_agent_id limit 1), id
+               from app.answers where id = $2",
+        )
+        .bind(Uuid::now_v7())
+        .bind(id.parse::<Uuid>().unwrap())
+        .execute(work.connection())
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        let talk = desk.make_task(&from).await.body;
+        assert_eq!(
+            (&talk["id"], &talk["task"]["state"]),
+            (&json!(id), &json!("started"))
+        );
+    }
+
+    /// Two windows are open on the same answer.
+    #[tokio::test]
+    async fn pressed_twice_at_once_it_is_one_task() {
+        let desk = Desk::new().await;
+        for _ in 0..5 {
+            let from = desk.an_answer().await;
+            let (one, two, three, four) = tokio::join!(
+                desk.make_task(&from),
+                desk.make_task(&from),
+                desk.make_task(&from),
+                desk.make_task(&from)
+            );
+            for other in [two, three, four] {
+                assert_eq!((one.status, other.status), (200, 200));
+                assert_eq!(one.body["id"], other.body["id"]);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn only_an_answer_becomes_a_task() {
+        let desk = Desk::new().await;
+        let looking = desk.asked("Which ads work?", Value::Null).await;
+        assert_eq!(desk.make_task(&looking).await.status, 404);
+        desk.found(&looking, "Clara", "failed", [Some("No."), None], json!([]))
+            .await;
+        assert_eq!(desk.make_task(&looking).await.status, 404);
+        assert_eq!(desk.make_task(NOBODY).await.status, 404);
+        let from = desk.an_answer().await;
+        let task = desk.make_task(&from).await.body["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        desk.wrote(&task, "answered", "Stop the ads").await;
+        assert_eq!(desk.make_task(&task).await.status, 404);
+        let unknown = desk.asked("How many?", Value::Null).await;
+        let words = [Some("Nobody knows."), Some("Sofia could ask them.")];
+        desk.found(&unknown, "Victoria", "unknown", words, json!([]))
+            .await;
+        assert_eq!(desk.make_task(&unknown).await.status, 200);
+        let path = format!("/api/v1/ask/{unknown}/task");
+        assert_eq!(desk.app.ask("POST", &path, "", "").await.status, 401);
     }
 }

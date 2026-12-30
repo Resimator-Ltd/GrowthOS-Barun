@@ -17,6 +17,7 @@ use crate::Shared;
 use crate::body::{Body, Id};
 use crate::map::{BusinessRunning, BusinessStage, running, stage};
 use crate::memory::plain;
+use crate::now::{self, BusinessNow};
 use crate::problem::Problem;
 use crate::questions::{BusinessHealth, health};
 use crate::stop::Standing;
@@ -24,7 +25,7 @@ use crate::stop::Standing;
 /// The largest target that a goal can have. A figure above it is a slip of the finger.
 const LARGEST: i32 = 1_000_000_000;
 
-/// Everything on the page of a business, on its tab "Plan and results".
+/// Everything on the page of a business, on its tabs "Now" and "Plan and results".
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BusinessPlan {
@@ -33,7 +34,7 @@ pub(crate) struct BusinessPlan {
     name: String,
     /// Null while it is in no industry.
     #[schema(required)]
-    industry: Option<String>,
+    industry: Option<InIndustry>,
     /// Whether it was launched.
     launched: bool,
     /// Null until something measured it.
@@ -41,6 +42,8 @@ pub(crate) struct BusinessPlan {
     health: Option<BusinessHealth>,
     stage: BusinessStage,
     running: BusinessRunning,
+    paused: bool,
+    now: BusinessNow,
     agents: usize,
     /// How many of them are not stopped or paused (R-09).
     working: usize,
@@ -94,6 +97,14 @@ pub(crate) struct PlannedTask {
     /// The agent that does it.
     who: String,
     state: PlannedState,
+}
+
+/// With what leads to its page.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct InIndustry {
+    #[schema(value_type = String)]
+    id: Uuid,
+    name: String,
 }
 
 #[derive(Clone, Copy, Serialize, ToSchema)]
@@ -182,7 +193,13 @@ pub(crate) async fn set_goal(
     Ok(Json(page))
 }
 
-async fn show(
+impl BusinessPlan {
+    pub(crate) const fn is_paused(&self) -> bool {
+        self.paused
+    }
+}
+
+pub(crate) async fn show(
     work: &mut Work,
     id: BusinessId,
     now: OffsetDateTime,
@@ -230,17 +247,29 @@ async fn show(
         });
     }
     let week = plan::this_week(work, id, now).await?;
-    let own = || everybody.iter().filter(|one| one.business == Some(id));
+    let own: Vec<_> = everybody
+        .iter()
+        .filter(|one| one.business == Some(id))
+        .collect();
+    let at_work = now::read(work, &business, &own, &standing, now).await?;
     Ok(BusinessPlan {
         id: id.into(),
         name: business.name,
-        industry: business.industry_name,
+        industry: business
+            .industry
+            .zip(business.industry_name)
+            .map(|(id, name)| InIndustry {
+                id: id.into(),
+                name,
+            }),
         launched: business.stage as i16 >= Stage::Launching as i16,
         health: business.health.map(health),
         stage: stage(business.stage),
         running: running(business.running),
-        agents: own().count(),
-        working: own().filter(|one| !standing.stands_still(one)).count(),
+        paused: business.paused_at.is_some(),
+        now: at_work,
+        agents: own.len(),
+        working: own.iter().filter(|one| !standing.stands_still(one)).count(),
         goal: goals.remove(&None),
         teams,
         week: WeekFigures {
@@ -274,8 +303,8 @@ fn planned(
         who: agent.name.clone(),
         state: match task.state {
             // Whoever finishes a step still works, also after a stop.
-            State::Running if task.at_work => PlannedState::Doing,
-            State::Running if standing.stands_still(agent) => PlannedState::Still,
+            State::Running if task.upcoming.is_at_work => PlannedState::Doing,
+            State::Running if standing.task_stands_still(&task.upcoming) => PlannedState::Still,
             State::Running => PlannedState::Next,
             State::Waiting => PlannedState::Waiting,
             State::SentBack => PlannedState::SentBack,

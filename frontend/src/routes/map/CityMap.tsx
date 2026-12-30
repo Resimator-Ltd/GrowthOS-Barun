@@ -2,23 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type ChangeEvent, useRef, useState } from 'react';
 
-import { type CityMap as City, type MapBusiness, mapQuery } from '../../api/map';
+import { type CityMap as City, mapQuery } from '../../api/map';
 import { en } from '../../messages/en';
 import { ASK_EVERY } from '../../shell/connection';
 import { Page } from '../../shell/Page';
 import { oldNews, type OldNews, useFocusAfterFailure } from '../../shell/page-parts';
-import {
-  Banner,
-  Button,
-  Count,
-  EmptyState,
-  Health,
-  Icon,
-  ListRow,
-  Loader,
-  SearchField,
-  Section,
-} from '../../ui';
+import { Banner, Button, Count, EmptyState, Icon, Loader, SearchField, Section } from '../../ui';
+import { BusinessCard } from './BusinessCard';
+import { Decisions } from './Decisions';
 import { HappeningNow } from './HappeningNow';
 import './map.css';
 import { find, type Place, placesOf } from './search';
@@ -119,18 +110,7 @@ function Loaded({ map, old }: { map: City; old: OldNews }) {
         </div>
         <div>
           <Section title={en.map.decisions(decisions.length)}>
-            {decisions.length === 0 && <p className="ty-small inbox-soft">{en.map.nothingWaits}</p>}
-            {decisions.map(({ id, question, about }) => (
-              <div key={id} className="map-decision">
-                <ListRow
-                  title={question}
-                  note={about}
-                  onClick={() => {
-                    void navigate({ to: '/inbox/$questionId', params: { questionId: id } });
-                  }}
-                />
-              </div>
-            ))}
+            <Decisions of={decisions} />
           </Section>
           <HappeningNow map={map} />
         </div>
@@ -171,46 +151,11 @@ function PlaceRow({ place }: { place: Place }) {
         <ul className={wide ? 'map-cards map-wide' : 'map-cards'}>
           {businesses.map((business) => (
             <li key={business.id}>
-              <Card business={business} />
+              <BusinessCard business={business} />
             </li>
           ))}
         </ul>
       )}
     </section>
-  );
-}
-
-/** How far a business is or how much of it runs, and who does it. What stands still is not called running. */
-function stateOf({ stage, running, agents, working, teams }: MapBusiness): [string, string] {
-  const still = agents - working;
-  if (running === 'none') return [en.map.stage[stage], en.map.agentsHere(agents, still)];
-  if (agents > 0 && working === 0) return [en.map.allStill, en.map.teams(teams, 0)];
-  return [en.map.running[running], en.map.teams(teams, still)];
-}
-
-/** The card of the design system, with its classes. That one calls a business good when nothing is known
- * about its health, and it has a line that would be empty. */
-function Card({ business }: { business: MapBusiness }) {
-  const { id, name, line, health, questions } = business;
-  const navigate = useNavigate();
-  const [state, rest] = stateOf(business);
-  return (
-    <button
-      type="button"
-      className="go-bcard"
-      onClick={() => {
-        void navigate({ to: '/business/$businessId', params: { businessId: id } });
-      }}
-    >
-      <span className="go-bhead">
-        {health && <Health state={health} mark />}
-        <b>{name}</b>
-        <Count value={questions} />
-      </span>
-      {line !== null && <span className="go-line">{line}</span>}
-      <span className="go-run">
-        <b>{state}</b> {rest}
-      </span>
-    </button>
   );
 }

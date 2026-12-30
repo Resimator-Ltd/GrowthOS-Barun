@@ -1,0 +1,284 @@
+//! How the owner connects a provider of models with a key (F72, F74). Against a server on this machine, with an
+//! invented key.
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use growthos_connect::models::Connected;
+use growthos_connect::providers::mistral::Mistral;
+use growthos_connect::providers::{self, Connects, NotTaken};
+use growthos_connect::vault::{Of, Secret, Vault};
+use growthos_domain::models::Models;
+use growthos_domain::{Currency, MemberId, Money, SecretId, WorkspaceId};
+use growthos_store::Work;
+use growthos_store::testing::TestDatabase;
+use time::OffsetDateTime;
+use time::macros::datetime;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use uuid::Uuid;
+
+const NOW: OffsetDateTime = datetime!(2026-12-30 09:20 UTC);
+const LIMIT: Money = Money {
+    cents: 30_000,
+    currency: Currency::EUR,
+};
+
+fn key() -> Secret {
+    Secret::new("an invented key".to_owned())
+}
+
+/// Says the same to everybody, and remembers what it was asked.
+async fn server(says: String) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let remember = asked.clone();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut request = Vec::new();
+            let mut part = [0; 1_024];
+            while !request.ends_with(b"\r\n\r\n") {
+                match stream.read(&mut part).await {
+                    Ok(length @ 1..) => request.extend_from_slice(&part[..length]),
+                    _ => break,
+                }
+            }
+            remember
+                .lock()
+                .unwrap()
+                .push(String::from_utf8(request).unwrap());
+            let _ = stream.write_all(says.as_bytes()).await;
+        }
+    });
+    (address, asked)
+}
+
+fn answer(status: &str, body: &str) -> String {
+    let length = body.len();
+    format!("HTTP/1.1 {status}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}")
+}
+
+#[tokio::test]
+async fn connect_provider_tries_a_key_without_asking_a_model() {
+    let (address, asked) = server(answer("200 OK", r#"{"object": "list", "data": []}"#)).await;
+    let mistral = Mistral::for_test(address).unwrap();
+    assert_eq!(mistral.try_key(&key()).await, Ok(()));
+    let asked = asked.lock().unwrap().clone();
+    let [request] = &asked[..] else {
+        panic!("one call")
+    };
+    assert!(request.starts_with("GET /v1/models HTTP/1.1\r\n"));
+    assert!(request.contains("authorization: Bearer an invented key\r\n"));
+}
+
+/// What says nothing about the key is never told as a refused key.
+#[tokio::test]
+async fn connect_provider_says_why_a_key_was_not_taken() {
+    let (elsewhere, never) = server(answer("200 OK", "{}")).await;
+    let moved = format!(
+        "HTTP/1.1 307 Temporary Redirect\r\nLocation: {elsewhere}/v1/models\r\nContent-Length: 0\r\n\r\n"
+    );
+    for (says, why) in [
+        (
+            answer("401 Unauthorized", r#"{"detail": "Invalid API Key"}"#),
+            NotTaken::Refused,
+        ),
+        (answer("402 Payment Required", "{}"), NotTaken::NoMoney),
+        (answer("403 Forbidden", "{}"), NotTaken::NotAllowed),
+        (answer("429 Too Many Requests", "{}"), NotTaken::NoAnswer),
+        (
+            answer("500 Internal Server Error", "{}"),
+            NotTaken::NoAnswer,
+        ),
+        (moved, NotTaken::NoAnswer),
+        (String::new(), NotTaken::NoAnswer),
+    ] {
+        let (address, _) = server(says).await;
+        let mistral = Mistral::for_test(address).unwrap();
+        assert_eq!(mistral.try_key(&key()).await, Err(why));
+    }
+    assert!(never.lock().unwrap().is_empty(), "the key went on");
+    // Nobody is asked with what cannot be a key.
+    let (address, asked) = server(answer("200 OK", "{}")).await;
+    let mistral = Mistral::for_test(address).unwrap();
+    let lines = Secret::new("two\nlines".to_owned());
+    assert_eq!(mistral.try_key(&lines).await, Err(NotTaken::Refused));
+    assert!(asked.lock().unwrap().is_empty());
+}
+
+/// The page waits ten seconds. By then the owner has to read that the provider was silent.
+#[tokio::test]
+async fn connect_provider_gives_up_on_a_silent_one_before_the_page_does() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let mistral = Mistral::for_test(address).unwrap();
+    let key = key();
+    let tried = tokio::time::timeout(Duration::from_secs(9), mistral.try_key(&key)).await;
+    assert_eq!(tried, Ok(Err(NotTaken::NoAnswer)));
+}
+
+struct Desk {
+    database: TestDatabase,
+    workspace: WorkspaceId,
+    owner: MemberId,
+    vault: Vault,
+}
+
+impl Desk {
+    async fn new() -> Self {
+        let database = TestDatabase::new().await;
+        let workspace = database.store().create_workspace("One").await.unwrap();
+        let owner = Uuid::now_v7();
+        let mut work = database.store().begin(workspace).await.unwrap();
+        sqlx::query(
+            "insert into app.members (id, email, role) values ($1, 'owner@example.com', 'owner')",
+        )
+        .bind(owner)
+        .execute(work.connection())
+        .await
+        .unwrap();
+        work.commit().await.unwrap();
+        Self {
+            database,
+            workspace,
+            owner: owner.into(),
+            vault: Vault::for_test().unwrap(),
+        }
+    }
+
+    async fn work(&self) -> Work {
+        self.database.store().begin(self.workspace).await.unwrap()
+    }
+
+    /// Whether this call connected it.
+    async fn connect(&self) -> bool {
+        let known = Mistral::new().unwrap().known();
+        let (secret, mut work) = (key(), self.work().await);
+        let who = (self.owner, NOW);
+        let made = providers::connect(&mut work, &self.vault, known, (&secret, LIMIT), who).await;
+        work.commit().await.unwrap();
+        made.unwrap().is_some()
+    }
+}
+
+#[tokio::test]
+async fn connect_provider_makes_its_models_ready_and_writes_who_did_it() {
+    let desk = Desk::new().await;
+    assert!(desk.connect().await);
+    let mut work = desk.work().await;
+    let (id, secret, in_eu, cents): (Uuid, Uuid, bool, i64) = sqlx::query_as(
+        "select id, secret_id, hosted_in_eu, limit_cents from app.providers where name = 'Mistral'",
+    )
+    .fetch_one(work.connection())
+    .await
+    .unwrap();
+    // R-20: it also runs in EFTA, and the owner has not said that this counts.
+    assert_eq!((in_eu, cents), (false, 30_000));
+    let of = Of::Provider(id.into());
+    let opened = desk.vault.open(&mut work, SecretId::from(secret), of).await;
+    assert!(opened.unwrap().is_some());
+    let models: Vec<(String, bool, i64, i64, String)> = sqlx::query_as(
+        "select name, allowed_for_personal_data, input_cents, output_cents, currency::text
+           from app.models where provider_id = $1 order by name",
+    )
+    .bind(id)
+    .fetch_all(work.connection())
+    .await
+    .unwrap();
+    let euros =
+        |name: &str, input, output| (name.to_owned(), false, input, output, "EUR".to_owned());
+    assert_eq!(
+        models,
+        [
+            euros("mistral-large-4-0", 66, 197),
+            euros("mistral-small-2603", 15, 57),
+        ]
+    );
+    let log: Vec<(String, Uuid, String)> = sqlx::query_as(
+        "select event, actor_id, detail::jsonb ->> 'provider' from app.audit_log order by id",
+    )
+    .fetch_all(work.connection())
+    .await
+    .unwrap();
+    let by_owner = |event: &str| (event.to_owned(), Uuid::from(desk.owner), id.to_string());
+    assert_eq!(
+        log,
+        [
+            by_owner("provider_connected"),
+            by_owner("provider_limit_changed"),
+        ]
+    );
+    // It is connected, so this one changes nothing. Another key takes the place of the first in its own step.
+    drop(work);
+    assert!(!desk.connect().await);
+    let mut work = desk.work().await;
+    let same: Uuid = sqlx::query_scalar("select secret_id from app.providers")
+        .fetch_one(work.connection())
+        .await
+        .unwrap();
+    assert_eq!(same, secret);
+}
+
+#[tokio::test]
+async fn connect_provider_from_two_windows_connects_it_once() {
+    let desk = Desk::new().await;
+    let (one, two) = tokio::join!(desk.connect(), desk.connect());
+    assert!(one != two, "{one} {two}");
+    let mut work = desk.work().await;
+    let keys: i64 =
+        sqlx::query_scalar("select count(*) from app.secrets where kind = 'provider_key'")
+            .fetch_one(work.connection())
+            .await
+            .unwrap();
+    assert_eq!(keys, 1);
+}
+
+/// One that is known without a key, for example from the example data, keeps its models and what they cost. Where it runs is
+/// what the program knows, whatever was written down before (R-20).
+#[tokio::test]
+async fn connect_provider_takes_over_one_that_had_no_key() {
+    let desk = Desk::new().await;
+    let id = Uuid::now_v7();
+    let mut work = desk.work().await;
+    for insert in [
+        "insert into app.providers (id, name, hosted_in_eu) values ($1, 'Mistral', true)",
+        "insert into app.models (id, provider_id, name, kind, hosted_in_eu, allowed_for_personal_data,
+                                 input_cents, output_cents, currency)
+         values (gen_random_uuid(), $1, 'Older', 'language', true, true, 1, 1, 'EUR'),
+                (gen_random_uuid(), $1, 'mistral-large-4-0', 'language', true, true, 0, 0, 'USD')",
+    ] {
+        sqlx::query(insert)
+            .bind(id)
+            .execute(work.connection())
+            .await
+            .unwrap();
+    }
+    work.commit().await.unwrap();
+    assert!(desk.connect().await);
+    let mut work = desk.work().await;
+    let all: Vec<(Uuid, bool)> =
+        sqlx::query_as("select id, secret_id is not null from app.providers")
+            .fetch_all(work.connection())
+            .await
+            .unwrap();
+    assert_eq!(all, [(id, true)]);
+    drop(work);
+    let connected = Connected {
+        store: desk.database.store().clone(),
+        workspace: desk.workspace,
+        asks: None,
+    };
+    let offers = connected.all().await.unwrap();
+    assert_eq!(offers.len(), 3);
+    for offer in offers {
+        assert!(!offer.model.may_see_personal_data(), "{}", offer.name);
+        // The price is what the program knows too, or its limit would never stop it (R-26).
+        if offer.name == "mistral-large-4-0" {
+            let price = offer.model.price;
+            let is = (price.input_cents, price.output_cents, price.currency);
+            assert_eq!(is, (66, 197, Currency::EUR));
+        }
+    }
+}

@@ -112,8 +112,16 @@ id!(
     GoalId
 );
 id!(
+    /// What the owner wants a business to put first.
+    FocusId
+);
+id!(
     /// Somebody who runs models.
     ProviderId
+);
+id!(
+    /// A key or a token in the vault.
+    SecretId
 );
 id!(
     /// Which model does one kind of work of an agent, as somebody chose it once.

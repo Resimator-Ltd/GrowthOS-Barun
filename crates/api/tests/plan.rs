@@ -138,16 +138,20 @@ mod business_plan {
         let id = desk.business("Route day").await;
         let mut plan = desk.plan(id).await;
         let teams = plan["teams"].take();
+        // Who does what now has its own tests.
+        assert!(plan["now"].take().is_object());
         assert_eq!(
             plan,
             json!({
                 "id": id,
                 "name": "Route day",
-                "industry": plan["industry"],
+                "industry": null,
                 "launched": false,
                 "health": "Act",
                 "stage": "Validating",
                 "running": "none",
+                "paused": false,
+                "now": null,
                 "agents": 2,
                 "working": 2,
                 "goal": null,
@@ -361,5 +365,16 @@ mod business_plan {
         let path = format!("/api/v1/businesses/{dropped}/plan");
         let stranger = desk.app.ask("GET", &path, "", "").await;
         assert_eq!(stranger.status, 401);
+    }
+
+    #[tokio::test]
+    async fn a_business_knows_the_page_of_its_industry() {
+        let desk = Desk::new().await;
+        let invoices = desk.business("Invoice check").await;
+        let finance = desk.id("industries where name = 'Finance tech'").await;
+        assert_eq!(
+            desk.plan(invoices).await["industry"],
+            json!({ "id": finance, "name": "Finance tech" })
+        );
     }
 }

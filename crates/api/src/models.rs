@@ -37,8 +37,8 @@ pub(crate) struct AllModels {
 #[derive(Clone, Serialize, ToSchema)]
 pub(crate) struct Spent {
     /// In millionths of a cent, because most calls cost less than one.
-    millionths: i64,
-    currency: String,
+    pub(crate) millionths: i64,
+    pub(crate) currency: String,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -328,7 +328,7 @@ type Later<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// The models as they were read before the work began. Whoever reads them inside it needs a second
 /// connection to the database, and with many pages at once there is none left. The router looks again before
 /// it asks a model (R-20).
-struct Offers(Vec<Offer>);
+pub(crate) struct Offers(pub(crate) Vec<Offer>);
 
 impl Models for Offers {
     fn all(&self) -> Later<'_, Result<Vec<Offer>, Away>> {
@@ -347,7 +347,7 @@ impl Models for Offers {
     }
 }
 
-async fn offers(shared: &Shared) -> Result<Offers, Problem> {
+pub(crate) async fn offers(shared: &Shared) -> Result<Offers, Problem> {
     let offers = shared.models.all().await;
     offers.map(Offers).map_err(|_| Problem::server_error())
 }
@@ -424,7 +424,7 @@ fn options(offers: &[Offer], agent: &Agent, chosen: &Chosen, used: &[Used]) -> V
         .map(|(model, offer)| ModelOption {
             id: model.id.into(),
             name: offer.name.clone(),
-            provider: offer.provider.clone(),
+            provider: offer.model.provider.name.clone(),
             hosted_in_eu: model.hosted_in_eu,
             refused: if chosen.personal_data && !model.may_see_personal_data() {
                 Some(WhyNot::PersonalData)
@@ -449,7 +449,7 @@ fn is_of(call: &Used, chosen: &Chosen) -> bool {
     call.agent == chosen.agent && call.kind == chosen.kind
 }
 
-fn sum<'a>(calls: impl IntoIterator<Item = &'a Used>) -> Vec<Spent> {
+pub(crate) fn sum<'a>(calls: impl IntoIterator<Item = &'a Used>) -> Vec<Spent> {
     let mut by_currency: BTreeMap<String, i64> = BTreeMap::new();
     for call in calls {
         let currency: Currency = call.currency;
@@ -473,7 +473,7 @@ fn one_model(offer: &Offer, chosen: &[Chosen], used: &[Used], quiet: Option<&Qui
     OneModel {
         id: id.into(),
         name: offer.name.clone(),
-        provider: offer.provider.clone(),
+        provider: offer.model.provider.name.clone(),
         hosted_in_eu: offer.model.hosted_in_eu,
         writes: offer.writes,
         used_for: kinds.into_iter().map(str::to_owned).collect(),
@@ -485,11 +485,14 @@ fn one_model(offer: &Offer, chosen: &[Chosen], used: &[Used], quiet: Option<&Qui
 }
 
 /// The providers by name, each with those of its models that do work or are a backup.
-fn by_provider<'a>(offers: &'a [Offer], chosen: &[Chosen]) -> Vec<(&'a str, Vec<ModelId>)> {
+pub(crate) fn by_provider<'a>(
+    offers: &'a [Offer],
+    chosen: &[Chosen],
+) -> Vec<(&'a str, Vec<ModelId>)> {
     let mut by_name: BTreeMap<&str, Vec<ModelId>> = BTreeMap::new();
     for offer in offers {
         let id = offer.model.id;
-        let models = by_name.entry(&offer.provider).or_default();
+        let models = by_name.entry(&offer.model.provider.name).or_default();
         if chosen.iter().any(|one| one.model == id || one.backup == id) {
             models.push(id);
         }
@@ -505,7 +508,7 @@ fn one_provider(
     (offers, chosen, used): (&[Offer], &[Chosen], &[Used]),
 ) -> OneProvider {
     let has = |id: ModelId| {
-        let mut own = offers.iter().filter(|one| one.provider == name);
+        let mut own = offers.iter().filter(|one| one.model.provider.name == name);
         own.any(|one| one.model.id == id)
     };
     // Whoever has another model by now does not work with a backup because of this.

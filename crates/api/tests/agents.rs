@@ -233,6 +233,7 @@ mod agent_screen {
                 "since": "2026-10-02T06:00:00Z",
                 "state": "idle",
                 "pausedAt": null,
+                "businessPaused": false,
                 "question": null,
                 "task": null,
                 "stuck": null,

@@ -725,7 +725,10 @@ test('an Undo that is refused says why', async () => {
 test('a business that nothing measured shows no health and no empty words', async () => {
   const [first, ...others] = state.inbox.open;
   if (!first) throw new Error('no question');
-  state.inbox.open = [{ ...first, about: { name: 'New one', note: '', health: null } }, ...others];
+  state.inbox.open = [
+    { ...first, about: { business: null, name: 'New one', note: '', health: null } },
+    ...others,
+  ];
   await open();
   const line = screen.getByText('New one').parentElement;
   expect(line?.children).toHaveLength(1);

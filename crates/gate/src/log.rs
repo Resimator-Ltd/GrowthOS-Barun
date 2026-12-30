@@ -1,7 +1,7 @@
 //! The audit log. It only grows: the database refuses anything else.
 
 use growthos_domain::gate::Permission;
-use growthos_domain::{AgentId, ChoiceId, MemberId};
+use growthos_domain::{AgentId, BusinessId, ChoiceId, FocusId, MemberId, Money, ProviderId};
 use growthos_store::Work;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -99,4 +99,77 @@ pub async fn note(
     };
     let owner = Actor::Owner(member.into());
     write(work, now, owner, event, None, &detail).await
+}
+
+/// Something that the owner does with a whole business, which goes into the log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotedBusiness {
+    Paused,
+    Resumed,
+    /// Whoever works for it reads what comes first.
+    FocusSet(FocusId),
+    FocusUndone(FocusId),
+}
+
+/// Writes into the log what the owner did with a business. Saved together with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn note_business(
+    work: &mut Work,
+    member: MemberId,
+    business: BusinessId,
+    what: NotedBusiness,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    let business = Uuid::from(business);
+    let of_focus = |id: FocusId| json!({ "business": business, "focus": Uuid::from(id) });
+    let (event, detail) = match what {
+        NotedBusiness::Paused => ("business_paused", json!({ "business": business })),
+        NotedBusiness::Resumed => ("business_resumed", json!({ "business": business })),
+        NotedBusiness::FocusSet(id) => ("focus_set", of_focus(id)),
+        NotedBusiness::FocusUndone(id) => ("focus_undone", of_focus(id)),
+    };
+    let owner = Actor::Owner(member.into());
+    write(work, now, owner, event, None, &detail).await
+}
+
+/// Writes into the log that the owner connected a provider of models with its key, which is the yes itself (F74). The
+/// key is not in it, nor anything about it. Saved together with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn note_provider_connected(
+    work: &mut Work,
+    member: MemberId,
+    provider: ProviderId,
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    let detail = json!({ "provider": Uuid::from(provider) });
+    let owner = Actor::Owner(member.into());
+    write(work, now, owner, "provider_connected", None, &detail).await
+}
+
+/// Writes into the log that the owner set the monthly limit of a provider, which is the yes itself (F74).
+/// Nothing for `from` when it had none. Saved together with it.
+///
+/// # Errors
+///
+/// The database refuses or cannot be reached.
+pub async fn note_provider_limit(
+    work: &mut Work,
+    member: MemberId,
+    provider: ProviderId,
+    (from, to): (Option<Money>, Money),
+    now: OffsetDateTime,
+) -> Result<(), Error> {
+    let amount =
+        |money: Money| json!({ "cents": money.cents, "currency": money.currency.to_string() });
+    let detail = json!({
+        "provider": Uuid::from(provider), "from": from.map(amount), "to": amount(to),
+    });
+    let owner = Actor::Owner(member.into());
+    write(work, now, owner, "provider_limit_changed", None, &detail).await
 }

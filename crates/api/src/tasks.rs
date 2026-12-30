@@ -15,6 +15,7 @@ use crate::Shared;
 use crate::body::{Body, Id};
 use crate::models::WorkPlace;
 use crate::problem::Problem;
+use crate::stop::Standing;
 
 /// A task as its page shows it.
 #[derive(Serialize, ToSchema)]
@@ -35,6 +36,8 @@ pub(crate) struct OneTask {
     business: Option<WorkPlace>,
     /// Whether the agent works in that business. One of a shared team does not.
     is_in_business: bool,
+    /// Nobody goes on with it: whoever is next, or its business, is stopped or paused (R-09).
+    stands_still: bool,
     agent: Worker,
     /// Who looks at the work before it is done.
     checker: Worker,
@@ -253,6 +256,8 @@ async fn save(
 
 async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTask, Problem> {
     let of_agent = records::agent(work, task.agent).await?;
+    let standing = Standing::read(work).await?;
+    let stands_still = standing.task_stands_still(&task.upcoming());
     let agent = worker(work, task.agent).await?;
     let checker = worker(work, task.checker).await?;
     let business = match task.business {
@@ -269,6 +274,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
     let can_undo = run::can_undo(&task);
     // The agent also waits while an action that nobody has to answer for has not run yet.
     let current = task.steps.iter().find(|one| one.state == StepState::Doing);
+    let of_provider = task.limit_action.map(|(action, _)| action);
     let mut question = match (task.state, current.and_then(|one| one.action)) {
         (State::Waiting, Some(action)) => gate::open_question(work, action, now).await?,
         _ => None,
@@ -281,7 +287,9 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         } else {
             task.agent
         };
-        if let Some(action) = limit::reached(work, next, now).await? {
+        let own = limit::reached(work, next, now).await?;
+        // Or the provider of its model is at its limit, and no other one can do the work.
+        if let Some(action) = own.or(of_provider) {
             question = gate::open_question(work, action, now).await?;
         }
     }
@@ -308,6 +316,7 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
         round: task.round,
         business: business.map(WorkPlace::from),
         is_in_business,
+        stands_still,
         agent,
         checker,
         started_at: task.started_at,
@@ -319,7 +328,11 @@ async fn show(work: &mut Work, task: Task, now: OffsetDateTime) -> Result<OneTas
             by_owner,
             can_undo,
         }),
-        steps: task.steps.into_iter().map(step).collect(),
+        steps: task
+            .steps
+            .into_iter()
+            .map(|one| step(one, stands_still))
+            .collect(),
         proof: task.proof.into_iter().map(proof).collect(),
         cost: Cost {
             ai: Amount {
@@ -343,14 +356,14 @@ async fn worker(work: &mut Work, id: AgentId) -> Result<Worker, Problem> {
     })
 }
 
-fn step(step: tasks::Step) -> TaskStep {
+fn step(step: tasks::Step, stands_still: bool) -> TaskStep {
     TaskStep {
         text: step.text,
         who: step.who,
         state: match step.state {
             StepState::Done => TaskStepState::Done,
-            StepState::Doing => TaskStepState::Doing,
-            StepState::Next => TaskStepState::Next,
+            StepState::Doing if !stands_still => TaskStepState::Doing,
+            StepState::Doing | StepState::Next => TaskStepState::Next,
         },
     }
 }
