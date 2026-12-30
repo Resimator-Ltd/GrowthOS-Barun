@@ -175,3 +175,19 @@ fn text(content: &Value) -> Option<String> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// R-19: whoever writes a question down, now or later, leaves the key out.
+    #[test]
+    fn r19_no_provider_shows_a_key_to_whoever_writes_headers_down() {
+        let key = Secret::new("an invented key".to_owned());
+        for shows in [bearer, crate::providers::anthropic::shows] {
+            let shown = format!("{:?}", shows(&key));
+            assert!(shown.contains("Sensitive"), "{shown}");
+            assert!(!shown.contains("invented"));
+        }
+    }
+}

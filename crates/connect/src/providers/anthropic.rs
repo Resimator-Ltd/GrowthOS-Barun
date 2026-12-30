@@ -52,7 +52,7 @@ const fn euros(input_cents: i64, output_cents: i64) -> Price {
     }
 }
 
-fn shows(key: &Secret) -> Option<HeaderMap> {
+pub(super) fn shows(key: &Secret) -> Option<HeaderMap> {
     let version = HeaderValue::from_static(VERSION);
     Some(HeaderMap::from_iter([
         (
