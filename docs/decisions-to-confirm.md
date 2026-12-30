@@ -385,7 +385,7 @@ How we read it, not confirmed by the owner:
 
 **Still open: does a provider that runs in the EU and in EFTA count as "in the EU" for R-20?** It is about Mistral. Recommendation: yes.
 The GDPR also applies in Norway, Iceland and Liechtenstein
-([European Data Protection Board](https://www.edpb.europa.eu/sme-data-protection-guide/international-data-transfers_en)), and the EU
+([EFTA](https://www.efta.int/media-resources/news/general-data-protection-regulation-gdpr-entered-force-eea)), and the EU
 recognises the protection in Switzerland as adequate
 ([European Commission](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en)).
 Both were looked up on 30 December 2026. This is no legal advice (Q12). A yes changes the words of R-20 to "the EU, or Norway, Iceland,
