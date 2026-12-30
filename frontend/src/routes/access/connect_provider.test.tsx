@@ -245,7 +245,9 @@ test('before a key goes to DeepSeek the owner reads what happens with the data',
   const known = { name: 'DeepSeek', hosted: 'outside-eu' as const, currency: 'EUR' };
   const { dialog } = await openDialog({ ...nothingYet, canConnect: [known] }, 'DeepSeek');
   dialog.getByText('Outside the EU. Its models never see personal data.');
-  dialog.getByText(/^DeepSeek stores data in China and may train its models with it\./);
+  dialog.getByText(
+    /^DeepSeek stores data in China and may train its models with it, so first turn off "Improve the model for everyone"/,
+  );
 });
 
 test('lists say which models Anthropic has, and sentences only name it', async () => {

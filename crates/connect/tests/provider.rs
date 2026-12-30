@@ -578,7 +578,8 @@ async fn provider_deepseek_that_was_interrupted_is_silent_and_one_that_was_filte
 #[tokio::test]
 async fn provider_deepseek_that_gives_no_answer_costs_nothing_only_when_that_is_certain() {
     for (status, silence) in [
-        ("400 Bad Request", Silence::Free),
+        // "Content Exists Risk", and it would come again.
+        ("400 Bad Request", Silence::Refused),
         ("401 Unauthorized", Silence::Free),
         ("402 Payment Required", Silence::Free),
         ("422 Unprocessable Entity", Silence::Free),

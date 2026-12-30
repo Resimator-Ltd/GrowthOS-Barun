@@ -1577,10 +1577,11 @@ The picture is `docs/evidence/step-3.4b-claude.jpg`.
 
 1. **Its models see no personal data and no memories,** because it runs in China (R-20).
 2. **The dialog warns before the key goes in,** that DeepSeek stores data in China and may train its models with it. That is from its privacy policy, and it also concerns what is no personal data, such as
-   the plans of a business. The owner was told on 30 December 2026.
+   the plans of a business. The owner was told on 30 December 2026. DeepSeek has a switch against training in the account, and the dialog asks the owner to turn it off first. Whether it also holds for what
+   comes through the API is not said anywhere, so "may train" stays.
 3. **Two models:** DeepSeek V4 Pro for everyday work and DeepSeek Flash for simple, frequent work.
 4. **We count its price at peak hours,** which is twice the other one, so the real bill is lower.
-5. **New words:** "DeepSeek stores data in China and may train its models with it. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ."
+5. **New words:** "DeepSeek stores data in China and may train its models with it, so first turn off "Improve the model for everyone" in your account there. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ."
 
 The picture is `docs/evidence/step-3.4b-deepseek.jpg`.
 

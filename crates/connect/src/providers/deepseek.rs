@@ -26,15 +26,16 @@ const MODELS: &[(&str, Price)] = &[
     ("deepseek-v4-pro", euros(126, 377)),
     ("deepseek-flash", euros(29, 114)),
 ];
-/// They refuse before a model begins: a request or a key that is wrong, no money, too many requests. When a check of what was asked
-/// refuses, it comes as an answer.
+/// They refuse before a model begins: a wrong key or value, no money, too many requests.
 const FREE: &[StatusCode] = &[
-    StatusCode::BAD_REQUEST,
     StatusCode::UNAUTHORIZED,
     StatusCode::PAYMENT_REQUIRED,
     StatusCode::UNPROCESSABLE_ENTITY,
     StatusCode::TOO_MANY_REQUESTS,
 ];
+
+/// Its check of what was asked says this, and would say it again. That check is paid for.
+const REFUSED: &[StatusCode] = &[StatusCode::BAD_REQUEST];
 
 const fn euros(input_cents: i64, output_cents: i64) -> Price {
     Price {
@@ -85,7 +86,7 @@ impl DeepSeek {
             "response_format": { "type": "json_object" },
             "reasoning_effort": effort(name),
         });
-        self.0.ask(key, &question, (FREE, &[])).await
+        self.0.ask(key, &question, (FREE, REFUSED)).await
     }
 }
 

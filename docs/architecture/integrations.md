@@ -107,7 +107,8 @@ Read in [DeepSeek's documentation](https://api-docs.deepseek.com) on 30 December
 
 - **Where it runs.** `https://api.deepseek.com`. The company is in China and stores data there, so its models see no personal data and no memories (R-20).
 - **What DeepSeek does with data.** Its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) lets it train its models with what it collects.
-  We found no word that takes the API out of that. The dialog says it before the key goes in. Plans and ideas of a business are no personal data, so they can go there when the owner chooses
+  The [terms of use](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html), 4.3, have a switch against it in the account, "Improve the model for everyone". Nothing says whether it holds for
+  the API too. The dialog says both before the key goes in. Plans and ideas of a business are no personal data, so they can go there when the owner chooses
   such a model.
 - **Trying a key and asking.** `GET /models` and `POST /chat/completions`, without a version in the address
   ([reference](https://api-docs.deepseek.com/api/create-chat-completion)). Its answers have the shape of OpenAI's.
@@ -116,8 +117,9 @@ Read in [DeepSeek's documentation](https://api-docs.deepseek.com) on 30 December
   so a cost is shown too high and never too low. A dollar counts as €0.95, as with OpenAI.
 - **Which name.** `deepseek-flash` always leads to the newest small model, and DeepSeek gives no other name for it. Its price can change with it.
 - **How much a model thinks.** Flash not at all, Pro a little. Told nothing, both think a lot.
-- **What a refusal means** ([errors](https://api-docs.deepseek.com/quick_start/error_codes)): 400 and 422 are a wrong request, 401 a wrong key, 402 no money, 429 too many requests. These count as
-  free. After any other we count the most that the call can cost (R-26). An answer that was interrupted counts the same, and one that a filter took away counts as a refusal.
+- **What a refusal means** ([errors](https://api-docs.deepseek.com/quick_start/error_codes)): 401 is a wrong key, 402 no money, 422 a wrong value, 429 too many requests. These count as
+  free. 400 also comes from its [check of what was asked](https://api-docs.deepseek.com/guides/safety), which is paid for and would say the same again. So we count the most that the call can cost, ask the backup,
+  and never send the same again. After any other we count the most that the call can cost (R-26). An answer that was interrupted counts the same, and one that a filter took away counts as a refusal.
 
 ## Growth
 
