@@ -77,7 +77,29 @@ real key** until step 2.0.
   credit or a limit in the account. These count as free. 400 and 403 can also come from a check of what was asked, and nobody says that this is free. So we count
   the most that the call can cost, as after any other answer without a result (R-26). OpenAI asks not to send the same again, so the backup is asked, and otherwise the task ends.
 - **What OpenAI keeps.** It does not train with what comes through its API unless the owner allows it. It keeps it for up to 30 days to find
-  abuse ([data](https://developers.openai.com/api/docs/guides/your-data)). We ask it to keep no answer for later.
+  abuse, and longer when the law or a case of abuse needs it ([data](https://developers.openai.com/api/docs/guides/your-data)). We ask it to keep no answer for later.
+
+### Claude models of Anthropic, by key
+
+Read in [Anthropic's documentation](https://platform.claude.com/docs) on 30 December 2026. **Built from it and not tried with a real
+key** until step 2.0. Anthropic has a package for Rust. We do not use it, because every call goes through our own guarded way out, and it would be one more dependency.
+
+- **Where it runs.** Anywhere, or only in the USA ([places](https://platform.claude.com/docs/en/build-with-claude/data-residency)). There is no place in the
+  EU to choose, so its models see no personal data and no memories (R-20). We ask for "anywhere", because the USA costs 10% more.
+- **Trying a key.** `GET /v1/models`. It asks no model. A key for the whole organization is refused with 400, because it needs the name of a workspace
+  with every question ([keys](https://platform.claude.com/docs/en/manage-claude/api-keys)). The dialog asks for a key of one workspace.
+- **Asking.** `POST /v1/messages`, version `2026-10-21`. The instructions stand beside the messages, and the answer comes in parts. JSON can only be asked for with
+  a description of it, which our router does not have. So the instructions ask for it, and our router takes off marks for code around the whole answer.
+- **What it costs.** For a million tokens in and out ([prices](https://platform.claude.com/docs/en/about-claude/pricing)): Claude Opus 5.6 $4 and $20, Claude Sonnet 5.6 $2
+  and $10, Claude Haiku 5.5 $0.10 and $0.50. A dollar counts as €0.95, as with OpenAI. Above 100,000 tokens Haiku costs five times as much, so it is not asked
+  such a question. The faster service is not used.
+- **How much a model thinks.** Opus and Sonnet always think, and we ask for a little. Haiku does not think. What a model thinks is paid for.
+- **What a refusal means** ([errors](https://platform.claude.com/docs/en/api/errors)): 400 is a wrong request or a limit that the owner set there. 401 is a wrong key. 402 is
+  money. 403 is no permission. 404 is no such model. 413 is too long. 429 is too many requests. These count as free. When a model or a check refuses what was asked, that comes as an
+  answer with its tokens, and those count. After 500, 504 and 529 we count the most that the call can cost (R-26).
+- **What Anthropic keeps.** Up to 30 days, and up to 2 years what its checks for misuse flagged. It does not train with it without the owner's permission
+  ([data](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)).
+- **Which name.** None of the three is retired before October 2027 ([list](https://platform.claude.com/docs/en/about-claude/model-deprecations)).
 
 ## Growth
 

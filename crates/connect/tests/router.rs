@@ -879,6 +879,40 @@ mod router {
         assert_eq!(world.asked_models(), ["large", "small", "small", "small"]);
     }
 
+    /// The checker asks something else, so the same model may want to do that.
+    #[tokio::test]
+    async fn a_model_that_does_not_want_to_work_may_want_to_check() {
+        let world = World::new(false, PLENTY).await;
+        let pair = [world.known.large, world.known.small];
+        world
+            .choose(world.maya, CHECKING, pair, false)
+            .await
+            .unwrap();
+        world.say("large", [Say::Nothing(Silence::Refused), Say::Text(GOOD)]);
+        world.say("small", [Say::Text(FOUND)]);
+        world.step().await.unwrap();
+        world.prove().await;
+        let task = world.task().await;
+        world.router().check(&task, &[]).await.unwrap();
+        assert_eq!(world.asked_models(), ["large", "small", "large"]);
+    }
+
+    /// R-26: an answer to the owner can take several readings, and each one is another question to a model.
+    #[tokio::test]
+    async fn r26_a_model_that_does_not_want_to_answer_is_asked_once_for_an_answer() {
+        let world = World::new(false, PLENTY).await;
+        world.may_answer(world.clara, false).await;
+        world.allow(world.clara).await;
+        world.say("large", (0..3).map(|_| Say::Nothing(Silence::Refused)));
+        world.say(
+            "small",
+            [Say::Text(READS_TASKS), Say::Text(r#"{"answer": "Yes."}"#)],
+        );
+        let answer = world.looked(Some(world.clara), None).await;
+        assert_eq!(answer.text.as_deref(), Some("Yes."));
+        assert_eq!(world.asked_models(), ["large", "small", "small"]);
+    }
+
     /// The one that is silent may come back, whatever the other one says.
     #[tokio::test]
     async fn a_silent_model_is_asked_again_when_its_backup_does_not_want_to() {

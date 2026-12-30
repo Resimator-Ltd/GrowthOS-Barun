@@ -1,10 +1,9 @@
-//! What the providers share whose models are asked in a chat over HTTP. Each one has the same shape and its own rules,
-//! which stand in its adapter.
+//! What the providers share whose models are asked over HTTP. Each one has its own rules, which stand in its adapter.
 
 use std::time::Duration;
 
 use growthos_domain::models::{Reply, Silence};
-use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use reqwest::{Client, Response, StatusCode};
 use serde_json::Value;
 use zeroize::Zeroizing;
@@ -18,32 +17,65 @@ const PATIENCE: Duration = Duration::from_secs(8);
 /// The longest answer, in bytes.
 const LONGEST: usize = 2 * 1024 * 1024;
 
+/// How a provider wants to be shown the key. Nothing when the key cannot stand there, because then it is not one of
+/// theirs.
+type Shows = fn(&Secret) -> Option<HeaderMap>;
+
 /// One address, and nothing that an answer points to.
 pub(super) struct Chat {
     client: Client,
     pub(super) address: String,
+    shows: Shows,
+    /// What it means for a key when the question which models there are is refused as wrong.
+    bad_request: NotTaken,
 }
 
 impl Chat {
     pub(super) fn at(address: String) -> Result<Self, NoAuthorities> {
-        let client = fetch::way_out(fetch::Names::default())?;
-        Ok(Self { client, address })
+        Self::shown(address, bearer, NotTaken::NoAnswer)
     }
 
-    /// Asks once. `free` are the answers that certainly cost nothing, and after `refused` ones nobody should ask the same
-    /// again. Each provider says for itself which these are. After any other one a model may have worked.
+    pub(super) fn shown(
+        address: String,
+        shows: Shows,
+        bad_request: NotTaken,
+    ) -> Result<Self, NoAuthorities> {
+        let client = fetch::way_out(fetch::Names::default())?;
+        Ok(Self {
+            client,
+            address,
+            shows,
+            bad_request,
+        })
+    }
+
+    /// Asks a model in the shape that Mistral and `OpenAI` share.
     pub(super) async fn ask(
         &self,
         key: &Secret,
         question: &Value,
-        (free, refused): (&[StatusCode], &[StatusCode]),
+        ends: (&[StatusCode], &[StatusCode]),
     ) -> Result<Reply, Silence> {
+        let path = "/v1/chat/completions";
+        let answer = self.post(path, key, question, ends).await?;
+        reply(&answer).ok_or(Silence::Unsure)
+    }
+
+    /// Asks once. `free` are the answers that certainly cost nothing, and after `refused` ones nobody should ask the same
+    /// again. Each provider says for itself which these are. After any other one a model may have worked.
+    pub(super) async fn post(
+        &self,
+        path: &str,
+        key: &Secret,
+        question: &Value,
+        (free, refused): (&[StatusCode], &[StatusCode]),
+    ) -> Result<Value, Silence> {
         // Nobody was asked with a key that cannot be one.
-        let bearer = bearer(key).ok_or(Silence::Free)?;
+        let shown = (self.shows)(key).ok_or(Silence::Free)?;
         let asked = self
             .client
-            .post(format!("{}/v1/chat/completions", self.address))
-            .header(AUTHORIZATION, bearer)
+            .post(format!("{}{path}", self.address))
+            .headers(shown)
             .header(CONTENT_TYPE, "application/json")
             .body(question.to_string());
         // Only when nobody was reached is it certain that it costs nothing.
@@ -60,8 +92,7 @@ impl Chat {
             status if refused.contains(&status) => return Err(Silence::Refused),
             _ => return Err(Silence::Unsure),
         }
-        let answer = read(answer).await.ok_or(Silence::Unsure)?;
-        reply(&answer).ok_or(Silence::Unsure)
+        read(answer).await.ok_or(Silence::Unsure)
     }
 
     /// Asks which models the key may use. That costs nothing.
@@ -69,7 +100,7 @@ impl Chat {
         let asked = self
             .client
             .get(format!("{}/v1/models", self.address))
-            .header(AUTHORIZATION, bearer(key).ok_or(NotTaken::Refused)?)
+            .headers((self.shows)(key).ok_or(NotTaken::Refused)?)
             .timeout(PATIENCE);
         let answer = asked.send().await.map_err(|_| NotTaken::NoAnswer)?;
         match answer.status() {
@@ -77,17 +108,22 @@ impl Chat {
             StatusCode::UNAUTHORIZED => Err(NotTaken::Refused),
             StatusCode::PAYMENT_REQUIRED => Err(NotTaken::NoMoney),
             StatusCode::FORBIDDEN => Err(NotTaken::NotAllowed),
+            StatusCode::BAD_REQUEST => Err(self.bad_request),
             _ => Err(NotTaken::NoAnswer),
         }
     }
 }
 
-/// Nothing when the key cannot stand there, because then it is not one of theirs.
-fn bearer(key: &Secret) -> Option<HeaderValue> {
+fn bearer(key: &Secret) -> Option<HeaderMap> {
     let bearer = Zeroizing::new(format!("Bearer {}", key.read()));
-    let mut bearer = HeaderValue::from_str(&bearer).ok()?;
-    bearer.set_sensitive(true);
-    Some(bearer)
+    Some(HeaderMap::from_iter([(AUTHORIZATION, secret(&bearer)?)]))
+}
+
+/// It is left out wherever headers are written down.
+pub(super) fn secret(value: &str) -> Option<HeaderValue> {
+    let mut value = HeaderValue::from_str(value).ok()?;
+    value.set_sensitive(true);
+    Some(value)
 }
 
 /// Reads to the end, and stops where it is too long.
@@ -114,7 +150,11 @@ fn reply(answer: &Value) -> Option<Reply> {
         input_tokens: tokens("prompt_tokens")?,
         output_tokens: tokens("completion_tokens")?,
     };
-    // Where nothing was counted there stands 0, and an answer is never free.
+    counted(reply)
+}
+
+/// Where nothing was counted there stands 0, and an answer is never free.
+pub(super) fn counted(reply: Reply) -> Option<Reply> {
     let is_counted = reply.input_tokens > 0 && (reply.output_tokens > 0 || reply.text.is_empty());
     is_counted.then_some(reply)
 }
@@ -133,5 +173,21 @@ fn text(content: &Value) -> Option<String> {
                 .collect(),
         ),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// R-19: whoever writes a question down, now or later, leaves the key out.
+    #[test]
+    fn r19_no_provider_shows_a_key_to_whoever_writes_headers_down() {
+        let key = Secret::new("an invented key".to_owned());
+        for shows in [bearer, crate::providers::anthropic::shows] {
+            let shown = format!("{:?}", shows(&key));
+            assert!(shown.contains("Sensitive"), "{shown}");
+            assert!(!shown.contains("invented"));
+        }
     }
 }

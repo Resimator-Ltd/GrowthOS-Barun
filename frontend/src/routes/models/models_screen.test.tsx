@@ -107,6 +107,14 @@ test('R7-Models-Backup: a provider that does not answer stands on top, and its m
   expect(table('By model')[1]?.[0]).toBe('DeepSeek V4 Pro Does not answer');
 });
 
+test('the list of providers says which models Anthropic has', async () => {
+  const [first, ...others] = allModels.providers;
+  if (!first) throw new Error('one provider');
+  await open({ ...allModels, providers: [{ ...first, name: 'Anthropic' }, ...others] });
+  const part = within(screen.getByRole('region', { name: 'Providers' }));
+  part.getByText('Anthropic, Claude models');
+});
+
 test('R7-Models-Empty: without a provider it says what that means', async () => {
   const { location } = await open(noModels);
   screen.getByText('No model provider is connected');

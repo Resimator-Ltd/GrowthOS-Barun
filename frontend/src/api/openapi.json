@@ -4663,6 +4663,7 @@
           "key-refused",
           "key-without-money",
           "key-not-allowed",
+          "key-for-many-workspaces",
           "provider-silent",
           "provider-connected"
         ]

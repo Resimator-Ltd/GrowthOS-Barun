@@ -1,5 +1,6 @@
 //! One adapter for each provider of models that Growth OS can connect to, and how the owner connects one.
 
+pub mod anthropic;
 mod chat;
 pub mod mistral;
 pub mod openai;
@@ -17,6 +18,7 @@ use uuid::Uuid;
 use crate::fetch::NoAuthorities;
 use crate::models::{Kind, NewModel, Provider, add_model, add_provider, give_key, set_limit};
 use crate::vault::{self, Secret, Vault};
+use anthropic::Anthropic;
 use mistral::Mistral;
 use openai::OpenAi;
 
@@ -42,6 +44,8 @@ pub enum NotTaken {
     NoMoney,
     /// The key is right, but may not do this.
     NotAllowed,
+    /// The key is right, and works only together with the name of a workspace, for which there is no place here.
+    ForManyWorkspaces,
     /// The provider did not answer, or not clearly. That says nothing about the key.
     NoAnswer,
 }
@@ -63,7 +67,11 @@ pub trait Connects: Provider {
 ///
 /// This machine has no list of trusted authorities.
 pub fn all() -> Result<Vec<Arc<dyn Connects>>, NoAuthorities> {
-    Ok(vec![Arc::new(Mistral::new()?), Arc::new(OpenAi::new()?)])
+    Ok(vec![
+        Arc::new(Mistral::new()?),
+        Arc::new(OpenAi::new()?),
+        Arc::new(Anthropic::new()?),
+    ])
 }
 
 /// Connects a provider whose key was tried: the key goes into the vault, its models can be chosen, and the log says

@@ -241,6 +241,22 @@ test('a key never goes to another provider than the one it was pasted for', asyn
   expect(dialog.queryByText(/^First turn off training/)).toBeNull();
 });
 
+test('lists say which models Anthropic has, and sentences only name it', async () => {
+  const known = { name: 'Anthropic', hosted: 'outside-eu' as const, currency: 'EUR' };
+  const both = { ...nothingYet, canConnect: [...nothingYet.canConnect, known] };
+  const { dialog } = await openDialog(both);
+  fireEvent.click(dialog.getByRole('button', { name: 'Provider' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Anthropic, Claude models' }));
+  dialog.getByText(/^The key is from the Claude Console\./);
+  dialog.getByText('Outside the EU. Its models never see personal data.');
+  press('Not now');
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  screen.getByText('Anthropic, Claude models');
+  screen.getByRole('button', { name: 'Connect Anthropic' });
+});
+
 test('closed and opened again, the dialog has forgotten the key', async () => {
   await openDialog();
   fireEvent.change(keyField(), { target: { value: KEY } });

@@ -57,6 +57,7 @@ pub enum ProblemType {
     KeyWithoutMoney,
     /// The key is right, and may not do this.
     KeyNotAllowed,
+    KeyForManyWorkspaces,
     /// The provider did not answer, so nobody knows whether the key is right.
     ProviderSilent,
     /// The provider has a key already.
@@ -290,6 +291,11 @@ impl Problem {
                 ProblemType::KeyNotAllowed,
                 "The key is right, but may not use the models",
                 "Allow it at the provider, or paste another key.",
+            ),
+            NotTaken::ForManyWorkspaces => (
+                ProblemType::KeyForManyWorkspaces,
+                "The key is for the whole organization",
+                "Make a key for one workspace at the provider, then paste that one.",
             ),
             NotTaken::NoAnswer => (
                 ProblemType::ProviderSilent,

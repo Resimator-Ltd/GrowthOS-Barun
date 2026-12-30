@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use growthos_connect::models::Connected;
+use growthos_connect::providers::anthropic::Anthropic;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::providers::{self, Connects, Known, NotTaken};
@@ -76,7 +77,7 @@ async fn connect_provider_tries_a_key_without_asking_a_model() {
 }
 
 #[tokio::test]
-async fn connect_provider_tries_a_key_of_openai_in_the_same_way() {
+async fn connect_provider_tries_a_key_of_the_others_in_the_same_way() {
     for (status, tried) in [
         ("200 OK", Ok(())),
         ("401 Unauthorized", Err(NotTaken::Refused)),
@@ -84,12 +85,29 @@ async fn connect_provider_tries_a_key_of_openai_in_the_same_way() {
         ("429 Too Many Requests", Err(NotTaken::NoAnswer)),
     ] {
         let (address, asked) = server(answer(status, "{}")).await;
-        let openai = OpenAi::for_test(address).unwrap();
+        let openai = OpenAi::for_test(address.clone()).unwrap();
         assert_eq!(openai.try_key(&key()).await, tried, "{status}");
+        let anthropic = Anthropic::for_test(address).unwrap();
+        assert_eq!(anthropic.try_key(&key()).await, tried, "{status}");
         let asked = asked.lock().unwrap().clone();
-        assert_eq!(asked.len(), 1);
-        assert!(asked[0].starts_with("GET /v1/models HTTP/1.1\r\n"));
+        assert_eq!(asked.len(), 2);
+        for (request, key) in asked.iter().zip(["authorization: Bearer", "x-api-key:"]) {
+            assert!(request.starts_with("GET /v1/models HTTP/1.1\r\n"));
+            assert!(request.contains(&format!("{key} an invented key\r\n")));
+        }
+        assert!(asked[1].contains("anthropic-version: 2026-10-21\r\n"));
     }
+}
+
+/// Such a key is right, so nobody should read that the provider was silent. The others have none like it.
+#[tokio::test]
+async fn connect_provider_tells_a_key_for_a_whole_organization_apart() {
+    let (address, _) = server(answer("400 Bad Request", "{}")).await;
+    let anthropic = Anthropic::for_test(address.clone()).unwrap();
+    let why = NotTaken::ForManyWorkspaces;
+    assert_eq!(anthropic.try_key(&key()).await, Err(why));
+    let openai = OpenAi::for_test(address).unwrap();
+    assert_eq!(openai.try_key(&key()).await, Err(NotTaken::NoAnswer));
 }
 
 /// R-20, R-26: whoever adds a provider has to say here where it runs and what it costs.
@@ -98,7 +116,10 @@ fn connect_provider_knows_the_place_and_the_prices_of_each_one() {
     let all = providers::all().unwrap();
     let all: Vec<_> = all.iter().map(|one| one.known()).collect();
     let places: Vec<_> = all.iter().map(|one| (one.name, one.hosted_in_eu)).collect();
-    assert_eq!(places, [("Mistral", true), ("OpenAI", false)]);
+    assert_eq!(
+        places,
+        [("Mistral", true), ("OpenAI", false), ("Anthropic", false)]
+    );
     // What a limit counts with, in cents for a million tokens in and out. The documentation of each provider says it, and
     // `integrations.md` how it was rounded. A dollar counts as €0.95 (R-26).
     let prices: Vec<_> = all
@@ -113,6 +134,9 @@ fn connect_provider_knows_the_place_and_the_prices_of_each_one() {
             ("mistral-small-2603", 15, 57),
             ("gpt-6.2-sol", 190, 950),
             ("gpt-6-luna", 10, 48),
+            ("claude-opus-5-6", 380, 1_900),
+            ("claude-sonnet-5-6", 190, 950),
+            ("claude-haiku-5-5", 10, 48),
         ]
     );
     // The agents have limits in euros, so a model that is paid in anything else could never be chosen (R-26).
@@ -288,10 +312,11 @@ async fn connect_provider_from_two_windows_connects_it_once() {
 
 /// R-20: neither model of one outside the EU may see personal data, and the ones of Mistral still may.
 #[tokio::test]
-async fn connect_provider_r20_keeps_personal_data_from_openai() {
+async fn connect_provider_r20_keeps_personal_data_from_the_others() {
     let desk = Desk::new().await;
     assert!(desk.connect().await);
     assert!(desk.connect_as(OpenAi::new().unwrap().known()).await);
+    assert!(desk.connect_as(Anthropic::new().unwrap().known()).await);
     let connected = Connected {
         store: desk.database.store().clone(),
         workspace: desk.workspace,
@@ -306,6 +331,9 @@ async fn connect_provider_r20_keeps_personal_data_from_openai() {
     assert_eq!(
         may,
         [
+            ("claude-haiku-5-5", false),
+            ("claude-opus-5-6", false),
+            ("claude-sonnet-5-6", false),
             ("gpt-6-luna", false),
             ("gpt-6.2-sol", false),
             ("mistral-large-4-0", true),

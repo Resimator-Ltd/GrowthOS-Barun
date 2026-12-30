@@ -24,6 +24,7 @@ const known = {
   'key-refused': true,
   'key-without-money': true,
   'key-not-allowed': true,
+  'key-for-many-workspaces': true,
   'provider-silent': true,
   'provider-connected': true,
   'not-an-email-address': true,
@@ -74,6 +75,7 @@ const refusals: Failure[] = [
   'key-refused',
   'key-without-money',
   'key-not-allowed',
+  'key-for-many-workspaces',
   'provider-silent',
   'provider-connected',
 ];
