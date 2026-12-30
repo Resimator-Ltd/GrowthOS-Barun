@@ -1586,3 +1586,14 @@ The picture is `docs/evidence/step-3.4b-claude.jpg`.
 The picture is `docs/evidence/step-3.4b-deepseek.jpg`.
 
 **Answer: used**, by F37.
+
+**F89. How do Gemini models come in?** Built in step 3.4b from `R7-Access-Provider` and `R7-Access-Provider-Added`, like OpenAI (F86).
+
+1. **Its models see no personal data and no memories.** The frames say "In the EU" and "Hosted in the EU". Google's terms promise no place, so we tell it as outside (R-20). The owner was told on 30 December 2026.
+2. **Lists say "Google, Gemini models",** and sentences say "Google", as in the frames.
+3. **Three models:** Gemini Carbon for the hardest work, Gemini Helium for everyday work and Gemini 3.5 Flash-Lite for simple, frequent work.
+4. **New words:** "Google may store what agents send in any country where it has facilities, and does not train its models with it. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ."
+
+The picture is `docs/evidence/step-3.4b-gemini.jpg`.
+
+**Answer: used**, by F37.

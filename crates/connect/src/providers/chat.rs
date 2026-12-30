@@ -49,7 +49,7 @@ impl Chat {
         })
     }
 
-    /// Asks a model in the shape that all but Anthropic share.
+    /// Asks a model in the shape that all but Anthropic and Google share.
     pub(super) async fn ask(
         &self,
         key: &Secret,
@@ -193,7 +193,11 @@ mod tests {
     #[test]
     fn r19_no_provider_shows_a_key_to_whoever_writes_headers_down() {
         let key = Secret::new("an invented key".to_owned());
-        for shows in [bearer, crate::providers::anthropic::shows] {
+        let others = [
+            crate::providers::anthropic::shows,
+            crate::providers::google::shows,
+        ];
+        for shows in others.into_iter().chain([bearer as Shows]) {
             let shown = format!("{:?}", shows(&key));
             assert!(shown.contains("Sensitive"), "{shown}");
             assert!(!shown.contains("invented"));

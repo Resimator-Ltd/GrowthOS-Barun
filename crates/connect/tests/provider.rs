@@ -11,6 +11,7 @@ use growthos_connect::models::{
 };
 use growthos_connect::providers::anthropic::Anthropic;
 use growthos_connect::providers::deepseek::DeepSeek;
+use growthos_connect::providers::google::Google;
 use growthos_connect::providers::mistral::Mistral;
 use growthos_connect::providers::openai::OpenAi;
 use growthos_connect::vault::{Secret, Vault};
@@ -34,6 +35,7 @@ const PROMPT: Prompt<'static> = Prompt {
 const IN_JSON: &str = include_str!("documented/mistral-json.json");
 const FROM_CLAUDE: &str = include_str!("documented/claude-message.json");
 const FROM_DEEPSEEK: &str = include_str!("documented/deepseek-chat.json");
+const FROM_GOOGLE: &str = include_str!("documented/gemini-interaction.json");
 const FROM_OPENAI: &str = include_str!("documented/openai-chat.json");
 const THINKING: &str = include_str!("documented/mistral-thinking.json");
 
@@ -108,6 +110,11 @@ impl Server {
         let deepseek = DeepSeek::for_test(&self.address).unwrap();
         let key = Secret::new(KEY.to_owned());
         deepseek.ask(&key, name, PROMPT).await
+    }
+
+    async fn ask_google(&self, name: &str) -> Result<Reply, Silence> {
+        let google = Google::for_test(&self.address).unwrap();
+        google.ask(&Secret::new(KEY.to_owned()), name, PROMPT).await
     }
 
     async fn ask_claude(&self, name: &str, prompt: Prompt<'_>) -> Result<Reply, Silence> {
@@ -591,6 +598,93 @@ async fn provider_deepseek_that_gives_no_answer_costs_nothing_only_when_that_is_
     ] {
         let server = Server::with(status, "{}").await;
         let silent = server.ask_deepseek("deepseek-flash").await.err();
+        assert_eq!(silent, Some(silence), "{status}");
+        assert_eq!(server.asked().len(), 1, "it asks once");
+    }
+}
+
+#[tokio::test]
+async fn provider_google_is_asked_as_its_documentation_says() {
+    let server = Server::with("200 OK", FROM_GOOGLE).await;
+    for (name, thinks) in [
+        ("gemini-4-carbon", "low"),
+        ("gemini-helium", "minimal"),
+        ("gemini-3.5-flash-lite", "minimal"),
+    ] {
+        let reply = server.ask_google(name).await.ok().unwrap();
+        assert!(reply.text.starts_with("Hello! I'm doing well"));
+        // R-26: 23 for the answer, and 49 for what it thought, which stand in two numbers.
+        assert_eq!((reply.input_tokens, reply.output_tokens), (7, 72));
+        let asked = server.asked();
+        let (head, body) = asked.last().unwrap().split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("POST /v1beta/interactions HTTP/1.1\r\n"));
+        assert!(head.contains(&format!("x-goog-api-key: {KEY}\r\n")));
+        assert!(!head.contains("authorization"));
+        assert_eq!(
+            serde_json::from_str::<Value>(body).unwrap(),
+            json!({
+                "model": name,
+                "system_instruction": "Answer in JSON.",
+                "input": "What do we cook?",
+                "response_format": { "type": "text", "mime_type": "application/json" },
+                "generation_config": { "max_output_tokens": 900, "thinking_level": thinks },
+                "store": false,
+                "service_tier": "standard",
+            })
+        );
+    }
+}
+
+/// Only what the model says is an answer, in as many parts as it comes.
+#[tokio::test]
+async fn provider_google_gives_only_an_answer_and_says_how_it_ended() {
+    let mut answer: Value = serde_json::from_str(FROM_GOOGLE).unwrap();
+    answer["steps"] = json!([
+        { "type": "thought", "signature": "x", "summary": [{ "type": "text", "text": "Let me see." }] },
+        { "type": "another", "content": [{ "type": "text", "text": "Not this." }] },
+        { "type": "model_output", "content": [
+            { "type": "text", "text": "{\"found\":" },
+            { "type": "another", "text": "Nor this." },
+        ] },
+        { "type": "model_output", "content": [{ "type": "text", "text": " \"a\"}" }] },
+    ]);
+    for (status, comes) in [
+        ("completed", Ok("{\"found\": \"a\"}")),
+        ("incomplete", Ok("{\"found\": \"a\"}")),
+        ("failed", Err(Silence::Refused)),
+        ("cancelled", Err(Silence::Unsure)),
+        ("in_progress", Err(Silence::Unsure)),
+    ] {
+        answer["status"] = status.into();
+        let server = Server::with("200 OK", &answer.to_string()).await;
+        let reply = server.ask_google("gemini-helium").await;
+        assert_eq!(reply.map(|reply| reply.text), comes.map(str::to_owned));
+    }
+    // R-26: an answer that nobody counted.
+    answer["status"] = "completed".into();
+    answer["usage"] = json!({});
+    let server = Server::with("200 OK", &answer.to_string()).await;
+    let reply = server.ask_google("gemini-helium").await;
+    assert_eq!(reply.err(), Some(Silence::Unsure));
+}
+
+/// R-26: only what its documentation says is refused before a model begins counts as nothing.
+#[tokio::test]
+async fn provider_google_that_gives_no_answer_costs_nothing_only_when_that_is_certain() {
+    for (status, silence) in [
+        ("400 Bad Request", Silence::Refused),
+        ("401 Unauthorized", Silence::Free),
+        ("402 Payment Required", Silence::Free),
+        ("403 Forbidden", Silence::Free),
+        ("404 Not Found", Silence::Free),
+        ("429 Too Many Requests", Silence::Free),
+        ("409 Conflict", Silence::Unsure),
+        ("500 Internal Server Error", Silence::Unsure),
+        ("503 Service Unavailable", Silence::Unsure),
+        ("504 Gateway Timeout", Silence::Unsure),
+    ] {
+        let server = Server::with(status, "{}").await;
+        let silent = server.ask_google("gemini-helium").await.err();
         assert_eq!(silent, Some(silence), "{status}");
         assert_eq!(server.asked().len(), 1, "it asks once");
     }

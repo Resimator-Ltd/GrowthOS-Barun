@@ -349,7 +349,12 @@ export const en = {
     pasteKey: 'Paste the key from the provider',
     keyHint: 'Typed once and stored encrypted. It is never shown again, to you or to any agent.',
     /** What a list calls the provider. Elsewhere its name is enough. */
-    listed: (name: string) => (name === 'Anthropic' ? 'Anthropic, Claude models' : name),
+    listed: (name: string) =>
+      name === 'Anthropic'
+        ? 'Anthropic, Claude models'
+        : name === 'Google'
+          ? 'Google, Gemini models'
+          : name,
     /** What the owner should know or set at the provider itself, by the name of the provider. */
     first: {
       Mistral:
@@ -360,6 +365,8 @@ export const en = {
         'The key is from the Claude Console. Anthropic bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ. Anthropic keeps what agents send for up to 30 days, or longer when it suspects misuse.',
       DeepSeek:
         'DeepSeek stores data in China and may train its models with it, so first turn off "Improve the model for everyone" in your account there. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ.',
+      Google:
+        'Google may store what agents send in any country where it has facilities, and does not train its models with it. It bills in dollars. Growth OS counts a dollar as €0.95, so the bill can differ.',
     } as Partial<Record<string, string>>,
     connectAndTest: 'Connect and test',
     noKeyYet: 'Paste the key first.',

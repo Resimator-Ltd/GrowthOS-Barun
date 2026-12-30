@@ -108,7 +108,7 @@ Read in [DeepSeek's documentation](https://api-docs.deepseek.com) on 30 December
 - **Where it runs.** `https://api.deepseek.com`. The company is in China and stores data there, so its models see no personal data and no memories (R-20).
 - **What DeepSeek does with data.** Its [privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) lets it train its models with what it collects.
   The [terms of use](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html), 4.3, have a switch against it in the account, "Improve the model for everyone". Nothing says whether it holds for
-  the API too. The dialog says both before the key goes in. Plans and ideas of a business are no personal data, so they can go there when the owner chooses
+  the API too. So the dialog says that DeepSeek may train with the data, and asks the owner to turn the switch off first. Plans and ideas of a business are no personal data, so they can go there when the owner chooses
   such a model.
 - **Trying a key and asking.** `GET /models` and `POST /chat/completions`, without a version in the address
   ([reference](https://api-docs.deepseek.com/api/create-chat-completion)). Its answers have the shape of OpenAI's.
@@ -120,6 +120,24 @@ Read in [DeepSeek's documentation](https://api-docs.deepseek.com) on 30 December
 - **What a refusal means** ([errors](https://api-docs.deepseek.com/quick_start/error_codes)): 401 is a wrong key, 402 no money, 422 a wrong value, 429 too many requests. These count as
   free. 400 also comes from its [check of what was asked](https://api-docs.deepseek.com/guides/safety), which is paid for and would say the same again. So we count the most that the call can cost, ask the backup,
   and never send the same again. After any other we count the most that the call can cost (R-26). An answer that was interrupted counts the same, and one that a filter took away counts as a refusal.
+
+### Gemini models of Google, by key
+
+Read in [Google's documentation](https://ai.google.dev/gemini-api/docs) on 30 December 2026. **Built from it and not tried with a real key** until step 2.0.
+
+- **Where it runs.** `https://generativelanguage.googleapis.com/v1beta`. The [terms](https://ai.google.dev/gemini-api/terms) let Google store what is sent in any country where it has facilities. So its
+  models see no personal data and no memories (R-20). The frame has it in the EU, and that is not what we found.
+- **What Google does with data.** It does not train with what comes through a paid account. For the EEA, Switzerland and the United Kingdom the same holds without payment. It keeps questions and answers
+  for a limited time to find misuse. Growth OS asks it to store nothing else, which it would otherwise keep for 55 days.
+- **Trying a key.** `GET /models`. A wrong key can be told as a wrong request (400), because the question is always the same.
+- **Asking.** `POST /interactions` ([reference](https://ai.google.dev/api/interactions-api)). Google recommends it for new programs in place of `generateContent`.
+- **What it costs.** For a million tokens in and out ([prices](https://ai.google.dev/gemini-api/docs/pricing)): Gemini Carbon (`gemini-4-carbon`) $4 and $20, Gemini Helium (`gemini-helium`) $1.50 and
+  $7.50, Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) $0.30 and $2.50. A dollar counts as €0.95, as with OpenAI.
+- **How much a model thinks.** Carbon a little, the others as little as they can. What it thinks costs the same as its answer and stands in a number of its own, so we add
+  both. Together they stay inside the longest answer that we allow ([thinking](https://ai.google.dev/gemini-api/docs/thinking)).
+- **What a refusal means** ([errors](https://ai.google.dev/gemini-api/docs/api-errors)): 401 is a wrong key, 402 no money, 403 no permission, 404 no such model, 429 too many requests. These count as free. 400 can also come from a
+  check of what was asked, and a "failed" answer from a check of what was answered. Nobody says that these are free, so we count the most that the call can cost, ask the backup, and never send the
+  same again (R-26).
 
 ## Growth
 

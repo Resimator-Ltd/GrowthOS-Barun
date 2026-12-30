@@ -3,6 +3,7 @@
 pub mod anthropic;
 mod chat;
 pub mod deepseek;
+pub mod google;
 pub mod mistral;
 pub mod openai;
 
@@ -21,6 +22,7 @@ use crate::models::{Kind, NewModel, Provider, add_model, add_provider, give_key,
 use crate::vault::{self, Secret, Vault};
 use anthropic::Anthropic;
 use deepseek::DeepSeek;
+use google::Google;
 use mistral::Mistral;
 use openai::OpenAi;
 
@@ -74,6 +76,7 @@ pub fn all() -> Result<Vec<Arc<dyn Connects>>, NoAuthorities> {
         Arc::new(OpenAi::new()?),
         Arc::new(Anthropic::new()?),
         Arc::new(DeepSeek::new()?),
+        Arc::new(Google::new()?),
     ])
 }
 

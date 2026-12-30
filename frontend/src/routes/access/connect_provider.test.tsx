@@ -250,6 +250,14 @@ test('before a key goes to DeepSeek the owner reads what happens with the data',
   );
 });
 
+test('Google is named by its models in the list, and the owner reads where data goes', async () => {
+  const known = { name: 'Google', hosted: 'outside-eu' as const, currency: 'EUR' };
+  const { dialog } = await openDialog({ ...nothingYet, canConnect: [known] }, 'Google');
+  dialog.getByRole('button', { name: 'Provider' });
+  dialog.getByText('Google, Gemini models');
+  dialog.getByText(/^Google may store what agents send in any country where it has facilities,/);
+});
+
 test('lists say which models Anthropic has, and sentences only name it', async () => {
   const known = { name: 'Anthropic', hosted: 'outside-eu' as const, currency: 'EUR' };
   const both = { ...nothingYet, canConnect: [...nothingYet.canConnect, known] };
