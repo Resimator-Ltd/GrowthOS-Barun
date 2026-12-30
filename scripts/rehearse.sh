@@ -156,9 +156,13 @@ sleep 4
 [[ $(ask "$page/api/v1/health") == 200 ]] || { echo "The page did not recover." >&2; exit 1; }
 
 # Another master key takes the place of the first, with the command of the runbook. Then it has to start with that.
-was=$(stat --format %i "$here/keys/master-key")
-server run --rm key change-master-key >/dev/null 2>&1
-[[ $(stat --format %i "$here/keys/master-key") != "$was" ]] || { echo "The master key is still the old one." >&2; exit 1; }
+# Which one the vault is locked with stands in the database, counted from 1.
+which_key() {
+  server exec -T database psql -U postgres -d growthos -tAc "select key_version from app.secrets where kind = 'check'"
+}
+[[ $(which_key) == 1 ]] || { echo "The vault is not locked with the first master key." >&2; exit 1; }
+said=$(server run --rm key change-master-key 2>&1) || { echo "The master key cannot be changed: $said" >&2; exit 1; }
+[[ $(which_key) == 2 ]] || { echo "The master key is still the old one: $said" >&2; exit 1; }
 echo "The master key is changed"
 
 # It stops when asked, and starts again with what it had.
