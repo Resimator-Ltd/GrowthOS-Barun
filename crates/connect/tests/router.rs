@@ -9,8 +9,10 @@ mod router {
     use std::sync::{Arc, Mutex};
 
     use growthos_connect::models::{
-        self as providers, Connected, Kind, NewModel, Provider, add_model, add_provider,
+        self as providers, Asks, Connected, Kind, NewModel, Provider, add_model, add_provider,
+        give_key,
     };
+    use growthos_connect::vault::{Secret, Vault};
     use growthos_domain::gate::Permission;
     use growthos_domain::models::{Price, Prompt, Reply, Silence};
     use growthos_domain::pages::{NotRead, Page, Pages, Visit};
@@ -88,6 +90,7 @@ mod router {
     impl Provider for Script {
         fn ask<'a>(
             &'a self,
+            _key: &'a Secret,
             name: &'a str,
             prompt: Prompt<'a>,
         ) -> Later<'a, Result<Reply, Silence>> {
@@ -201,6 +204,7 @@ mod router {
         clock: Arc<Moved>,
         script: Arc<Script>,
         web: Arc<Web>,
+        vault: Arc<Vault>,
         owner: MemberId,
         business: BusinessId,
         clara: AgentId,
@@ -217,9 +221,13 @@ mod router {
         }
     }
 
-    async fn known(work: &mut Work) -> Known {
+    async fn known(work: &mut Work, vault: &Vault) -> Known {
         let eu = add_provider(work, "Script", true).await.unwrap();
         let us = add_provider(work, "Abroad", false).await.unwrap();
+        for provider in [eu, us] {
+            let key = Secret::new("an invented key".to_owned());
+            give_key(work, vault, provider, &key).await.unwrap();
+        }
         let mut ids = Vec::new();
         for (provider, name, kind, hosted_in_eu, allowed, currency) in [
             (eu, "large", Kind::Language, true, true, "EUR"),
@@ -301,7 +309,8 @@ mod router {
             let [maya, clara] = agents[..] else {
                 panic!("two agents")
             };
-            let known = known(&mut work).await;
+            let vault = Vault::for_test().unwrap();
+            let known = known(&mut work, &vault).await;
             let task = run::start(&mut work, new_task(clara), NOW).await.unwrap();
             work.commit().await.unwrap();
             let clock = Arc::new(Moved(Mutex::new(NOW)));
@@ -312,6 +321,7 @@ mod router {
                     asked: Mutex::default(),
                     clock: clock.clone(),
                 }),
+                vault: Arc::new(vault),
                 web: Arc::new(Web {
                     asked: Mutex::default(),
                     clock: clock.clone(),
@@ -348,7 +358,10 @@ mod router {
             Connected {
                 store: self.database.store().clone(),
                 workspace: self.workspace,
-                providers: providers.into(),
+                asks: Some(Asks {
+                    providers: providers.into(),
+                    vault: self.vault.clone(),
+                }),
             }
         }
 

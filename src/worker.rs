@@ -1,12 +1,13 @@
 //! The worker mode: does what is due.
 
-use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use growthos_connect::fetch::{Fetch, NoAuthorities};
-use growthos_connect::models::{self as providers, Connected};
+use growthos_connect::models::{self as providers, Asks, Connected, Provider};
+use growthos_connect::providers::mistral::{self, Mistral};
+use growthos_connect::vault::Vault;
 use growthos_connect::worker::{Permissions, Services, Worker};
 use growthos_connect::{Does, Trouble};
 use growthos_domain::gate::Permission;
@@ -146,23 +147,30 @@ impl Does<StartTask> for Starts {
 /// This machine has no list of trusted authorities, so no page can be read.
 pub async fn run(
     store: Store,
+    vault: Vault,
     clock: Arc<dyn Clock>,
     stop: impl Future<Output = ()>,
 ) -> Result<(), NoAuthorities> {
     let pages = Fetch::new(clock.clone())?;
-    let models = models(store.clone());
+    let mistral: Arc<dyn Provider> = Arc::new(Mistral::new()?);
+    let models = Connected {
+        asks: Some(Asks {
+            providers: [(mistral::NAME.to_owned(), mistral)].into(),
+            vault: Arc::new(vault),
+        }),
+        ..models(store.clone())
+    };
     let mind = (Arc::new(models) as _, Arc::new(pages) as _);
     hand_out(store, WorkspaceId::FIRST, clock, mind, stop).await;
     Ok(())
 }
 
-/// The models of the only workspace.
+/// The models of the only workspace, for whoever only shows them. The worker alone asks them, and has the vault.
 pub fn models(store: Store) -> Connected {
     Connected {
         store,
         workspace: WorkspaceId::FIRST,
-        // No provider is connected yet, so no model answers.
-        providers: HashMap::new(),
+        asks: None,
     }
 }
 

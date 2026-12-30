@@ -1,0 +1,378 @@
+//! The adapter of each provider, against a server on this machine that answers as its documentation says. No paid
+//! call is made, and no real key is used.
+#![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
+
+use std::collections::HashMap;
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex};
+
+use growthos_connect::models::{
+    Asks, Connected, Kind, NewModel, Provider, add_model, add_provider, give_key,
+};
+use growthos_connect::providers::mistral::Mistral;
+use growthos_connect::vault::{Secret, Vault};
+use growthos_domain::models::{Models, Price, Prompt, Reply, Silence};
+use growthos_domain::{Currency, ProviderId};
+use growthos_store::Work;
+use growthos_store::testing::{self, TestDatabase};
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use uuid::Uuid;
+
+/// Invented. No service knows it. With a sign in every few letters, so that a part of it is found nowhere else.
+const KEY: &str = "Q7~vX!2m~Z9!kP~4t!Lw~8R!jH";
+const SMALL: &str = "mistral-small-2603";
+const PROMPT: Prompt<'static> = Prompt {
+    instructions: "Answer in JSON.",
+    content: "What do we cook?",
+    max_output: 900,
+};
+const IN_JSON: &str = include_str!("documented/mistral-json.json");
+const THINKING: &str = include_str!("documented/mistral-thinking.json");
+
+/// Everything that any part of the program logs, also what production leaves out.
+static LOG: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+struct Log;
+
+impl Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        Write::write(&mut *LOG.lock().unwrap(), bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A server that says the same to everybody, and remembers what it was asked.
+struct Server {
+    address: String,
+    asked: Arc<Mutex<Vec<String>>>,
+}
+
+impl Server {
+    /// `says` is all of the answer as it goes over the wire.
+    async fn new(says: String) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let remember = asked.clone();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut request = Vec::new();
+                let mut part = [0; 4_096];
+                while !is_whole(&request) {
+                    match stream.read(&mut part).await {
+                        Ok(length @ 1..) => request.extend_from_slice(&part[..length]),
+                        _ => break,
+                    }
+                }
+                let request = String::from_utf8(request).unwrap();
+                remember.lock().unwrap().push(request);
+                let _ = stream.write_all(says.as_bytes()).await;
+            }
+        });
+        Self { address, asked }
+    }
+
+    async fn with(status: &str, body: &str) -> Self {
+        let length = body.len();
+        Self::new(format!(
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {length}\r\n\
+             Connection: close\r\n\r\n{body}"
+        ))
+        .await
+    }
+
+    async fn ask(&self) -> Result<Reply, Silence> {
+        let mistral = Mistral::for_test(self.address.clone()).unwrap();
+        mistral
+            .ask(&Secret::new(KEY.to_owned()), SMALL, PROMPT)
+            .await
+    }
+
+    fn asked(&self) -> Vec<String> {
+        self.asked.lock().unwrap().clone()
+    }
+}
+
+fn is_whole(request: &[u8]) -> bool {
+    let request = String::from_utf8_lossy(request);
+    let Some((head, body)) = request.split_once("\r\n\r\n") else {
+        return false;
+    };
+    let head = head.to_ascii_lowercase();
+    let length = head
+        .lines()
+        .find_map(|line| line.strip_prefix("content-length: "));
+    body.len() >= length.map_or(0, |length| length.parse().unwrap())
+}
+
+#[tokio::test]
+async fn provider_mistral_is_asked_as_its_documentation_says() {
+    let server = Server::with("200 OK", IN_JSON).await;
+    let reply = server.ask().await.ok().unwrap();
+    assert!(reply.text.contains("Boeuf Bourguignon"));
+    assert!(serde_json::from_str::<Value>(&reply.text).is_ok());
+    assert_eq!((reply.input_tokens, reply.output_tokens), (21, 107));
+
+    let asked = server.asked();
+    let [request] = &asked[..] else {
+        panic!("one call")
+    };
+    let (head, body) = request.split_once("\r\n\r\n").unwrap();
+    assert!(head.starts_with("POST /v1/chat/completions HTTP/1.1\r\n"));
+    assert!(head.contains(&format!("authorization: Bearer {KEY}")));
+    assert!(head.contains("content-type: application/json"));
+    let body: Value = serde_json::from_str(body).unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "model": SMALL,
+            "messages": [
+                { "role": "system", "content": "Answer in JSON." },
+                { "role": "user", "content": "What do we cook?" },
+            ],
+            "max_tokens": 900,
+            "response_format": { "type": "json_object" },
+            "reasoning_effort": "none",
+        })
+    );
+}
+
+/// What a model thought is no answer, and it is paid for all the same.
+#[tokio::test]
+async fn provider_mistral_leaves_out_what_a_model_thought() {
+    let reply = Server::with("200 OK", THINKING)
+        .await
+        .ask()
+        .await
+        .ok()
+        .unwrap();
+    assert_eq!(reply.text, "John is 10.");
+    assert_eq!((reply.input_tokens, reply.output_tokens), (77, 1_114));
+}
+
+/// An answer that was cut off is paid for. It comes as it is, and half of an object is no JSON, so the router does not
+/// take it for a whole one.
+#[tokio::test]
+async fn provider_mistral_gives_an_answer_that_was_cut_off_as_it_is() {
+    let mut answer: Value = serde_json::from_str(IN_JSON).unwrap();
+    let choice = &mut answer["choices"][0];
+    choice["finish_reason"] = "length".into();
+    let whole = choice["message"]["content"].as_str().unwrap().to_owned();
+    let half = &whole[..whole.len() / 2];
+    choice["message"]["content"] = half.into();
+    let server = Server::with("200 OK", &answer.to_string()).await;
+    let reply = server.ask().await.ok().unwrap();
+    assert_eq!(reply.text, half);
+    assert_eq!((reply.input_tokens, reply.output_tokens), (21, 107));
+    assert!(serde_json::from_str::<Value>(&reply.text).is_err());
+}
+
+/// R-26: only what is certainly free counts as nothing. Everything else counts as the most that it can cost.
+#[tokio::test]
+async fn provider_mistral_that_gives_no_answer_costs_nothing_only_when_that_is_certain() {
+    let error = |code: &str, message: &str, status: u16| {
+        json!({ "object": "error", "message": message, "type": "error", "param": null,
+                "code": code, "raw_status_code": status })
+        .to_string()
+    };
+    let refused = r#"{"detail": "Invalid API Key"}"#.to_owned();
+    let failed = IN_JSON.replace(r#""finish_reason": "stop""#, r#""finish_reason": "error""#);
+    let uncounted = IN_JSON.replace("completion_tokens", "tokens");
+    let nothing_in = IN_JSON.replace(r#""prompt_tokens": 21"#, r#""prompt_tokens": 0"#);
+    let nothing_out = IN_JSON.replace(r#""completion_tokens": 107"#, r#""completion_tokens": 0"#);
+    assert!(nothing_in != IN_JSON && nothing_out != IN_JSON);
+    assert!(failed != IN_JSON && uncounted != IN_JSON);
+    // It could be read, but not all of it is.
+    let too_long = format!("{}{IN_JSON}", " ".repeat(3 * 1024 * 1024));
+    let limit = error("2313", "Spending limit reached.", 402);
+    let model = error("1500", "Invalid model: x", 400);
+    let too_many = error("1300", "Rate limit exceeded", 429);
+    let no_room = error("3505", "Not enough capacity available", 503);
+    for (status, body, silence) in [
+        ("400 Bad Request", &model, Silence::Free),
+        ("401 Unauthorized", &refused, Silence::Free),
+        ("402 Payment Required", &limit, Silence::Free),
+        ("403 Forbidden", &refused, Silence::Free),
+        ("404 Not Found", &model, Silence::Free),
+        ("422 Unprocessable Entity", &model, Silence::Free),
+        ("429 Too Many Requests", &too_many, Silence::Free),
+        // Nobody says that these are free, and after some of them a model may have worked.
+        ("408 Request Timeout", &String::new(), Silence::Unsure),
+        ("409 Conflict", &String::new(), Silence::Unsure),
+        ("499 Client Closed Request", &String::new(), Silence::Unsure),
+        ("500 Internal Server Error", &no_room, Silence::Unsure),
+        ("503 Service Unavailable", &no_room, Silence::Unsure),
+        ("504 Gateway Timeout", &String::new(), Silence::Unsure),
+        ("200 OK", &failed, Silence::Unsure),
+        ("200 OK", &uncounted, Silence::Unsure),
+        ("200 OK", &nothing_in, Silence::Unsure),
+        ("200 OK", &nothing_out, Silence::Unsure),
+        ("200 OK", &"no JSON".to_owned(), Silence::Unsure),
+        ("200 OK", &"{}".to_owned(), Silence::Unsure),
+        ("200 OK", &too_long, Silence::Unsure),
+    ] {
+        let server = Server::with(status, body).await;
+        assert_eq!(server.ask().await.err(), Some(silence), "{status}");
+        assert_eq!(server.asked().len(), 1, "it asks once");
+    }
+    // It hung up in the middle of the answer.
+    let cut = "HTTP/1.1 200 OK\r\nContent-Length: 900\r\n\r\n{".to_owned();
+    assert_eq!(
+        Server::new(cut).await.ask().await.err(),
+        Some(Silence::Unsure)
+    );
+    assert_eq!(
+        Server::new(String::new()).await.ask().await.err(),
+        Some(Silence::Unsure)
+    );
+    // Nobody is there.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    drop(listener);
+    let nobody = Mistral::for_test(address).unwrap();
+    let key = Secret::new(KEY.to_owned());
+    assert_eq!(
+        nobody.ask(&key, SMALL, PROMPT).await.err(),
+        Some(Silence::Free)
+    );
+}
+
+/// A key goes nowhere but to the address in the program.
+#[tokio::test]
+async fn provider_mistral_never_takes_a_key_to_where_an_answer_points() {
+    let elsewhere = Server::with("200 OK", IN_JSON).await;
+    for status in ["302 Found", "307 Temporary Redirect"] {
+        let server = Server::new(format!(
+            "HTTP/1.1 {status}\r\nLocation: {}/v1/chat/completions\r\nContent-Length: 0\r\n\r\n",
+            elsewhere.address
+        ))
+        .await;
+        assert_eq!(server.ask().await.err(), Some(Silence::Unsure));
+    }
+    assert!(elsewhere.asked().is_empty());
+}
+
+#[tokio::test]
+async fn provider_mistral_is_not_asked_with_a_key_that_cannot_be_one() {
+    let server = Server::with("200 OK", IN_JSON).await;
+    let mistral = Mistral::for_test(server.address.clone()).unwrap();
+    let key = Secret::new("two\nlines".to_owned());
+    assert_eq!(
+        mistral.ask(&key, SMALL, PROMPT).await.err(),
+        Some(Silence::Free)
+    );
+    assert!(server.asked().is_empty());
+}
+
+/// R-19: the key comes from the vault for one call, and stands nowhere afterwards. Without one nobody is asked.
+#[tokio::test]
+async fn provider_r19_is_asked_with_the_key_from_the_vault_and_never_without() {
+    tracing_subscriber::fmt()
+        .with_max_level(tracing_subscriber::filter::LevelFilter::TRACE)
+        .with_ansi(false)
+        .with_writer(|| Log)
+        .init();
+    let server = Server::with("200 OK", IN_JSON).await;
+    let refused = Server::with("401 Unauthorized", KEY).await;
+    let database = TestDatabase::new().await;
+    let workspace = database.store().create_workspace("One").await.unwrap();
+    let vault = Arc::new(Vault::for_test().unwrap());
+    let mut work = database.store().begin(workspace).await.unwrap();
+    let mut models = Vec::new();
+    let mut providers: HashMap<String, Arc<dyn Provider>> = HashMap::new();
+    for (name, address) in [("Mistral", &server.address), ("Refuses", &refused.address)] {
+        let provider = add_provider(&mut work, name, true).await.unwrap();
+        let model = NewModel {
+            provider,
+            name: SMALL,
+            kind: Kind::Language,
+            hosted_in_eu: true,
+            allowed_for_personal_data: false,
+            price: Price {
+                input_cents: 15,
+                output_cents: 57,
+                currency: Currency::EUR,
+            },
+        };
+        models.push((provider, add_model(&mut work, model).await.unwrap()));
+        let adapter = Mistral::for_test(address.clone()).unwrap();
+        providers.insert(name.to_owned(), Arc::new(adapter));
+    }
+    work.commit().await.unwrap();
+    let connected = |vault: &Arc<Vault>| Connected {
+        store: database.store().clone(),
+        workspace,
+        asks: Some(Asks {
+            providers: providers.clone(),
+            vault: vault.clone(),
+        }),
+    };
+    let worker = connected(&vault);
+    let ask = async |at: usize| worker.ask(models[at].1, PROMPT).await;
+    assert_eq!(ask(0).await.err(), Some(Silence::Free));
+    assert!(server.asked().is_empty(), "it has no key yet");
+
+    let mut work = database.store().begin(workspace).await.unwrap();
+    for (provider, _) in &models {
+        let key = Secret::new(KEY.to_owned());
+        assert!(give_key(&mut work, &vault, *provider, &key).await.unwrap());
+    }
+    work.commit().await.unwrap();
+    let reply = ask(0).await.ok().unwrap();
+    assert!(server.asked()[0].contains(&format!("Bearer {KEY}\r\n")));
+    testing::holds_none_of(KEY.as_bytes(), reply.text.as_bytes(), "the answer");
+    // What a provider says about a wrong key can repeat it.
+    assert_eq!(ask(1).await.err(), Some(Silence::Free));
+    assert_eq!(refused.asked().len(), 1);
+
+    // Another master key opens nothing, and then nobody is asked. The web server has none, and shows them all the same.
+    let other = connected(&Arc::new(Vault::for_test().unwrap()));
+    let shows = Connected {
+        asks: None,
+        ..connected(&vault)
+    };
+    for silent in [other, shows] {
+        let answer = silent.ask(models[0].1, PROMPT).await;
+        assert_eq!(answer.err(), Some(Silence::Free));
+        assert_eq!(silent.all().await.unwrap().len(), 2);
+    }
+    assert_eq!(server.asked().len(), 1);
+
+    let log = LOG.lock().unwrap().clone();
+    assert!(
+        !log.is_empty(),
+        "nothing was logged, so this proves nothing"
+    );
+    testing::holds_none_of(KEY.as_bytes(), &log, "the log");
+}
+
+/// A key that the owner replaced is gone, and none is kept for a provider that there is not.
+#[tokio::test]
+async fn provider_r19_has_one_key_and_no_other_is_kept() {
+    let database = TestDatabase::new().await;
+    let workspace = database.store().create_workspace("One").await.unwrap();
+    let vault = Vault::for_test().unwrap();
+    let mut work = database.store().begin(workspace).await.unwrap();
+    let provider = add_provider(&mut work, "Mistral", true).await.unwrap();
+    let keys = async |work: &mut Work| -> Vec<Uuid> {
+        sqlx::query_scalar("select id from app.secrets where kind = 'provider_key'")
+            .fetch_all(work.connection())
+            .await
+            .unwrap()
+    };
+    let key = Secret::new(KEY.to_owned());
+    assert!(give_key(&mut work, &vault, provider, &key).await.unwrap());
+    let first = keys(&mut work).await;
+    assert!(give_key(&mut work, &vault, provider, &key).await.unwrap());
+    let second = keys(&mut work).await;
+    assert_eq!((first.len(), second.len()), (1, 1));
+    assert_ne!(first, second);
+    let nobody = ProviderId::from(Uuid::now_v7());
+    assert!(!give_key(&mut work, &vault, nobody, &key).await.unwrap());
+    assert_eq!(keys(&mut work).await, second);
+}
