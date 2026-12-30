@@ -284,8 +284,8 @@ function Loaded({ task, old }: { task: Task; old: OldNews }) {
               <Banner title={en.task.sentThisBack(by)} tone="watch">
                 {/* Whatever was written, it cannot turn our own words around. */}
                 <bdi>{en.task.quoted(returned.text)}</bdi>
-                {state === 'sentBack' && ` ${en.task.startsSoon(agent.name)}`}
-                {state === 'running' && ` ${en.task.again(agent.name)}`}
+                {state === 'sentBack' && !task.standsStill && ` ${en.task.startsSoon(agent.name)}`}
+                {state === 'running' && !task.standsStill && ` ${en.task.again(agent.name)}`}
               </Banner>
             </Section>
           )}
@@ -407,10 +407,13 @@ function where(task: Task, returned: Task['sentBack'], by: string, now: Date): s
     const day = dayName(time, now);
     return en.task.moment(day === en.time.today ? null : day, timeOf(time));
   };
-  const { state, startedAt, finishedAt } = task;
+  const { state, standsStill, startedAt, finishedAt } = task;
   if (state === 'waiting') return en.task.needsAnswer;
   if (returned) return en.task.sentBackBy(by, moment(returned.at));
-  if (state === 'running') return en.task.runningSince(moment(startedAt));
+  if (state === 'running') {
+    const since = moment(startedAt);
+    return standsStill ? en.task.standsStill(since) : en.task.runningSince(since);
+  }
   const over = finishedAt ?? startedAt;
   const at = [dayName(over, now), timeOf(over)] as const;
   return state === 'failed' ? en.task.failedAt(...at) : en.task.doneAt(...at);

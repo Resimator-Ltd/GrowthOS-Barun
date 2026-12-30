@@ -1414,7 +1414,9 @@ The picture is `docs/evidence/step-2.14-industry.jpg`.
    The frame says "5 agents working" also when the business is paused, and nothing that stands still is called working (R-09).
 8. **A paused business is called paused** on the map, in its industry and in its header, and each of its agents says "Invoice check is
    paused" with the way there. While it is paused its question waits in the inbox and not here, as on the page of a
-   paused agent. An answer or an "Undo" that failed is said all the same.
+   paused agent. An answer or an "Undo" that failed is said all the same. A task that
+   nobody goes on with says "Stopped or paused. Started 09:20." on its page and "Stopped or paused, started 09:20" on the page of its
+   agent, also after one agent was paused or everything was stopped. Before, both said "Running since".
 9. **"Ask" goes to whoever leads the business**, and opens the talk. A question that was not sent stays, and can be sent again.
 10. **New words:** those of points 5, 7 and 8, "Paused. Nobody starts anything new.", "Paused. 1 agent still finishes a step.", "Still
    happens", "What you already approved", "New steps and new tasks, also of shared teams", "Agents start nothing new. What you already

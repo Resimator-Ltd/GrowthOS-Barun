@@ -671,6 +671,9 @@ pub struct Brief {
     pub agent: AgentId,
     /// Who checks it, and may have written the remark.
     pub checker: AgentId,
+    pub business: Option<BusinessId>,
+    /// Somebody does or checks it at this moment.
+    pub is_at_work: bool,
     pub title: String,
     pub state: State,
     pub remark: Option<String>,
@@ -680,7 +683,8 @@ pub struct Brief {
     pub proof: Option<Proof>,
 }
 
-const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.title, t.state, t.remark, t.started_at, t.finished_at,
+const BRIEF: &str = "select t.id as task_id, t.agent_id, t.checker_id, t.business_id, t.at_work is not null as is_at_work,
+        t.title, t.state, t.remark, t.started_at, t.finished_at,
         p.kind, p.value, p.label, p.source, p.fetched_at, p.url, p.alt_text
    from app.tasks t
    left join lateral (select * from app.task_proof p
@@ -692,6 +696,8 @@ fn read_brief(row: &PgRow) -> Result<Brief, Error> {
         id: row.try_get::<Uuid, _>("task_id")?.into(),
         agent: row.try_get::<Uuid, _>("agent_id")?.into(),
         checker: row.try_get::<Uuid, _>("checker_id")?.into(),
+        business: optional_id(row, "business_id")?,
+        is_at_work: row.try_get("is_at_work")?,
         title: row.try_get("title")?,
         state: read(row, "state", State::ALL, State::stored)?,
         remark: row.try_get("remark")?,

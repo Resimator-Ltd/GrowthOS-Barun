@@ -429,6 +429,7 @@ const moment = (time: string, now: Date) => en.task.moment(day(time, now), timeO
 
 function noteOf({ state, startedAt, finishedAt, proof }: BriefTask, now: Date): string {
   if (state === 'running') return en.agent.running(moment(startedAt, now));
+  if (state === 'still') return en.agent.still(moment(startedAt, now));
   const over = dayName(finishedAt ?? startedAt, now);
   if (state === 'failed') return en.agent.failed(over);
   if (state === 'sentBack') return en.agent.sentBack;

@@ -430,6 +430,14 @@ test('an agent of a paused business says so, and the business starts it again', 
   });
 });
 
+test('R-09: a task that stands still is not called running', async () => {
+  const [first, ...others] = agents.working.tasks;
+  if (!first) throw new Error('no task');
+  await open({ ...agents.working, tasks: [{ ...first, state: 'still' }, ...others] });
+  part('Latest tasks').getByText(/^Stopped or paused, started /);
+  expect(part('Latest tasks').queryByText(/^Running since/)).toBeNull();
+});
+
 test('Back leads to the business', async () => {
   const { location } = await open(agents.working);
   fireEvent.click(screen.getByRole('button', { name: 'Invoice check' }));

@@ -144,6 +144,8 @@ pub(crate) struct BriefTask {
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum BriefState {
+    /// Nobody goes on with it: its agent or its business is stopped or paused (R-09).
+    Still,
     /// Also while it waits for something. The page of the task tells for what.
     Running,
     Done,
@@ -359,6 +361,8 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         stuck,
         latest,
     } = where_is(work, &agent, &standing, asked).await?;
+    let own = latest.into_iter();
+    let tasks = own.map(|task| brief(task, &agent, &standing)).collect();
     Ok(OneAgent {
         id: id.into(),
         name: agent.name,
@@ -383,7 +387,7 @@ async fn show(work: &mut Work, id: AgentId, now: OffsetDateTime) -> Result<OneAg
         stuck,
         permission: agent.permission.into(),
         tasks_with_proof: tasks::done_this_month(work, id, now).await?,
-        tasks: latest.into_iter().map(brief).collect(),
+        tasks,
         learned: learned(work, id).await?,
         checker,
     })
@@ -410,8 +414,10 @@ fn colleague(agent: Agent) -> Colleague {
     }
 }
 
-fn brief(task: Brief) -> BriefTask {
+fn brief(task: Brief, agent: &Agent, standing: &Standing) -> BriefTask {
+    let stands_still = standing.task_stands_still(agent, task.business, task.is_at_work);
     let state = match task.state {
+        State::Running | State::Waiting if stands_still => BriefState::Still,
         State::Running | State::Waiting => BriefState::Running,
         State::Done => BriefState::Done,
         State::Failed => BriefState::Failed,
