@@ -39,6 +39,16 @@ export function sinceDay(time: string, now: Date): string {
   return (isThisYear ? dayOfMonth : dayOfYear).format(then);
 }
 
+/** The day on which the next month begins, such as 1 January. */
+export function nextMonth(now: Date): string {
+  const [first = now] = Array.from(
+    // One more than the longest month has, because of the night with 25 hours.
+    { length: 32 },
+    (_, days) => new Date(now.getTime() + (days + 1) * 86_400_000),
+  ).filter((day) => dayOfMonth.format(day).startsWith('1 '));
+  return dayOfMonth.format(first);
+}
+
 /** Friday 25 December. */
 export function fullDate(time: Date): string {
   return date.format(time);

@@ -10,3 +10,18 @@
   justify-content: space-between;
   margin-bottom: 10px;
 }
+/* Two providers can be at their limit. */
+.access-limits {
+  display: grid;
+  gap: 12px;
+}
+.go .access-facts {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  color: var(--ink);
+}
+.access-facts dt {
+  color: var(--ink-soft);
+}

@@ -50,12 +50,12 @@ test('R7-Access: who provides the models, where they run, what they cost and whe
   for (const [name, text] of [
     [
       'DeepSeek',
-      '2 models in use. Hosted outside the EU, so no personal data. €570 this month. Last used 10:12.',
+      '2 models in use. Hosted outside the EU, so no personal data. €570 of an €800 limit. Last used 10:12.',
     ],
-    ['Mistral', '3 models in use. Hosted in the EU. €1,740 this month. Last used 10:14.'],
+    ['Mistral', '3 models in use. Hosted in the EU. €1,740 of a €2,200 limit. Last used 10:14.'],
     [
       'TypeSafe',
-      '1 model in use. Hosted in the EU and outside it. What runs outside never sees personal data. Under €1 this month. Last used yesterday 14:10.',
+      '1 model in use. Hosted in the EU and outside it. What runs outside never sees personal data. Under €1 of a €20 limit. Last used yesterday 14:10.',
     ],
   ] as const) {
     expect(providers.getByText(name).nextElementSibling?.textContent).toBe(text);
@@ -165,7 +165,10 @@ test('without any agent there is still a sum', async () => {
 test('a provider that never answered is not used yet', async () => {
   const [first] = access.providers;
   if (!first) throw new Error('no provider');
-  await open({ ...access, providers: [{ ...first, inUse: 0, cost: [], lastUsedAt: null }] });
+  await open({
+    ...access,
+    providers: [{ ...first, inUse: 0, cost: [], lastUsedAt: null, limit: null }],
+  });
   part('Model providers').getByText(/^0 models in use\. .* €0 this month\. Not used yet\.$/);
 });
 

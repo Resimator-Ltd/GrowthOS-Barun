@@ -1234,19 +1234,19 @@ owner. Step 3.1 needs none of them.
 `ring` encrypts the secrets. `zeroize` wipes a key from memory after use. Both are in Growth OS already, because the
 encrypted connections to mail and the database use them. They would now also be named by us, so nothing new comes in.
 Recommendation: yes, with the intake checklist in `docs/quality/security.md`. No encryption is written by us.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F70. Where does the master key live?** Needed before step 3.3. It opens every other key.
 Recommendation: in a file outside the database that only the program may read, named by a server setting. It is made once by a
 command on the server, never shown, and never sent in a message. The owner keeps a copy apart from the copies of the database.
 Without it every connection has to be made again, but nothing else is lost.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F71. May part A add its table?** Needed before steps 3.2 and 3.3.
 The data model has `secrets`, and more columns on `providers`: its secret, its limit and whether it is connected.
 Recommendation: yes, both belong to `connect`. What a provider cost is counted from the calls and not stored, unlike in the data model.
 The tables for services are asked about with part B.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F72. Which model providers can be connected, and who says where they run?** Needed before step 3.4.
 The frame lists five, lets the owner choose "In the EU" or "Outside the EU", and has "Another provider, by its address". A wrong choice
@@ -1254,28 +1254,28 @@ would let personal data out of the EU (R-20), and a wrong address would give a k
 memories with personal data before a provider outside the EU works here (F60, point 9).
 Recommendation: only the provider of F24, and only in the EU. The place and the address are fixed in the program and shown. Every other provider is a
 small step of its own when the owner wants it, and one outside the EU first needs the answer to F60. No provider by its address.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F73. Do we ask OpenAI to let Growth OS use a ChatGPT plan?** Needed before those frames are built.
 Recommendation: not now. Only the owner can ask OpenAI, and a key does the same.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F74. Is what the owner changes in "Costs and access" the yes itself?** Needed before step 3.2.
 The gate asks about every change of a key or a limit that an agent wants. The frames let the owner set a limit and add, replace and
 remove a key in a dialog, without a question in the inbox.
 Recommendation: as in the frames. The log keeps who changed what and when, and never the key. An agent has no way to it.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F75. How does Growth OS warn before the limit of a provider?** Needed before step 3.2.
 R-26 warns at 80% and stops at 100%. The frames of a provider show only 100%, where "agents move to their backups and you are asked".
 Recommendation: from 80% on a message stands on "Costs and access" that says how much is left. At 100% the agent whose step
 did not fit asks to raise the limit, once a month for a provider, like for its own limit. Without another provider the work waits.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F76. Is there one limit for the AI of the whole company before Budgets?** The frames show "€2,310 of €3,000" for all agents. Budgets come in
 phase 6.
 Recommendation: no. Until then each agent has its limit, each provider gets one, and the page shows the sum of the agents' limits.
-**Answer: open.**
+**Answer: as recommended,** by the owner on 30 December 2026.
 
 **F77. Where does "Costs and access" differ from its frame?** Built in step 3.1, filled in by F37.
 
@@ -1304,5 +1304,39 @@ Recommendation: no. Until then each agent has its limit, each provider gets one,
    order of their names.
 
 The picture is `docs/evidence/step-3.1-access.jpg`.
+
+**Answer: used**, by F37.
+
+**F78. How does the limit of a provider work, and where does it differ from its frames?** Built in step 3.2, filled in by F37.
+
+1. **No provider has a limit until you set one.** Its row then says "€1,740 of a €2,200 limit" and else "€1,740 this month". The
+   limit is a whole amount above 0, in the currency of the provider's models. A model that is paid in another currency than the limit is not
+   asked, because nobody could say when the limit is reached.
+2. **At the limit** the agent whose step did not fit asks you once for that limit and month. "Raise the limit" on the page leads to that question
+   in the inbox, so that there is one place to answer. When you kept the limit, or no agent has asked yet, the same button opens the dialog, and
+   nothing on the page is pink.
+3. **Work without a backup from another provider** waits for your answer. It looks again after ten minutes at the latest, and at once when you
+   change the limit. When you keep the limit, it fails and says why, as at an agent's own limit. It waits also when the only other model does
+   not answer.
+4. **What you set in the dialog** is the yes itself (F74) and is written into the log. A step that is being checked in that moment still counts
+   with the limit before. A question about the old limit stays in the inbox. A yes to it
+   then changes nothing, because it names the limit that it was asked about. Undoing an earlier yes does not change it either. When you stopped
+   the team whose agent asked, the question waits until you start that team again, and until then only the dialog changes the limit.
+5. **Left out:** what the backups cost compared with it ("about twice as much"), because no price is compared yet, "Connected", the key,
+   "Replace the key" and "Remove" (steps 3.4 and 3.5).
+6. **Other words than the frame:** "Save the limit" and "Keep the limit" instead of "Save" and "Cancel" (R-38), and "Not now" when there is
+   no limit yet.
+7. **Added states:** near the limit, from 80% on (F75), the limit that you kept, work that stops, a provider without a limit, a limit
+   that changed while you were writing, a wrong amount, saved, and not saved.
+8. **New words:** "… is near its limit", "At the limit, agents move to their backups and you are asked." in that notice, "Change the limit",
+   "… agents work with their backups.", "… agents have work without a backup from another provider, and that work stops.", "In the EU and outside it.
+   What runs outside never sees personal data.", "No agent yet", "Write a whole amount above 0.", "Use at most …", "Meanwhile the
+   limit is …. Save again to replace it.", "… may now cost … a month.", "The limit was not saved." and "The limit may not be saved."
+   In the inbox: "Raise the monthly limit of … to …?", "Raise it to …, or leave it until ….", "… has cost … of … this month. The next step of … could pass
+   the limit.", "Up to … more a month.", "Keep …", "Limit of … raised to …", "The agents go on with the models of ….", "Limit of … stays at …",
+   "The agents work with their backups until …. Work without a backup from another provider stops." and "the limit stays at …, and the agents work
+   with their backups until …. Work without a backup from another provider waits."
+
+The picture is `docs/evidence/step-3.2-provider-limit.jpg`.
 
 **Answer: used**, by F37.

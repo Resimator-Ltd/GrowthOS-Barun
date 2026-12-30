@@ -1,21 +1,32 @@
 //! Costs and access: who provides the models, and what the AI costs.
 
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use axum::{Extension, Json};
-use growthos_domain::models::Offer;
-use growthos_domain::{AgentId, ModelId, WorkspaceId};
-use growthos_runtime::choices::{self, Used};
+use growthos_connect::models as providers;
+use growthos_domain::models::{Offer, Provider};
+use growthos_domain::{AgentId, Currency, ModelId, Money, ProviderId, WorkspaceId};
+use growthos_gate as gate;
+use growthos_runtime::choices::{self, Chosen, Used};
 use growthos_runtime::costs::{self, Finished};
+use growthos_runtime::limit::{self, OfProvider};
 use growthos_runtime::records::{self, Agent};
-use serde::Serialize;
+use growthos_store::Work;
+use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::Shared;
+use crate::auth::Owner;
+use crate::body::{Body, Id};
 use crate::chart::CHIEF;
 use crate::models::{Spent, by_provider, offers, sum};
 use crate::problem::Problem;
+
+/// The most that a limit can be, in whole cents. It is far above any bill, and every sum with it still fits.
+const HIGHEST: i64 = 1_000_000_000;
 
 /// Everything on the page. A month is one in Helsinki, as for the limits of the agents.
 #[derive(Serialize, ToSchema)]
@@ -36,6 +47,8 @@ pub(crate) struct Access {
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ModelProvider {
+    #[schema(value_type = String)]
+    id: Uuid,
     name: String,
     hosted: Hosted,
     /// How many of its models do work or are a backup.
@@ -46,6 +59,47 @@ pub(crate) struct ModelProvider {
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime, required)]
     last_used_at: Option<OffsetDateTime>,
+    /// How many agents have one of its models, also as a backup.
+    agents: usize,
+    /// In which its limit is counted.
+    currency: String,
+    /// What all agents together may spend on its models in a month. Null until the owner sets it.
+    #[schema(required)]
+    limit: Option<ProviderLimit>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProviderLimit {
+    cents: i64,
+    /// What counts against it this month, in millionths of a cent.
+    millionths: i64,
+    stands: Stands,
+    /// The question to raise it that the owner can answer now.
+    #[schema(value_type = Option<String>, required)]
+    question: Option<Uuid>,
+    /// How many agents have a backup from another provider that is not at its limit.
+    with_backup: usize,
+    /// How many agents have work for which there is no such backup.
+    without_backup: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Stands {
+    Below,
+    /// From 80% on (R-26).
+    Near,
+    /// Its models are not asked, because the next step could pass the limit.
+    Reached,
+}
+
+/// What the owner lets a provider cost in a month.
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NewLimit {
+    /// In the currency of the provider.
+    limit_cents: i64,
 }
 
 /// Where the models of a provider run.
@@ -93,7 +147,53 @@ pub(crate) enum Group {
 /// Who provides the models, and what the AI costs.
 #[utoipa::path(get, path = "/access", responses((status = 200, body = Access)))]
 pub(crate) async fn access(Extension(shared): Extension<Shared>) -> Result<Json<Access>, Problem> {
-    let offers = offers(&shared).await?.0;
+    page(&shared).await.map(Json)
+}
+
+/// Sets what a provider may cost in a month, from the next call on. This is the yes itself (F74).
+#[utoipa::path(put, path = "/access/providers/{id}/limit", params(("id" = String, Path)), request_body = NewLimit, responses((status = 200, body = Access)))]
+pub(crate) async fn set_limit(
+    Extension(shared): Extension<Shared>,
+    Extension(owner): Extension<Owner>,
+    Id(id): Id,
+    Body(NewLimit { limit_cents }): Body<NewLimit>,
+) -> Result<Json<Access>, Problem> {
+    // A whole amount above 0, as the page asks for it.
+    if !(100..=HIGHEST).contains(&limit_cents) || limit_cents % 100 != 0 {
+        return Err(Problem::unreadable());
+    }
+    let (id, now) = (ProviderId::from(id), shared.clock.now());
+    let currency = currency_of(&offers(&shared).await?.0, id);
+    let limit = Money {
+        cents: limit_cents,
+        currency,
+    };
+    let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
+    if !providers::set_limit(&mut work, owner.member.into(), id, limit, now).await? {
+        return Err(Problem::not_found());
+    }
+    limit::look_again(&mut work).await?;
+    work.commit().await?;
+    page(&shared).await.map(Json)
+}
+
+/// The currency in which the models of a provider are paid. A model that is paid in another one than the limit is
+/// not asked, because nobody could say when the limit is reached.
+fn currency_of(offers: &[Offer], provider: ProviderId) -> Currency {
+    let mut own = offers
+        .iter()
+        .filter(|one| one.writes && one.model.provider.id == provider)
+        .map(|one| one.model.price.currency);
+    let first = own.next().unwrap_or(Currency::EUR);
+    if own.all(|one| one == first) {
+        first
+    } else {
+        Currency::EUR
+    }
+}
+
+async fn page(shared: &Shared) -> Result<Access, Problem> {
+    let offers = offers(shared).await?.0;
     let now = shared.clock.now();
     let mut work = shared.store.begin(WorkspaceId::FIRST).await?;
     let chosen = choices::all(&mut work).await?;
@@ -112,30 +212,102 @@ pub(crate) async fn access(Extension(shared): Extension<Shared>) -> Result<Json<
         .collect();
     let here = |agent: &Agent| agent.business.is_none_or(|id| !dropped.contains(&id));
     let [this_month, last_month] = costs::finished_tasks(&mut work, now).await?;
+    let mut stand = HashMap::new();
+    for offer in &offers {
+        let provider = &offer.model.provider;
+        if let Entry::Vacant(place) = stand.entry(provider.id) {
+            place.insert(stands(&mut work, provider, &used, now).await?);
+        }
+    }
     let providers = by_provider(&offers, &chosen);
-    Ok(Json(Access {
+    Ok(Access {
         providers: providers
             .into_iter()
-            .map(|(name, in_use)| provider(name, in_use.len(), &offers, &used, &answered))
+            .map(|(name, in_use)| {
+                provider(
+                    name,
+                    in_use.len(),
+                    (&offers, &chosen, &used, &answered),
+                    &stand,
+                )
+            })
             .collect(),
         spent: spent(&agents, here, &used),
         per_task: each(&this_month),
         per_task_before: each(&last_month),
+    })
+}
+
+/// How a provider stands to its limit, without the agents. Nothing when it has none.
+async fn stands(
+    work: &mut Work,
+    provider: &Provider,
+    used: &[Used],
+    now: OffsetDateTime,
+) -> Result<Option<ProviderLimit>, Problem> {
+    let Some(limit) = provider.limit else {
+        return Ok(None);
+    };
+    let counted = used
+        .iter()
+        .filter(|call| provider.counted.contains(&call.model));
+    let millionths = counted
+        .map(|call| call.millionths)
+        .fold(0_i64, i64::saturating_add);
+    let asked = limit::of_provider(work, provider, now).await?;
+    let question = match asked {
+        OfProvider::Asked(action) => gate::open_question(work, action, now).await?,
+        OfProvider::Free | OfProvider::Kept => None,
+    };
+    // A percent of the limit in millionths of a cent.
+    let percent = limit.cents.saturating_mul(10_000);
+    Ok(Some(ProviderLimit {
+        cents: limit.cents,
+        millionths,
+        stands: if asked != OfProvider::Free || millionths > percent.saturating_mul(100) {
+            Stands::Reached
+        } else if limit.cents > 0 && millionths >= percent.saturating_mul(80) {
+            Stands::Near
+        } else {
+            Stands::Below
+        },
+        question: question.map(Uuid::from),
+        with_backup: 0,
+        without_backup: 0,
     }))
+}
+
+/// How many different agents these choices are about.
+fn agents_of<'a>(chosen: impl Iterator<Item = &'a Chosen>) -> usize {
+    chosen.map(|one| one.agent).collect::<HashSet<_>>().len()
 }
 
 fn provider(
     name: &str,
     in_use: usize,
-    offers: &[Offer],
-    used: &[Used],
-    answered: &HashMap<ModelId, OffsetDateTime>,
+    (offers, chosen, used, answered): (
+        &[Offer],
+        &[Chosen],
+        &[Used],
+        &HashMap<ModelId, OffsetDateTime>,
+    ),
+    stand: &HashMap<ProviderId, Option<ProviderLimit>>,
 ) -> ModelProvider {
     let own = || {
-        let own = offers.iter().filter(|one| one.provider == name);
+        let own = offers.iter().filter(|one| one.model.provider.name == name);
         own.map(|one| &one.model)
     };
+    let id = own().map(|one| one.provider.id).next();
+    let is_own = |id: ModelId| own().any(|one| one.id == id);
+    let has_room = |id: ModelId| {
+        let offer = offers.iter().find(|one| one.model.id == id);
+        let limit = offer.and_then(|one| stand.get(&one.model.provider.id)?.as_ref());
+        limit.is_none_or(|limit| limit.stands != Stands::Reached)
+    };
+    let does_work = || chosen.iter().filter(|one| is_own(one.model));
+    let limit = id.and_then(|id| stand.get(&id)?.as_ref());
     ModelProvider {
+        id: id.map_or(Uuid::nil(), Uuid::from),
         name: name.to_owned(),
         hosted: match (
             own().any(|one| one.hosted_in_eu),
@@ -150,6 +322,24 @@ fn provider(
             .iter()
             .filter(|call| own().any(|one| one.id == call.model))),
         last_used_at: own().filter_map(|one| answered.get(&one.id)).max().copied(),
+        agents: agents_of(
+            chosen
+                .iter()
+                .filter(|one| is_own(one.model) || is_own(one.backup)),
+        ),
+        currency: id
+            .map_or(Currency::EUR, |id| currency_of(offers, id))
+            .to_string(),
+        limit: limit.map(|limit| ProviderLimit {
+            with_backup: agents_of(
+                does_work().filter(|one| !is_own(one.backup) && has_room(one.backup)),
+            ),
+            without_backup: agents_of(
+                does_work().filter(|one| is_own(one.backup) || !has_room(one.backup)),
+            ),
+            question: limit.question,
+            ..*limit
+        }),
     }
 }
 

@@ -3,7 +3,7 @@
 
 use std::pin::Pin;
 
-use crate::{Currency, ModelId};
+use crate::{Currency, ModelId, Money, ProviderId};
 
 /// What a million tokens cost, in whole cents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,10 +22,23 @@ impl Price {
     }
 }
 
+/// Who runs a model, and what the owner lets it cost.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Provider {
+    pub id: ProviderId,
+    pub name: String,
+    /// The most that all agents together may spend on its models in a month. Nothing until the owner set
+    /// one.
+    pub limit: Option<Money>,
+    /// Its models that are paid in the currency of the limit. What they cost counts against it.
+    pub counted: Vec<ModelId>,
+}
+
 /// A model that writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Model {
     pub id: ModelId,
+    pub provider: Provider,
     pub hosted_in_eu: bool,
     pub allowed_for_personal_data: bool,
     pub price: Price,
@@ -37,6 +50,14 @@ impl Model {
     pub const fn may_see_personal_data(&self) -> bool {
         self.hosted_in_eu && self.allowed_for_personal_data
     }
+
+    /// Whether anybody could say when the limit of its provider is reached. Not when it is paid in another
+    /// currency.
+    #[must_use]
+    pub fn counts(&self) -> bool {
+        let limit = self.provider.limit;
+        limit.is_none_or(|limit| limit.currency == self.price.currency)
+    }
 }
 
 /// A model as a provider offers it, with what the owner reads about it.
@@ -44,7 +65,6 @@ impl Model {
 pub struct Offer {
     pub model: Model,
     pub name: String,
-    pub provider: String,
     /// A language model writes. A decision model only picks (R-21).
     pub writes: bool,
 }
@@ -129,6 +149,12 @@ mod tests {
         ] {
             let model = Model {
                 id: uuid::Uuid::nil().into(),
+                provider: Provider {
+                    id: uuid::Uuid::nil().into(),
+                    name: "One".to_owned(),
+                    limit: None,
+                    counted: Vec::new(),
+                },
                 hosted_in_eu,
                 allowed_for_personal_data,
                 price: price(1, 1),

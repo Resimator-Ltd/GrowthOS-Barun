@@ -9,8 +9,10 @@ use std::sync::{Arc, Mutex};
 
 use growthos_api::auth::mail::{Mail, MailError, Mailer};
 use growthos_api::{Server, Settings};
-use growthos_domain::models::{Away, Model, Models, Offer, Price, Prompt, Reply, Silence};
-use growthos_domain::{Clock, Currency, ModelId, WorkspaceId};
+use growthos_domain::models::{
+    Away, Model, Models, Offer, Price, Prompt, Provider, Reply, Silence,
+};
+use growthos_domain::{Clock, Currency, ModelId, Money, WorkspaceId};
 use growthos_store::Store;
 use growthos_store::testing::TestDatabase;
 use serde_json::{Value, json};
@@ -36,7 +38,9 @@ impl Models for Offered {
         Box::pin(async move {
             let mut work = self.0.begin(WorkspaceId::FIRST).await.map_err(|_| Away)?;
             let rows = sqlx::query(
-                "select m.*, p.name as provider from app.models m join app.providers p on p.id = m.provider_id
+                "select m.*, p.name as provider, p.limit_cents, p.limit_currency::text as limit_currency,
+                        array(select o.id from app.models o where o.provider_id = p.id
+                               and o.currency = p.limit_currency) as counted from app.models m join app.providers p on p.id = m.provider_id
                   order by p.name, m.name",
             )
             .fetch_all(work.connection())
@@ -45,6 +49,18 @@ impl Models for Offered {
             let offers = rows.iter().map(|row| Offer {
                 model: Model {
                     id: row.get::<Uuid, _>("id").into(),
+                    provider: Provider {
+                        id: row.get::<Uuid, _>("provider_id").into(),
+                        name: row.get("provider"),
+                        limit: row.get::<Option<i64>, _>("limit_cents").map(|cents| Money {
+                            cents,
+                            currency: Currency::parse(row.get("limit_currency")).unwrap(),
+                        }),
+                        counted: {
+                            let counted: Vec<Uuid> = row.get("counted");
+                            counted.into_iter().map(ModelId::from).collect()
+                        },
+                    },
                     hosted_in_eu: row.get("hosted_in_eu"),
                     allowed_for_personal_data: row.get("allowed_for_personal_data"),
                     price: Price {
@@ -54,7 +70,6 @@ impl Models for Offered {
                     },
                 },
                 name: row.get("name"),
-                provider: row.get("provider"),
                 writes: row.get::<&str, _>("kind") == "language",
             });
             Ok(offers.collect())

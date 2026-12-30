@@ -424,7 +424,7 @@ fn options(offers: &[Offer], agent: &Agent, chosen: &Chosen, used: &[Used]) -> V
         .map(|(model, offer)| ModelOption {
             id: model.id.into(),
             name: offer.name.clone(),
-            provider: offer.provider.clone(),
+            provider: offer.model.provider.name.clone(),
             hosted_in_eu: model.hosted_in_eu,
             refused: if chosen.personal_data && !model.may_see_personal_data() {
                 Some(WhyNot::PersonalData)
@@ -473,7 +473,7 @@ fn one_model(offer: &Offer, chosen: &[Chosen], used: &[Used], quiet: Option<&Qui
     OneModel {
         id: id.into(),
         name: offer.name.clone(),
-        provider: offer.provider.clone(),
+        provider: offer.model.provider.name.clone(),
         hosted_in_eu: offer.model.hosted_in_eu,
         writes: offer.writes,
         used_for: kinds.into_iter().map(str::to_owned).collect(),
@@ -492,7 +492,7 @@ pub(crate) fn by_provider<'a>(
     let mut by_name: BTreeMap<&str, Vec<ModelId>> = BTreeMap::new();
     for offer in offers {
         let id = offer.model.id;
-        let models = by_name.entry(&offer.provider).or_default();
+        let models = by_name.entry(&offer.model.provider.name).or_default();
         if chosen.iter().any(|one| one.model == id || one.backup == id) {
             models.push(id);
         }
@@ -508,7 +508,7 @@ fn one_provider(
     (offers, chosen, used): (&[Offer], &[Chosen], &[Used]),
 ) -> OneProvider {
     let has = |id: ModelId| {
-        let mut own = offers.iter().filter(|one| one.provider == name);
+        let mut own = offers.iter().filter(|one| one.model.provider.name == name);
         own.any(|one| one.model.id == id)
     };
     // Whoever has another model by now does not work with a backup because of this.
