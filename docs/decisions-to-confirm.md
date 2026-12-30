@@ -383,9 +383,14 @@ How we read it, not confirmed by the owner:
    the owner connects a provider, its tests use the examples in the provider's own documentation, with the address and the date. The step
    counts as built and not tried, and is not done before step 2.0 has tried it and recorded real answers take their place.
 
-**Still open: does a provider that runs in the EU and in EFTA count as "in the EU" for R-20?** It is about Mistral. Recommendation: yes,
-because the data protection law of the EU also holds in Norway, Iceland and Liechtenstein, and the EU recognises that of
-Switzerland. Until the owner says so, Mistral counts as outside the EU and gets no work with personal data.
+**Still open: does a provider that runs in the EU and in EFTA count as "in the EU" for R-20?** It is about Mistral. Recommendation: yes.
+The GDPR also applies in Norway, Iceland and Liechtenstein
+([European Data Protection Board](https://www.edpb.europa.eu/sme-data-protection-guide/international-data-transfers_en)), and the EU
+recognises the protection in Switzerland as adequate
+([European Commission](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en)).
+Both were looked up on 30 December 2026. This is no legal advice (Q12). A yes changes the words of R-20 to "the EU, or Norway, Iceland,
+Liechtenstein and Switzerland". Until then Mistral can be connected, but its models count as ones that may not see personal data: they get
+no work with it, and no memories at all, because nothing says yet which memories hold it (F60, point 9).
 
 **F25. How do the first business and its agents get into Growth OS?** Needed before step 2.9.
 Businesses start in the idea factory (phase 5), and agents through the hiring form, which the

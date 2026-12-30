@@ -88,16 +88,19 @@ Part A is planned step by step. Part B is an outline with its open questions, an
     A call with a key follows no redirect.
   - Afterwards the provider is connected with its limit, its models can be chosen in Models, and the log says who connected it
     and when. The field for the key is empty again, and nothing on the page or in the browser's storage holds it.
-  - Where the provider runs, its address, its models and their prices come from its adapter. One outside the EU cannot be connected
-    before step 3.4b, and gets no work with personal data then (R-20, F72).
+  - Where the provider runs, its address, its models and their prices come from its adapter. Only Mistral can be
+    connected in this step. Until the owner answered the open question in F24, its models may not see personal data.
+  - A model that may not see personal data gets no work with it and no memories (R-20, F60, point 9). The router leaves them out, which
+    a test proves.
   - The owner chooses among the providers that Growth OS has an adapter for (F24, F72). None is chosen in advance.
   - No provider's key is read from the server's settings, which a test proves. Nothing but a test can send a call to another
     address, which `scripts/check-release.sh` proves.
 - Verification command: `just test-one connect_provider`
-- Files likely touched: `crates/connect/src/providers/*`, `crates/gate/src/log.rs`, `crates/api/src/access.rs`, `frontend/src/routes/access/*`.
+- Files likely touched: `crates/connect/src/providers/*`, `crates/runtime/src/router/*`, `crates/gate/src/log.rs`, `crates/api/src/access.rs`,
+  `frontend/src/routes/access/*`.
 - Test seams: HTTP against a real Postgres, with a provider on the same machine.
 - Frames: `R7-Access-Provider`, `R7-Access-Provider-Error`, `R7-Access-Provider-Added`.
-- Blocked by: 3.2, 3.3, 2.8, F72, F74.
+- Blocked by: 3.2, 3.3, F72, F74, and 2.8 built and merged. It does not wait until 2.8 was tried.
 - Trigger path: second review.
 
 ### Step 3.4b: One more provider (Size: S, once for each)
@@ -208,7 +211,7 @@ What has to be answered first:
 | 3.1 What the AI costs | Merged | [#58](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/58) | `just check`, `just e2e`, `cargo test -p growthos-api --test access` |
 | 3.2 A limit for a provider | Merged | [#60](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/60) | `just check`, `just e2e`, `just test-one provider_limit` |
 | 3.3 The vault | Merged | [#62](https://github.com/Resimator-Ltd/GrowthOS-Barun/pull/62) | `just check`, `just e2e`, `just types`, `just test-one r19` |
-| 3.4 Add a provider | Not started. After 2.8 | | |
+| 3.4 Add a provider | Not started. After 2.8 is built | | |
 | 3.4b More providers | Not started | | |
 | 3.5 Replace and remove | Not started | | |
 | 3.6 The journey of a key | Not started | | |

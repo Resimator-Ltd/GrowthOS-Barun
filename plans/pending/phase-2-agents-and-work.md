@@ -45,7 +45,7 @@ The owner said yes to them (F31). Each passes the intake checklist in
 - Verification command: the call's output, with the key left out, in the pull request.
 - Files likely touched: `docs/architecture/integrations.md`, `crates/connect/tests/recorded/*`.
 - Test seams: none, it is a spike.
-- Blocked by: 3.4, staging (step 0.8), and a key that the owner enters.
+- Blocked by: 2.8 built, 3.4 merged, staging (step 0.8), and a key that the owner enters.
 - Trigger path: second review.
 
 ### Step 2.1: Tasks that cannot be done without proof (Size: M)
