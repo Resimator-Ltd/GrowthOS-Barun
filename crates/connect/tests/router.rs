@@ -3096,7 +3096,7 @@ mod router {
         world.step().await.unwrap();
         assert_eq!(memories(&world.contents()[0]), 0);
         // It is silent, and its backup in the EU is asked.
-        world.say("abroad", [Say::Free]);
+        world.say("abroad", [Say::Nothing(Silence::Free)]);
         world.say("large", [Say::Text(FOUND)]);
         world.step().await.unwrap();
         let asked = world.contents();
@@ -3107,7 +3107,7 @@ mod router {
         let answer = world.looked(Some(world.clara), None).await;
         assert_eq!(answer.state, asking::State::Failed);
         assert_eq!(memories(&world.contents()[0]), 0);
-        world.say("abroad", [Say::Free]);
+        world.say("abroad", [Say::Nothing(Silence::Free)]);
         world.say("large", [Say::Text(named)]);
         let answer = world.looked(Some(world.clara), None).await;
         assert_eq!(answer.state, asking::State::Answered);
